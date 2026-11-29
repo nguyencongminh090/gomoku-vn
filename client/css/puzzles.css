@@ -407,10 +407,20 @@
 
 /* ── /puzzle/<id>: board + 3-step panel ── */
 .pz-page .pz-solve { grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr); }
-.pz-page .pz-solve__board { padding: 10px; border-radius: var(--m-r-lg); }
+/* Frameless board host matching room.html (room-arena.css): no panel card or padding around .gboard. */
+.pz-page .pz-solve__board { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.pz-page .pz-solve__board .gboard {
+  border-radius: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  outline: 1px solid var(--c-border-strong, var(--c-border));
+}
+.pz-page .pz-solve__board .gboard[tabindex="0"] { cursor: pointer; }
 .pz-page .pz-solve__side { display: grid; gap: 16px; padding: 18px; border-radius: var(--m-r-lg); min-width: 0; }
-.pz-page .pz-solve.is-open .pz-solve__board { animation: pz-unlock .5s var(--m-ease); }
-@keyframes pz-unlock { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-success) 60%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
+.pz-page .pz-solve.is-open .pz-solve__board .gboard { animation: pz-unlock .5s var(--m-ease); }
+@keyframes pz-unlock {
+  from { box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 0 color-mix(in srgb, var(--c-success) 60%, transparent); }
+  to { box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 12px transparent; }
+}
 .pz-page .pz-title { margin: 0; font-size: calc(26px * var(--fs-scale, 1)); line-height: 1.2; color: var(--c-strong); overflow-wrap: anywhere; }
 .pz-page .pz-meta { margin: 8px 0 0; }
 .pz-page .pz-steps { display: grid; margin: 0; padding: 0; list-style: none; counter-reset: pzs; }
@@ -449,7 +459,7 @@
 
 /* ── /puzzles/new: board + tools | inspector with step tabs ── */
 .pz-page .pz-ed-board { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.pz-page .pz-ed-board .mseg { justify-self: start; }
+.pz-page .pz-ed-board .mseg { justify-self: center; }
 .pz-page .pz-editor { display: grid; gap: 14px; padding: 18px; border-radius: var(--m-r-lg); }
 .pz-page .pz-ed-step { display: grid; gap: 12px; min-width: 0; }
 .pz-page .pz-ed-step[hidden] { display: none; }
@@ -464,6 +474,7 @@
   .pz-page .pz-hero { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .pz-page .pz-hero__actions { justify-content: flex-start; }
   .pz-page .pz-solve { grid-template-columns: minmax(0, 1fr); }
+  .pz-page .pz-solve__board .gboard { box-shadow: none; }
   .pz-page .pz-filters { flex-direction: column; gap: 10px; }
   .pz-page .pz-filter .mseg { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
   .pz-page .pz-filter { width: 100%; }
@@ -474,7 +485,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pz-page .pz-card:hover { transform: none; }
-  .pz-page .pz-progress i, .pz-page .pz-result.is-right, .pz-page .pz-solve.is-open .pz-solve__board { animation: none !important; }
+  .pz-page .pz-progress i, .pz-page .pz-result.is-right, .pz-page .pz-solve.is-open .pz-solve__board .gboard { animation: none !important; }
 }
 .pz-page #ed-steps { justify-self: start; }
 .pz-page .pform label { text-transform: none; letter-spacing: normal; }
