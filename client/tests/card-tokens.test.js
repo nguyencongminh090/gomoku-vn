@@ -28,3 +28,9 @@ describe('card tokens', () => {
     expect(b).toMatch(/border-radius:\s*var\(--(card-radius|radius-xl)\)/);
   });
 });
+
+test('the puzzle shelf leaves room for card shadows inside its scrollport', () => {
+  const strip = body('puzzles.css', '.pz-page .pz-strip');
+  expect(strip).toMatch(/overflow-x:\s*auto;/);
+  expect(strip).toMatch(/padding:\s*10px 24px 48px;/);
+});
