@@ -9,10 +9,13 @@
 body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 'Nunito', system-ui, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5; min-height: 100vh; min-height: 100svh; overflow-x: hidden; overflow-x: clip; }   /* #215: main.css hides overflow-x on body, which makes body a (non-scrolling) scroll container and kills every position:sticky; clip does not */
 /* #409: solid page background. html paints var(--c-bg) (main.css), body.pl paints it too; no grid/leaf layers (see docs/todo/F409). */
 
+/* Shared by the mobile tab bar and anything inset above it (#215). */
+:root { --ptabbar-h: 68px; }
+
 /* Icon size scale (#214, docs/knowledge/ui-ux/iconography.md): nothing below 16px on platform pages. */
-.pl { --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px; --ptabbar-h: 68px;
+.pl { --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
   --c-border-strong: color-mix(in srgb, var(--c-ink) 55%, transparent);   /* F1: control borders >=3:1 vs surface (--c-border is a 10% divider tint) */
-  --scrim: rgba(0, 0, 0, .6); --scrim-ring: rgba(0, 0, 0, .55); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* F5: overlay literals as tokens */   /* --ptabbar-h: mobile tab bar height, shared by the bar and anything sticky above it (#215) */
+  --scrim: rgba(0, 0, 0, .6); --scrim-ring: rgba(0, 0, 0, .55); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* F5: overlay literals as tokens */
 .pl a { color: inherit; text-decoration: none; }
 .pl :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* :where → zero specificity, component sizes win */
 .pl :focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }

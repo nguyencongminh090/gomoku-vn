@@ -23,6 +23,8 @@
   const shelvesEl = $('pz-shelves');
   const levelHeadEl = $('pz-level-head');
   const emptyEl = $('pz-empty');
+  const statusEl = $('pz-status');
+  const clearFiltersEl = $('pz-clear-filters');
   const totalEl = $('pz-total');
   const pagerEl = $('pz-pager');
   const continueEl = $('pz-continue');
@@ -47,20 +49,23 @@
   }
 
   /** A row of toggle options for one filter; clicking the active option clears it. */
-  function renderChips(host, key, values, labelKey) {
-    host.replaceChildren();
-    for (const v of values) {
-      const b = el('button', t(labelKey + v), 'mseg__opt');
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(state[key] === v));
-      b.addEventListener('click', () => {
-        state[key] = state[key] === v ? '' : v;
+  function buildChips(host, key, values, labelKey) {
+    const buttons = values.map((value) => {
+      const label = labelKey + value;
+      const button = el('button', t(label), 'mseg__opt');
+      button.type = 'button';
+      button.dataset.i18n = label;
+      button.addEventListener('click', () => {
+        state[key] = state[key] === value ? '' : value;
         state.page = 1;
         load();
       });
-      host.appendChild(b);
-    }
+      return button;
+    });
+    host.append(...buttons);
+    return () => buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(state[key] === values[i])));
   }
+  let updateChips;
 
   /** Side-to-move chip: stone dot + "Black to move". */
   function sideTag(side) {
@@ -104,7 +109,7 @@
     if (withAll) {
       const all = el('button', t('puzzles.shelf_all'), 'mtbtn mtbtn--quiet mtbtn--sm');
       all.type = 'button';
-      all.addEventListener('click', () => { state.level = level; state.page = 1; load(); window.scrollTo && window.scrollTo(0, 0); });
+      all.addEventListener('click', () => { state.level = level; state.page = 1; load(); });
       head.appendChild(all);
     }
     frag.appendChild(head);
@@ -166,21 +171,34 @@
   /** Progress is decoration: a failure leaves the shelves without bars, never breaks the list. */
   const getProgress = () => getJson('/api/puzzles/progress?' + query({ level: '', page: 1 })).catch(() => null);
 
-  function showEmpty(text) {
-    emptyEl.hidden = !text;
-    emptyEl.textContent = text || '';
+  function showStatus(key, canClear = false) {
+    emptyEl.hidden = !key;
+    statusEl.textContent = key ? t(key) : '';
+    clearFiltersEl.hidden = !canClear;
+  }
+
+  function showEmpty() {
+    showStatus('puzzles.empty', Boolean(state.level || state.rule || state.tag || state.page > 1));
+  }
+
+  function showResults(focusTarget, preventScroll) {
+    if (document.activeElement === statusEl) focusTarget.focus({ preventScroll });
+    showStatus();
   }
 
   /** One level, paged grid. */
   async function loadLevel(my, toTop) {
     const [prog, data] = await Promise.all([getProgress(), getJson('/api/puzzles?' + query())]);
     if (my !== seq) return;
-    shelvesEl.replaceChildren();
     levelHeadEl.hidden = false;
     levelHeadEl.replaceChildren(levelHead(state.level, prog && prog.levels && prog.levels[state.level], data.pagination.total, false));
+    const heading = levelHeadEl.querySelector('h2');
+    heading.tabIndex = -1;
+    listEl.setAttribute('aria-labelledby', heading.id);
     listEl.replaceChildren(...data.puzzles.map(card));
     renderHero(prog, new Map(data.puzzles.map((p) => [p.id, p])));
-    showEmpty(data.puzzles.length ? '' : t('puzzles.empty'));
+    if (data.puzzles.length) showResults(toTop ? listEl : heading, toTop);
+    else showEmpty();
     renderPager(data.pagination);
     if (toTop && listEl.scrollIntoView) listEl.scrollIntoView({ block: 'start' });
   }
@@ -189,10 +207,6 @@
   async function loadShelves(my) {
     const [prog, ...lists] = await Promise.all([getProgress(), ...LEVELS.map((l) => getJson('/api/puzzles?' + query({ level: l, page: 1 })))]);
     if (my !== seq) return;
-    levelHeadEl.hidden = true;
-    levelHeadEl.replaceChildren();
-    listEl.replaceChildren();
-    renderPager(null);
     const byId = new Map();
     const shelves = [];
     LEVELS.forEach((level, i) => {
@@ -208,24 +222,31 @@
     });
     shelvesEl.replaceChildren(...shelves);
     renderHero(prog, byId);
-    showEmpty(shelves.length ? '' : t('puzzles.empty'));
+    if (shelves.length) showResults(levelsEl.firstElementChild);
+    else showEmpty();
   }
 
   /** @param {boolean} [toTop] a pager click: bring the first card of the new page into view (#277). */
   async function load(toTop) {
     const my = ++seq;
-    renderChips(levelsEl, 'level', LEVELS, 'puzzles.level_');
-    renderChips(rulesEl, 'rule', RULES, 'puzzles.rule_');
-    renderChips(tagsEl, 'tag', TAGS, 'puzzles.tag_');
+    updateChips.forEach((update) => update());
     history.replaceState(null, '', location.pathname + (query() ? '?' + query() : '')); // <base href="/"> would resolve a bare '?x' to "/?x" (#274)
+    const active = document.activeElement;
+    showStatus('puzzles.loading');
+    if ([levelHeadEl, listEl, shelvesEl, pagerEl, clearFiltersEl, continueEl].some((node) => node.contains(active))) statusEl.focus();
+    levelHeadEl.hidden = true;
+    levelHeadEl.replaceChildren();
+    listEl.replaceChildren();
+    listEl.removeAttribute('aria-labelledby');
+    shelvesEl.replaceChildren();
+    renderPager(null);
+    renderHero(null);
     try {
       if (state.level) await loadLevel(my, toTop);
       else await loadShelves(my);
     } catch (err) {
       if (my !== seq) return;
-      listEl.replaceChildren();
-      shelvesEl.replaceChildren();
-      showEmpty(t('puzzles.error'));
+      showStatus('puzzles.error');
     }
   }
 
@@ -233,6 +254,15 @@
     window.PlatformShell.build('learn');
     const u = window.GvnSession && window.GvnSession.getUser && window.GvnSession.getUser();
     if (window.GvnSession && (!u || u.isGuest)) $('pz-actions').hidden = true; // member-only actions (#275)
+    updateChips = [
+      buildChips(levelsEl, 'level', LEVELS, 'puzzles.level_'),
+      buildChips(rulesEl, 'rule', RULES, 'puzzles.rule_'),
+      buildChips(tagsEl, 'tag', TAGS, 'puzzles.tag_'),
+    ];
+    clearFiltersEl.addEventListener('click', () => {
+      Object.assign(state, { level: '', rule: '', tag: '', page: 1 });
+      load();
+    });
     load();
   }
 

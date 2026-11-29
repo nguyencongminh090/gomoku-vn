@@ -15,3 +15,5 @@ in the detail file / fix-log).
 
 ## Open
 
+- **#510.** Fix blocking and major Puzzles UI audit findings `[Model: Sonnet]` — [detail](docs/todo/B510-puzzles-ui-audit-fixes.md)
+
