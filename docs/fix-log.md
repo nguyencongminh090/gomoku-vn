@@ -420,3 +420,4 @@
 | 2026-11-27 13:50 | #498 friend rows send only `st` (dropped online/activity/startedAt/roomId + hooks); client isOnline from st; room `presence` kept (no room `st`); 5340 tests | [detail](docs/fix-log/2026-11-27-498-presence-remove-legacy-fields.md) |
 | 2026-11-27 13:20 | #499 move-list coords use board.js letters (with "I"); O9 no longer listed as P9, 20×20 col T no longer "?"; 3 tests | [detail](docs/fix-log/2026-11-27-499-move-list-coords-skip-i.md) |
 | 2026-11-29 20:12 | Puzzle shelves allow room for card shadows while retaining horizontal scrolling | [detail](docs/fix-log/2026-11-29-puzzle-shelf-shadow.md) |
+| 2026-11-30 02:25 | #510 Puzzles audit fixes for contrast, keyboard focus, long text and result states. Two copy decisions remain open. | [detail](docs/fix-log/2026-11-30-510-puzzles-ui-audit.md) |

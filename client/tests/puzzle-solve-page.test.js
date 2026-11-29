@@ -330,6 +330,18 @@ describe('list page', () => {
       '/api/puzzles/progress?', '/api/puzzles?level=easy', '/api/puzzles?level=medium', '/api/puzzles?level=hard', '/api/puzzles?level=expert',
     ]);
   });
+
+  it('keeps focus and updates the pressed state on the same filter button', async () => {
+    listBoot(); await settle();
+    const chip = document.querySelector('#pz-levels button');
+    chip.focus();
+    chip.click();
+    expect(document.activeElement).toBe(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    await settle();
+    expect(document.activeElement).toBe(chip);
+    window.history.replaceState(null, '', '/puzzles');
+  });
 });
 
 describe('list page — #508 training path (shelves, progress, continue)', () => {
@@ -380,7 +392,10 @@ describe('list page — #508 training path (shelves, progress, continue)', () =>
 
   it('"See all" opens that level as a paged grid with its progress head', async () => {
     shelfBoot(PROG); await settle();
-    document.querySelector('#pz-shelves .pz-shelf button').click(); await settle();
+    const all = document.querySelector('#pz-shelves .pz-shelf button');
+    all.focus();
+    all.click(); await settle();
+    expect(document.activeElement).toBe(document.querySelector('#pz-level-head h2'));
     expect(global.fetch.mock.calls.slice(-2).map(([u]) => u)).toEqual(['/api/puzzles/progress?', '/api/puzzles?level=easy']);
     expect(window.location.search).toBe('?level=easy');
     expect(document.getElementById('pz-shelves').children).toHaveLength(0);
@@ -403,7 +418,7 @@ describe('list page — #508 training path (shelves, progress, continue)', () =>
   it('nothing in any level → the empty state', async () => {
     boot({ html: LIST_HTML, scripts: ['../js/puzzles.js'], fetchImpl: () => ok({ puzzles: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } }) }); await settle();
     expect(document.getElementById('pz-empty').hidden).toBe(false);
-    expect(document.getElementById('pz-empty').textContent).toBe('puzzles.empty');
+    expect(document.getElementById('pz-status').textContent).toBe('puzzles.empty');
   });
 });
 
@@ -423,6 +438,72 @@ describe('list page — #277 pager scrolls to the list', () => {
     expect(spy.mock.calls[0][0]).toEqual({ block: 'start' });
     [...document.querySelectorAll('#pz-pager button')][0].click(); await settle(); // Trước
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('list page — #510 result transitions', () => {
+  const page = (n) => ({ puzzles: [PUZZLE], pagination: { page: n, total: 45, totalPages: 3 } });
+  const empty = { puzzles: [], pagination: { page: 1, total: 0, totalPages: 0 } };
+  const status = () => document.querySelector('#pz-empty [role="status"]').textContent;
+  const listBoot = (fetchImpl) => boot({ html: LIST_HTML, scripts: ['../js/puzzles.js'], fetchImpl });
+  afterEach(() => { window.history.replaceState(null, '', '/puzzles'); });
+
+  it('announces loading while the initial results are pending', async () => {
+    let respond;
+    window.history.replaceState(null, '', '/puzzles?level=easy');
+    listBoot((url) => url.includes('/progress') ? ok(null) : new Promise((resolve) => { respond = resolve; }));
+    expect(status()).toBe('puzzles.loading');
+    respond(ok(page(1))); await settle();
+    expect(document.getElementById('pz-empty').hidden).toBe(true);
+  });
+
+  it('clears all filters from the filtered empty state', async () => {
+    window.history.replaceState(null, '', '/puzzles?level=easy&rule=caro&tag=vcf&page=2');
+    listBoot((url) => url.includes('/progress') ? ok(null) : ok(url.includes('tag=') ? empty : page(1)));
+    await settle();
+    expect(status()).toBe('puzzles.empty');
+    document.querySelector('#pz-empty button').click(); await settle();
+    expect(location.search).toBe('');
+    expect(document.querySelector('.pz-strip .pz-card')).not.toBeNull();
+  });
+
+  it('removes the old heading, cards and pager when the next page fails', async () => {
+    window.history.replaceState(null, '', '/puzzles?level=easy');
+    listBoot((url) => url.includes('/progress') ? ok(null) : url.includes('page=2') ? fail(503, {}) : ok(page(1)));
+    await settle();
+    const next = document.querySelector('#pz-pager button:last-child');
+    next.focus();
+    next.click(); await settle();
+    expect(status()).toBe('puzzles.error');
+    expect(document.getElementById('pz-level-head').hidden).toBe(true);
+    expect(document.getElementById('pz-list').children).toHaveLength(0);
+    expect(document.getElementById('pz-pager').children).toHaveLength(0);
+    expect(document.activeElement).toBe(document.querySelector('#pz-empty [role="status"]'));
+  });
+
+  it('focuses the new result grid after keyboard pagination', async () => {
+    window.history.replaceState(null, '', '/puzzles?level=easy');
+    listBoot((url) => url.includes('/progress') ? ok(null) : ok(page(url.includes('page=2') ? 2 : 1)));
+    await settle();
+    const next = document.querySelector('#pz-pager button:last-child');
+    next.focus();
+    next.click(); await settle();
+    expect(document.activeElement).toBe(document.getElementById('pz-list'));
+  });
+
+  it('ignores a failure from an older query after newer results have rendered', async () => {
+    let respond;
+    window.history.replaceState(null, '', '/puzzles?level=easy');
+    listBoot((url) => {
+      if (url.includes('/progress')) return ok(null);
+      if (url.includes('level=easy')) return new Promise((resolve) => { respond = resolve; });
+      return ok(page(1));
+    });
+    document.querySelector('#pz-levels button:nth-child(2)').click(); await settle();
+    respond(fail(503, {})); await settle();
+    expect(document.querySelector('#pz-level-head h2').textContent).toBe('puzzles.level_medium');
+    expect(document.querySelector('#pz-list .pz-card')).not.toBeNull();
+    expect(document.getElementById('pz-empty').hidden).toBe(true);
   });
 });
 
