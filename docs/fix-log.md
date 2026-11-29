@@ -421,3 +421,4 @@
 | 2026-11-27 13:20 | #499 move-list coords use board.js letters (with "I"); O9 no longer listed as P9, 20×20 col T no longer "?"; 3 tests | [detail](docs/fix-log/2026-11-27-499-move-list-coords-skip-i.md) |
 | 2026-11-29 20:12 | Puzzle shelves allow room for card shadows while retaining horizontal scrolling | [detail](docs/fix-log/2026-11-29-puzzle-shelf-shadow.md) |
 | 2026-11-30 02:25 | #510 Puzzles audit fixes for contrast, keyboard focus, long text and result states. Two copy decisions remain open. | [detail](docs/fix-log/2026-11-30-510-puzzles-ui-audit.md) |
+| 2026-11-30 03:31 | Puzzle solve & editor desktop board small/unbalanced: .papp 1180px cap + 1.2fr:1fr split → viewport-scaled board column + bounded 340–420px side panel, sticky board, editor tool clearance; CSS test + Playwright desktop/mobile shots | [detail](docs/fix-log/2026-11-30-puzzle-board-balance.md) |

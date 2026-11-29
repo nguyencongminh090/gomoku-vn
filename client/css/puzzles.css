@@ -405,8 +405,27 @@
 .pz-page .pz-card__prompt { margin: 0; font-size: var(--text-md); color: var(--c-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .pz-page .pz-card__by { font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-2); overflow-wrap: anywhere; }
 
-/* ── /puzzle/<id>: board + 3-step panel ── */
-.pz-page .pz-solve { grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr); }
+/* ── /puzzle/<id> & /puzzles/new: board-first layout (board scales with viewport height; side panel stays compact) ── */
+.pz-page .pz-solve { grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 420px); gap: 24px; }
+@media (min-width: 861px) {
+  .pz-page .papp:has(.pz-solve) {
+    --pz-side-w: clamp(340px, 28vw, 420px);
+    --pz-gap: 24px;
+    --pz-board-h: clamp(360px, calc(100vh - 134px), 920px);
+    --pz-board-h: clamp(360px, calc(100svh - 134px), 920px);
+    max-width: calc(var(--pz-board-h) + var(--pz-side-w) + var(--pz-gap));
+    padding: 14px 24px 48px;
+  }
+  .pz-page .papp:has(.pz-ed-board) {
+    --pz-board-h: clamp(340px, calc(100vh - 230px), 860px);
+    --pz-board-h: clamp(340px, calc(100svh - 230px), 860px);
+  }
+  .pz-page .papp:has(.pz-solve) .pz-back { margin-bottom: 10px; }
+  .pz-page .papp:has(.pz-ed-board) .pintro { margin-bottom: 12px; }
+  .pz-page .pz-solve { grid-template-columns: minmax(0, 1fr) var(--pz-side-w); gap: var(--pz-gap); }
+  .pz-page .pz-solve > .pz-solve__board,
+  .pz-page .pz-solve > .pz-ed-board { position: sticky; top: 70px; }
+}
 /* Frameless board host matching room.html (room-arena.css): no panel card or padding around .gboard. */
 .pz-page .pz-solve__board { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .pz-page .pz-solve__board .gboard {
@@ -459,7 +478,7 @@
 
 /* ── /puzzles/new: board + tools | inspector with step tabs ── */
 .pz-page .pz-ed-board { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.pz-page .pz-ed-board .mseg { justify-self: center; }
+.pz-page .pz-ed-board .mseg { justify-self: center; max-width: 100%; overflow-x: auto; }
 .pz-page .pz-editor { display: grid; gap: 14px; padding: 18px; border-radius: var(--m-r-lg); }
 .pz-page .pz-ed-step { display: grid; gap: 12px; min-width: 0; }
 .pz-page .pz-ed-step[hidden] { display: none; }

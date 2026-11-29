@@ -1,0 +1,6 @@
+# 2026-11-30 — Puzzle solve & editor desktop board balance
+
+- **Symptom:** On desktop (`/puzzle/<id>` and `/puzzles/new`), the board rendered small (~600 px) beside a wide (~500 px) side panel, leaving large empty space under the board and around the page.
+- **Root cause:** `.papp` capped both pages at `1180px` and `.pz-page .pz-solve` split columns `minmax(0, 1.2fr) minmax(330px, 1fr)`, starving the board column while over-widening the side panel.
+- **Fix:** In `client/css/puzzles.css` (`@media (min-width: 861px)`), scoped `.pz-page .papp:has(.pz-solve)` to `max-width: calc(var(--pz-board-h) + var(--pz-side-w) + var(--pz-gap))` with `--pz-side-w: clamp(340px, 28vw, 420px)` and viewport-height-scaled `--pz-board-h` (`100vh` + `100svh` fallback; extra clearance for `#ed-tools` on `:has(.pz-ed-board)`). Made `.pz-solve` `minmax(0, 1fr) var(--pz-side-w)` and sticky-positioned the board column (`top: 70px`). Mobile (`≤ 860px`) unchanged. Cache-busted via `node scripts/cache-bust.js --write`.
+- **Verification:** Added CSS regression test in `client/tests/puzzle-solve-page.test.js`; Playwright Chromium screenshots at 1920×1080 (board 869 px solve / 802 px editor), 1440×900 (704 px / 618 px, `#ed-tools` in viewport), and 390×844 mobile (zero horizontal overflow).

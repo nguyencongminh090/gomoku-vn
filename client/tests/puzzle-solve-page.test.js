@@ -626,4 +626,14 @@ describe('Modern control hierarchy & tokens (#504)', () => {
     typeAnswer('B9'); submitForm(); await settle();
     expect(activePrimaries().map((n) => n.id)).toEqual(['pz-next-link']);
   });
+
+  it('solve and editor desktop layout balances a viewport-scaled board with a bounded side panel', () => {
+    const css = raw('css/puzzles.css');
+    expect(css).toMatch(/\.pz-page \.papp:has\(\.pz-solve\)[\s\S]*--pz-side-w:\s*clamp\(340px,\s*28vw,\s*420px\)/);
+    expect(css).toMatch(/\.pz-page \.papp:has\(\.pz-solve\)[\s\S]*100vh[\s\S]*100svh[\s\S]*max-width:\s*calc\(var\(--pz-board-h\)\s*\+\s*var\(--pz-side-w\)\s*\+\s*var\(--pz-gap\)\)/);
+    expect(css).toMatch(/\.pz-page \.papp:has\(\.pz-ed-board\)[\s\S]*--pz-board-h:[\s\S]*100svh/);
+    expect(css).toMatch(/\.pz-page \.pz-solve\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+var\(--pz-side-w\)/);
+    expect(css).toMatch(/\.pz-page \.pz-solve > \.pz-solve__board,\s*\.pz-page \.pz-solve > \.pz-ed-board\s*\{\s*position:\s*sticky;/);
+    expect(css).toMatch(/@media \(max-width: 860px\)[\s\S]*\.pz-page \.pz-solve\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+  });
 });
