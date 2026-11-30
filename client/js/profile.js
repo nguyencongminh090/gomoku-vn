@@ -242,6 +242,33 @@
     return res.ok ? res.json() : null;
   }
 
+  function tzQuery() {
+    const tz = -new Date().getTimezoneOffset() || 0;
+    return '&tz=' + tz;
+  }
+
+  function formatDay(isoDay) {
+    const parts = String(isoDay || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return String(isoDay || '');
+    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(lang(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  function moreRowEntry(cls, onClick) {
+    const tr = el('tr', undefined, cls);
+    const cell = el('td');
+    cell.colSpan = 4;
+    const more = el('button', t('profile.load_more'), 'pbtn');
+    more.type = 'button';
+    more.onclick = onClick;
+    cell.appendChild(more);
+    tr.appendChild(cell);
+    return {
+      tr,
+      show(after) { after.after(tr); return tr; },
+      hide() { tr.remove(); },
+    };
+  }
+
   function opponentRow(o) {
     const tr = el('tr', undefined, 'pf-opp');
     const btn = el('button', undefined, 'pf-opp__btn');
@@ -253,55 +280,99 @@
     tr.append(name, el('td', String(o.wins), 'num pf-res--win'), el('td', String(o.losses), 'num pf-res--loss'), el('td', String(o.draws), 'num pf-res--draw'));
 
     const query = o.username ? 'vs=' + encodeURIComponent(o.username) : 'guest=' + encodeURIComponent(o.name);
-    const rows = []; // detail rows, kept so a reopen needs no refetch
+    const entries = []; // day entries (+ optional load-more), kept so a reopen needs no refetch
     let page = 0;
     let busy = false;
     const open = () => btn.getAttribute('aria-expanded') === 'true';
-    const show = () => { let after = tr; for (const r of rows) { after.after(r); after = r; } };
+    const show = () => { let after = tr; for (const e of entries) after = e.show(after); };
+    const hide = () => { for (const e of entries) e.hide(); };
 
     async function loadPage() {
       if (busy) return;
       busy = true;
       try {
-        const data = await getHistory('/games?' + query + '&page=' + (page + 1));
+        const data = await getHistory('/opponents/days?' + query + tzQuery() + '&page=' + (page + 1));
         if (!data) throw new Error('history');
-        if (page && rows.length) rows.pop().remove(); // previous "load more" row
+        if (page && entries.length) entries.pop().hide(); // previous "load more" row
         page = data.pagination.page;
-        rows.push(...data.games.map(gameRow));
-        if (page < data.pagination.totalPages) rows.push(moreRow());
+        entries.push(...data.days.map((d) => dayRow(d, query)));
+        if (page < data.pagination.totalPages) entries.push(moreRowEntry('pf-day-more', loadPage));
         if (open()) show();
       } catch (_) {
         if (!page) btn.setAttribute('aria-expanded', 'false'); // click again to retry
       } finally { busy = false; }
     }
 
-    function moreRow() {
-      const row = el('tr', undefined, 'pf-game-more');
-      const cell = el('td');
-      cell.colSpan = 4;
-      const more = el('button', t('profile.load_more'), 'pbtn');
-      more.type = 'button';
-      more.onclick = loadPage;
-      cell.appendChild(more);
-      row.appendChild(cell);
-      return row;
-    }
-
     // On the row, not a stretched pseudo-element: the button's pressed transform would shrink it mid-click.
     tr.onclick = () => {
       const next = !open();
       btn.setAttribute('aria-expanded', String(next));
-      if (!next) rows.forEach((r) => r.remove());
+      if (!next) hide();
       else if (page) show();
       else loadPage();
     };
     return tr;
   }
 
-  /** One game against the opened opponent: date (link to the replay, stretched over the row), result. */
+  /** Level 2: one day's W/L/D against the opened opponent; click to list that day's games. */
+  function dayRow(d, oppQuery) {
+    const tr = el('tr', undefined, 'pf-day');
+    const btn = el('button', undefined, 'pf-day__btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.append(SHELL().icon('ph-regular-caret-down'), el('span', formatDay(d.day), 'num'));
+    const dateCell = el('td', undefined, 'pf-day__d');
+    dateCell.appendChild(btn);
+    tr.append(dateCell, el('td', String(d.wins), 'num pf-res--win'), el('td', String(d.losses), 'num pf-res--loss'), el('td', String(d.draws), 'num pf-res--draw'));
+
+    const rows = []; // game rows (+ optional load-more), kept so a reopen needs no refetch
+    let page = 0;
+    let busy = false;
+    const open = () => btn.getAttribute('aria-expanded') === 'true';
+    const showGames = () => { let after = tr; for (const r of rows) { after.after(r); after = r; } return after; };
+    const hideGames = () => { for (const r of rows) r.remove(); };
+
+    async function loadPage() {
+      if (busy) return;
+      busy = true;
+      try {
+        const data = await getHistory('/games?' + oppQuery + '&day=' + encodeURIComponent(d.day) + tzQuery() + '&page=' + (page + 1));
+        if (!data) throw new Error('history');
+        if (page && rows.length) rows.pop().remove(); // previous "load more" row
+        page = data.pagination.page;
+        rows.push(...data.games.map(gameRow));
+        if (page < data.pagination.totalPages) rows.push(moreRowEntry('pf-game-more', loadPage).tr);
+        if (open() && tr.isConnected) showGames();
+      } catch (_) {
+        if (!page) btn.setAttribute('aria-expanded', 'false'); // click again to retry
+      } finally { busy = false; }
+    }
+
+    tr.onclick = () => {
+      const next = !open();
+      btn.setAttribute('aria-expanded', String(next));
+      if (!next) hideGames();
+      else if (page) showGames();
+      else loadPage();
+    };
+
+    return {
+      tr,
+      show(after) {
+        after.after(tr);
+        return open() && page ? showGames() : tr;
+      },
+      hide() {
+        hideGames();
+        tr.remove();
+      },
+    };
+  }
+
+  /** Level 3: one game on the opened day: time (link to the replay, stretched over the row), result. */
   function gameRow(g) {
     const tr = el('tr', undefined, 'pf-game');
-    const when = g.endedAt ? new Date(g.endedAt).toLocaleDateString(lang(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    const when = g.endedAt ? new Date(g.endedAt).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }) : '';
     const date = el('td', undefined, 'pf-game__d num');
     const a = el('a', when);
     a.href = '/replay/' + encodeURIComponent(g.id);
