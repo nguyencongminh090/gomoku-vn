@@ -24,7 +24,6 @@ const http = require('http');
 const database = require('../db/database');
 const roles = require('../utils/roles');
 const adminRouter = require('../routes/admin');
-const forumRouter = require('../routes/forum');
 const puzzlesRouter = require('../routes/puzzles');
 
 const db = database.db;
@@ -43,7 +42,6 @@ beforeAll(async () => {
   db.pragma('ignore_check_constraints = ON'); add('weird', 'superuser'); db.pragma('ignore_check_constraints = OFF');
   const app = express();
   app.use('/api/admin', adminRouter);
-  app.use('/api/forum', forumRouter);
   app.use('/api/puzzles', puzzlesRouter);
   server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -58,9 +56,8 @@ describe('roles helper', () => {
 
   it.each([
     ['mem', false], ['mod', true], ['adm', true], ['weird', false], [null, false],
-  ])('%s may review puzzles / moderate forum: %s', (id, allowed) => {
+  ])('%s may review puzzles: %s', (id, allowed) => {
     expect(roles.can(id, 'puzzle.review')).toBe(allowed);
-    expect(roles.can(id, 'forum.moderate')).toBe(allowed);
   });
 
   it('an unknown permission is denied for everyone', () => {
@@ -68,24 +65,21 @@ describe('roles helper', () => {
   });
 });
 
-describe('access matrix on the two queues', () => {
+describe('access matrix on puzzle review queue', () => {
   it.each([['mem', 403], ['mod', 200], ['adm', 200]])('%s → puzzle review queue %i', async (id, status) => {
     expect((await get('/api/puzzles/review', id)).status).toBe(status);
   });
-  it.each([['mem', 403], ['mod', 200], ['adm', 200]])('%s → forum reports %i', async (id, status) => {
-    expect((await get('/api/forum/reports', id)).status).toBe(status);
-  });
   it('a guest gets 403 and no cookie 401', async () => {
     expect((await get('/api/puzzles/review', 'guest')).status).toBe(403);
-    expect((await get('/api/forum/reports')).status).toBe(401);
+    expect((await get('/api/puzzles/review')).status).toBe(401);
   });
 });
 
 describe('GET /api/admin/me', () => {
   it.each([
     ['mem', 'member', []],
-    ['mod', 'moderator', ['puzzle.review', 'forum.moderate', 'admin.access', 'cheat.review']],
-    ['adm', 'admin', ['puzzle.review', 'forum.moderate', 'admin.access', 'cheat.review', 'user.manage', 'news.manage', 'rating.integrity', 'club.manage']],
+    ['mod', 'moderator', ['puzzle.review', 'admin.access', 'cheat.review']],
+    ['adm', 'admin', ['puzzle.review', 'admin.access', 'cheat.review', 'user.manage', 'news.manage', 'rating.integrity', 'club.manage']],
   ])('%s → role %s', async (id, role, permissions) => {
     const r = await get('/api/admin/me', id);
     expect(r.status).toBe(200);

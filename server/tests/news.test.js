@@ -88,7 +88,7 @@ describe('admin news — CRUD', () => {
     expect(a.status).toBe(201);
     expect(a.body.item).toMatchObject({ body: 'Giải mùa thu mở đăng ký', link: null });
     db.prepare('UPDATE news SET created_at = ? WHERE id = ?').run('2026-01-01T00:00:00.000Z', a.body.item.id);
-    const b = await call('POST', '/api/admin/news', 'boss', { body: 'Bảo trì 22h', link: '/forum/t/abc' });
+    const b = await call('POST', '/api/admin/news', 'boss', { body: 'Bảo trì 22h', link: '/puzzles' });
     expect((await call('GET', '/api/admin/news', 'boss')).body.items.map((x) => x.id)).toEqual([b.body.item.id, a.body.item.id]);
 
     const e = await call('PUT', `/api/admin/news/${a.body.item.id}`, 'boss', { body: 'Đã sửa', link: '' });
@@ -113,8 +113,8 @@ describe('admin news — CRUD', () => {
 
   it.each([
     ['https://evil.example', 400], ['//evil.example', 400], ['/\\evil.example', 400], ['javascript:alert(1)', 400],
-    ['/forum x', 400], ['forum', 400], ['/' + 'a'.repeat(200), 400],
-    ['/forum', 201], ['/tournament?id=1', 201], [null, 201], ['', 201],
+    ['/puzzles x', 400], ['puzzles', 400], ['/' + 'a'.repeat(200), 400],
+    ['/puzzles', 201], ['/tournament?id=1', 201], [null, 201], ['', 201],
   ])('link %p → %i', async (link, status) => {
     const r = await call('POST', '/api/admin/news', 'boss', { body: 'x', link });
     expect(r.status).toBe(status);
@@ -127,22 +127,10 @@ describe('/api/home content blocks', () => {
     expect(home(null).news).toEqual([]);
     const a = await call('POST', '/api/admin/news', 'boss', { body: 'old' });
     db.prepare('UPDATE news SET created_at = ? WHERE id = ?').run('2026-01-01T00:00:00.000Z', a.body.item.id);
-    await call('POST', '/api/admin/news', 'boss', { body: 'new', link: '/forum' });
-    expect(home(null).news).toMatchObject([{ body: 'new', link: '/forum' }, { body: 'old' }]);
+    await call('POST', '/api/admin/news', 'boss', { body: 'new', link: '/puzzles' });
+    expect(home(null).news).toMatchObject([{ body: 'new', link: '/puzzles' }, { body: 'old' }]);
     await call('POST', '/api/admin/news', 'boss', { body: 'newest' });
     expect(home(null).news.map((n) => n.body)).toEqual(['newest', 'new']);
-  });
-
-  it('forum = 3 most recently active non-deleted threads, titles only (no body, no author id)', () => {
-    const ins = db.prepare("INSERT INTO forum_threads (id, category, author_id, title, body, created_at, last_post_at, deleted) VALUES (?, 'general', 'alice', ?, 'secret body', ?, ?, ?)");
-    ins.run('t1', 'One', NOW, '2026-10-01T00:00:00.000Z', 0);
-    ins.run('t2', 'Two', NOW, '2026-10-04T00:00:00.000Z', 0);
-    ins.run('t3', 'Three', NOW, '2026-10-03T00:00:00.000Z', 0);
-    ins.run('t4', 'Four', NOW, '2026-10-02T00:00:00.000Z', 0);
-    ins.run('t5', 'Gone', NOW, '2026-10-09T00:00:00.000Z', 1);
-    const f = home(null).forum;
-    expect(f.map((t) => t.id)).toEqual(['t2', 't3', 't4']);
-    expect(f[0]).toEqual({ id: 't2', title: 'Two', category: 'general', replyCount: 0, lastPostAt: '2026-10-04T00:00:00.000Z', author: 'ALICE' });
   });
 
   it('learn = approved puzzle total; solved only for members', () => {

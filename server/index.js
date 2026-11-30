@@ -32,7 +32,6 @@ const rankingsRouter = require('./routes/rankings');
 const homeRouter = require('./routes/home');
 const profileRouter  = require('./routes/profile');
 const puzzlesRouter  = require('./routes/puzzles');
-const forumRouter    = require('./routes/forum');
 const adminRouter    = require('./routes/admin');
 const clubsRouter    = require('./routes/clubs');
 const friendsRouter  = require('./routes/friends');
@@ -196,7 +195,6 @@ app.use('/api/home', homeRouter);
 app.use('/api/profile', profileRouter);
 app.use('/api/clubs', clubsRouter);
 app.use('/api/puzzles', puzzlesRouter);
-app.use('/api/forum', forumRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/friends', friendsRouter);
 app.use('/api/notifications', notificationsRouter);
@@ -225,25 +223,16 @@ for (const [route, file] of [['/puzzles/new', 'puzzle-editor.html'], ['/puzzles/
     res.sendFile(path.join(clientPath, file));
   });
 }
-// Staff console (R8 #205): one page, tabs read the hash. The two old queue URLs redirect into it.
+// Staff console (R8 #205): one page, tabs read the hash. The old puzzle review URL redirects into it.
 app.get('/admin', (req, res) => {
   setHtmlHeaders(res);
   res.sendFile(path.join(clientPath, 'admin.html'));
 });
 app.get('/puzzles/review', (req, res) => res.redirect(301, '/admin#puzzles'));
-app.get('/forum/reports', (req, res) => res.redirect(301, '/admin#forum'));
 app.get('/puzzle/:id', (req, res) => {
   setHtmlHeaders(res);
   res.sendFile(path.join(clientPath, 'puzzle.html'));
 });
-
-// Forum (B203 7c): /forum (list + new thread), /forum/t/<id> (thread), /forum/reports (staff). Scripts read the path.
-for (const [route, file] of [['/forum', 'forum.html'], ['/forum/t/:id', 'forum-thread.html']]) {
-  app.get(route, (req, res) => {
-    setHtmlHeaders(res);
-    res.sendFile(path.join(clientPath, file));
-  });
-}
 
 // Replay page (B202): /replay/<gameId> — same HTML for every id; replay.js reads the path.
 app.get('/replay/:id', (req, res) => {

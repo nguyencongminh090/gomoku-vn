@@ -399,7 +399,7 @@ a.prow:hover { background: var(--c-hover); }
 @media (max-width: 860px) { .pform input:not([type="checkbox"]):not([type="file"]), .pform textarea, .pform select, .cb-inline input, .padd input, .pdm__form input { font-size: 16px; } }   /* F2: iOS Safari zooms on focus below 16px */
 
 /* ══ #505 Shared Modern controls (Flat 2.0), opt-in: .mbtn / .mtbtn / .mback / .mseg. Used by Replay (#502) + Puzzle (#504).
-   .pbtn / .pchip / .pseg stay unchanged (club, settings, forum, admin overrides). Tokens on .pl so they resolve per theme. */
+   .pbtn / .pchip / .pseg stay unchanged (club, settings, admin overrides). Tokens on .pl so they resolve per theme. */
 .pl { --m-r: 10px; --m-r-lg: 14px; --m-ease: cubic-bezier(.2, .8, .2, 1);
   --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-brand-text);
   --m-elev: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px -2px rgba(0, 0, 0, .22); }
@@ -532,3 +532,5 @@ a.prow:hover { background: var(--c-hover); }
 .pset .pboard__preview { border-radius: var(--ctl-r); }
 @media (max-width: 860px) { .paudseg span { min-height: 44px; } }
 .pset .pboard__label { text-transform: none; letter-spacing: 0; font-weight: 800; color: var(--c-ink); }
+.adm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.adm-report { flex-direction: column; align-items: stretch; gap: 6px; }
