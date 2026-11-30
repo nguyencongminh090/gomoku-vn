@@ -1,7 +1,7 @@
 /**
  * admin.js — staff console shell (R8 #205), page /admin. Asks GET /api/admin/me which tabs the
  * caller may see (the server still gates every queue call) and starts each tab's module the first
- * time it is shown. Tab = location.hash (#puzzles | #reports | #forum | #cheat | #integrity | #users | #news).
+ * time it is shown. Tab = location.hash (#puzzles | #reports | #cheat | #integrity | #users | #news).
  */
 
 'use strict';
@@ -9,10 +9,24 @@
 (function () {
   const t = (key, vars) => (typeof window.t === 'function' ? window.t(key, vars) : key);
   const $ = (id) => document.getElementById(id);
-  const TABS = { clubs: () => window.AdminClubs, puzzles: () => window.PuzzlesReview, reports: () => window.AdminReports, forum: () => window.ForumReports, users: () => window.AdminUsers, cheat: () => window.AdminCheat, integrity: () => window.AdminIntegrity, news: () => window.AdminNews };
+  const TABS = { clubs: () => window.AdminClubs, puzzles: () => window.PuzzlesReview, reports: () => window.AdminReports, users: () => window.AdminUsers, cheat: () => window.AdminCheat, integrity: () => window.AdminIntegrity, news: () => window.AdminNews };
 
-  // Open-queue counts on the tab labels (mockup: "Báo cáo (7) · Nghi gian lận (2)"). Users has no queue.
-  const COUNT_URL = { puzzles: '/api/puzzles/review', forum: '/api/forum/reports?page=1', cheat: '/api/admin/cheat-reports?page=1' };
+  // Open-queue counts on the tab labels. Users has no queue.
+  const COUNT_URL = { puzzles: '/api/puzzles/review', cheat: '/api/admin/cheat-reports?page=1' };
+
+  window.AdminPager = function pager(host, pg, go) {
+    host.replaceChildren();
+    if (!pg || pg.totalPages <= 1) return;
+    const mk = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+    const prev = mk('button', t('rankings.prev'), 'pbtn');
+    const next = mk('button', t('rankings.next'), 'pbtn');
+    prev.type = next.type = 'button';
+    prev.disabled = pg.page <= 1;
+    next.disabled = pg.page >= pg.totalPages;
+    prev.addEventListener('click', () => go(pg.page - 1));
+    next.addEventListener('click', () => go(pg.page + 1));
+    host.append(prev, mk('span', pg.page + ' / ' + pg.totalPages), next);
+  };
 
   function setCount(tab, n) {
     let badge = tab.querySelector('.ptab__n');

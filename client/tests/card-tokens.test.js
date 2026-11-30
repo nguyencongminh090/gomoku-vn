@@ -6,7 +6,7 @@ const css = (f) => fs.readFileSync(path.join(__dirname, '../css', f), 'utf8');
 
 const CARDS = [
   ['lobby.css', '.tournament-card'], ['lobby-zen.css', 'body.zen-lobby .tournament-card'], ['tournament.css', '.pairing-card'],
-  ['tournament.css', '.match-result-card'], ['puzzles.css', '.pz-card'], ['forum.css', '.fm-post'],
+  ['tournament.css', '.match-result-card'], ['puzzles.css', '.pz-card'],
   ['platform.css', '.pcard'], ['platform.css', '.prows--tickets .prow'], ['shell.css', 'body.zen-lobby .hrow'],
 ];
 

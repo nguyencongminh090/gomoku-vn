@@ -44,6 +44,6 @@ describe('shell.css rule structure (B306)', () => {
     const m = css.match(/@media \(max-width: 860px\) \{\s*body\.zen-lobby \.hstack[\s\S]*?\n\}\n/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/\.hp-qm \.pchip[^{]*\{ min-height: 44px; \}/);
-    expect(m[0]).toMatch(/\.hp-about \{ order: 7; \}/);
+    expect(m[0]).toMatch(/\.hp-about \{ order: 6; \}/);
   });
 });

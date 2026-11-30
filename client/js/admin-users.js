@@ -142,7 +142,7 @@
     }
     msg.hidden = res.data.users.length > 0;
     msg.textContent = t('admin.u_none');
-    window.Forum && window.Forum.pager($('us-pager'), res.data.pagination, (p) => { page = p; load(); });
+    window.AdminPager && window.AdminPager($('us-pager'), res.data.pagination, (p) => { page = p; load(); });
   }
 
   async function change(fn) {

@@ -117,7 +117,7 @@ let measuring = false;
   if (process.env.ROUTES_EVERY_MS) {
     const C = users[0].cookie;
     const R = ['/api/home', '/api/shell', '/api/rankings?category=freestyle', '/api/rankings?category=freestyle&page=10', '/api/rankings?category=freestyle&q=ng',
-      '/api/games', '/api/games?page=500', '/api/games?player=ng', '/api/games/stats', '/api/clubs', '/api/forum/threads', '/api/friends', '/api/notifications', '/api/dm'];
+      '/api/games', '/api/games?page=500', '/api/games?player=ng', '/api/games/stats', '/api/clubs', '/api/friends', '/api/notifications', '/api/dm'];
     let k = 0;
     routeTimer = setInterval(async () => {
       if (!measuring) return;
