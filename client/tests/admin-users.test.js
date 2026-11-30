@@ -30,7 +30,7 @@ function boot(impl) {
   jest.resetModules();
   document.body.innerHTML = HTML;
   window.t = (k, v) => k + (v ? JSON.stringify(v) : '');
-  window.Forum = { pager: jest.fn() };
+  window.AdminPager = jest.fn();
   global.fetch = jest.fn(impl);
   require('../js/admin-users.js');
   window.AdminUsers.init();

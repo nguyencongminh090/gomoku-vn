@@ -291,11 +291,11 @@ describe('home M4 "Câu lệnh" (#358)', () => {
     expect(visible()).toEqual(['panel-tables']);
   });
 
-  it('#366 secondary features: 4 labelled chips under the scoreboard (desktop right column), no icon-only links left', async () => {
+  it('#366 secondary features: 3 labelled chips under the scoreboard (desktop right column), no icon-only links left', async () => {
     await boot('/index.html', EMPTY);
     const links = [...document.querySelectorAll('#home-stats .hub-more a.hq-chip')];
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/puzzles', '/forum', '/index.html#tournaments', '/clubs.html']);
-    expect(links.map((a) => a.querySelector('span').dataset.i18n)).toEqual(['shell.learn', 'home.forum', 'tabs.tournaments', 'lobby.clubs']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/puzzles', '/index.html#tournaments', '/clubs.html']);
+    expect(links.map((a) => a.querySelector('span').dataset.i18n)).toEqual(['shell.learn', 'tabs.tournaments', 'lobby.clubs']);
     expect(document.querySelectorAll('.hq-hello nav, .hub-ico')).toHaveLength(0);
     expect(document.querySelector('#home-stats .hub-more').previousElementSibling.classList.contains('hq-board')).toBe(true);
   });
@@ -786,12 +786,12 @@ describe('#361 Thách đấu on Home', () => {
 });
 
 describe('#360/#503 phone links → secondary pill row after Tạo phòng', () => {
-  it('4 tiles (same hrefs as the desktop chips) sit right after #hh-create inside .hq-main', async () => {
+  it('3 tiles (same hrefs as the desktop chips) sit right after #hh-create inside .hq-main', async () => {
     await boot('/index.html');
     const tiles = [...document.querySelectorAll('.hq-tiles a.hq-tile')];
     const icons = [...document.querySelectorAll('#home-stats .hub-more a')];
     expect(tiles.map((a) => a.getAttribute('href'))).toEqual(icons.map((a) => a.getAttribute('href')));
-    expect(tiles.map((a) => a.querySelector('span').dataset.i18n)).toEqual(['shell.learn', 'home.forum', 'tabs.tournaments', 'lobby.clubs']);
+    expect(tiles.map((a) => a.querySelector('span').dataset.i18n)).toEqual(['shell.learn', 'tabs.tournaments', 'lobby.clubs']);
     const tilesNav = document.querySelector('.hq-tiles');
     expect(tilesNav.parentElement.classList.contains('hq-main')).toBe(true);
     expect(tilesNav.previousElementSibling.id).toBe('hh-create');
@@ -858,13 +858,13 @@ describe('#362 phone: counts as one status line, links in one card', () => {
     expect([...document.querySelectorAll('#home-pulse b')].every((b) => b.classList.contains('is-zero'))).toBe(true);
   });
 
-  it('CSS: line hidden on desktop; ≤860px shows it, hides the count cards, and lays the 4 links in one 4-column card', () => {
+  it('CSS: line hidden on desktop; ≤860px shows it, hides the count cards, and lays the 3 links in one 3-column card', () => {
     const css = read('css/shell.css');
     expect(css).toMatch(/^body\.zen-lobby \.hq-pulse \{ display: none; \}/m);
     const phone = css.slice(css.indexOf('@media (max-width: 860px)'));
     expect(phone).toMatch(/\.hq > \.hq-side \{ display: none; \}/);
     expect(phone).toMatch(/\.hq-pulse \{ display: flex;/);
-    expect(phone).toMatch(/\.hq-tiles \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+    expect(phone).toMatch(/\.hq-tiles \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   });
 });
 

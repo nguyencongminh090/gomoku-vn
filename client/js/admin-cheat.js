@@ -21,8 +21,8 @@
   const apiError = (data) => (data && data.code ? t('err.' + data.code.toLowerCase()) : t('admin.error'));
 
   function row(r, reload) {
-    const box = el('div', undefined, 'prow fm-report');
-    const head = el('div', undefined, 'fm-meta');
+    const box = el('div', undefined, 'prow adm-report');
+    const head = el('div', undefined, 'adm-meta');
     head.append(el('b', r.accused.displayName), el('span', r.accused.username, 'muted small'),
       el('span', t('admin.c_history', { open: r.accusedOpenGames, confirmed: r.accusedConfirmedGames }), 'pbadge'),
       el('span', t('admin.c_by', { name: r.reporter.displayName }), 'muted small'),
@@ -37,7 +37,7 @@
       g.append(el('span', t('admin.c_game', { black: r.game.black, white: r.game.white, side: t('admin.c_side_' + r.game.accusedSide) }) + ' '), link);
       box.appendChild(g);
     }
-    box.appendChild(el('p', t('forum.reason', { reason: r.reason }), 'pnote'));
+    box.appendChild(el('p', t('admin.c_reason', { reason: r.reason }), 'pnote'));
     const actions = el('div', undefined, 'pactions');
     const act = (label, confirm, cls) => {
       const b = el('button', label, cls);
@@ -68,7 +68,7 @@
       $('ch-total').textContent = t('admin.c_open', { n: data.pagination.total });
       msg.hidden = data.reports.length > 0;
       msg.textContent = t('admin.c_empty');
-      if (window.Forum) window.Forum.pager($('ch-pager'), data.pagination, (p) => { page = p; load(); });
+      if (window.AdminPager) window.AdminPager($('ch-pager'), data.pagination, (p) => { page = p; load(); });
     } catch (err) {
       msg.hidden = false;
       msg.textContent = t('admin.error');

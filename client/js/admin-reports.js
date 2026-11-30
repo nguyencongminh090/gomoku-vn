@@ -1,8 +1,8 @@
 /**
- * admin-reports.js — "Tất cả báo cáo" tab of /admin (B210c): the mockup's single table
- * (Loại · Đối tượng · Người báo · Thời gian · Xem xét) over the open forum + cheat queues.
- * Read-only index: page 1 of each queue merged newest first; "Xem xét" jumps to that queue's own
- * tab, where the resolve actions live. A queue the caller may not read (403) is skipped.
+ * admin-reports.js — "Tất cả báo cáo" tab of /admin (B210c): single table
+ * (Loại · Đối tượng · Người báo · Thời gian · Xem xét) over the open cheat report queue.
+ * Read-only index: page 1 newest first; "Xem xét" jumps to that queue's own tab, where resolve
+ * actions live. A queue the caller may not read (403) is skipped.
  * Exposes window.AdminReports.init().
  */
 
@@ -11,7 +11,6 @@
 (function () {
   const t = (key, vars) => (typeof window.t === 'function' ? window.t(key, vars) : key);
   const $ = (id) => document.getElementById(id);
-  const EXCERPT = 60;
   let started = false;
 
   function el(tag, text, cls) {
@@ -21,8 +20,6 @@
     return n;
   }
 
-  const clip = (s) => (s.length > EXCERPT ? s.slice(0, EXCERPT - 1) + '…' : s);
-
   async function fetchQueue(url) {
     const res = await fetch(url, { credentials: 'same-origin' });
     if (!res.ok) return null;
@@ -30,13 +27,12 @@
     return data && Array.isArray(data.reports) ? data : null;
   }
 
-  /** Both queues → one list of { kind, target, reporter, at } plus the open total across them. */
-  function merge(forum, cheat) {
+  /** Cheat queue → list of { kind, target, reporter, at } plus the open total. */
+  function merge(cheat) {
     const rows = [];
-    if (forum) for (const r of forum.reports) rows.push({ kind: 'forum', target: r.targetDeleted ? t('forum.deleted') : clip(r.excerpt || ''), reporter: r.reporter.displayName, at: r.createdAt });
     if (cheat) for (const r of cheat.reports) rows.push({ kind: 'cheat', target: r.accused.displayName, reporter: r.reporter.displayName, at: r.createdAt });
     rows.sort((a, b) => new Date(b.at) - new Date(a.at));
-    const total = (forum ? forum.pagination.total : 0) + (cheat ? cheat.pagination.total : 0);
+    const total = cheat ? cheat.pagination.total : 0;
     return { rows, total };
   }
 
@@ -72,11 +68,8 @@
   async function load() {
     const msg = $('rl-msg');
     try {
-      const [forum, cheat] = await Promise.all([
-        fetchQueue('/api/forum/reports?page=1').catch(() => null),
-        fetchQueue('/api/admin/cheat-reports?page=1').catch(() => null),
-      ]);
-      const { rows, total } = merge(forum, cheat);
+      const cheat = await fetchQueue('/api/admin/cheat-reports?page=1').catch(() => null);
+      const { rows, total } = merge(cheat);
       $('rl-total').textContent = t('admin.r_open', { n: total });
       $('rl-table').replaceChildren(...(rows.length ? [table(rows)] : []));
       msg.hidden = rows.length > 0;

@@ -43,13 +43,13 @@ describe('#214 Scope 2: site-wide icons', () => {
   });
 
   test('back links lead with arrow-left; their strings carry no ← glyph', () => {
-    for (const [page, key] of [['forum-thread.html', 'forum.back'], ['puzzle.html', 'puzzles.back'], ['puzzle-editor.html', 'puzzles.mine_back']]) {
+    for (const [page, key] of [['puzzle.html', 'puzzles.back'], ['puzzle-editor.html', 'puzzles.mine_back']]) {
       const a = parse(page).querySelector(`[data-i18n="${key}"]`).closest('a');
       expect(iconOf(a)).toBe('ph-regular-arrow-left');
       expect(a.textContent).not.toMatch(/←/);
     }
     const i18n = read('js/i18n.js');
-    for (const key of ['forum.back', 'puzzles.back', 'puzzles.mine_back']) {
+    for (const key of ['puzzles.back', 'puzzles.mine_back']) {
       expect(i18n).not.toMatch(new RegExp(`'${key.replace('.', '\\.')}': '←`));
     }
   });
@@ -70,7 +70,6 @@ describe('#214 Scope 2: site-wide icons', () => {
   });
 
   test('main actions lead with a registry icon', () => {
-    expect(iconOf(parse('forum.html').getElementById('fm-new-btn'))).toBe('ph-regular-plus-circle');
     expect(iconOf(parse('clubs.html').getElementById('cl-create-toggle'))).toBe('ph-regular-plus-circle');
     for (const page of ['puzzles.html', 'puzzles-mine.html']) {
       expect(iconOf(parse(page).querySelector('a[href="/puzzles/new"]'))).toBe('ph-regular-plus-circle');

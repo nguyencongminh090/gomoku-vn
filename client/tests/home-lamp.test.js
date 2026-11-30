@@ -213,10 +213,10 @@ describe('page contract', () => {
     expect(desktop).toMatch(/home-lamp-oak-1600\.webp/);
   });
 
-  it('desktop hides the room-code entry and surfaces Puzzle, Forum and Clubs in .hub-more', () => {
+  it('desktop hides the room-code entry and surfaces Puzzle and Clubs in .hub-more', () => {
     expect(desktop).toMatch(/:is\(\.hq-q, \.hq-or, \.hq-code__hash, \.hq-code__box, \.hq-enter, \.hq-code__err/);
     expect(desktop).toMatch(/\.hub-more \.hq-chip \{ display: none; \}/);
-    expect(desktop).toMatch(/\.hub-more \.hq-chip:is\(\[href="\/puzzles"\], \[href="\/forum"\], \[href="\/clubs\.html"\]\) \{ display: inline-flex/);
+    expect(desktop).toMatch(/\.hub-more \.hq-chip:is\(\[href="\/puzzles"\], \[href="\/clubs\.html"\]\) \{ display: inline-flex/);
   });
 
   it('#503 desktop .hub-more carries Puzzle and Clubs anchors with aria-hidden icons and bilingual labels', () => {

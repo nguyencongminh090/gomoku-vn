@@ -38,7 +38,6 @@ const member = one(`SELECT u.id, u.username, u.display_name FROM users u JOIN pl
 const admin = one(`SELECT id, username, display_name FROM users WHERE role = 'admin' LIMIT 1`);
 const game = one('SELECT id FROM games ORDER BY ended_at DESC LIMIT 1');
 const club = one('SELECT slug FROM clubs ORDER BY (SELECT COUNT(*) FROM club_members m WHERE m.club_id = clubs.id) DESC LIMIT 1');
-const thread = one('SELECT id FROM forum_threads ORDER BY id DESC LIMIT 1');
 const peer = one(`SELECT u.username, u.id FROM direct_messages d JOIN users u ON u.id = CASE WHEN d.sender_id = ? THEN d.recipient_id ELSE d.sender_id END
                   WHERE d.sender_id = ? OR d.recipient_id = ? LIMIT 1`, member.id, member.id, member.id);
 const cat = one('SELECT category FROM ratings GROUP BY category ORDER BY COUNT(*) DESC LIMIT 1');
@@ -82,8 +81,6 @@ const ROUTES = [
   ['club', club && `/api/clubs/${club.slug}`, M],
   ['club members', club && `/api/clubs/${club.slug}/members`, M],
   ['club messages', club && `/api/clubs/${club.slug}/messages`, M],
-  ['forum threads', '/api/forum/threads', null],
-  ['forum thread', thread && `/api/forum/threads/${thread.id}`, null],
   ['puzzles', '/api/puzzles', null],
   ['admin users', '/api/admin/users', A],
   ['admin users search', `/api/admin/users?q=${encodeURIComponent(name2)}`, A],
