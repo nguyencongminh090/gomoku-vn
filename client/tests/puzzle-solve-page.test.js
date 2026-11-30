@@ -608,7 +608,7 @@ describe('Modern control hierarchy & tokens (#504)', () => {
     [...document.querySelectorAll('#pz-levels .mseg__opt')][0].click(); await settle(); // the pager belongs to one level's grid (#508)
     expect(document.querySelectorAll('.pbtn, .pchip, .ptab')).toHaveLength(0);
     expect(document.querySelectorAll('.mbtn--primary:not([hidden])')).toHaveLength(1);
-    expect(document.querySelectorAll('.pz-tabs .mseg__opt')).toHaveLength(2);
+    expect(document.querySelectorAll('.pz-tabs')).toHaveLength(0);
     expect(document.querySelectorAll('#pz-pager .mtbtn--quiet')).toHaveLength(2);
 
     // Solve page unsolved -> solved: exactly 1 active raised primary in each state, danger clear pill

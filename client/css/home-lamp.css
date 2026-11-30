@@ -142,11 +142,11 @@
   body.zen-lobby #screen-home #qm-line .rtag { padding: 0; border: 0; background: none; color: inherit; }
   body.zen-lobby #screen-home #qm-line a { color: var(--hl-ink); }
 
-  /* #503: Puzzle, Forum and Clubs sit quietly along the far end of the table edge as lamp-palette pills. */
+  /* #503: Puzzle and Clubs sit quietly along the far end of the table edge as lamp-palette pills. */
   body.zen-lobby #screen-home .hub-more { position: absolute; z-index: 1; right: var(--hl-pad); bottom: var(--hl-foot); display: flex; align-items: center; gap: 8px; }
   body.zen-lobby #screen-home .hub-more .hq-chip { display: none; }
-  body.zen-lobby #screen-home .hub-more .hq-chip:is([href="/puzzles"], [href="/forum"], [href="/clubs.html"]) { display: inline-flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 44px; padding: 0 14px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-card); box-shadow: none; color: var(--hl-ink-2); font: 700 14px/1 Nunito, sans-serif; text-decoration: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: color var(--hl-fast) var(--hl-ease), border-color var(--hl-fast) var(--hl-ease); }
-  body.zen-lobby #screen-home .hub-more .hq-chip:is([href="/puzzles"], [href="/forum"], [href="/clubs.html"]):hover { border-color: var(--hl-ink); background: var(--hl-card); color: var(--hl-ink); }
+  body.zen-lobby #screen-home .hub-more .hq-chip:is([href="/puzzles"], [href="/clubs.html"]) { display: inline-flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 44px; padding: 0 14px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-card); box-shadow: none; color: var(--hl-ink-2); font: 700 14px/1 Nunito, sans-serif; text-decoration: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: color var(--hl-fast) var(--hl-ease), border-color var(--hl-fast) var(--hl-ease); }
+  body.zen-lobby #screen-home .hub-more .hq-chip:is([href="/puzzles"], [href="/clubs.html"]):hover { border-color: var(--hl-ink); background: var(--hl-card); color: var(--hl-ink); }
   body.zen-lobby #screen-home .hub-more .icon { width: 16px; height: 16px; color: currentColor; }
 
   @media (prefers-reduced-motion: reduce) {

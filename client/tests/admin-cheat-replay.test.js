@@ -87,7 +87,7 @@ describe('admin cheat tab', () => {
     jest.resetModules();
     document.body.innerHTML = ADMIN;
     window.t = (k, v) => k + (v ? JSON.stringify(v) : '');
-    window.Forum = { pager: jest.fn() };
+    window.AdminPager = jest.fn();
     window.alert = jest.fn();
     global.fetch = jest.fn(impl);
     require('../js/admin-cheat.js');

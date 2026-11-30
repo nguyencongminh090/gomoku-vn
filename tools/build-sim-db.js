@@ -177,23 +177,9 @@ db.transaction(() => {
     while (members.size < size) { const u = pick(rnd() < 0.8 ? active : users); if (members.has(u.uid)) continue; members.add(u.uid); im.run(cid, u.uid, members.size <= 4 ? 'officer' : 'member', iso(Math.min(NOW - 864e5, Math.max(created, u.created) + int(0, 40) * 864e5))); }
   });
 
-  // forum
-  const CATS = ['general', 'tactics', 'analysis', 'help'];
-  const titles = { general: ['Chào mọi người', 'Giải đấu cuối tuần này', 'Gợi ý tính năng mới', 'Tìm bạn cùng chơi'], tactics: ['Cách mở đầu khi cầm quân đen', 'Chiến thuật chặn 3 hai đầu', 'Bẫy 4-3 hay gặp'], analysis: ['Phân tích ván hay nhất tuần', 'Sai lầm ở nước thứ 12', 'Tại sao ván này thua?'], help: ['Không vào được phòng', 'Hỏi luật 4 ô cấm', 'Làm sao lên hạng nhanh?'] };
-  const bodies = ['Mình mới chơi, mong mọi người chỉ giáo thêm.', 'Ai có kinh nghiệm chia sẻ giúp mình với nhé.', 'Theo mình thì nên ưu tiên giữ thế chủ động từ đầu ván.', 'Cảm ơn bạn, mình sẽ thử áp dụng.', 'Ván này mình thấy nước chặn hơi muộn.', 'Đồng ý với bạn, đoạn giữa ván rất quan trọng.'];
-  const ift = ins('INSERT INTO forum_threads (id, category, author_id, title, body, created_at, last_post_at, reply_count) VALUES (?,?,?,?,?,?,?,?)');
-  const ifp = ins('INSERT INTO forum_posts (id, thread_id, author_id, body, created_at) VALUES (?,?,?,?,?)');
-  for (let i = 0; i < 240; i++) {
-    const cat = pick(CATS); const au = pick(active); const t0 = NOW - int(1, 90) * 864e5 - int(0, 86399) * 1000; const tid = uuid('thread', i);
-    const replies = Math.floor(12 * Math.pow(rnd(), 2)); let last = t0;
-    ift.run(tid, cat, au.uid, pick(titles[cat]), pick(bodies), iso(t0), iso(t0), replies);
-    for (let j = 0; j < replies; j++) { last += int(60, 86400) * 1000; if (last > NOW) last = NOW; ifp.run(uuid('post', `${i}-${j}`), tid, pick(active).uid, pick(bodies), iso(last)); }
-    db.prepare('UPDATE forum_threads SET last_post_at = ? WHERE id = ?').run(iso(last), tid);
-  }
-
   // news
   const inw = ins('INSERT INTO news (id, body, link, author_id, created_at, updated_at) VALUES (?,?,?,?,?,?)');
-  ['Chào mừng đến với VNCaro!', 'Giải đấu cuối tuần mở đăng ký.', 'Cập nhật luật 4 ô cấm.', 'Bảo trì hệ thống lúc 2 giờ sáng.', 'Bảng xếp hạng tháng đã được làm mới.'].forEach((b, i) => { const at = iso(NOW - (i + 1) * 5 * 864e5); inw.run(uuid('news', i), b, i === 1 ? '/forum' : null, staff, at, at); });
+  ['Chào mừng đến với VNCaro!', 'Giải đấu cuối tuần mở đăng ký.', 'Cập nhật luật 4 ô cấm.', 'Bảo trì hệ thống lúc 2 giờ sáng.', 'Bảng xếp hạng tháng đã được làm mới.'].forEach((b, i) => { const at = iso(NOW - (i + 1) * 5 * 864e5); inw.run(uuid('news', i), b, i === 1 ? '/puzzles' : null, staff, at, at); });
 
   // DMs between friends
   const idm = ins('INSERT INTO direct_messages (conv_key, sender_id, recipient_id, body, created_at, read_at) VALUES (?,?,?,?,?,?)');

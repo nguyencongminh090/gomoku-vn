@@ -10,7 +10,6 @@
  *   live       — up to 3 playing rooms with the most spectators (names, rule, move count — no stones)
  *   stats      — { online, playing, searching } site-wide counters (B223)
  *   news       — newest admin announcement { id, body, link, createdAt } or null (#224, DB)
- *   forum      — top 3 most recently active forum threads, titles only (#224, DB)
  *   learn      — { total, solved } approved puzzles / solved by the caller (null for guests) (#224, DB)
  *
  * Session is optional: guests / signed-out callers get `tournaments` + `live`.
@@ -29,7 +28,6 @@ const tournamentManager = require('../managers/tournament/TournamentManager');
 
 const LIVE_LIMIT = 3;
 const TOURNAMENT_LIMIT = 5;
-const FORUM_LIMIT = 3;
 const NEWS_LIMIT = 2; // #419 phone news card lists 2
 const THUMB_COLS = 9; // #419 live thumbnail = a THUMB_COLS x THUMB_ROWS window of the board, not the whole history
 const THUMB_ROWS = 7;
@@ -174,7 +172,7 @@ const defaultQueueCounts = () => require('../socket/handlers/MatchHandler').queu
 const defaultOnline = () => require('../socket/state').getOnlineUsersCount();
 const defaultQueueEta = () => require('../socket/handlers/MatchHandler').queueEstimates();
 
-const EMPTY_CONTENT = (member) => ({ news: [], forum: [], learn: null });
+const EMPTY_CONTENT = (member) => ({ news: [], learn: null });
 
 /**
  * DB-backed blocks (#224). Lazy requires, so tests that fake the managers never open the DB.
@@ -190,11 +188,8 @@ function defaultContent(member) {
 }
 
 function readContent(member) {
-  const database = require('../db/database');
   return {
     news: require('../managers/NewsService').recent(NEWS_LIMIT),
-    forum: require('../managers/ForumService').topThreads(FORUM_LIMIT)
-      .map((t) => ({ id: t.id, title: t.title, category: t.category, replyCount: t.replyCount, lastPostAt: t.lastPostAt, author: t.author.displayName })),
     learn: require('../managers/PuzzleService').learnSummary(member),
   };
 }

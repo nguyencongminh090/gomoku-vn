@@ -9,9 +9,8 @@
   <link rel="stylesheet" href="css/main.css?v=93220240" />
   <link rel="stylesheet" href="css/tokens.css?v=bd768e32" />
   <link rel="stylesheet" href="css/platform-shell.css?v=174b5103" />
-  <link rel="stylesheet" href="css/platform.css?v=1424dabd" />
+  <link rel="stylesheet" href="css/platform.css?v=9c9dace4" />
   <link rel="stylesheet" href="css/puzzles.css?v=1da6efb8" />
-  <link rel="stylesheet" href="css/forum.css?v=eae48526" />
   <link rel="stylesheet" href="css/settings-panel.css?v=c3360643" />
   <link rel="stylesheet" href="vendor/fonts/nunito/style.css">
 
@@ -28,8 +27,7 @@
   <p id="adm-msg" class="pnote" hidden></p>
   <div id="adm-tabs" class="ptabs" role="tablist" hidden>
     <button type="button" role="tab" id="adm-tab-puzzles" class="ptab" data-tab="puzzles" data-perm="puzzle.review" hidden><span data-i18n="admin.tab_puzzles">Duyệt puzzle</span></button>
-    <button type="button" role="tab" id="adm-tab-reports" class="ptab" data-tab="reports" data-perm="forum.moderate cheat.review" hidden><span data-i18n="admin.tab_reports">Tất cả báo cáo</span></button>
-    <button type="button" role="tab" id="adm-tab-forum" class="ptab" data-tab="forum" data-perm="forum.moderate" hidden><span data-i18n="admin.tab_forum">Báo cáo diễn đàn</span></button>
+    <button type="button" role="tab" id="adm-tab-reports" class="ptab" data-tab="reports" data-perm="cheat.review" hidden><span data-i18n="admin.tab_reports">Tất cả báo cáo</span></button>
     <button type="button" role="tab" id="adm-tab-cheat" class="ptab" data-tab="cheat" data-perm="cheat.review" hidden><span data-i18n="admin.tab_cheat">Gian lận</span></button>
     <button type="button" role="tab" id="adm-tab-integrity" class="ptab" data-tab="integrity" data-perm="rating.integrity" hidden><span data-i18n="admin.tab_integrity">Toàn vẹn xếp hạng</span></button>
     <button type="button" role="tab" id="adm-tab-users" class="ptab" data-tab="users" data-perm="user.manage" hidden><span data-i18n="admin.tab_users">Người dùng</span></button>
@@ -88,12 +86,6 @@
     <div id="rl-table" class="ptable-wrap" aria-live="polite"></div>
   </section>
 
-  <section id="adm-forum" role="tabpanel" hidden>
-    <p id="rp-total" class="muted small"></p>
-    <p id="rp-msg" class="pnote" hidden></p>
-    <div id="rp-list" class="prows prows--tickets" aria-live="polite"></div>
-    <div id="rp-pager" class="ppager"></div>
-  </section>
   <section id="adm-cheat" role="tabpanel" hidden>
     <p id="ch-total" class="muted small"></p>
     <p id="ch-msg" class="pnote" hidden></p>
@@ -114,7 +106,7 @@
       <label for="nw-body" data-i18n="admin.n_body">Nội dung</label>
       <textarea id="nw-body" rows="2" maxlength="200" required></textarea>
       <label for="nw-link" data-i18n="admin.n_link">Liên kết (tuỳ chọn, trong trang)</label>
-      <input id="nw-link" type="text" maxlength="200" autocomplete="off" placeholder="/forum/t/…" />
+      <input id="nw-link" type="text" maxlength="200" autocomplete="off" placeholder="/puzzles" />
       <div class="pactions">
         <button type="submit" id="nw-save" class="pbtn pbtn--primary" data-i18n="admin.n_publish">Đăng tin</button>
         <button type="button" id="nw-cancel" class="pbtn pbtn--ghost" data-i18n="admin.n_cancel" hidden>Huỷ</button>
@@ -158,7 +150,7 @@
   </section>
 </main>
 
-<script src="js/i18n.js?v=84350b58"></script>
+<script src="js/i18n.js?v=82b88c69"></script>
 <script src="js/ui-mode.js?v=3e1ff171"></script>
 <script src="js/session.js?v=7d763f30"></script>
 <script src="js/audio-manager.js?v=05f3d9fe"></script>
@@ -167,17 +159,15 @@
 <script src="js/coords.js?v=f2d4e6d0"></script>
 <script src="js/board.js?v=91667397"></script>
 <script src="js/puzzle-board.js?v=8bf7b792"></script>
-<script src="js/forum-common.js?v=d795d9b8"></script>
 <script src="js/puzzles-review.js?v=45b9173d"></script>
-<script src="js/forum-reports.js?v=2cabad42"></script>
-<script src="js/admin-reports.js?v=06aba7da"></script>
-<script src="js/admin-users.js?v=da4b6c40"></script>
-<script src="js/admin-cheat.js?v=365644b9"></script>
+<script src="js/admin-reports.js?v=91f77c81"></script>
+<script src="js/admin-users.js?v=3472a42c"></script>
+<script src="js/admin-cheat.js?v=af538759"></script>
 <script src="js/admin-integrity-viz.js?v=48d8bc91"></script>
 <script src="js/admin-integrity.js?v=facfb9a7"></script>
 <script src="js/escape-utils.js?v=05dffe1e"></script>
 <script src="js/admin-clubs.js?v=fb8efe3f"></script>
 <script src="js/admin-news.js?v=68970306"></script>
-<script src="js/admin.js?v=b538c535"></script>
+<script src="js/admin.js?v=c6059552"></script>
 </body>
 </html>

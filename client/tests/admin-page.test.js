@@ -26,7 +26,7 @@ window.addEventListener = (type, fn, ...rest) => { if (type === 'hashchange') ha
 
 const ME = {
   member: { role: 'member', permissions: [] },
-  moderator: { role: 'moderator', permissions: ['puzzle.review', 'forum.moderate', 'admin.access'] },
+  moderator: { role: 'moderator', permissions: ['puzzle.review', 'cheat.review', 'admin.access'] },
   cheatOnly: { role: 'moderator', permissions: ['cheat.review'] },
   puzzleOnly: { role: 'moderator', permissions: ['puzzle.review'] },
 };
@@ -40,7 +40,7 @@ async function boot(me, status = 200, hash = '', failFetch = false) {
   window.t = (k) => k;
   window.PlatformShell = { build: jest.fn() };
   window.PuzzlesReview = { init: jest.fn() };
-  window.ForumReports = { init: jest.fn() };
+  window.AdminCheat = { init: jest.fn() };
   window.AdminReports = { init: jest.fn() };
   global.fetch = jest.fn(() => failFetch ? Promise.reject(new Error('down')) : Promise.resolve({ ok: status === 200, status, json: () => Promise.resolve(me) }));
   require('../js/admin.js');
@@ -49,7 +49,7 @@ async function boot(me, status = 200, hash = '', failFetch = false) {
 }
 
 describe('admin shell — Tất cả báo cáo tab (B210c)', () => {
-  it('shown for forum.moderate or cheat.review (any-of), hidden for puzzle-only staff', async () => {
+  it('shown for cheat.review, hidden for puzzle-only staff', async () => {
     await boot(ME.moderator);
     expect($('adm-tab-reports').hidden).toBe(false);
     await boot(ME.cheatOnly);
@@ -71,7 +71,7 @@ describe('admin shell', () => {
     expect($('adm-msg').textContent).toBe('admin.forbidden');
     expect($('adm-tabs').hidden).toBe(true);
     expect(window.PuzzlesReview.init).not.toHaveBeenCalled();
-    expect(window.ForumReports.init).not.toHaveBeenCalled();
+    expect(window.AdminCheat.init).not.toHaveBeenCalled();
   });
 
   it('a guest / logged-out visitor is told to log in', async () => {
@@ -79,39 +79,39 @@ describe('admin shell', () => {
     expect($('adm-msg').textContent).toBe('admin.login');
   });
 
-  it('a moderator sees both tabs, starts the first one only', async () => {
+  it('a moderator sees permitted tabs, starts the first one only', async () => {
     await boot(ME.moderator);
     expect($('adm-tab-puzzles').hidden).toBe(false);
-    expect($('adm-tab-forum').hidden).toBe(false);
+    expect($('adm-tab-cheat').hidden).toBe(false);
     expect($('adm-puzzles').hidden).toBe(false);
-    expect($('adm-forum').hidden).toBe(true);
+    expect($('adm-cheat').hidden).toBe(true);
     expect(window.PuzzlesReview.init).toHaveBeenCalledTimes(1);
-    expect(window.ForumReports.init).not.toHaveBeenCalled();
+    expect(window.AdminCheat.init).not.toHaveBeenCalled();
     expect($('adm-role').textContent).toBe('admin.role_moderator');
   });
 
-  it('#forum opens the forum tab; clicking a tab switches via the hash', async () => {
-    await boot(ME.moderator, 200, '#forum');
-    expect($('adm-forum').hidden).toBe(false);
-    expect($('adm-tab-forum').getAttribute('aria-selected')).toBe('true');
-    expect(window.ForumReports.init).toHaveBeenCalledTimes(1);
+  it('#cheat opens the cheat tab; clicking a tab switches via the hash', async () => {
+    await boot(ME.moderator, 200, '#cheat');
+    expect($('adm-cheat').hidden).toBe(false);
+    expect($('adm-tab-cheat').getAttribute('aria-selected')).toBe('true');
+    expect(window.AdminCheat.init).toHaveBeenCalledTimes(1);
     $('adm-tab-puzzles').click();
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect($('adm-puzzles').hidden).toBe(false);
-    expect($('adm-forum').hidden).toBe(true);
+    expect($('adm-cheat').hidden).toBe(true);
     expect(window.PuzzlesReview.init).toHaveBeenCalledTimes(1);
   });
 
   it('only the permitted tab shows, and a hash for a hidden tab falls back to it', async () => {
-    await boot(ME.puzzleOnly, 200, '#forum');
-    expect($('adm-tab-forum').hidden).toBe(true);
+    await boot(ME.puzzleOnly, 200, '#cheat');
+    expect($('adm-tab-cheat').hidden).toBe(true);
     expect($('adm-puzzles').hidden).toBe(false);
-    expect(window.ForumReports.init).not.toHaveBeenCalled();
+    expect(window.AdminCheat.init).not.toHaveBeenCalled();
   });
 
-  it('tab labels carry the open-queue counts of the tabs the caller may see (mockup "Báo cáo (7)")', async () => {
-    const body = (url) => (url === '/api/admin/me' ? ME.moderator
-      : { pagination: { total: url.startsWith('/api/forum/reports') ? 7 : 3 } });
+  it('tab labels carry the open-queue counts of the tabs the caller may see', async () => {
+    const body = (url) => (url === '/api/admin/me' ? ME.puzzleOnly
+      : { pagination: { total: 3 } });
     handlers.splice(0).forEach((fn) => document.removeEventListener('DOMContentLoaded', fn));
     hashListeners.splice(0).forEach((fn) => window.removeEventListener('hashchange', fn));
     jest.resetModules();
@@ -120,14 +120,13 @@ describe('admin shell', () => {
     window.t = (k) => k;
     window.PlatformShell = { build: jest.fn() };
     window.PuzzlesReview = { init: jest.fn() };
-    window.ForumReports = { init: jest.fn() };
-  window.AdminReports = { init: jest.fn() };
+    window.AdminCheat = { init: jest.fn() };
+    window.AdminReports = { init: jest.fn() };
     global.fetch = jest.fn((url) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body(url)) }));
     require('../js/admin.js');
     document.dispatchEvent(new Event('DOMContentLoaded'));
     await settle();
     expect($('adm-tab-puzzles').querySelector('.ptab__n').textContent).toBe(' (3)');
-    expect($('adm-tab-forum').querySelector('.ptab__n').textContent).toBe(' (7)');
     expect($('adm-tab-cheat').querySelector('.ptab__n')).toBeNull(); // no cheat.review permission → not fetched
     expect(global.fetch.mock.calls.map((c) => c[0])).not.toContain('/api/admin/cheat-reports?page=1');
     expect($('adm-tab-puzzles').textContent).toBe('Duyệt puzzle (3)');
