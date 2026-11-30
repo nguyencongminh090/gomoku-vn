@@ -438,15 +438,65 @@ describe('game history list (B202)', () => {
     }
   });
 
+  it('per-day head-to-head scores: groups by day newest-first, sums match opponent, honours tz and guest', async () => {
+    const add = ins();
+    const ids = ['d1', 'd2', 'd3', 'd4', 'dg1'];
+    // Three games vs bob across two UTC days, with d3 at 18:00Z (shifts to next day at tz=420 / UTC+7)
+    add.run('d1', DAVE, OTHER, 'histdave', 'bob', 'BLACK', '2026-11-01T10:00:00.000Z', '2026-11-01T10:00:00.000Z'); // win
+    add.run('d2', OTHER, DAVE, 'bob', 'histdave', 'BLACK', '2026-11-01T12:00:00.000Z', '2026-11-01T12:00:00.000Z'); // loss
+    add.run('d3', DAVE, OTHER, 'histdave', 'bob', 'draw',  '2026-11-02T18:00:00.000Z', '2026-11-02T18:00:00.000Z'); // draw
+    add.run('d4', DAVE, OTHER, 'histdave', 'bob', 'BLACK', '2026-11-02T09:00:00.000Z', '2026-11-02T09:00:00.000Z'); // win
+    add.run('dg1', DAVE, null, 'histdave', 'GuestDay', 'BLACK', '2026-11-05T08:00:00.000Z', '2026-11-05T08:00:00.000Z');
+    try {
+      const utcDays = (await req('GET', '/api/profile/histdave/opponents/days?vs=bob')).json;
+      expect(utcDays.days.slice(0, 2)).toEqual([
+        { day: '2026-11-02', games: 2, wins: 1, losses: 0, draws: 1 },
+        { day: '2026-11-01', games: 2, wins: 1, losses: 1, draws: 0 },
+      ]);
+      // Sum across all days equals the opponent's overall record
+      const prof = (await req('GET', '/api/profile/histdave')).json;
+      const bobOpp = prof.opponents.find((o) => o.username === 'bob');
+      const sum = (k) => utcDays.days.reduce((n, d) => n + d[k], 0);
+      expect([sum('games'), sum('wins'), sum('losses'), sum('draws')])
+        .toEqual([bobOpp.games, bobOpp.wins, bobOpp.losses, bobOpp.draws]);
+
+      // tz=+420 (UTC+7): 2026-11-02T18:00Z becomes 2026-11-03 01:00 local
+      const vnDays = (await req('GET', '/api/profile/histdave/opponents/days?vs=bob&tz=420')).json;
+      expect(vnDays.days.slice(0, 2)).toEqual([
+        { day: '2026-11-03', games: 1, wins: 0, losses: 0, draws: 1 },
+        { day: '2026-11-02', games: 1, wins: 1, losses: 0, draws: 0 },
+      ]);
+
+      // Filtering /games by day (+ tz) returns only that day's games
+      const gUtc = (await req('GET', '/api/profile/histdave/games?vs=bob&day=2026-11-02')).json;
+      expect(gUtc.games.map((g) => g.id)).toEqual(['d3', 'd4']);
+      expect(gUtc.pagination.total).toBe(2);
+      const gVn = (await req('GET', '/api/profile/histdave/games?vs=bob&day=2026-11-03&tz=420')).json;
+      expect(gVn.games.map((g) => g.id)).toEqual(['d3']);
+
+      // Guest opponent days + games
+      const gGuest = (await req('GET', '/api/profile/histdave/opponents/days?guest=GuestDay')).json;
+      expect(gGuest.days).toEqual([{ day: '2026-11-05', games: 1, wins: 1, losses: 0, draws: 0 }]);
+
+      // Validation errors
+      expect((await req('GET', '/api/profile/histdave/opponents/days')).status).toBe(400);
+      expect((await req('GET', '/api/profile/histdave/opponents/days?vs=nobody')).status).toBe(404);
+      expect((await req('GET', '/api/profile/histdave/games?vs=bob&day=not-a-day')).status).toBe(400);
+    } finally {
+      database.db.prepare(`DELETE FROM games WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
+    }
+  });
+
   it('hide_history: others get 403 HISTORY_HIDDEN, the owner still reads; unknown user 404', async () => {
     database.db.prepare('UPDATE users SET hide_history = 1 WHERE id = ?').run(DAVE);
     const other = await req('GET', '/api/profile/histdave/games', { cookie: OTHER });
     expect([other.status, other.json.code]).toEqual([403, 'HISTORY_HIDDEN']);
     expect((await req('GET', '/api/profile/histdave/games')).status).toBe(403);
-    for (const q of ['opponents', 'games?vs=bob', 'games?guest=x']) {
+    for (const q of ['opponents', 'opponents/days?vs=bob', 'opponents/days?guest=x', 'games?vs=bob', 'games?vs=bob&day=2026-10-01', 'games?guest=x']) {
       expect((await req('GET', '/api/profile/histdave/' + q, { cookie: OTHER })).status).toBe(403);
     }
     expect((await req('GET', '/api/profile/histdave/games', { cookie: DAVE })).status).toBe(200);
+    expect((await req('GET', '/api/profile/histdave/opponents/days?vs=bob', { cookie: DAVE })).status).toBe(200);
     database.db.prepare('UPDATE users SET hide_history = 0 WHERE id = ?').run(DAVE);
     expect((await req('GET', '/api/profile/nobody/games')).json.code).toBe('PROFILE_NOT_FOUND');
   });

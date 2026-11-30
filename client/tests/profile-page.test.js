@@ -406,41 +406,94 @@ describe('profile page', () => {
     expect(document.getElementById('pf-content').hidden).toBe(true);
   });
 
-  describe('head-to-head (#484)', () => {
-    const game = (id) => ({ id, opponent: 'bob', result: 'loss', endedAt: '2026-10-02T00:00:00.000Z' });
+  describe('head-to-head (#484 + per-day level)', () => {
+    const game = (id) => ({ id, opponent: 'bob', result: 'loss', endedAt: '2026-10-02T14:30:00.000Z' });
+    const dayRec = (day, w = 1, l = 0, d = 0) => ({ day, games: w + l + d, wins: w, losses: l, draws: d });
     const reply = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
     const settle = async () => { await flush(); await flush(); };
     const hrefs = () => [...document.querySelectorAll('#pf-recent a')].map((a) => a.getAttribute('href'));
+    const dayBtns = () => [...document.querySelectorAll('.pf-day__btn')];
+    const dayCalls = () => global.fetch.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/opponents/days?'));
     const gameCalls = () => global.fetch.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/games?'));
 
-    it('click lazily loads that opponent\'s games, pages, collapses and reopens without refetching', async () => {
+    it('3-level drill-down: opponent → days (paged) → games (paged), collapse/reopen without refetching', async () => {
       await boot(PROFILE);
+      expect(dayCalls()).toEqual([]);
       expect(gameCalls()).toEqual([]);
-      global.fetch.mockImplementation((u) => reply(String(u).includes('page=2')
-        ? { games: [game('g2')], pagination: { page: 2, totalPages: 2 } }
-        : { games: [game('g1')], pagination: { page: 1, totalPages: 2 } }));
-      const btn = document.querySelector('.pf-opp__btn');
-      btn.click(); await settle();
-      expect(gameCalls()).toEqual(['/api/profile/alice/games?vs=bobby&page=1']);
-      expect(btn.getAttribute('aria-expanded')).toBe('true');
+      global.fetch.mockImplementation((u) => {
+        const s = String(u);
+        if (s.includes('/opponents/days?')) {
+          return reply(s.includes('page=2')
+            ? { days: [dayRec('2026-10-01', 0, 1, 0)], pagination: { page: 2, totalPages: 2 } }
+            : { days: [dayRec('2026-10-02', 1, 1, 0)], pagination: { page: 1, totalPages: 2 } });
+        }
+        return reply(s.includes('page=2')
+          ? { games: [game('g2')], pagination: { page: 2, totalPages: 2 } }
+          : { games: [game('g1')], pagination: { page: 1, totalPages: 2 } });
+      });
+
+      // Level 1 → Level 2 (days)
+      const oppBtn = document.querySelector('.pf-opp__btn');
+      oppBtn.click(); await settle();
+      expect(dayCalls()).toHaveLength(1);
+      expect(dayCalls()[0]).toMatch(/^\/api\/profile\/alice\/opponents\/days\?vs=bobby&tz=-?\d+&page=1$/);
+      expect(oppBtn.getAttribute('aria-expanded')).toBe('true');
+      expect(dayBtns()).toHaveLength(1);
+      expect(hrefs()).toEqual([]); // games not fetched until a day is clicked
+
+      // Load more days
+      document.querySelector('.pf-day-more button').click(); await settle();
+      expect(dayBtns()).toHaveLength(2);
+      expect(document.querySelector('.pf-day-more')).toBeNull();
+
+      // Level 2 → Level 3 (games on first day)
+      const firstDayBtn = dayBtns()[0];
+      firstDayBtn.click(); await settle();
+      expect(gameCalls()).toHaveLength(1);
+      expect(gameCalls()[0]).toMatch(/^\/api\/profile\/alice\/games\?vs=bobby&day=2026-10-02&tz=-?\d+&page=1$/);
+      expect(firstDayBtn.getAttribute('aria-expanded')).toBe('true');
       expect(hrefs()).toEqual(['/replay/g1']);
+
+      // Load more games on that day
       document.querySelector('.pf-game-more button').click(); await settle();
       expect(hrefs()).toEqual(['/replay/g1', '/replay/g2']);
       expect(document.querySelector('.pf-game-more')).toBeNull();
-      btn.click();
+
+      // Collapse opponent removes both day rows AND nested game rows
+      oppBtn.click();
+      expect(dayBtns()).toHaveLength(0);
       expect(hrefs()).toEqual([]);
-      btn.closest('tr').querySelector('td:last-child').click(); await settle(); // anywhere on the row
+
+      // Reopen opponent (clicking anywhere on row) restores days + open day's games without refetching
+      oppBtn.closest('tr').querySelector('td:last-child').click(); await settle();
+      expect(dayBtns()).toHaveLength(2);
       expect(hrefs()).toEqual(['/replay/g1', '/replay/g2']);
+      expect(dayCalls()).toHaveLength(2);
       expect(gameCalls()).toHaveLength(2);
+
+      // Collapse just the day hides its games, keeps days visible
+      dayBtns()[0].click();
+      expect(dayBtns()).toHaveLength(2);
+      expect(hrefs()).toEqual([]);
     });
 
-    it('a guest opponent is asked for by name; a failed load leaves the row closed for retry', async () => {
+    it('a guest opponent asks for days by name; failed day or game load leaves the row closed for retry', async () => {
       await boot({ ...PROFILE, opponents: [{ name: 'Khách 1', username: null, games: 1, wins: 0, losses: 1, draws: 0 }] });
       global.fetch.mockImplementation(() => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) }));
       const btn = document.querySelector('.pf-opp__btn');
       btn.click(); await settle();
-      expect(gameCalls()).toEqual(['/api/profile/alice/games?guest=' + encodeURIComponent('Khách 1') + '&page=1']);
+      expect(dayCalls()[0]).toMatch(new RegExp('^/api/profile/alice/opponents/days\\?guest=' + encodeURIComponent('Khách 1').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '&tz=-?\\d+&page=1$'));
       expect(btn.getAttribute('aria-expanded')).toBe('false');
+
+      // Retry succeeds for days, then fails for games
+      global.fetch.mockImplementation((u) => String(u).includes('/opponents/days?')
+        ? reply({ days: [dayRec('2026-10-02', 0, 1, 0)], pagination: { page: 1, totalPages: 1 } })
+        : Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) }));
+      btn.click(); await settle();
+      expect(btn.getAttribute('aria-expanded')).toBe('true');
+      const dBtn = dayBtns()[0];
+      dBtn.click(); await settle();
+      expect(dBtn.getAttribute('aria-expanded')).toBe('false');
     });
 
     it('"load more" appears only when more opponents exist and appends the next page', async () => {
