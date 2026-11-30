@@ -140,16 +140,56 @@ const VERSUS = `ended_at IS NOT NULL AND (
 /** @param {{id:string}|{guest:string}} opponent */
 const versusParams = (userId, opponent) => ({ id: userId, opp: opponent.id || null, name: opponent.id ? null : opponent.guest });
 
-function getUserGamesVs(userId, opponent, limit, offset = 0) {
+/** SQLite date() modifier for a client timezone offset in minutes east of UTC (clamped to [-720, 840]). */
+function tzModifier(offsetMin) {
+  const n = Number.isFinite(offsetMin) ? Math.max(-720, Math.min(840, Math.trunc(offsetMin))) : 0;
+  return `${n >= 0 ? '+' : ''}${n} minutes`;
+}
+
+/** Per-day head-to-head record against one opponent, newest day first. losses = games - wins - draws. */
+function getUserOpponentDays(userId, opponent, limit, offset = 0, tzOffsetMin = 0) {
+  return stmt(`
+    SELECT date(ended_at, @tzMod) AS day,
+           COUNT(*) AS games,
+           SUM(CASE WHEN winner_color = 'DRAW' THEN 1 ELSE 0 END) AS draws,
+           SUM(CASE WHEN (winner_color = 'BLACK' AND black_player_id = @id)
+                      OR (winner_color = 'WHITE' AND white_player_id = @id) THEN 1 ELSE 0 END) AS wins
+    FROM games
+    WHERE ${VERSUS}
+    GROUP BY day
+    ORDER BY day DESC
+    LIMIT @limit OFFSET @offset
+  `).all({ ...versusParams(userId, opponent), tzMod: tzModifier(tzOffsetMin), limit, offset });
+}
+
+function countUserOpponentDays(userId, opponent, tzOffsetMin = 0) {
+  return stmt(`SELECT COUNT(DISTINCT date(ended_at, @tzMod)) AS n FROM games WHERE ${VERSUS}`)
+    .get({ ...versusParams(userId, opponent), tzMod: tzModifier(tzOffsetMin) }).n;
+}
+
+function getUserGamesVs(userId, opponent, limit, offset = 0, day = null, tzOffsetMin = 0) {
+  const params = { ...versusParams(userId, opponent), limit, offset };
+  if (day) {
+    return stmt(`
+      SELECT id, black_player_id, black_player_name, white_player_name, winner_color, ended_at
+      FROM games WHERE ${VERSUS} AND date(ended_at, @tzMod) = @day
+      ORDER BY ended_at DESC, id LIMIT @limit OFFSET @offset
+    `).all({ ...params, day, tzMod: tzModifier(tzOffsetMin) });
+  }
   return stmt(`
     SELECT id, black_player_id, black_player_name, white_player_name, winner_color, ended_at
     FROM games WHERE ${VERSUS}
     ORDER BY ended_at DESC, id LIMIT @limit OFFSET @offset
-  `).all({ ...versusParams(userId, opponent), limit, offset });
+  `).all(params);
 }
 
-function countUserGamesVs(userId, opponent) {
-  return stmt(`SELECT COUNT(*) AS n FROM games WHERE ${VERSUS}`).get(versusParams(userId, opponent)).n;
+function countUserGamesVs(userId, opponent, day = null, tzOffsetMin = 0) {
+  const params = versusParams(userId, opponent);
+  if (day) {
+    return stmt(`SELECT COUNT(*) AS n FROM games WHERE ${VERSUS} AND date(ended_at, @tzMod) = @day`)
+      .get({ ...params, day, tzMod: tzModifier(tzOffsetMin) }).n;
+  }
+  return stmt(`SELECT COUNT(*) AS n FROM games WHERE ${VERSUS}`).get(params).n;
 }
 
-module.exports = { getUserOpponents, countUserOpponents, getUserGamesVs, countUserGamesVs, getLastRoomSettings, setLastRoomSettings, getProfileByUsername, getProfileById, getUiSkin, updateProfile, setAvatarVersion, getUserGameStats, getUserRecentGames, getUserRankedResults, countUserRankedWins };
+module.exports = { getUserOpponents, countUserOpponents, getUserOpponentDays, countUserOpponentDays, getUserGamesVs, countUserGamesVs, getLastRoomSettings, setLastRoomSettings, getProfileByUsername, getProfileById, getUiSkin, updateProfile, setAvatarVersion, getUserGameStats, getUserRecentGames, getUserRankedResults, countUserRankedWins };

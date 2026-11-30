@@ -204,6 +204,30 @@ function opponentRow(o) {
   return { name: o.name, username: o.username || null, games: o.games, wins: o.wins, draws: o.draws, losses: o.games - o.wins - o.draws };
 }
 
+/** One day's head-to-head record against a single opponent. */
+function dayRow(d) {
+  return { day: d.day, games: d.games, wins: d.wins, draws: d.draws, losses: d.games - d.wins - d.draws };
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const tzOf = (req) => {
+  const n = parseInt(req.query.tz, 10);
+  return Number.isFinite(n) ? Math.max(-720, Math.min(840, n)) : 0;
+};
+
+/** Resolve ?vs=<username> or ?guest=<name>; returns { opponent } or null once a 404 has been sent. */
+function opponentFromQuery(req, res) {
+  if (typeof req.query.vs === 'string') {
+    const other = database.getProfileByUsername(req.query.vs.slice(0, 40));
+    if (!other) { res.status(404).json({ error: 'Không tìm thấy người chơi.', code: 'PROFILE_NOT_FOUND' }); return null; }
+    return { opponent: { id: other.id } };
+  }
+  if (typeof req.query.guest === 'string') {
+    return { opponent: { guest: req.query.guest.slice(0, 80) } };
+  }
+  return { opponent: null };
+}
+
 /** The user whose history is asked for, or null once a 404/403 has been sent. */
 function historyOwner(req, res) {
   const user = database.getProfileByUsername(String(req.params.username).slice(0, 40));
@@ -232,7 +256,28 @@ router.get('/:username/opponents', (req, res, next) => {
   }
 });
 
-// Paginated game history (B202); ?vs=<username> or ?guest=<name> narrows to one opponent (#484).
+// Per-day head-to-head scores against one opponent (?vs=<username> or ?guest=<name>, optional ?tz=<min>).
+router.get('/:username/opponents/days', (req, res, next) => {
+  try {
+    const user = historyOwner(req, res);
+    if (!user) return;
+    const resolved = opponentFromQuery(req, res);
+    if (!resolved) return;
+    if (!resolved.opponent) {
+      return res.status(400).json({ error: 'Thiếu đối thủ.', code: 'OPPONENT_REQUIRED' });
+    }
+    const page = pageOf(req);
+    const tz = tzOf(req);
+    const days = database.getUserOpponentDays(user.id, resolved.opponent, GAMES_PAGE, (page - 1) * GAMES_PAGE, tz).map(dayRow);
+    const total = database.countUserOpponentDays(user.id, resolved.opponent, tz);
+    res.json({ days, pagination: paginationOf(page, total) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Paginated game history (B202); ?vs=<username> or ?guest=<name> narrows to one opponent (#484),
+// optional ?day=YYYY-MM-DD (&tz=<min>) narrows further to one day.
 // Hidden history → only the owner sees it.
 router.get('/:username/games', (req, res, next) => {
   try {
@@ -240,17 +285,20 @@ router.get('/:username/games', (req, res, next) => {
     if (!user) return;
     const page = pageOf(req);
     const offset = (page - 1) * GAMES_PAGE;
-    let opponent = null;
-    if (typeof req.query.vs === 'string') {
-      const other = database.getProfileByUsername(req.query.vs.slice(0, 40));
-      if (!other) return res.status(404).json({ error: 'Không tìm thấy người chơi.', code: 'PROFILE_NOT_FOUND' });
-      opponent = { id: other.id };
-    } else if (typeof req.query.guest === 'string') {
-      opponent = { guest: req.query.guest.slice(0, 80) };
+    const resolved = opponentFromQuery(req, res);
+    if (!resolved) return;
+    const { opponent } = resolved;
+    let day = null;
+    if (typeof req.query.day === 'string' && req.query.day !== '') {
+      if (!DAY_RE.test(req.query.day)) {
+        return res.status(400).json({ error: 'Ngày không hợp lệ.', code: 'DAY_INVALID' });
+      }
+      day = req.query.day;
     }
-    const total = opponent ? database.countUserGamesVs(user.id, opponent) : database.getUserGameStats(user.id).games;
+    const tz = tzOf(req);
+    const total = opponent ? database.countUserGamesVs(user.id, opponent, day, tz) : database.getUserGameStats(user.id).games;
     const rows = opponent
-      ? database.getUserGamesVs(user.id, opponent, GAMES_PAGE, offset)
+      ? database.getUserGamesVs(user.id, opponent, GAMES_PAGE, offset, day, tz)
       : database.getUserRecentGames(user.id, GAMES_PAGE, offset);
     res.json({ games: rows.map((g) => gameRow(g, user.id)), pagination: paginationOf(page, total) });
   } catch (err) {
