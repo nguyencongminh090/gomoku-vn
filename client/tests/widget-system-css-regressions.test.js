@@ -78,4 +78,12 @@ describe('widget-system CSS regressions', () => {
     expect(rm[1]).toMatch(/\.mback,/);
     expect(rm[1]).toMatch(/\.mback:active/);
   });
+
+  test('B512: .pl form-control reset has zero specificity so component colours (.mbtn--primary …) win', () => {
+    const r = rules(platform).filter((x) => /:where\(button, input, textarea, select\)$/.test(x.sel));
+    expect(r.length).toBe(1);
+    expect(r[0].body).toMatch(/color\s*:\s*inherit/);
+    // '.pl :where(…)' keeps (0,1,0) and ties with variants in the earlier components.css (B192 trap)
+    expect(r[0].sel).toMatch(/^:where\(\.pl\) :where\(/);
+  });
 });
