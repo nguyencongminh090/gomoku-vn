@@ -29,7 +29,7 @@ that):
 
 ## Never run `npx playwright install` speculatively
 
-Browser binaries live at `~/.local/share/ms-playwright/` via `PLAYWRIGHT_BROWSERS_PATH` (set in
+Browser binaries live at `/run/media/ngmint/Data/Application/playwright/ms-playwright/` via `PLAYWRIGHT_BROWSERS_PATH` (set in
 `~/.bashrc` and `/etc/environment`). `/etc/environment` only reaches shells whose session started
 *after* it was set — a persistent tool/harness shell opened earlier keeps whatever it started with
 and will NOT have picked it up. Don't assume propagation; check every time:
@@ -39,14 +39,14 @@ echo $PLAYWRIGHT_BROWSERS_PATH
 ```
 
 - **Check before installing, never install as a "just in case" step**: `ls
-  ~/.local/share/ms-playwright/` (or `npx playwright install --dry-run chromium`) to confirm the
+  /run/media/ngmint/Data/Application/playwright/ms-playwright/` (or `npx playwright install --dry-run chromium`) to confirm the
   needed revision is already present. Running `install` in a shell where the env var hasn't
   propagated makes Playwright silently fall back to its default `~/.cache/ms-playwright/` and
   download a full second copy (~656MB) — this has happened before and had to be cleaned up
   manually. If `~/.cache/ms-playwright/` ever reappears, that's the signal it happened again.
 - **If the var is empty in the shell you're about to use, don't install and don't ask the user to
   reboot** — just prefix the one command that needs it:
-  `PLAYWRIGHT_BROWSERS_PATH="$HOME/.local/share/ms-playwright" node your-script.js`. This is a
+  `PLAYWRIGHT_BROWSERS_PATH="/run/media/ngmint/Data/Application/playwright/ms-playwright" node your-script.js`. This is a
   one-command workaround, not a persistent fix — check again in any *different* session.
 
 ## Authenticated pages need the real login UI flow, not just an API cookie

@@ -85,7 +85,7 @@ describe('clubs list page', () => {
 
   it('#324: search ring sits on the pill, not the inner input', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'platform.css'), 'utf8');
-    expect(css).toMatch(/\.psearch:focus-within\s*\{[^}]*outline:\s*2px solid/);
+    expect(css).toMatch(/\.psearch:focus-within\s*\{[^}]*outline:\s*(2px|var\(--focus-w\)) solid/);
     expect(css).toMatch(/\.psearch input:focus-visible\s*\{\s*outline:\s*0/);
     expect(css).toMatch(/max-width:\s*860px\)\s*\{\s*\.psearch\s*\{\s*min-height:\s*44px/);
   });

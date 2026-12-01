@@ -206,8 +206,6 @@
     background 0.2s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 0.2s;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .btn-game:hover { transform: translateY(-1px); }
 .btn-game:active { transform: scale(0.97) !important; }

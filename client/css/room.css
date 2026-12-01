@@ -177,8 +177,6 @@
 .slot-card__label {
   font-size: 10px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
   color: var(--c-ink-3);
   margin-bottom: 4px;
 }
@@ -343,8 +341,6 @@
 .score-panel__title {
   font-size: 10px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
   color: var(--c-ink-3);
   margin-bottom: 6px;
 }
@@ -360,7 +356,6 @@
   font-size: 10px;
   color: var(--c-ink-3);
   padding: 3px 8px;
-  text-transform: uppercase;
   border-bottom: 1px solid var(--c-border-light);
 }
 .score-table th:first-child { text-align: left; }
@@ -375,46 +370,9 @@
 .score-table td:not(:last-child) { border-right: 1px solid var(--c-border-light); }
 
 /* ── Tabs ─────────────────────────────────────────────────────────────── */
-.sidebar-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--c-border-light);
-  background: var(--c-surface-2);
-  flex-shrink: 0;
-  padding: 5px 6px;
-  gap: 2px;
-}
-
-.tab-btn {
-  flex: 1;
-  padding: 7px 0;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font);
-  color: var(--c-ink-3);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-spring);
-  letter-spacing: 0.01em;
-}
-
-/* Icon markup added for the zen-room icon rail (see room-zen.css) — hidden
-   here so the default room skin keeps its plain text tabs unchanged. */
-.tab-btn > .icon { display: none; }
-
-.tab-btn:hover {
-  color: var(--c-ink);
-  background: var(--c-fill);
-}
-
-.tab-btn--active {
-  color: var(--c-brand-text);
-  background: var(--c-surface);
-  box-shadow:
-    0 1px 3px rgba(0,0,0,0.07),
-    inset 0 0 0 1px rgba(15,118,110,0.12);
-}
+/* #516: folder tabs (components.css .ui-tabs--folder); the selected tab merges into the panel surface below. */
+.sidebar-tabs.ui-tabs--folder { --ftab-panel: var(--c-surface); flex-shrink: 0; }
+.tab-btn { flex: 1; }
 
 .tab-content {
   display: none;
@@ -444,24 +402,22 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--c-ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
   margin-bottom: 5px;
   display: block;
 }
 
 .settings-panel .setting-select {
   width: 100%;
-  font: inherit; font-size: 14px; font-weight: 600;
+  font: inherit; font-size: var(--text-sm); font-weight: 600;
   color: var(--c-ink);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 40px;
+  background-color: var(--c-field);
+  border: var(--ctl-bw) solid var(--c-border-strong);
+  border-radius: var(--ctl-r);
+  padding: 0 36px 0 var(--ctl-px-sm);
+  min-height: var(--ctl-h-md);
   cursor: pointer;
 }
-.settings-panel .setting-select:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+.settings-panel .setting-select:focus-visible { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }
 
 /* Settings sections: room-wide config vs. personal preferences */
 .settings-group + .settings-group {

@@ -125,3 +125,9 @@ Mockup m9 in `features/home-desktop-minimal/`, picked by the user 2026-11-19. St
 - Motion (#474): state changes 160ms, entrances 240ms, ease-out; channel panel fade + rise 6px, dialog fade + scale .97 via `@starting-style`, poll bar glides from the old share (registered `--pct`, WAAPI in renderPoll, 480ms), command hints pop; reduced motion → none.
 - Copy: sentence case everywhere on the club pages (channel groups, form labels, table heads); no uppercase or letter-spacing on Vietnamese labels (user 2026-11-25).
 - Forbidden: the "A · B · C" pattern, also as comma-joined facts in one line; names wrapping (ellipsis, `min-width:0` on every ancestor); real chat content shown to non-members; more than one filled button per screen; emoji as icons; all-caps labels.
+
+## Widgets (shared across all pages)
+- Specification: [features/widget-system/SPEC.md](features/widget-system/SPEC.md) · Living 6-theme gallery: [features/widget-system/gallery.html](features/widget-system/gallery.html) · Phase 1 inventory: [features/widget-system/INVENTORY.md](features/widget-system/INVENTORY.md).
+- Shared control height scale: **32 / 40 / 48 px** (`--ctl-h-sm` / `--ctl-h-md` / `--ctl-h-lg`, rising to `44px` minimum touch target at `≤860px`) shared by buttons, inputs, selects, and segmented controls so controls in the same row align to the exact pixel.
+- Shared stylesheet `client/css/components.css` (built strictly from `client/css/tokens.css`, no literal colours or radii) defines all 11 widget roles (`primary` / `secondary` / `ghost` / `danger` / `icon` variants) and all states (`default`, `hover`, `active`, `focus-visible`, `disabled`, `loading`, `error/invalid`) across all 6 themes (Arena, Zen, Bento × dark, light).
+- Locked designs remain untouched: `BoardRenderer` / board canvas / stones, desktop Home `#424` (`home-lamp.css`), phone Home `#418` hero CTA & glass Tạo phòng, Rankings LED arena, and mobile room top scoreboard `#413`.
