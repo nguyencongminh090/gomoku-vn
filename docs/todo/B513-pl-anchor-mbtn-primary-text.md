@@ -1,5 +1,5 @@
 # B513 — <a class="mbtn--primary"> text loses --c-on-brand on .pl pages (ui/widget-system regression)
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-01 (uncommitted, ui/widget-system)
 **Area:** client/css/components.css (primary variant list), client/css/platform.css:18 (`.pl a { color: inherit }`)
 **From:** #511 real-browser pass, 2026-12-01   **Depends:** ui/widget-system branch (not merged to dev)
 

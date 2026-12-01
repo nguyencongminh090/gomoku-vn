@@ -15,7 +15,5 @@ in the detail file / fix-log).
 
 ## Open
 
-- **#513.** <a class="mbtn--primary"> text loses --c-on-brand on .pl pages (ui/widget-system regression) `[Model: Sonnet]` — [detail](docs/todo/B513-pl-anchor-mbtn-primary-text.md)
-- **#514.** Settings "Xoá ảnh" red text below 4.5:1 on the avatar tile `[Model: Haiku]` — [detail](docs/todo/B514-settings-avatar-remove-contrast.md)
 
 

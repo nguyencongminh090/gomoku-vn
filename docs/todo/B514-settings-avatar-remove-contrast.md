@@ -1,5 +1,5 @@
 # B514 — Settings "Xoá ảnh" red text below 4.5:1 on the avatar tile
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-01 (uncommitted, ui/widget-system)
 **Area:** client/css/platform.css:433 (`.ptile--avatar #st-avatar-remove { color: var(--c-error) }`), tile fill `--soft`
 **From:** #511 real-browser pass, 2026-12-01   **Depends:** —
 
