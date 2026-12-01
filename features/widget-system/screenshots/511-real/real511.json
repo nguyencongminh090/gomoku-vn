@@ -70,11 +70,11 @@
   "errs": []
  },
  "desktop|arena/dark|/tournament.html": {
-  "url": "/tournament.html",
-  "err": "Error: timeout probe",
-  "errs": [
-   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
-  ]
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
  },
  "desktop|arena/dark|/puzzles/new": {
   "url": "/puzzles/new",
@@ -86,9 +86,7 @@
  "desktop|arena/dark|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 3.93"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -186,9 +184,7 @@
  "desktop|arena/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 2.91"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -223,9 +219,7 @@
  "desktop|zen/dark|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -239,9 +233,7 @@
  "desktop|zen/dark|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -290,9 +282,7 @@
  "desktop|zen/dark|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 1.00"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -327,9 +317,7 @@
  "desktop|zen/light|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -343,9 +331,7 @@
  "desktop|zen/light|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -394,9 +380,7 @@
  "desktop|zen/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 1.00"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -478,11 +462,11 @@
   "errs": []
  },
  "desktop|bento/dark|/tournament.html": {
-  "url": "/tournament.html",
-  "err": "Error: timeout probe",
-  "errs": [
-   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
-  ]
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
  },
  "desktop|bento/dark|/puzzles/new": {
   "url": "/puzzles/new",
@@ -529,9 +513,7 @@
  "desktop|bento/light|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -545,9 +527,7 @@
  "desktop|bento/light|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -596,9 +576,7 @@
  "desktop|bento/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 2.46"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -680,11 +658,11 @@
   "errs": []
  },
  "phone|arena/dark|/tournament.html": {
-  "url": "/index.html",
-  "selected": 0,
-  "fails": [],
-  "small": [],
-  "errs": []
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
+  ]
  },
  "phone|arena/dark|/puzzles/new": {
   "url": "/puzzles/new",
@@ -696,9 +674,7 @@
  "phone|arena/dark|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 3.93"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -780,11 +756,12 @@
   "errs": []
  },
  "phone|arena/light|/tournament.html": {
-  "url": "/index.html",
-  "selected": 0,
-  "fails": [],
-  "small": [],
-  "errs": []
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc",
+   "shot TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCal"
+  ]
  },
  "phone|arena/light|/puzzles/new": {
   "url": "/puzzles/new",
@@ -796,9 +773,7 @@
  "phone|arena/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 2.91"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -833,9 +808,7 @@
  "phone|zen/dark|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -849,9 +822,7 @@
  "phone|zen/dark|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -900,9 +871,7 @@
  "phone|zen/dark|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 1.00"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -937,9 +906,7 @@
  "phone|zen/light|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -953,9 +920,7 @@
  "phone|zen/light|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -1004,9 +969,7 @@
  "phone|zen/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 1.00"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -1139,9 +1102,7 @@
  "phone|bento/light|/settings.html#appearance": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -1155,9 +1116,7 @@
  "phone|bento/light|/settings.html": {
   "url": "/settings.html#profile",
   "selected": 1,
-  "fails": [
-   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },
@@ -1190,11 +1149,12 @@
   "errs": []
  },
  "phone|bento/light|/tournament.html": {
-  "url": "/index.html",
-  "selected": 0,
-  "fails": [],
-  "small": [],
-  "errs": []
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc",
+   "shot TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCal"
+  ]
  },
  "phone|bento/light|/puzzles/new": {
   "url": "/puzzles/new",
@@ -1206,9 +1166,7 @@
  "phone|bento/light|/puzzles/mine": {
   "url": "/puzzles/mine",
   "selected": 0,
-  "fails": [
-   "mbtn.mbtn--primary \"Đăng puzzle mớ\" text 2.46"
-  ],
+  "fails": [],
   "small": [],
   "errs": []
  },

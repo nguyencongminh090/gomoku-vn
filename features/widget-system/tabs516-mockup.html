@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!-- #516 browser-style ("folder") section tabs — 2 candidates. Loads the REAL tokens.css; each tile is an iframe of
+     this page in tile mode (?tile=1&skin=&mode=&cand=A|B&w=) so every tile has its own :root theme + viewport.
+     Not served by the app. -->
+<html lang="vi" data-skin="arena" data-mode="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#516 — Tab kiểu trình duyệt (mockup)</title>
+  <link rel="stylesheet" href="../../client/vendor/fonts/nunito/style.css" />
+  <link rel="stylesheet" href="../../client/css/tokens.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Nunito', system-ui, sans-serif; background: var(--c-bg); color: var(--c-ink); }
+    .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
+
+    /* ── Overview ── */
+    .ov { padding: 20px; background: #2a2a2a; color: #eee; min-height: 100vh; }
+    .ov h1 { font-size: 18px; margin: 0 0 6px; }
+    .ov p { margin: 0 0 14px; font-size: 14px; color: #bbb; max-width: 980px; }
+    .ov__grid { display: grid; grid-template-columns: 150px repeat(2, 600px) repeat(2, 360px); gap: 10px; align-items: start; }
+    .ov__h { font-size: 13px; font-weight: 700; color: #ddd; }
+    .ov__lbl { font-size: 13px; color: #bbb; padding-top: 8px; }
+    .ov iframe { border: 0; border-radius: 6px; background: #000; height: 250px; }
+
+    /* ── Tile: fake Settings page ── */
+    .pg { padding: 16px; }
+    .pg__h { font-size: 22px; font-weight: 800; margin: 0 0 14px; }
+    .panel { background: var(--c-bg); padding: 16px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .tile { background: var(--c-surface); border-radius: var(--radius-lg); padding: 14px; min-height: 90px; }
+    .tile b { display: block; font-size: 14px; margin-bottom: 8px; }
+    .tile span { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--c-ink) 12%, var(--c-surface)); margin: 8px 0; }
+    .tile span:last-child { width: 60%; }
+
+    /* ── Shared folder-tab base (would become .ptabs--folder in components.css) ── */
+    .ftabs { --ftab-panel: var(--c-bg); --ftab-r: max(var(--radius-lg), 8px); --ftab-edge: 3px;
+      display: flex; align-items: flex-end; overflow-x: auto; scrollbar-width: none; }
+    .ftab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 42px; padding: 0 16px; border: 0; background: transparent; color: var(--c-ink-2);
+      font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+      border-radius: var(--ftab-r) var(--ftab-r) 0 0; }
+    .ftab:hover { color: var(--c-ink); }
+    .ftab[aria-selected="true"] { color: var(--c-ink); background: var(--ftab-panel); font-weight: 800; z-index: 1;
+      box-shadow: inset 0 var(--ftab-edge) 0 var(--c-brand-text); }   /* the >=3:1 cue: brand top edge */
+    .ftab[aria-selected="true"] .icon { color: var(--c-brand-text); }
+    /* thin dividers between unselected tabs, hidden next to the selected/hovered one */
+    .ftab + .ftab::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 1px;
+      background: color-mix(in srgb, var(--c-ink) 22%, transparent); }
+    .ftab[aria-selected="true"]::before, .ftab[aria-selected="true"] + .ftab::before,
+    .ftab:hover::before, .ftab:hover + .ftab::before { opacity: 0; }
+
+    /* Candidate A: tinted strip (Chrome-like), selected tab = panel colour + inverse-curve feet */
+    [data-cand="A"] .ftabs { padding: 6px 6px 0; border-radius: var(--ftab-r) var(--ftab-r) 0 0;
+      background: color-mix(in srgb, var(--c-ink) 8%, var(--c-bg)); }
+    [data-cand="A"] .ftab:not([aria-selected="true"]):hover { background: color-mix(in srgb, var(--c-ink) 7%, transparent); border-radius: var(--ftab-r); min-height: 34px; margin-bottom: 4px; }
+    [data-cand="A"] .ftab[aria-selected="true"]::after { content: ""; position: absolute; bottom: 0; left: calc(-1 * var(--ftab-r)); right: calc(-1 * var(--ftab-r)); height: var(--ftab-r); pointer-events: none;
+      background:
+        radial-gradient(circle at 0 0, transparent calc(var(--ftab-r) - .5px), var(--ftab-panel) var(--ftab-r)) left bottom / var(--ftab-r) var(--ftab-r) no-repeat,
+        radial-gradient(circle at 100% 0, transparent calc(var(--ftab-r) - .5px), var(--ftab-panel) var(--ftab-r)) right bottom / var(--ftab-r) var(--ftab-r) no-repeat; }
+
+    /* Candidate B: no strip — page-coloured row on a 1px baseline, selected tab outlined like a folder */
+    [data-cand="B"] .ftabs { border-bottom: 1px solid var(--c-border); gap: 2px; }
+    [data-cand="B"] .ftab { margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; }
+    [data-cand="B"] .ftab:not([aria-selected="true"]):hover { background: color-mix(in srgb, var(--c-ink) 7%, transparent); }
+    [data-cand="B"] .ftab[aria-selected="true"] { border-color: var(--c-border); padding-bottom: 1px; }
+    [data-cand="B"] .ftab + .ftab::before { left: -2px; }
+
+    /* phone: labels only, tabs share the width (#515: 4 labelled tabs + icons do not fit 360) */
+    @media (max-width: 520px) {
+      .ftab > .icon { display: none; }
+      .ftab { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: 0 10px; }
+      [data-cand="A"] .ftabs { padding: 4px 4px 0; }
+      .panel { grid-template-columns: 1fr; }
+      .tile:nth-child(2) { display: none; }
+    }
+  </style>
+</head>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const SP = '../../client/assets/icons/phosphor-sprite.svg';
+  const ic = id => `<svg class="icon" aria-hidden="true"><use href="${SP}#ph-regular-${id}"></use></svg>`;
+  if (q.get('tile')) {
+    const root = document.documentElement;
+    root.dataset.skin = q.get('skin'); root.dataset.mode = q.get('mode'); root.dataset.cand = q.get('cand');
+    const sel = +(q.get('sel') || 1);
+    const tabs = [['user-circle', 'Hồ sơ'], ['paint-brush', 'Giao diện'], ['sliders-horizontal', 'Cài đặt'], ['user-gear', 'Tài khoản']]
+      .map(([i, t], n) => `<button class="ftab" role="tab" aria-selected="${n === sel}">${ic(i)}<span>${t}</span></button>`).join('');
+    document.body.innerHTML = `<div class="pg"><h1 class="pg__h">Cài đặt</h1>
+      <div class="ftabs" role="tablist">${tabs}</div>
+      <section class="panel" role="tabpanel"><div class="tile"><b>Chủ đề</b><span></span><span></span></div>
+      <div class="tile"><b>Bàn cờ</b><span></span><span></span></div></section></div>`;
+    document.querySelectorAll('.ftab').forEach(b => b.onclick = () => document.querySelectorAll('.ftab').forEach(x => x.setAttribute('aria-selected', String(x === b))));
+  } else {
+    const themes = [['arena', 'dark'], ['arena', 'light'], ['zen', 'dark'], ['zen', 'light'], ['bento', 'dark'], ['bento', 'light']];
+    const f = (s, m, c, w) => `<iframe style="width:${w}px" src="?tile=1&skin=${s}&mode=${m}&cand=${c}"></iframe>`;
+    document.body.innerHTML = `<div class="ov"><h1>#516 — Tab kiểu trình duyệt (thư mục) cho chuyển mục trang</h1>
+      <p>A = dải nền tối hơn (giống thanh tab trình duyệt), tab đang chọn cùng màu nội dung bên dưới, có "chân" cong nối vào trang.
+      B = không có dải, tab đang chọn có viền 3 cạnh như tab thư mục, đáy hở nối vào nội dung. Cả hai: viền trên màu thương hiệu 3px là dấu hiệu chọn (≥ 3:1),
+      tab chưa chọn là chữ phẳng, ngăn bằng vạch mảnh. Bấm vào tab trong ô để thử. Cột phải: 360px (ẩn icon).</p>
+      <div class="ov__grid"><div></div><div class="ov__h">A — dải (desktop)</div><div class="ov__h">B — viền (desktop)</div><div class="ov__h">A — 360px</div><div class="ov__h">B — 360px</div>
+      ${themes.map(([s, m]) => `<div class="ov__lbl">${s} / ${m}</div>${f(s, m, 'A', 600)}${f(s, m, 'B', 600)}${f(s, m, 'A', 360)}${f(s, m, 'B', 360)}`).join('')}
+      </div></div>`;
+  }
+</script>
+</body>
+</html>

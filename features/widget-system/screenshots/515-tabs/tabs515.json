@@ -1,0 +1,668 @@
+{
+ "desktop|arena/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "desktop|arena/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "desktop|zen/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "desktop|zen/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "desktop|bento/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "desktop|bento/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 96,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 124,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 106,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 127,
+    "h": 40,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|arena/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|arena/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|zen/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|zen/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|bento/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone390|bento/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|arena/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|arena/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|zen/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|zen/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|bento/dark": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ },
+ "phone360|bento/light": {
+  "rowOverflow": 0,
+  "tabs": [
+   {
+    "label": "Hồ sơ",
+    "w": 62,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Giao diện",
+    "w": 86,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Cài đặt",
+    "w": 71,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   },
+   {
+    "label": "Tài khoản",
+    "w": 89,
+    "h": 44,
+    "left": 12,
+    "right": 12,
+    "pad": "12px/12px"
+   }
+  ]
+ }
+}
