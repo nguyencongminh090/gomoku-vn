@@ -154,7 +154,7 @@
 .adm .us-role--moderator { color: var(--c-brand-text); background: var(--c-brand-light); border-color: transparent; }
 .adm #us-detail { padding: var(--space-5, 20px) 24px; position: sticky; top: 76px; }
 .adm #us-detail .pform { max-width: 520px; }
-.adm #us-detail .pform input, .adm #us-detail .pform select { background: var(--c-field); }
+.adm #us-detail .pform input, .adm #us-detail .pform select { background-color: var(--c-field); }
 .adm #us-detail .pform input:focus-visible, .adm #us-detail .pform select:focus-visible { border-color: var(--c-brand); outline: 0; box-shadow: 0 0 0 2px var(--c-brand-light); }
 .adm #us-detail h3 { padding-top: var(--space-4); border-top: 1px solid var(--c-border-light); font-size: calc(11px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--c-ink-3); }
 .adm .us-graph { max-width: 460px; border: 1px solid var(--c-border-light); }

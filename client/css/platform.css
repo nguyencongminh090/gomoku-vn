@@ -14,7 +14,7 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 
 /* Icon size scale (#214, docs/knowledge/ui-ux/iconography.md): nothing below 16px on platform pages. */
 .pl { --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
-  --scrim: var(--c-scrim); --scrim-ring: var(--c-scrim); --shadow-pop: var(--shadow); --shadow-pop-soft: var(--shadow); }
+  --scrim: var(--c-scrim); --scrim-ring: var(--c-scrim); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* never var(--shadow): it is `none` in Zen, which voids `inset …, var(--shadow-pop)` lists */
 .pl a { color: inherit; text-decoration: none; }
 .pl :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* :where → zero specificity, component sizes win */
 .pl :focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
@@ -408,11 +408,13 @@ a.prow:hover { background: var(--c-hover); }
 .mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r-pill); background: var(--c-surface); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
 .pl .mback:hover { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
 /* segmented control (inherits components.css .mseg/.mseg__opt) */
-.mseg { flex-wrap: wrap; align-items: center; }
+.mseg { flex-wrap: wrap; }   /* keep components.css align-items: stretch, else options collapse to text height */
 .pl a.mseg__opt { text-decoration: none; }
 .pl .mseg__opt[aria-pressed="true"], .pl .mseg__opt[aria-current="page"], .pl .mseg__opt[aria-selected="true"] { background: var(--c-brand); color: var(--c-on-brand); font-weight: 700; }
 @media (max-width: 860px) {
   .mback, .pl a.mback { min-height: 44px; }
+  /* B306: 44px phone touch targets (--ctl-h-sm is only 40px there) */
+  .pchip, .ptab, .padd input, .mtbtn--sm, .pl a.mtbtn--sm, .mseg__opt, .pl a.mseg__opt { min-height: 44px; }   /* .paudseg span: own phone rule below */
 }
 
 /* ── Settings › Hồ sơ: bento tiles (ui/settings-profile-bento, SB) ──────────────────────────────────

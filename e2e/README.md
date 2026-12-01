@@ -16,7 +16,7 @@ Read the `playwright-e2e-safety` skill first. The server has **no DB path overri
    - Do **not** raise `MAX_ROOMS_PER_IP` — `leave-then-create-room.spec.ts` asserts the quota.
 4. `npx playwright test --project=chromium` (one worker is the config default; rooms/guests all come from one IP).
    If the installed Chromium revision ≠ the one this Playwright wants, do **not** `playwright install`;
-   point at the existing binary: `PW_CHROMIUM_PATH=~/.local/share/ms-playwright/chromium-<rev>/chrome-linux64/chrome`.
+   point at the existing binary: `PW_CHROMIUM_PATH=/run/media/ngmint/Data/Application/playwright/ms-playwright/chromium-<rev>/chrome-linux64/chrome`.
 5. Stop the server, delete the throwaway DB (+ sidecars), move the real one back, compare its checksum
    with the one taken before step 2.
 
