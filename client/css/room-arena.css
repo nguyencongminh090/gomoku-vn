@@ -97,7 +97,7 @@ body.arena-room .rnav__menu[aria-expanded="true"] { background: var(--c-fill); }
 body.arena-room .rmenu, body.arena-room .rules-pop {
   position: absolute; top: calc(100% + 6px); z-index: 2;
   background: var(--c-surface); color: var(--c-ink);
-  border: 1px solid var(--c-border); border-radius: 14px; box-shadow: var(--shadow-lg);
+  border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r-card); box-shadow: var(--shadow-lg);
 }
 body.arena-room .rmenu[hidden], body.arena-room .rules-pop[hidden], body.arena-room .rmenu__go[hidden], body.arena-room .rnav-scrim[hidden] { display: none; }
 body.arena-room .rmenu { right: 16px; width: 320px; padding: 8px; }

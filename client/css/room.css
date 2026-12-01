@@ -452,16 +452,16 @@
 
 .settings-panel .setting-select {
   width: 100%;
-  font: inherit; font-size: 14px; font-weight: 600;
+  font: inherit; font-size: var(--text-sm); font-weight: 600;
   color: var(--c-ink);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 40px;
+  background-color: var(--c-field);
+  border: var(--ctl-bw) solid var(--c-border-strong);
+  border-radius: var(--ctl-r);
+  padding: 0 36px 0 var(--ctl-px-sm);
+  min-height: var(--ctl-h-md);
   cursor: pointer;
 }
-.settings-panel .setting-select:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+.settings-panel .setting-select:focus-visible { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }
 
 /* Settings sections: room-wide config vs. personal preferences */
 .settings-group + .settings-group {
