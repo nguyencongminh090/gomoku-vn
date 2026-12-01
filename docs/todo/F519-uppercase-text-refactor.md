@@ -1,5 +1,5 @@
 # F519 — Stop uppercase overuse (sentence case, caps only for emphasis)
-**Status:** IN PROGRESS 2026-12-02 — code + guard test done (commits A,B,C on ui/uppercase-text); real-browser screenshot pass pending
+**Status:** ✅ DONE 2026-12-02 — commits A,B,C on ui/uppercase-text; guard test no-uppercase-text; user reviewed visually and approved
 **Area:** client/css/{platform,profile,tournament,room,room-arena,shell,puzzles,lobby,lobby-zen,rankings,login,social,settings-panel,rooms-h,game,main}.css, client/js/rankings.js, new guard test
 **From:** user 2026-12-01/02, `features/uppercase-text/` (inventory, planning)   **Depends:** —
 
