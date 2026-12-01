@@ -429,3 +429,4 @@
 | 2026-12-01 | #515 Settings tabs: underline-era `padding: 8px 0` inside #511 pills → 12px side padding, gap --space-1, icons hidden ≤520px; ring no longer clips "Hồ sơ" (6 themes × 3 widths) | [detail](docs/fix-log/2026-12-01-515-settings-tab-ring-clips-label.md) |
 | 2026-12-01 | #517 Settings › Bàn cờ: swatches 120 → 76px (one row on phones), preview column 280 → 400px, square box + ResizeObserver refit (board ~250 → 367px desktop) | [detail](docs/fix-log/2026-12-01-517-settings-board-layout.md) |
 | 2026-12-01 23:56 | #518 tournaments format select restyled as a tonal filter chip (lobby.css), Zen square override removed | [detail](docs/fix-log/2026-12-01-518-tournament-format-select-pill.md) |
+| 2026-12-02 06:05 | #519 A: no forced caps on names, rankings/profile titles, .btn-game; guard test no-uppercase-text | [detail](fix-log/2026-12-02-519a-uppercase-names-titles-buttons.md) |
