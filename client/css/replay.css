@@ -65,9 +65,9 @@ a.rp-name:hover, a.rp-name:focus-visible { text-decoration: underline; }
 
 /* ── options row: speed segmented pill + share ── */
 .rp-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rp-speed.pseg { position: relative; --i: 1; margin-right: auto; gap: 0; padding: 4px; border-radius: 999px; background: var(--c-surface-2); border: 1px solid var(--c-border); }
-.rp-speed.pseg::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px; background: var(--c-surface); box-shadow: var(--m-elev); transform: translateX(calc(var(--i) * 100%)); transition: transform .18s var(--m-ease); }
-.rp-speed .pseg__opt { position: relative; z-index: 1; min-width: 48px; min-height: 30px; border-radius: 999px; background: transparent; font-variant-numeric: tabular-nums; transition: color .12s; }
+.rp-speed.pseg { position: relative; --i: 1; margin-right: auto; gap: 0; padding: 3px; border-radius: var(--ctl-r-pill); background: var(--c-surface-2); border: var(--ctl-bw) solid var(--c-border-strong); }
+.rp-speed.pseg::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: var(--ctl-r-pill); background: var(--c-surface); box-shadow: var(--m-elev); transform: translateX(calc(var(--i) * 100%)); transition: transform var(--dur-fast) var(--ease-out); }
+.rp-speed .pseg__opt { position: relative; z-index: 1; min-width: 48px; min-height: calc(var(--ctl-h-sm) - 4px); border-radius: var(--ctl-r-pill); background: transparent; font-variant-numeric: tabular-nums; transition: color var(--dur-fast); }
 .rp-speed .pseg__opt.is-active { background: transparent; box-shadow: none; color: var(--c-strong); }
 
 /* ── tonal pill buttons: .mtbtn (platform.css); keep the small icon over .rp-page .icon ── */
@@ -75,12 +75,12 @@ a.rp-name:hover, a.rp-name:focus-visible { text-decoration: underline; }
 
 /* ── list head + analysis switch ── */
 .rp-listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rp-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px; border: 0; border-radius: 999px; background: none; color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
-.rp-switch__track { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--c-fill); box-shadow: inset 0 0 0 1px var(--c-border-strong); transition: background-color .15s; }
-.rp-switch__thumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--c-ink-3); transition: transform .15s var(--m-ease); }
+.rp-switch { display: inline-flex; align-items: center; gap: 10px; min-height: var(--ctl-h-sm); padding: 0 4px; border: 0; border-radius: var(--ctl-r-pill); background: none; color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.rp-switch__track { position: relative; width: 44px; height: 24px; border-radius: var(--ctl-r-pill); background: var(--c-surface-2); border: var(--ctl-bw-strong) solid var(--c-border-strong); transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.rp-switch__thumb { position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: var(--ctl-r-pill); background: var(--c-ink-2); transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .rp-switch[aria-checked="true"] { color: var(--c-strong); }
-.rp-switch[aria-checked="true"] .rp-switch__track { background: var(--c-brand); box-shadow: none; }
-.rp-switch[aria-checked="true"] .rp-switch__thumb { transform: translateX(16px); background: var(--c-knob); }
+.rp-switch[aria-checked="true"] .rp-switch__track { background: var(--c-brand); border-color: var(--c-brand); }
+.rp-switch[aria-checked="true"] .rp-switch__thumb { transform: translateX(20px); background: var(--c-on-brand); }
 
 /* ── move list: numbered pairs, think-time pills, tinted current row, inline variations ── */
 .rp-moves { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px; border-radius: var(--m-r); background: var(--c-surface-2); }
