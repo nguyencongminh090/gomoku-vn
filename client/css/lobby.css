@@ -898,6 +898,16 @@
 }
 .filter-pill { appearance: none; }   /* #511: chip look (tonal, ✓ + ring when active) from components.css */
 .filter-spacer { flex: 1; }
+/* Status filter reads as tabs (underline on the active one), like the lobby rule tabs; the format select stays a tonal pill. */
+.filter-tabs { display: flex; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--c-border); }
+.filter-tabs::-webkit-scrollbar { display: none; }
+.filter-tabs .filter-pill { position: relative; flex: none; min-height: 44px; padding: 0 14px; border-radius: 0; background: none; box-shadow: none; color: var(--c-ink-2); white-space: nowrap; }
+.filter-tabs .filter-pill:hover { background: none; color: var(--c-ink); }
+.filter-tabs .filter-pill.is-active { background: none; box-shadow: none; color: var(--c-brand-text); }
+.filter-tabs .filter-pill.is-active::before { content: none; }
+.filter-tabs .filter-pill::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
+.filter-tabs .filter-pill:hover::after { background: var(--c-border-strong, var(--c-ink-3)); }
+.filter-tabs .filter-pill.is-active::after { background: var(--c-brand-text); }
 .filter-select {   /* B518: tonal pill like the .filter-pill chips beside it (#511), not a boxed field */
   min-height: var(--ctl-h-md);
   padding: 0 36px 0 var(--ctl-px-md);
