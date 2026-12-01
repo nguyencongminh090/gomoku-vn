@@ -14,13 +14,13 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 
 /* Icon size scale (#214, docs/knowledge/ui-ux/iconography.md): nothing below 16px on platform pages. */
 .pl { --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
-  --c-border-strong: color-mix(in srgb, var(--c-ink) 55%, transparent);   /* F1: control borders >=3:1 vs surface (--c-border is a 10% divider tint) */
-  --scrim: rgba(0, 0, 0, .6); --scrim-ring: rgba(0, 0, 0, .55); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* F5: overlay literals as tokens */
+  --scrim: var(--c-scrim); --scrim-ring: var(--c-scrim); --shadow-pop: var(--shadow); --shadow-pop-soft: var(--shadow); }
 .pl a { color: inherit; text-decoration: none; }
 .pl :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* :where → zero specificity, component sizes win */
-.pl :focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
-/* Settings panel (B192): Arena 5px radius — shell.css carries this on lobby/room, platform pages do not load shell.css. */
-.pl .gset-btn, .pl .gset-segment, .pl .gset-segment__opt { border-radius: var(--radius); }
+.pl :focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+/* Settings panel (B192): inherits skin-aware --ctl-r from components.css. */
+.pl .gset-btn, .pl .gset-segment { border-radius: var(--ctl-r); }
+.pl .gset-segment__opt { border-radius: max(1px, calc(var(--ctl-r) - 3px)); }
 
 /* ── Page frame ──────────────────────────────────────────────────────────── */
 .papp { max-width: 1180px; margin: 0 auto; padding: 28px 24px 96px; }
@@ -62,27 +62,15 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 .pav--xl { width: 88px; height: 88px; font-size: calc(26px * var(--fs-scale, 1)); }
 .pav--sq { border-radius: var(--radius-lg); background-color: var(--c-brand); color: var(--c-on-brand); }
 
-/* ── Buttons / chips / tabs / search ─────────────────────────────────────── */
-.pbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 16px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; cursor: pointer; border: 0; border-radius: var(--radius); background: var(--c-fill); color: var(--c-ink); }
-.pbtn:hover { opacity: .75; }
-.pbtn:active:not(:disabled), .pchip:active, .ptab:active { transform: translateY(1px); opacity: .6; }   /* F7: pressed state for touch */
-.pbtn:disabled { opacity: .45; cursor: default; }
-.pbtn--primary { background: var(--c-brand); color: var(--c-on-brand); }
+/* ── Buttons / chips / tabs / search (base styling in components.css) ────── */
 .pl a.pbtn--primary { color: var(--c-on-brand); }   /* #270: `.pl a{color:inherit}` (0,1,1) outranks `.pbtn--primary` (0,1,0) on <a> buttons */
-.pbtn--ghost { background: var(--c-surface-2); border: 1px solid var(--c-border-strong); color: var(--c-ink-2); }
-.pbtn--sm { min-height: 28px; padding: 3px 10px; font-size: calc(14px * var(--fs-scale, 1)); }
 .pactions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
 .pchips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.pchip { min-height: 34px; padding: 6px 14px; font-size: calc(14px * var(--fs-scale, 1)); cursor: pointer; border: 0; border-radius: var(--radius); background: var(--c-fill); color: var(--c-ink-2); }
-.pchip[aria-selected="true"], .pchip[aria-pressed="true"] { background: var(--c-brand); color: var(--c-on-brand); }
-.ptabs { display: flex; flex-wrap: wrap; gap: 24px; }
-.ptab { min-height: 32px; padding: 4px 0; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 500; cursor: pointer; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--c-ink-3); }
-.ptab[aria-selected="true"] { color: var(--c-strong); font-weight: 700; border-bottom-color: var(--c-brand-text); }
-@media (max-width: 860px) { .pbtn, .pchip, .ptab, .padd input { min-height: 44px; } }   /* B306: touch targets; .pbtn--sm stays (own class, 0,1,0 later in file) */
+.ptabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.psearch { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius); background: var(--c-fill); }
+.psearch { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h-md); padding: 0 12px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background: var(--c-field); }
 .psearch__icon { color: var(--c-ink-3); }
-.psearch:focus-within { outline: 2px solid var(--c-ink); outline-offset: 2px; }   /* B324: ring on the pill, not the inner input */
+.psearch:focus-within { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }   /* B324: ring on the pill, not the inner input */
 .psearch input:focus-visible { outline: 0 !important; }   /* main.css :focus-visible is !important */
 @media (max-width: 860px) { .psearch { min-height: 44px; } }
 .psearch input { width: 180px; border: 0; background: none; outline: 0; font-size: calc(14px * var(--fs-scale, 1)); }
@@ -400,48 +388,35 @@ a.prow:hover { background: var(--c-hover); }
 
 /* ══ #505 Shared Modern controls (Flat 2.0), opt-in: .mbtn / .mtbtn / .mback / .mseg. Used by Replay (#502) + Puzzle (#504).
    .pbtn / .pchip / .pseg stay unchanged (club, settings, admin overrides). Tokens on .pl so they resolve per theme. */
-.pl { --m-r: 10px; --m-r-lg: 14px; --m-ease: cubic-bezier(.2, .8, .2, 1);
-  --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-brand-text);
-  --m-elev: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px -2px rgba(0, 0, 0, .22); }
-.mbtn, .mtbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: var(--text-sm); font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .12s var(--m-ease), background-color .12s, border-color .12s, color .12s, box-shadow .12s; }
+.pl { --m-r: var(--ctl-r); --m-r-lg: var(--ctl-r-card); --m-ease: var(--ease-out);
+  --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-focus);
+  --m-elev: var(--shadow); }
+.mbtn, .mtbtn { border-radius: var(--ctl-r); }
 .mbtn .icon, .mtbtn .icon, .mback .icon, .mseg__opt .icon { flex: none; width: var(--icon-sm); height: var(--icon-sm); }
 /* raised primary: strictly one per view */
-.mbtn--primary, .pl a.mbtn--primary { min-height: 40px; padding: 0 18px; border: 1px solid transparent; background: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--m-elev); }
-.mbtn--primary:hover:not(:disabled) { background: var(--c-brand-dark); color: var(--c-on-brand); }
-.mbtn--primary:disabled { background: var(--c-surface-2); color: var(--c-ink-3); border-color: var(--c-border-strong); box-shadow: none; opacity: .55; cursor: default; transform: none; }
-/* tonal pill: secondary actions (>= 3:1 boundary, >= 4.5:1 text on bg / surface / surface-2) */
-.mtbtn, .pl a.mtbtn { background: color-mix(in srgb, var(--c-brand) 14%, var(--c-surface)); color: var(--c-brand-text); border: 1px solid color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); }
+.mbtn--primary, .pl a.mbtn--primary { box-shadow: var(--m-elev); }
+/* tonal secondary actions */
+.mtbtn, .pl a.mtbtn { background: color-mix(in srgb, var(--c-brand) 14%, var(--c-surface)); color: var(--c-brand-text); border-color: color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); }
 .mtbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--c-brand) 22%, var(--c-surface)); }
 .mtbtn--danger, .pl a.mtbtn--danger { background: color-mix(in srgb, var(--c-error) 10%, var(--c-surface)); color: var(--c-error); border-color: color-mix(in srgb, var(--c-error) 75%, var(--c-surface)); }
 .mtbtn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-error) 18%, var(--c-surface)); }
 .mtbtn--quiet, .pl a.mtbtn--quiet { background: var(--c-surface); color: var(--c-ink-2); border-color: var(--c-border-strong); font-weight: 600; }
 .mtbtn--quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
-.mtbtn--sm, .pl a.mtbtn--sm { min-height: 34px; padding: 0 13px; }
-.mtbtn--icon { min-width: 38px; min-height: 38px; padding: 0; }
-.mtbtn:disabled { opacity: .45; cursor: default; transform: none; }
+.mtbtn--icon { min-width: var(--ctl-h-md); padding: 0; }
 /* back pill */
-.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--c-border-strong); border-radius: 999px; background: var(--c-surface); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform .12s var(--m-ease), background-color .12s, color .12s; }
+.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r-pill); background: var(--c-surface); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
 .pl .mback:hover { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
-/* pill segmented control */
-.mseg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 26px; background: var(--c-surface-2); border: 1px solid var(--c-border-strong); }
-.mseg__opt, .pl a.mseg__opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 32px; padding: 4px 14px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color .12s, color .12s, border-color .12s, box-shadow .18s var(--m-ease), transform .12s var(--m-ease); }
-.pl .mseg__opt:hover { background: var(--c-hover); color: var(--c-strong); }
-.pl .mseg__opt[aria-pressed="true"], .pl .mseg__opt[aria-current="page"], .pl .mseg__opt[aria-selected="true"] { background: var(--c-surface); color: var(--c-strong); font-weight: 700; border-color: color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); box-shadow: var(--m-elev); }
-.mbtn--primary:active:not(:disabled), .mtbtn:active:not(:disabled), .mback:active, .mseg__opt:active { transform: scale(.96); }
-/* two-ring focus (beats main.css :focus-visible !important outline); .pl prefix outranks the (0,2,1) `.pl a.m*` resets */
-.pl .mbtn:focus-visible, .pl .mtbtn:focus-visible, .pl .mback:focus-visible, .pl .mseg__opt:focus-visible { outline: none !important; box-shadow: var(--m-ring); }
+/* segmented control (inherits components.css .mseg/.mseg__opt) */
+.mseg { flex-wrap: wrap; align-items: center; }
+.pl a.mseg__opt { text-decoration: none; }
+.pl .mseg__opt[aria-pressed="true"], .pl .mseg__opt[aria-current="page"], .pl .mseg__opt[aria-selected="true"] { background: var(--c-brand); color: var(--c-on-brand); font-weight: 700; }
 @media (max-width: 860px) {
-  .mbtn, .mtbtn, .pl a.mtbtn, .mbtn--primary, .pl a.mbtn--primary, .mtbtn--sm, .pl a.mtbtn--sm, .mback, .pl a.mback, .mseg__opt, .pl a.mseg__opt { min-height: 44px; }
-  .mtbtn--icon { min-width: 44px; padding: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mbtn, .mtbtn, .mback, .mseg__opt { transition: none; }
-  .mbtn:active, .mtbtn:active, .mback:active, .mseg__opt:active { transform: none !important; }
+  .mback, .pl a.mback { min-height: 44px; }
 }
 
 /* ── Settings › Hồ sơ: bento tiles (ui/settings-profile-bento, SB) ──────────────────────────────────
    Every fill is opaque (tints are color-mix against a solid surface); no transparent button/div. */
-.pset { max-width: 1040px; --ctl-r: 14px; --ctl-h: 44px; }
+.pset { max-width: 1040px; }
 .pset__panel { background: var(--c-bg); box-shadow: none; border-radius: 0; padding: 16px 0 0; }
 .pset__panel:not(#p-profile) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .pset { --tint: color-mix(in srgb, var(--c-brand) 16%, var(--c-surface)); --soft: color-mix(in srgb, var(--c-ink) 7%, var(--c-surface)); --soft-2: color-mix(in srgb, var(--c-ink) 12%, var(--c-surface)); --line: color-mix(in srgb, var(--c-ink) 22%, var(--c-surface)); }
@@ -481,7 +456,7 @@ a.prow:hover { background: var(--c-hover); }
 .paudseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: var(--ctl-r); background: var(--soft); }
 .pset .pform .paudseg label:not(.pcheck):not(:first-child), .pset .pform .paudseg label { position: relative; display: flex; margin: 0; gap: 0; font-size: inherit; font-weight: inherit; }   /* margin:0 must beat the :not(:first-child) stacking rule or options 2-3 sit 12px low */
 .paudseg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--soft); color: var(--c-ink-2); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--duration-fast) var(--ease-out, ease-out), color var(--duration-fast) var(--ease-out, ease-out); }
+.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 32px; padding: 0 12px; border-radius: max(1px, calc(var(--ctl-r) - 3px)); background: var(--soft); color: var(--c-ink-2); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .paudseg input:checked + span { background: var(--c-brand); color: var(--c-on-brand); }
 .paudseg input:focus-visible + span { outline: 3px solid var(--c-brand-text); outline-offset: 2px; }
 .pbento .pset__save { grid-column: 1 / -1; z-index: 2; padding: 12px 16px; border: 0; border-radius: 22px; background: var(--c-surface); box-shadow: 0 -6px 20px -10px rgba(0, 0, 0, .5); }
@@ -503,17 +478,17 @@ a.prow:hover { background: var(--c-hover); }
 
 /* One control language on every Settings tab: 14px radius, 44px height, 1px solid-tint border, opaque fills.
    Buttons, text boxes, selects, switch rows and segmented choices all share it; segments are equal-width columns. */
-.pset .pbtn { justify-content: center; min-height: var(--ctl-h); padding: 0 18px; border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--soft); color: var(--c-ink); font-weight: 700; }
+.pset .pbtn { justify-content: center; background: var(--soft); border-color: var(--c-border-strong); color: var(--c-ink); }
 .pset .pbtn--primary { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
-.pset .pbtn--ghost { background: var(--soft); border-color: var(--line); color: var(--c-ink); }
+.pset .pbtn--ghost { background: var(--soft); border-color: var(--c-border-strong); color: var(--c-ink); }
 .pset .pbtn--danger { background: var(--soft); border-color: var(--c-error); color: var(--c-error); }
-.pset .pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .pset .pform select, .pset .pform textarea { box-sizing: border-box; min-height: var(--ctl-h); padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--c-field); font-size: calc(14px * var(--fs-scale, 1)); }
+.pset .pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .pset .pform select, .pset .pform textarea { border-color: var(--c-border-strong); background-color: var(--c-field); }
 .pset .pform textarea { min-height: 96px; }
 .pbento .pcheck { border-radius: var(--ctl-r); }
-.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; padding: 4px; border-radius: var(--ctl-r); background: var(--soft); }
-.pset .pseg__opt { min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--soft); color: var(--c-ink-2); font-weight: 800; transition: background-color var(--duration-fast) var(--ease-out, ease-out), color var(--duration-fast) var(--ease-out, ease-out); }
+.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; background: var(--soft); }
+.pset .pseg__opt { background: var(--soft); color: var(--c-ink-2); font-weight: 800; }
 .pset .pseg__opt.is-active { background: var(--c-brand); color: var(--c-on-brand); box-shadow: none; }
-.pset .pseg__opt:focus-visible { outline: 3px solid var(--c-brand-text); outline-offset: 2px; }
+.pset .pseg__opt:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
 .pset .psrow .pseg { background: var(--soft-2); }
 .pset .psrow .pseg__opt { background: var(--soft-2); }
 .pset .psrow .pseg__opt.is-active { background: var(--c-brand); }
