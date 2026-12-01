@@ -22,6 +22,9 @@
   --c-surface-2:    #282828;
   --c-border:       rgba(255,255,255,0.10);
   --c-border-light: rgba(255,255,255,0.06);
+  --c-border-strong:#7d7a73;   /* widget-system: resting control/input/track border >= 3.4:1 */
+  --c-focus:        #8bc34a;   /* widget-system: focus-visible ring >= 7:1 */
+  --c-on-danger:    #ffffff;   /* widget-system: text on --c-danger-fill >= 5.4:1 */
 
   --c-ink:          #e8e6e1;
   --c-ink-2:        #a8a49b;
@@ -73,6 +76,10 @@
   --radius:     5px;
   --radius-lg:  8px;
   --radius-xl:  12px;
+  --ctl-r:      12px;
+  --ctl-r-sm:   8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm:  none;
   --shadow:     0 2px 8px rgba(0,0,0,0.35);
   --shadow-lg:  0 24px 48px -16px rgba(0,0,0,0.6);
@@ -89,6 +96,9 @@
   --c-surface-2:    #f4f3f0;
   --c-border:       rgba(0,0,0,0.12);
   --c-border-light: rgba(0,0,0,0.07);
+  --c-border-strong:#736f67;
+  --c-focus:        #3d6418;
+  --c-on-danger:    #ffffff;
 
   --c-ink:          #2b2926;
   --c-on-ink:       #ffffff;   /* toast text on the dark ink fill; :root (dark) uses the bg colour */
@@ -107,7 +117,7 @@
   --c-error-bg:     rgba(198,40,40,0.08);
   --c-success:      #276a2b;
   --c-success-bg:   rgba(46,125,50,0.08);
-  --c-warning:      #8f5500;
+  --c-warning:      #7d4a00;
   --c-warning-bg:   rgba(178,106,0,0.08);
 
   --c-state-idle:    #6b675e;   /* ui-audit F2: 3.2 -> 5.1:1 on surface-2 */
@@ -150,6 +160,9 @@
   --c-surface-2: #242424;
   --c-border: rgba(255,255,255,0.12);
   --c-border-light: rgba(255,255,255,0.07);
+  --c-border-strong: #787878;
+  --c-focus: #ececec;
+  --c-on-danger: #ffffff;
   --c-ink: #ececec;
   --c-ink-2: #a8a8a8;
   --c-ink-3: #949494;
@@ -190,6 +203,10 @@
   --radius: 2px;
   --radius-lg: 2px;
   --radius-xl: 4px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 24px 48px -16px rgba(0,0,0,0.6);
@@ -206,6 +223,9 @@
   --c-surface-2: #f1f1ef;
   --c-border: rgba(28,28,28,0.14);
   --c-border-light: rgba(28,28,28,0.08);
+  --c-border-strong: #707070;
+  --c-focus: #1c1c1c;
+  --c-on-danger: #ffffff;
   --c-ink: #1c1c1c;
   --c-ink-2: #565656;
   --c-ink-3: #666666;
@@ -223,7 +243,7 @@
   --c-error-bg: rgba(198,40,40,0.08);
   --c-success: #276a2b;
   --c-success-bg: rgba(46,125,50,0.08);
-  --c-warning: #8f5500;
+  --c-warning: #7d4a00;
   --c-warning-bg: rgba(178,106,0,0.08);
   --c-state-idle: #7d7d7d;
   --c-state-playing: #2e7d32;
@@ -246,6 +266,10 @@
   --radius: 2px;
   --radius-lg: 2px;
   --radius-xl: 4px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 24px 48px -16px rgba(0,0,0,0.2);
@@ -262,6 +286,9 @@
   --c-surface-2: #282b39;
   --c-border: rgba(255,255,255,0.10);
   --c-border-light: rgba(255,255,255,0.06);
+  --c-border-strong: #80859c;
+  --c-focus: #a5a0ff;
+  --c-on-danger: #ffffff;
   --c-ink: #e9eaf2;
   --c-ink-2: #aeb2c4;
   --c-ink-3: #9a9eb2;
@@ -302,6 +329,10 @@
   --radius: 12px;
   --radius-lg: 18px;
   --radius-xl: 26px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: 0 6px 18px rgba(0,0,0,0.35);
   --shadow-lg: 0 28px 56px -16px rgba(0,0,0,0.6);
@@ -318,6 +349,9 @@
   --c-surface-2: #f7f5f0;
   --c-border: rgba(31,36,51,0.12);
   --c-border-light: rgba(31,36,51,0.07);
+  --c-border-strong: #6d748a;
+  --c-focus: #4338ca;
+  --c-on-danger: #ffffff;
   --c-ink: #1f2433;
   --c-ink-2: #52596d;
   --c-ink-3: #626a7e;
@@ -335,7 +369,7 @@
   --c-error-bg: rgba(198,40,40,0.08);
   --c-success: #276a2b;
   --c-success-bg: rgba(46,125,50,0.08);
-  --c-warning: #8f5500;
+  --c-warning: #7d4a00;
   --c-warning-bg: rgba(178,106,0,0.08);
   --c-state-idle: #7d8294;
   --c-state-playing: #2e7d32;
@@ -358,6 +392,10 @@
   --radius: 12px;
   --radius-lg: 18px;
   --radius-xl: 26px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: 0 4px 14px rgba(31,36,51,0.08);
   --shadow-lg: 0 28px 56px -16px rgba(31,36,51,0.22);
@@ -396,4 +434,54 @@
   --text-lg:  calc(1.25rem * var(--fs-scale, 1));    /* section titles, stat numbers */
   --text-xl:  calc(clamp(1.5rem, 1.25rem + 1vw, 1.75rem) * var(--fs-scale, 1));   /* page hero */
   --text-brand: calc(1.4375rem * var(--fs-scale, 1));   /* wordmark (exception) */
+}
+
+/* ── Shared widget control scale (features/widget-system/SPEC.md) ────────────────────────
+   Skin-independent control heights, paddings, borders, focus ring and motion.
+   Separate :root block so the per-skin full-token-set test checks only skin tokens. */
+:root {
+  --ctl-h-sm: 32px;
+  --ctl-h-md: 40px;
+  --ctl-h-lg: 48px;
+  --ctl-h: var(--ctl-h-md);
+
+  --ctl-px-sm: 12px;
+  --ctl-px-md: 16px;
+  --ctl-px-lg: 20px;
+
+  --ctl-bw: 1px;
+  --ctl-bw-strong: 1.5px;
+
+  /* #511 soft filter-chip language: borderless tonal fills, mixed into --c-surface (opaque: user 2026-11-16
+     'no transparent button backgrounds'). Percentages only (not colours), so
+     components mix them with the --c-* in scope at the element (diag.css remaps --c-* on body.diag).
+     Dark: ink/brand-text tints; light values below. Selected ring = --ctl-ring-w of --c-brand-text. */
+  --ctl-fill-pct: 10%;         /* neutral tonal control: ink at this % into --c-surface */
+  --ctl-fill-hover-pct: 16%;
+  --ctl-tint-pct: 18%;         /* selected / tonal-brand: --c-brand-text at this % */
+  --ctl-tint-hover-pct: 26%;
+  --ctl-ring-w: 1.5px;
+  --focus-w: 2px;
+  --focus-offset: 2px;
+
+  --lh-ctl: 1.35;
+  --lh-body: 1.5;
+
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root[data-mode="light"] {
+  --ctl-fill-pct: 7%;
+  --ctl-fill-hover-pct: 12%;
+  --ctl-tint-pct: 12%;
+  --ctl-tint-hover-pct: 19%;
+}
+
+@media (max-width: 860px) {
+  :root {
+    --ctl-h-sm: 40px;
+    --ctl-h-md: 44px;   /* WCAG touch target floor on phones/tablets */
+    --ctl-h-lg: 48px;
+  }
 }

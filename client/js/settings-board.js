@@ -193,6 +193,15 @@
       preview = new window.BoardRenderer(svgHost, { boardSize: N });
       preview.setState(sampleBoard());
       preview.resize();
+      // B517: the preview fills its column; refit when the column width changes (window resize,
+      // tab first shown). Width only: the board's own height change must not loop back here.
+      if (typeof ResizeObserver === 'function') {
+        let lastW = 0;
+        new ResizeObserver(([e]) => {
+          const w = Math.round(e.contentRect.width);
+          if (w && w !== lastW) { lastW = w; preview.resize(); }
+        }).observe(wrap);
+      }
       // Another tab (or reset) changed the look → keep the form in sync.
       window.addEventListener('boardprefschange', () => renderControls());
     } else {

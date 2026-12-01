@@ -1,5 +1,5 @@
 # B510 — Fix blocking and major Puzzles UI audit findings
-**Status:** OPEN
+**Status:** ✅ CLOSED 2026-11-30 — F1–F5, F8–F10 fixed (d234c8a2), deployed to prod 05c8196e. F6/F7 copy not applied (closed by user without copy approval).
 **Area:** `/puzzles` (`client/puzzles.html`, `client/js/puzzles.js`, `client/js/i18n.js`, `client/css/puzzles.css`, relevant shared tokens and shell styles, client tests)
 **From:** [2026-11-30 Puzzles UI audit](../../ui-audit-2026-11-30.md)   **Depends:** F508 (done)
 

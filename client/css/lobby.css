@@ -344,8 +344,6 @@
   font-weight: 700;
   white-space: nowrap;
   border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   background: var(--c-surface-2);
   color: var(--c-ink-2);
   border: 1px solid var(--c-border);
@@ -494,8 +492,6 @@
   font-size: calc(14px * var(--fs-scale, 1));
   font-weight: 600;
   color: var(--c-ink-3);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
   margin-bottom: 8px;
 }
 
@@ -900,43 +896,29 @@
 @media (max-width: 640px) {
   .filter-row { padding: 12px 8px 0; }
 }
-.filter-pill {
-  appearance: none;
-  background: var(--c-surface-2);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 8px 14px;
-  min-height: 36px;
-  font-size: calc(14px * var(--fs-scale, 1));
-  font-weight: 600;
-  color: var(--c-ink-2);
-  cursor: pointer;
-  font-family: inherit;
-  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
-}
-.filter-pill:hover { background: var(--c-border-light); }
-.filter-pill:focus-visible {
-  outline: 2px solid var(--c-brand);
-  outline-offset: 2px;
-}
-.filter-pill.is-active {
-  background: var(--c-brand-light);
-  color: var(--c-brand-text);
-  border-color: var(--c-brand);
-}
+.filter-pill { appearance: none; }   /* #511: chip look (tonal, ✓ + ring when active) from components.css */
 .filter-spacer { flex: 1; }
-.filter-select {
-  font-family: inherit;
-  font-size: calc(14px * var(--fs-scale, 1));
-  font-weight: 600;
-  color: var(--c-ink-2);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 36px;
-  cursor: pointer;
+/* Status filter reads as tabs (underline on the active one), like the lobby rule tabs; the format select stays a tonal pill. */
+.filter-tabs { display: flex; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--c-border); }
+.filter-tabs::-webkit-scrollbar { display: none; }
+.filter-tabs .filter-pill { position: relative; flex: none; min-height: 44px; padding: 0 14px; border-radius: 0; background: none; box-shadow: none; color: var(--c-ink-2); white-space: nowrap; }
+.filter-tabs .filter-pill:hover { background: none; color: var(--c-ink); }
+.filter-tabs .filter-pill.is-active { background: none; box-shadow: none; color: var(--c-brand-text); }
+.filter-tabs .filter-pill.is-active::before { content: none; }
+.filter-tabs .filter-pill::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
+.filter-tabs .filter-pill:hover::after { background: var(--c-border-strong, var(--c-ink-3)); }
+.filter-tabs .filter-pill.is-active::after { background: var(--c-brand-text); }
+.filter-select {   /* B518: tonal pill like the .filter-pill chips beside it (#511), not a boxed field */
+  min-height: var(--ctl-h-md);
+  padding: 0 36px 0 var(--ctl-px-md);
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));   /* not the shorthand: it would erase the components.css chevron */
+  color: var(--c-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
+.filter-select:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
 .filter-select:focus-visible {
   outline: 2px solid var(--c-brand);
   outline-offset: 2px;
@@ -1062,7 +1044,7 @@
 }
 .live-matches-panel__header {
   display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 700;
-  color: var(--c-ink-3); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 10px;
+  color: var(--c-ink-3);margin-bottom: 10px;
 }
 .live-matches-panel__header .icon { color: var(--c-error); font-size: calc(16px * var(--fs-scale, 1)); }
 .live-matches-panel__list { display: flex; flex-direction: column; gap: 8px; }

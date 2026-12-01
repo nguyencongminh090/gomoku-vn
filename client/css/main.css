@@ -311,8 +311,6 @@ p, li {
   background: var(--c-surface-2);
   color: var(--c-ink-2);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   border: 1px solid var(--c-border);
 }
 
@@ -443,7 +441,7 @@ p, li {
 
 /* ── Accessibility & Global UX ───────────────────────────────────────────── */
 :focus-visible {
-  outline: 2px solid var(--c-brand) !important;
+  outline: 2px solid var(--c-focus, var(--c-brand)) !important;   /* widget-system: --c-focus is the >=7:1 ring */
   outline-offset: 2px !important;
 }
 

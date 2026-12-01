@@ -42,63 +42,57 @@
 .cl-av40 { width: 40px; height: 40px; font-size: 14px; }
 .cl-h3 { font-size: 16px; font-weight: 800; margin: 6px 0 10px; }
 .cl-card > .prows + .cl-h3 { margin-top: 20px; } /* second heading in one card (activity panel) needs air above it */
-.cl-card { padding: 16px; border-radius: 16px; background: var(--c-surface); }
+.cl-card { padding: 16px; border-radius: var(--ctl-r-card); background: var(--c-surface); }
 
-/* Controls (#474, CL4 shapes; softened 2026-11-25 "giao diện vẫn cứng"): tonal pills, no hard rings,
-   one motion language (--cl-fast for state, --cl-base for enter). Scoped to .cl-hq, so (0,2,0) beats
-   platform.css's (0,1,0) .pbtn modifiers: each one is restated here. */
+/* Controls (#474, CL4 shapes; aligned with shared widget tokens in components.css) */
 .cl-hq {
-  --cl-fast: 160ms;
-  --cl-base: 240ms;
-  --cl-ease: var(--ease-out, cubic-bezier(.2, .7, .2, 1));
+  --cl-fast: var(--dur-fast);
+  --cl-base: var(--dur-base);
+  --cl-ease: var(--ease-out);
   --cl-tone: color-mix(in srgb, var(--c-ink) 8%, transparent);
   --cl-tone-hi: color-mix(in srgb, var(--c-ink) 14%, transparent);
   --cl-field-line: var(--c-border-strong);   /* field edge >=3:1 (COL-CONTRAST-UI) */
 }
-.cl-hq .pbtn { justify-content: center; min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-pill, 999px); background: var(--cl-tone); box-shadow: none; color: var(--c-ink); font-weight: 700; white-space: nowrap; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
+.cl-hq .pbtn { justify-content: center; min-height: var(--ctl-h-md); padding: 0 var(--ctl-px-md); box-shadow: none; font-weight: 700; white-space: nowrap; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
 .cl-hq .pbtn:hover:not(:disabled) { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
-  .cl-hq .pbtn:hover:not(:disabled) { background: var(--cl-tone-hi); }
-  .cl-hq .pchip:hover { background: var(--cl-tone-hi); color: var(--c-ink); }
   .cl-hq .pform input:not([type="checkbox"]):not([type="file"]):hover, .cl-hq .pform select:hover, .cl-hq .pform textarea:hover, .cl-hq .cb-inline input:hover { border-color: var(--c-ink-2); }
   }
 .cl-hq .pbtn:active:not(:disabled) { opacity: 1; transform: scale(.96); transition-duration: 60ms; }
-.cl-hq .pbtn--sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
-.cl-hq .pbtn--primary { background: var(--c-brand); color: var(--c-on-brand); box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
-.cl-hq .pbtn--primary:hover:not(:disabled) { background: var(--c-brand-dark); box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--c-brand) 70%, transparent); }
+.cl-hq .pbtn--sm { min-height: var(--ctl-h-sm); padding: 0 var(--ctl-px-sm); font-size: var(--text-xs); }
+.cl-hq .pbtn--primary { background: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--shadow); }
+.cl-hq .pbtn--primary:hover:not(:disabled) { background: var(--c-brand-dark); }
 .cl-hq .pbtn--danger { background: color-mix(in srgb, var(--c-error) 10%, transparent); box-shadow: none; color: var(--c-error); }
 .cl-hq .pbtn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-error) 18%, transparent); }
 .cl-hq .pbtn[aria-pressed="true"] { background: var(--cc-tint); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cc-text) 60%, transparent); color: var(--cc-text); }
 .cl-hq .cl-ib, .cl-hq .cl-send, .cl-hq .cl-ch, .cl-hq .cl-u, .cl-hq .cl-hint, .cl-hq .cb-poll__opt, .cl-list .prow { transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
 .cl-hq .cl-ib:active, .cl-hq .cl-send:active { transform: scale(.92); transition-duration: 60ms; }
-.cl-hq .pchip { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-pill, 999px); background: var(--cl-tone); box-shadow: none; color: var(--c-ink-2); font-weight: 700; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease); }
-.cl-hq .pchip[aria-selected="true"], .cl-hq .pchip[aria-pressed="true"] { background: var(--c-ink); color: var(--c-on-ink); }
-.cl-hq .pbadge { border: 0; border-radius: var(--radius-pill, 999px); background: var(--cl-tone); font-weight: 700; }
+.cl-hq .pchip { font-weight: 700; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease); }
+.cl-hq .pbadge { border: 0; border-radius: var(--ctl-r-pill); background: var(--cl-tone); font-weight: 700; }
 /* Sentence case for labels and table headers (platform.css sets caps + tracking site-wide). */
 .cl-hq .pform label:not(.pcheck), .cl-hq .pform__label { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--c-ink-2); }
 .cl-hq .pform label > select, .cl-hq .pform label > input { font-weight: 400; color: var(--c-ink); }   /* controls wrapped by a label keep field text, not label text */
 .cl-hq .ptbl th { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--c-ink-2); }
-/* Fields: filled, soft line (still >=3:1 with the fill), brand ring on focus. A label sits 6px above
-   its field; groups stay 14px apart (proximity). */
-.cl-hq .pform input:not([type="checkbox"]):not([type="file"]), .cl-hq .pform select, .cl-hq .pform textarea, .cl-hq .cb-inline input { min-height: 44px; border: 1px solid var(--cl-field-line); border-radius: 12px; background: var(--c-field, var(--c-surface)); transition: border-color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease); }
-.cl-hq .pform input:not([type="checkbox"]):not([type="file"]):focus-visible, .cl-hq .pform select:focus-visible, .cl-hq .pform textarea:focus-visible, .cl-hq .cb-inline input:focus-visible { border-color: var(--c-brand-text); box-shadow: 0 0 0 2px var(--c-brand-text); outline: 0 !important; }   /* solid ring: PRI-FOCUS-VISIBLE */
+/* Fields: filled, >=3:1 edge, focus ring from tokens.css; background-color preserves select chevron. */
+.cl-hq .pform input:not([type="checkbox"]):not([type="file"]), .cl-hq .pform select, .cl-hq .pform textarea, .cl-hq .cb-inline input { min-height: var(--ctl-h-md); border: var(--ctl-bw) solid var(--cl-field-line); border-radius: var(--ctl-r); background-color: var(--c-field); transition: border-color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease); }
+.cl-hq .pform input:not([type="checkbox"]):not([type="file"]):focus-visible, .cl-hq .pform select:focus-visible, .cl-hq .pform textarea:focus-visible, .cl-hq .cb-inline input:focus-visible { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }
 .cl-hq .pform > :is(label, .pform__label) + :is(input, textarea, select, .pswatches) { margin-top: -8px; }
-.cl-hq .psearch { min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--c-field, var(--c-surface)); box-shadow: inset 0 0 0 1px var(--cl-field-line); transition: box-shadow var(--cl-fast) var(--cl-ease); }
-.cl-hq .psearch:hover { box-shadow: inset 0 0 0 1px var(--c-ink-2); }
-.cl-hq .psearch:focus-within { outline: 0; box-shadow: inset 0 0 0 1px var(--c-brand-text), 0 0 0 2px var(--c-brand-text); }
+.cl-hq .psearch { min-height: var(--ctl-h-md); padding: 0 12px; border-radius: var(--ctl-r); background: var(--c-field); border: var(--ctl-bw) solid var(--cl-field-line); transition: border-color var(--cl-fast) var(--cl-ease); }
+.cl-hq .psearch:hover { border-color: var(--c-ink-2); }
+.cl-hq .psearch:focus-within { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }
 .cl-hq .psearch input { flex: 1; width: auto; min-width: 0; color: inherit; }
 .cl-search { max-width: 520px; }
-/* A button beside fields takes the field height, so the row shares one top and bottom edge. */
-.cl-hq :is(.pform__row, .cb-inline, .cl-filter__bulk) > .pbtn { min-height: 44px; }
+/* A button beside fields takes the exact same --ctl-h-md height. */
+.cl-hq :is(.pform__row, .cb-inline, .cl-filter__bulk) > .pbtn { min-height: var(--ctl-h-md); }
 .cl-hq .cb-images__row .pform__label { min-width: 140px; }   /* sentence-case labels: both "Đổi ảnh" buttons line up */
 /* Row select box (thành-viên bulk actions) */
-.cl-hq .ptbl input[type="checkbox"] { appearance: none; position: relative; width: 20px; height: 20px; margin: 0 10px 0 0; vertical-align: middle; border-radius: 6px; background: var(--c-field, var(--c-surface)); box-shadow: inset 0 0 0 1.5px var(--c-border-strong); cursor: pointer; transition: background-color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease); }
+.cl-hq .ptbl input[type="checkbox"] { appearance: none; position: relative; width: 20px; height: 20px; margin: 0 10px 0 0; vertical-align: middle; border-radius: var(--ctl-r-sm); background: var(--c-field); box-shadow: inset 0 0 0 1.5px var(--c-border-strong); cursor: pointer; transition: background-color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease); }
 .cl-hq .ptbl input[type="checkbox"]:checked { background: var(--c-brand); box-shadow: none; }
 .cl-hq .ptbl input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--c-on-brand); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cl-hq .ptbl td { vertical-align: middle; }
 .cl-check-slot { display: inline-block; width: 20px; height: 20px; margin-right: 10px; vertical-align: middle; }
 .cl-hq .ptbl td.num > .pbtn { margin-left: 4px; }
-.cl-hq .ptbl .pbtn--sm { min-height: 32px; padding: 0 12px; font-size: 13px; }   /* row actions: compact so four fit beside name + role */
+.cl-hq .ptbl .pbtn--sm { min-height: var(--ctl-h-sm); padding: 0 var(--ctl-px-sm); font-size: var(--text-xs); }   /* row actions: compact so four fit beside name + role */
 .cl-hq .pform output:empty { display: none; }   /* empty preview slot must not add two gaps (alerts stay rendered: live region) */
 .cl-hq .cl-card > .cl-h3:first-child { margin: 0 0 14px; }
 
@@ -371,8 +365,7 @@ dialog .cb-in:focus-visible { outline: 0 !important; border-color: var(--c-brand
 .cl-dir .psearch input { flex: 1; width: auto; min-width: 0; font-size: 16px; color: inherit; }
 .cl-dir__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .cl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-chips .ptab { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--c-border); color: var(--c-ink); font-weight: 800; }
-.cl-chips .ptab[aria-selected="true"] { background: var(--c-ink); color: var(--c-on-ink); box-shadow: none; }
+.cl-chips .ptab { font-weight: 800; }
 .cl-chips .ptab::after { content: none; }
 .cl-feat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
 .cl-fc { position: relative; display: block; height: 190px; overflow: hidden; border-radius: 16px; background: var(--cc); text-decoration: none; animation: cl-rise var(--duration-slow, .6s) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); transition: transform var(--cl-d) var(--ease-out), box-shadow var(--cl-d) var(--ease-out); }

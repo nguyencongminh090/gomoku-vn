@@ -412,10 +412,10 @@ describe('mockup C details', () => {
     load({ phone: false });
     expect($('chat-input').placeholder).toBe('room.ph_comment');
   });
-  test('CSS: send button only while typing; sheet tabs are text pills; the stage handle exists', () => {
+  test('CSS: send button only while typing; sheet tabs are text folder tabs (#516); the stage handle exists', () => {
     expect(CSS).toMatch(/\.rdock \.chat-input:has\(#chat-input:placeholder-shown\) #btn-send \{ display: none; \}/);
     expect(CSS).toMatch(/\.rsheet \.tab-btn > \.icon \{ display: none; \}/);
-    expect(CSS).toMatch(/\.rsheet \.tab-btn--active \{ background: var\(--c-brand\)/);
+    expect(CSS).not.toMatch(/\.rsheet \.tab-btn--active \{/);   // #516: the shared .ui-tabs--folder look, no brand pill
     expect($('stage-handle') || (load(), $('stage-handle'))).not.toBeNull();
   });
   test('handle tap and a swipe up on the stage open the sheet; a short drag does not', () => {

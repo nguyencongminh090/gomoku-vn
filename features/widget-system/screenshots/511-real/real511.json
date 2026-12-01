@@ -1,0 +1,1180 @@
+{
+ "desktop|arena/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/tournament.html": {
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
+  ]
+ },
+ "phone|arena/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/tournament.html": {
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc",
+   "shot TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCal"
+  ]
+ },
+ "phone|arena/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/tournament.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/": {
+  "url": "/",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/puzzles": {
+  "url": "/puzzles",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/settings.html": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/social.html": {
+  "url": "/social.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/clubs.html": {
+  "url": "/clubs.html",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/rankings.html": {
+  "url": "/rankings.html?category=freestyle",
+  "selected": 2,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/diagnostic.html": {
+  "url": "/diagnostic.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/tournament.html": {
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc",
+   "shot TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCal"
+  ]
+ },
+ "phone|bento/light|/puzzles/new": {
+  "url": "/puzzles/new",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/puzzles/mine": {
+  "url": "/puzzles/mine",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/room.html": {
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
+ }
+}

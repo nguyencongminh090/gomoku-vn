@@ -10,7 +10,11 @@
            background: #161512; color: #e8e6e1; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
     h1 { font-size: 1.4rem; margin: 0 0 8px; }
     p { margin: 0 0 20px; color: #a8a49b; }
-    button { font: inherit; min-height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #ee6a20; color: #161512; font-weight: 700; cursor: pointer; }
+    button { font: inherit; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 8px; background: #4f7d1c; color: #ffffff; font-weight: 700; cursor: pointer; transition: background-color 140ms ease, transform 140ms ease; }
+    button:hover { background: #3f6516; }
+    button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 2px solid #8bc34a; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } }
   </style>
 </head>
 <body>

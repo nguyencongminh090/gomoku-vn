@@ -14,13 +14,12 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 
 /* Icon size scale (#214, docs/knowledge/ui-ux/iconography.md): nothing below 16px on platform pages. */
 .pl { --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
-  --c-border-strong: color-mix(in srgb, var(--c-ink) 55%, transparent);   /* F1: control borders >=3:1 vs surface (--c-border is a 10% divider tint) */
-  --scrim: rgba(0, 0, 0, .6); --scrim-ring: rgba(0, 0, 0, .55); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* F5: overlay literals as tokens */
+  --scrim: var(--c-scrim); --scrim-ring: var(--c-scrim); --shadow-pop: 0 8px 24px rgba(0, 0, 0, .35); --shadow-pop-soft: 0 8px 24px rgba(0, 0, 0, .25); }   /* never var(--shadow): it is `none` in Zen, which voids `inset …, var(--shadow-pop)` lists */
 .pl a { color: inherit; text-decoration: none; }
-.pl :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* :where → zero specificity, component sizes win */
-.pl :focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
-/* Settings panel (B192): Arena 5px radius — shell.css carries this on lobby/room, platform pages do not load shell.css. */
-.pl .gset-btn, .pl .gset-segment, .pl .gset-segment__opt { border-radius: var(--radius); }
+:where(.pl) :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* B512: fully :where → (0,0,0), every component class (sizes, .mbtn--primary colour) wins */
+.pl :focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+/* Settings panel (B192): inherits skin-aware --ctl-r from components.css. */
+.pl .gset-btn, .pl .gset-segment__opt { border-radius: var(--ctl-r-pill); }   /* #511 pills; out-ranks settings-panel.css */
 
 /* ── Page frame ──────────────────────────────────────────────────────────── */
 .papp { max-width: 1180px; margin: 0 auto; padding: 28px 24px 96px; }
@@ -55,34 +54,22 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 .pstats { display: flex; gap: 28px; margin: 0; }
 .pstats div { display: flex; flex-direction: column; text-align: center; }
 .pstats dd { margin: 0; font-size: calc(22px * var(--fs-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
-.pstats dt { order: 2; font-size: calc(14px * var(--fs-scale, 1)); text-transform: uppercase; letter-spacing: .1em; color: var(--c-ink-3); }
+.pstats dt { order: 2; font-size: calc(14px * var(--fs-scale, 1));color: var(--c-ink-3); }
 
 /* ── Avatar ──────────────────────────────────────────────────────────────── */
 .pav--sm { width: 28px; height: 28px; font-size: calc(14px * var(--fs-scale, 1)); }
 .pav--xl { width: 88px; height: 88px; font-size: calc(26px * var(--fs-scale, 1)); }
 .pav--sq { border-radius: var(--radius-lg); background-color: var(--c-brand); color: var(--c-on-brand); }
 
-/* ── Buttons / chips / tabs / search ─────────────────────────────────────── */
-.pbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 16px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; cursor: pointer; border: 0; border-radius: var(--radius); background: var(--c-fill); color: var(--c-ink); }
-.pbtn:hover { opacity: .75; }
-.pbtn:active:not(:disabled), .pchip:active, .ptab:active { transform: translateY(1px); opacity: .6; }   /* F7: pressed state for touch */
-.pbtn:disabled { opacity: .45; cursor: default; }
-.pbtn--primary { background: var(--c-brand); color: var(--c-on-brand); }
+/* ── Buttons / chips / tabs / search (base styling in components.css) ────── */
 .pl a.pbtn--primary { color: var(--c-on-brand); }   /* #270: `.pl a{color:inherit}` (0,1,1) outranks `.pbtn--primary` (0,1,0) on <a> buttons */
-.pbtn--ghost { background: var(--c-surface-2); border: 1px solid var(--c-border-strong); color: var(--c-ink-2); }
-.pbtn--sm { min-height: 28px; padding: 3px 10px; font-size: calc(14px * var(--fs-scale, 1)); }
 .pactions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; }
 .pchips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.pchip { min-height: 34px; padding: 6px 14px; font-size: calc(14px * var(--fs-scale, 1)); cursor: pointer; border: 0; border-radius: var(--radius); background: var(--c-fill); color: var(--c-ink-2); }
-.pchip[aria-selected="true"], .pchip[aria-pressed="true"] { background: var(--c-brand); color: var(--c-on-brand); }
-.ptabs { display: flex; flex-wrap: wrap; gap: 24px; }
-.ptab { min-height: 32px; padding: 4px 0; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 500; cursor: pointer; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--c-ink-3); }
-.ptab[aria-selected="true"] { color: var(--c-strong); font-weight: 700; border-bottom-color: var(--c-brand-text); }
-@media (max-width: 860px) { .pbtn, .pchip, .ptab, .padd input { min-height: 44px; } }   /* B306: touch targets; .pbtn--sm stays (own class, 0,1,0 later in file) */
+.ptabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.psearch { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius); background: var(--c-fill); }
+.psearch { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h-md); padding: 0 12px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background: var(--c-field); }
 .psearch__icon { color: var(--c-ink-3); }
-.psearch:focus-within { outline: 2px solid var(--c-ink); outline-offset: 2px; }   /* B324: ring on the pill, not the inner input */
+.psearch:focus-within { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }   /* B324: ring on the pill, not the inner input */
 .psearch input:focus-visible { outline: 0 !important; }   /* main.css :focus-visible is !important */
 @media (max-width: 860px) { .psearch { min-height: 44px; } }
 .psearch input { width: 180px; border: 0; background: none; outline: 0; font-size: calc(14px * var(--fs-scale, 1)); }
@@ -90,7 +77,7 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 /* ── Table ───────────────────────────────────────────────────────────────── */
 .ptbl-wrap { overflow-x: auto; padding: 4px 4px 8px; background: var(--c-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 .ptbl { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs-scale, 1)); }
-.ptbl th { padding: 10px 12px; text-align: left; white-space: nowrap; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink-3); border-bottom: 1px solid var(--c-border); }
+.ptbl th { padding: 10px 12px; text-align: left; white-space: nowrap; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600;color: var(--c-ink-3); border-bottom: 1px solid var(--c-border); }
 .ptbl td { padding: 12px; white-space: nowrap; border-bottom: 1px solid var(--c-border-light); }
 .ptbl tr:last-child td { border-bottom: 0; }
 .ptbl tbody tr:hover { background: var(--c-hover); }
@@ -122,7 +109,7 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 /* ── Cards / rows ────────────────────────────────────────────────────────── */
 .pcards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
 .pcard { display: flex; flex-direction: column; gap: 2px; padding: var(--card-pad); background: var(--c-surface); border-radius: var(--card-radius); border: 1px solid var(--c-border); box-shadow: 0 1px 2px rgba(0,0,0,.05); }   /* ui-audit F1: light surface vs bg is 1.05:1 */
-.pcard span { font-size: calc(14px * var(--fs-scale, 1)); letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink-3); }
+.pcard span { font-size: calc(14px * var(--fs-scale, 1));color: var(--c-ink-3); }
 .pcard b { font-size: calc(26px * var(--fs-scale, 1)); font-weight: 700; color: var(--c-strong); font-variant-numeric: tabular-nums; }
 .pcard small { font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-2); }
 .prows { display: flex; flex-direction: column; }
@@ -151,8 +138,9 @@ a.prow:hover { background: var(--c-hover); }
 
 /* ── Forms ───────────────────────────────────────────────────────────────── */
 .pform { display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
-.pform label, .pform__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--c-ink-3); }
-.pform input:not([type="checkbox"]):not([type="file"]), .pform textarea, .pform select { padding: 10px 12px; font-size: calc(14px * var(--fs-scale, 1)); border: 1px solid var(--c-border-strong); border-radius: var(--radius); background: var(--c-field); resize: vertical; }
+.pform label, .pform__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600;color: var(--c-ink-3); }
+.pform input:not([type="checkbox"]):not([type="file"]), .pform textarea, .pform select { padding: 8px 12px; font-size: var(--text-sm); border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background-color: var(--c-field); resize: vertical; }
+.pform select { padding-right: 36px; resize: none; }
 .pform .pcheck { display: flex; align-items: center; gap: 10px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--c-ink); }
 .pform__hint { margin: 0; }
 .pform__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -194,8 +182,9 @@ a.prow:hover { background: var(--c-hover); }
 
 /* ── Settings page (B211): 4 underline tabs in one 720px column; icon-first controls ── */
 .pset { max-width: 720px; }
-.pset__tabs { flex-wrap: nowrap; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--c-border); }
-.pset__tabs .ptab { display: inline-flex; align-items: center; gap: var(--space-2); font-size: calc(14px * var(--fs-scale, 1)); padding: 8px 0 10px; white-space: nowrap; margin-bottom: -1px; }
+/* #516: folder tabs (components.css .ui-tabs--folder); the selected tab merges into the page-coloured panel below. */
+.pset__tabs { flex-wrap: nowrap; }
+.pset__tabs .ptab { font-size: calc(14px * var(--fs-scale, 1)); }
 .pset__panel { border-radius: 0 0 var(--radius-lg) var(--radius-lg); padding: 8px 22px 22px; }
 .pset .pform { max-width: none; }
 /* Field labels read like the rows on the other Settings tabs: 20px leading icon + 14px/600 sentence case (#214).
@@ -209,9 +198,8 @@ a.prow:hover { background: var(--c-hover); }
 /* Privacy is its own group: rule + space above, so its selects read as part of it (#214). */
 .pset .pform .pset__h2 { margin: var(--space-5) 0 0; padding-top: var(--space-5); border-top: 1px solid var(--c-border-light); }
 .pset__tabs .ptab .icon { width: var(--icon-md); height: var(--icon-md); }   /* tabs are navigation: 20px, like menu items */
-@media (max-width: 400px) {   /* 4 labelled tabs fit 360px: 16px icons, 12px gaps (row still scrolls below ~340px) */
-  .pset .pset__tabs { gap: var(--space-3); }   /* .pset: outranks the later 860px block */
-  .pset__tabs .ptab .icon { width: var(--icon-sm); height: var(--icon-sm); }
+@media (max-width: 520px) {   /* #515: 4 tabs + icons need ~465px; labels alone fit 320px (labels are what #214 keeps) */
+  .pset__tabs .ptab > .icon { display: none; }
 }
 .pset__avatar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 16px 0; border-bottom: 1px solid var(--c-border-light); }
 .pset__avatar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -233,15 +221,15 @@ a.prow:hover { background: var(--c-hover); }
 .pset .pcheck input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-ink-2); transition: transform var(--duration-fast); }
 .pset .pcheck input:checked { background: var(--c-brand); }
 .pset .pcheck input:checked::after { transform: translateX(16px); background: var(--c-on-brand); }
-.pbtn--danger { background: var(--c-surface-2); border: 1px solid var(--c-error); color: var(--c-error); }
+.pbtn--danger { background-color: color-mix(in srgb, var(--c-error) 12%, var(--c-surface)); border-color: transparent; color: var(--c-error); }   /* #511 tonal danger */
+.pbtn--danger:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); }
 .psrow { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--c-border-light); }
 .psrow:last-child { border-bottom: 0; }
 .psrow > .icon { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--c-ink-3); }
 .psrow__t { flex: 1; min-width: 0; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
 .psrow__t small { display: block; margin-top: 1px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 400; color: var(--c-ink-3); }
-.pseg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--c-fill); }
-.pseg__opt { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--c-surface-2); cursor: pointer; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-3); }
-.pseg__opt.is-active { background: var(--c-surface); color: var(--c-strong); box-shadow: 0 0 0 1px var(--c-border); }
+.pseg { flex: none; }   /* #511: look comes from components.css §6 (separate tonal chips) */
+.pseg__opt { min-width: 38px; font-size: calc(14px * var(--fs-scale, 1)); }
 .pseg__opt .icon { width: var(--icon-md); height: var(--icon-md); }
 .pswitch { position: relative; flex: none; width: 38px; height: 22px; }
 .pswitch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -252,9 +240,6 @@ a.prow:hover { background: var(--c-hover); }
 .pswitch input:focus-visible + span { outline: 2px solid var(--c-ink); outline-offset: 2px; }
 @media (max-width: 860px) {
   .pset__panel { padding: 4px 16px 18px; }
-  .pset__tabs { gap: 18px; }
-  /* Labels stay visible on mobile (#214, NN/g: icons alone are rarely understood); the row scrolls if it must. */
-  .pset__tabs { gap: var(--space-4); }
   .psrow { flex-wrap: wrap; }
   .psrow__t { flex-basis: calc(100% - 40px); }
   .psrow .pseg, .psrow .pswitch, .psrow .pbtn { margin-left: 34px; }
@@ -274,7 +259,7 @@ a.prow:hover { background: var(--c-hover); }
 .pcrop__tools { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .pcrop__rot { min-width: 44px; min-height: 44px; font-size: calc(20px * var(--fs-scale, 1)); line-height: 1; cursor: pointer; color: var(--c-ink-2); background: var(--c-fill); border: 1px solid var(--c-border); border-radius: var(--radius); }
 .pcrop__rot:hover { background: var(--c-hover); }
-.pcrop__zoomrow { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-3); text-transform: uppercase; letter-spacing: .1em; }
+.pcrop__zoomrow { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-3);}
 .pcrop__zoom { flex: 1; min-width: 0; accent-color: var(--c-brand); }
 .pcrop__actions { justify-content: flex-end; margin-top: 16px; }
 .psplit > aside { display: flex; flex-direction: column; gap: 20px; }
@@ -289,7 +274,7 @@ a.prow:hover { background: var(--c-hover); }
 /* Admin "Tất cả báo cáo" table (B210c): Loại · Đối tượng · Người báo · Thời gian · Xem xét */
 .ptable-wrap { overflow-x: auto; }
 .ptable { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs-scale, 1)); }
-.ptable th { text-align: left; padding: 8px 12px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--c-ink-3); border-bottom: 1px solid var(--c-border); white-space: nowrap; }
+.ptable th { text-align: left; padding: 8px 12px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600;color: var(--c-ink-3); border-bottom: 1px solid var(--c-border); white-space: nowrap; }
 .ptable td { overflow-wrap: anywhere; padding: 10px 12px; border-bottom: 1px solid var(--c-border-light); color: var(--c-ink-2); vertical-align: middle; }
 .ptable tbody tr:last-child td { border-bottom: 0; }
 .ptable tbody tr:hover { background: var(--c-hover); }
@@ -302,23 +287,23 @@ a.prow:hover { background: var(--c-hover); }
 .pchip:has(.icon), .pback { display: inline-flex; align-items: center; gap: 6px; }   /* #214: all platform pages, not only profile */
 
 /* ── Settings › Giao diện › Bàn cờ (#216): controls + sticky live preview ── */
-.pboard__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 24px; align-items: start; }
+.pboard__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 28px; align-items: start; }   /* B517: preview ~2/5 of the tile, not a 280px thumbnail */
 .pboard__controls { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.pboard__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--c-ink-2); margin-bottom: 8px; }
+.pboard__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 700;color: var(--c-ink-2); margin-bottom: 8px; }
 .pboard__controls .pseg { display: flex; width: 100%; }
 .pboard__controls .pseg__opt { flex: 1; min-height: 36px; }
-.pboard__swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pboard__swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 76px)); gap: 10px; }   /* B517: compact chips, not full-width tiles */
 .pboard__swatch { position: relative; aspect-ratio: 1; padding: 0; border: 2px solid var(--c-border); border-radius: var(--radius); overflow: hidden; cursor: pointer; background: none; }
 .pboard__swatch.is-active { border-color: var(--c-brand-text); box-shadow: 0 0 0 1px var(--c-brand-text); }
 .pboard__swatch svg { display: block; width: 100%; height: 100%; }
 .pboard__swatch span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.pboard__colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.pboard__colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px 16px; }
 .pboard__color { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-2); cursor: pointer; }
 .pboard__color input { flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid var(--c-border); border-radius: var(--radius); background: none; cursor: pointer; }
 .pboard__check { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; cursor: pointer; }
 .pboard__reset { align-self: flex-start; }
 .pboard__preview { position: sticky; top: 72px; padding: 12px; border-radius: var(--radius-lg); background: var(--c-surface-2); }
-.pboard__board { display: flex; justify-content: center; }
+.pboard__board { display: flex; justify-content: center; align-items: center; aspect-ratio: 1; }   /* B517: a square box, so BoardRenderer.resize() fits its width (not the viewport-height cap) */
 .pboard__preview p { margin-top: 8px; font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-3); }
 .pboard__toast { position: fixed; right: 16px; bottom: 16px; z-index: var(--z-board-toast); max-width: 380px; padding: 14px 16px; border: 1px solid var(--c-border); border-radius: var(--radius-lg); background: var(--c-surface-2); box-shadow: var(--shadow-lg); font-size: calc(14px * var(--fs-scale, 1)); }
 .pboard__toast b { display: block; font-size: calc(14px * var(--fs-scale, 1)); }
@@ -329,6 +314,7 @@ a.prow:hover { background: var(--c-hover); }
   .pboard__grid { grid-template-columns: 1fr; }
   .pboard__preview { order: -1; top: 56px; z-index: 5; padding: 8px; }
   .pboard__board { max-width: 40vh; margin: 0 auto; }
+  .pboard__swatches { grid-template-columns: repeat(5, minmax(0, 76px)); gap: 8px; }   /* B517: 5 presets per look stay on one row */
   .pboard__toast { left: 8px; right: 8px; bottom: 76px; max-width: none; }
 }
 
@@ -342,7 +328,7 @@ a.prow:hover { background: var(--c-hover); }
 .pchal__who { padding-top: 0; }
 .pchal__form { display: flex; flex-direction: column; gap: var(--space-3); }
 .pchal__row { display: flex; flex-direction: column; gap: 6px; }
-.pchal__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink-3); }
+.pchal__label { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600;color: var(--c-ink-3); }
 .pchal__seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .pchal__seg label { position: relative; display: inline-flex; }
 .pchal__seg input[type="radio"] { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -400,48 +386,31 @@ a.prow:hover { background: var(--c-hover); }
 
 /* ══ #505 Shared Modern controls (Flat 2.0), opt-in: .mbtn / .mtbtn / .mback / .mseg. Used by Replay (#502) + Puzzle (#504).
    .pbtn / .pchip / .pseg stay unchanged (club, settings, admin overrides). Tokens on .pl so they resolve per theme. */
-.pl { --m-r: 10px; --m-r-lg: 14px; --m-ease: cubic-bezier(.2, .8, .2, 1);
-  --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-brand-text);
-  --m-elev: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px -2px rgba(0, 0, 0, .22); }
-.mbtn, .mtbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: var(--text-sm); font-weight: 700; text-decoration: none; cursor: pointer; transition: transform .12s var(--m-ease), background-color .12s, border-color .12s, color .12s, box-shadow .12s; }
+.pl { --m-r: var(--ctl-r); --m-r-lg: var(--ctl-r-card); --m-ease: var(--ease-out);
+  --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-focus);
+  --m-elev: var(--shadow); }
 .mbtn .icon, .mtbtn .icon, .mback .icon, .mseg__opt .icon { flex: none; width: var(--icon-sm); height: var(--icon-sm); }
-/* raised primary: strictly one per view */
-.mbtn--primary, .pl a.mbtn--primary { min-height: 40px; padding: 0 18px; border: 1px solid transparent; background: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--m-elev); }
-.mbtn--primary:hover:not(:disabled) { background: var(--c-brand-dark); color: var(--c-on-brand); }
-.mbtn--primary:disabled { background: var(--c-surface-2); color: var(--c-ink-3); border-color: var(--c-border-strong); box-shadow: none; opacity: .55; cursor: default; transform: none; }
-/* tonal pill: secondary actions (>= 3:1 boundary, >= 4.5:1 text on bg / surface / surface-2) */
-.mtbtn, .pl a.mtbtn { background: color-mix(in srgb, var(--c-brand) 14%, var(--c-surface)); color: var(--c-brand-text); border: 1px solid color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); }
-.mtbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--c-brand) 22%, var(--c-surface)); }
-.mtbtn--danger, .pl a.mtbtn--danger { background: color-mix(in srgb, var(--c-error) 10%, var(--c-surface)); color: var(--c-error); border-color: color-mix(in srgb, var(--c-error) 75%, var(--c-surface)); }
-.mtbtn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-error) 18%, var(--c-surface)); }
-.mtbtn--quiet, .pl a.mtbtn--quiet { background: var(--c-surface); color: var(--c-ink-2); border-color: var(--c-border-strong); font-weight: 600; }
-.mtbtn--quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
-.mtbtn--sm, .pl a.mtbtn--sm { min-height: 34px; padding: 0 13px; }
-.mtbtn--icon { min-width: 38px; min-height: 38px; padding: 0; }
-.mtbtn:disabled { opacity: .45; cursor: default; transform: none; }
+/* tonal secondary actions */
+/* #511: .mtbtn = components.css brand-tonal pill; only <a> needs its colour back (`.pl a` is (0,1,1)) */
+.pl a.mtbtn { color: var(--c-brand-text); }
+.mtbtn--danger, .pl a.mtbtn--danger { background-color: color-mix(in srgb, var(--c-error) 12%, var(--c-surface)); color: var(--c-error); border-color: transparent; }
+.mtbtn--danger:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); }
+.pl a.mtbtn--quiet { color: var(--c-ink); }
+.mtbtn--icon { min-width: var(--ctl-h-md); padding: 0; }
 /* back pill */
-.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--c-border-strong); border-radius: 999px; background: var(--c-surface); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform .12s var(--m-ease), background-color .12s, color .12s; }
-.pl .mback:hover { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
-/* pill segmented control */
-.mseg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 26px; background: var(--c-surface-2); border: 1px solid var(--c-border-strong); }
-.mseg__opt, .pl a.mseg__opt { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 32px; padding: 4px 14px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color .12s, color .12s, border-color .12s, box-shadow .18s var(--m-ease), transform .12s var(--m-ease); }
-.pl .mseg__opt:hover { background: var(--c-hover); color: var(--c-strong); }
-.pl .mseg__opt[aria-pressed="true"], .pl .mseg__opt[aria-current="page"], .pl .mseg__opt[aria-selected="true"] { background: var(--c-surface); color: var(--c-strong); font-weight: 700; border-color: color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); box-shadow: var(--m-elev); }
-.mbtn--primary:active:not(:disabled), .mtbtn:active:not(:disabled), .mback:active, .mseg__opt:active { transform: scale(.96); }
-/* two-ring focus (beats main.css :focus-visible !important outline); .pl prefix outranks the (0,2,1) `.pl a.m*` resets */
-.pl .mbtn:focus-visible, .pl .mtbtn:focus-visible, .pl .mback:focus-visible, .pl .mseg__opt:focus-visible { outline: none !important; box-shadow: var(--m-ring); }
+.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid transparent; border-radius: var(--ctl-r-pill); background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
+.pl .mback:hover { background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-strong); }
+/* segmented control (inherits components.css .mseg/.mseg__opt) */
+.pl a.mseg__opt { text-decoration: none; }   /* #511: selected look lives in components.css §6 only (no page brand-fill override) */
 @media (max-width: 860px) {
-  .mbtn, .mtbtn, .pl a.mtbtn, .mbtn--primary, .pl a.mbtn--primary, .mtbtn--sm, .pl a.mtbtn--sm, .mback, .pl a.mback, .mseg__opt, .pl a.mseg__opt { min-height: 44px; }
-  .mtbtn--icon { min-width: 44px; padding: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mbtn, .mtbtn, .mback, .mseg__opt { transition: none; }
-  .mbtn:active, .mtbtn:active, .mback:active, .mseg__opt:active { transform: none !important; }
+  .mback, .pl a.mback { min-height: 44px; }
+  /* B306: 44px phone touch targets (--ctl-h-sm is only 40px there) */
+  .pchip, .ptab, .padd input, .mtbtn--sm, .pl a.mtbtn--sm, .mseg__opt, .pl a.mseg__opt { min-height: 44px; }   /* .paudseg span: own phone rule below */
 }
 
 /* ── Settings › Hồ sơ: bento tiles (ui/settings-profile-bento, SB) ──────────────────────────────────
    Every fill is opaque (tints are color-mix against a solid surface); no transparent button/div. */
-.pset { max-width: 1040px; --ctl-r: 14px; --ctl-h: 44px; }
+.pset { max-width: 1040px; }
 .pset__panel { background: var(--c-bg); box-shadow: none; border-radius: 0; padding: 16px 0 0; }
 .pset__panel:not(#p-profile) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .pset { --tint: color-mix(in srgb, var(--c-brand) 16%, var(--c-surface)); --soft: color-mix(in srgb, var(--c-ink) 7%, var(--c-surface)); --soft-2: color-mix(in srgb, var(--c-ink) 12%, var(--c-surface)); --line: color-mix(in srgb, var(--c-ink) 22%, var(--c-surface)); }
@@ -450,7 +419,7 @@ a.prow:hover { background: var(--c-hover); }
 .ptile { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; border-radius: 22px; background: var(--c-surface); box-shadow: var(--shadow-card); animation: ptile-in var(--duration-base, 240ms) var(--ease-out, ease-out) backwards; }
 .ptile:nth-child(2) { animation-delay: 70ms; } .ptile:nth-child(3) { animation-delay: 140ms; } .ptile:nth-child(4) { animation-delay: 210ms; } .ptile:nth-child(5) { animation-delay: 280ms; }
 @keyframes ptile-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.ptile__h, .pset .pform .ptile__h { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; font-size: calc(13px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink-2); }
+.ptile__h, .pset .pform .ptile__h { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; font-size: calc(13px * var(--fs-scale, 1)); font-weight: 800;color: var(--c-ink-2); }
 .ptile__h > .icon, .ptile__h label > .icon { width: var(--icon-md); height: var(--icon-md); color: var(--c-ink-2); }
 .pset .pform .ptile__h label { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 .pcount { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: calc(13px * var(--fs-scale, 1)); font-weight: 700; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
@@ -459,7 +428,7 @@ a.prow:hover { background: var(--c-hover); }
 .ptile--avatar .pav--xl { width: 132px; height: 132px; font-size: calc(48px * var(--fs-scale, 1)); }
 .pbento__btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .pbento__btns .pbtn { justify-content: center; min-height: 44px; }
-.ptile--avatar #st-avatar-remove { color: var(--c-error); }
+.ptile--avatar #st-avatar-remove { color: color-mix(in srgb, var(--c-error) 70%, var(--c-ink)); }   /* #514: raw --c-error is 3.6–4.4:1 on the brand --tint (Zen/Bento); pulled toward ink → ≥4.75:1 in all 6 themes */
 .ptile--avatar .pnote { margin: 0; }
 .ptile--wide { grid-column: 1 / -1; }
 .ptile--half { grid-column: span 6; }
@@ -478,11 +447,12 @@ a.prow:hover { background: var(--c-hover); }
 .paud { display: flex; flex-direction: column; gap: 6px; }
 .paud__lab { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); }
 .paud__lab > .icon { width: var(--icon-md); height: var(--icon-md); color: var(--c-ink-2); }
-.paudseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: var(--ctl-r); background: var(--soft); }
+.paudseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 4px 0; }   /* #511: separate chips, no track */
 .pset .pform .paudseg label:not(.pcheck):not(:first-child), .pset .pform .paudseg label { position: relative; display: flex; margin: 0; gap: 0; font-size: inherit; font-weight: inherit; }   /* margin:0 must beat the :not(:first-child) stacking rule or options 2-3 sit 12px low */
 .paudseg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--soft); color: var(--c-ink-2); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--duration-fast) var(--ease-out, ease-out), color var(--duration-fast) var(--ease-out, ease-out); }
-.paudseg input:checked + span { background: var(--c-brand); color: var(--c-on-brand); }
+.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 32px; padding: 0 12px; border-radius: var(--ctl-r-pill); background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.paudseg input:checked + span { background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface)); color: var(--c-brand-text); box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text); }
+.paudseg input:checked + span::before { content: "✓"; content: "✓" / ""; margin-right: 4px; font-weight: 900; }
 .paudseg input:focus-visible + span { outline: 3px solid var(--c-brand-text); outline-offset: 2px; }
 .pbento .pset__save { grid-column: 1 / -1; z-index: 2; padding: 12px 16px; border: 0; border-radius: 22px; background: var(--c-surface); box-shadow: 0 -6px 20px -10px rgba(0, 0, 0, .5); }
 .pbento .pset__save .pbtn { min-height: 44px; }
@@ -501,22 +471,13 @@ a.prow:hover { background: var(--c-hover); }
 .pset .pform label.pbtn--primary { color: var(--c-on-brand); }
 .pset .pform label.pbtn > .icon { color: inherit; width: var(--icon-md); height: var(--icon-md); }
 
-/* One control language on every Settings tab: 14px radius, 44px height, 1px solid-tint border, opaque fills.
+/* Settings tab layout. Control look (pills, tonal fills, chip segments) comes from components.css (#511).
    Buttons, text boxes, selects, switch rows and segmented choices all share it; segments are equal-width columns. */
-.pset .pbtn { justify-content: center; min-height: var(--ctl-h); padding: 0 18px; border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--soft); color: var(--c-ink); font-weight: 700; }
-.pset .pbtn--primary { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
-.pset .pbtn--ghost { background: var(--soft); border-color: var(--line); color: var(--c-ink); }
-.pset .pbtn--danger { background: var(--soft); border-color: var(--c-error); color: var(--c-error); }
-.pset .pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .pset .pform select, .pset .pform textarea { box-sizing: border-box; min-height: var(--ctl-h); padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--ctl-r); background: var(--c-field); font-size: calc(14px * var(--fs-scale, 1)); }
+.pset .pbtn { justify-content: center; }   /* #511: button/segment look = components.css; settings keeps only layout */
+.pset .pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .pset .pform select, .pset .pform textarea { border-color: var(--c-border-strong); background-color: var(--c-field); }
 .pset .pform textarea { min-height: 96px; }
 .pbento .pcheck { border-radius: var(--ctl-r); }
-.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; padding: 4px; border-radius: var(--ctl-r); background: var(--soft); }
-.pset .pseg__opt { min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--soft); color: var(--c-ink-2); font-weight: 800; transition: background-color var(--duration-fast) var(--ease-out, ease-out), color var(--duration-fast) var(--ease-out, ease-out); }
-.pset .pseg__opt.is-active { background: var(--c-brand); color: var(--c-on-brand); box-shadow: none; }
-.pset .pseg__opt:focus-visible { outline: 3px solid var(--c-brand-text); outline-offset: 2px; }
-.pset .psrow .pseg { background: var(--soft-2); }
-.pset .psrow .pseg__opt { background: var(--soft-2); }
-.pset .psrow .pseg__opt.is-active { background: var(--c-brand); }
+.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 8px; }
 .pset .pboard__controls .pseg { display: grid; width: 100%; }
 .pset .ptile .psrow { min-height: 52px; padding: 6px 8px 6px 14px; border: 0; border-radius: var(--ctl-r); background: var(--soft); }
 .psrow__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
