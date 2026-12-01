@@ -105,6 +105,7 @@
 .pbtn--primary,
 .pl a.pbtn--primary,
 .mbtn--primary,
+.pl a.mbtn--primary,   /* #513: `.pl a{color:inherit}` (0,1,1) outranks the (0,1,0) variant on <a> */
 .vbtn--primary,
 .gset-btn--primary {
   background-color: var(--c-brand);
@@ -115,6 +116,7 @@
 .pbtn--primary:hover,
 .pl a.pbtn--primary:hover,
 .mbtn--primary:hover,
+.pl a.mbtn--primary:hover,
 .vbtn--primary:hover,
 .gset-btn--primary:hover {
   background-color: var(--c-brand-dark);
@@ -647,7 +649,7 @@ select.cb-in,
 
 /* ── 5. Tabs ──────────────────────────────────────────────────────────────── */
 /* #511: pill tabs, selected = brand tint + ring (no ✓: a tab is navigation, not a toggle).
-   .sub-tabs__btn keeps tournament.css's own underline (deliberate exception, see F511). */
+   Page-section rows (Settings, Admin, Tournament, Login, Room sidebar) opt into the folder variant below (#516). */
 .ui-tabs,
 .ptabs {
   display: flex;
@@ -656,8 +658,7 @@ select.cb-in,
 }
 .ui-tab,
 .ptab,
-.vtab,
-.sub-tabs__btn {
+.vtab {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -679,11 +680,9 @@ select.cb-in,
     color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
-.sub-tabs__btn { border-radius: 0; }
 .ui-tab:hover,
 .ptab:hover,
-.vtab:hover,
-.sub-tabs__btn:hover {
+.vtab:hover {
   color: var(--c-ink);
   background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
 }
@@ -696,9 +695,6 @@ select.cb-in,
   background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface));
   box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text);   /* the >=3:1 state cue (tint alone ~1.15:1) */
   font-weight: 800;
-}
-.sub-tabs__btn.is-active {
-  color: var(--c-ink);
 }
 .ui-tab:focus-visible,
 .ptab:focus-visible,
@@ -716,6 +712,107 @@ select.cb-in,
 }
 .ui-tabs--pills {
   gap: 6px;
+}
+
+/* #516: folder ("browser") tabs for switching page sections. Opt-in on the row: .ui-tabs--folder.
+   A tinted strip; unselected tabs are flat labels split by thin dividers; the selected tab takes the colour of the
+   panel right below it (--ftab-panel, set per row) so it merges into it, plus a brand top edge = the >=3:1 cue
+   (panel-on-strip alone is ~1.1:1). Selected = any state class the rows use: aria-selected, .is-active (tournament),
+   .active (login), .tab-btn--active (room). ::before = divider, ::after = hover fill (unselected) / curved feet (selected). */
+.ui-tabs--folder {
+  --ftab-panel: var(--c-bg);
+  --ftab-r: max(var(--radius-lg), 8px);
+  --ftab-strip: color-mix(in srgb, var(--c-ink) 8%, var(--ftab-panel));
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  margin: 0;
+  padding: 6px calc(var(--ftab-r) + 2px) 0;   /* side padding > radius: the outer feet stay inside the scroller */
+  border: 0;
+  border-radius: var(--ftab-r) var(--ftab-r) 0 0;
+  background: var(--ftab-strip);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.ptabs.ui-tabs--folder { flex-wrap: nowrap; gap: 0; }   /* beats platform.css .ptabs (wrap, 8px gap) whatever the load order */
+.ui-tabs--folder::-webkit-scrollbar { display: none; }
+.ui-tabs--folder > :where([role="tab"]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: var(--ctl-h-md);
+  margin: 0;
+  padding: 0 var(--ctl-px-md);
+  border: 0;
+  border-radius: var(--ftab-r) var(--ftab-r) 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-ink-2);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--lh-ctl);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.ui-tabs--folder > [role="tab"]:hover { color: var(--c-ink); background: transparent; box-shadow: none; }
+.ui-tabs--folder > [role="tab"]:focus-visible { outline-offset: -2px !important; }   /* main.css: 2px outside would clip in the scroller */
+/* divider before every tab that follows a shown one (admin hides tabs by permission); the selected tab's 1px side
+   shadows cover the dividers touching it, so this does not depend on DOM order (room reorders with `order`) */
+.ui-tabs--folder > [role="tab"]:not([hidden]) ~ [role="tab"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  width: 1px;
+  background: color-mix(in srgb, var(--c-ink) 22%, transparent);
+  pointer-events: none;
+}
+.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active)::before,
+.ui-tabs--folder > [role="tab"]:hover::before,
+.ui-tabs--folder > [role="tab"]:hover + [role="tab"]::before { opacity: 0; }
+/* hover fill is drawn inset so the hit area keeps its full height (44px phone floor) */
+.ui-tabs--folder > [role="tab"]:not([aria-selected="true"], .is-active, .active, .tab-btn--active):hover::after {
+  content: "";
+  position: absolute;
+  inset: 3px 2px 5px;
+  z-index: -1;
+  border-radius: var(--ftab-r);
+  background: color-mix(in srgb, var(--c-ink) 8%, transparent);
+  pointer-events: none;
+}
+.ui-tabs--folder > [role="tab"] { isolation: isolate; }
+.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active),
+.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active):hover {
+  z-index: 1;
+  color: var(--c-ink);
+  background: var(--ftab-panel);
+  box-shadow: inset 0 3px 0 var(--c-brand-text), -1px 0 0 var(--ftab-strip), 1px 0 0 var(--ftab-strip);
+  font-weight: 800;
+}
+.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active) > .icon { color: var(--c-brand-text); }
+/* the inverse-curve feet joining the selected tab into the panel */
+.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: calc(-1 * var(--ftab-r));
+  right: calc(-1 * var(--ftab-r));
+  height: var(--ftab-r);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, transparent calc(var(--ftab-r) - 0.5px), var(--ftab-panel) var(--ftab-r)) left bottom / var(--ftab-r) var(--ftab-r) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--ftab-r) - 0.5px), var(--ftab-panel) var(--ftab-r)) right bottom / var(--ftab-r) var(--ftab-r) no-repeat;
+}
+@media (max-width: 520px) {   /* phone: tabs share the row, labels decide the width */
+  .ui-tabs--folder { padding: 4px calc(var(--ftab-r) + 2px) 0; }
+  .ui-tabs--folder > :where([role="tab"]) { flex: 1 0 auto; padding: 0 10px; }
 }
 
 /* ── 6. Segmented Controls ────────────────────────────────────────────────── */
@@ -979,7 +1076,7 @@ dialog.cb-sheet::backdrop {
   .ui-input, .ui-select, .ui-textarea, .pform input, .pform select, .pform textarea,
   .ui-switch__track, .ui-switch__knob, .ui-check, .ui-radio,
   .ui-chip, .pchip, .pz-chip, .filter-pill,
-  .ui-tab, .ptab, .vtab, .sub-tabs__btn,
+  .ui-tab, .ptab, .vtab, .sub-tabs__btn, .ui-tabs--folder > [role="tab"],
   .ui-seg__opt, .pseg__opt, .mseg__opt, .gset-segment__opt, .mback,
   .ui-progress__fill, .ui-card--interactive {
     transition: none !important;

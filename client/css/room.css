@@ -375,46 +375,9 @@
 .score-table td:not(:last-child) { border-right: 1px solid var(--c-border-light); }
 
 /* ── Tabs ─────────────────────────────────────────────────────────────── */
-.sidebar-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--c-border-light);
-  background: var(--c-surface-2);
-  flex-shrink: 0;
-  padding: 5px 6px;
-  gap: 2px;
-}
-
-.tab-btn {
-  flex: 1;
-  padding: 7px 0;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font);
-  color: var(--c-ink-3);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-spring);
-  letter-spacing: 0.01em;
-}
-
-/* Icon markup added for the zen-room icon rail (see room-zen.css) — hidden
-   here so the default room skin keeps its plain text tabs unchanged. */
-.tab-btn > .icon { display: none; }
-
-.tab-btn:hover {
-  color: var(--c-ink);
-  background: var(--c-fill);
-}
-
-.tab-btn--active {
-  color: var(--c-brand-text);
-  background: var(--c-surface);
-  box-shadow:
-    0 1px 3px rgba(0,0,0,0.07),
-    inset 0 0 0 1px rgba(15,118,110,0.12);
-}
+/* #516: folder tabs (components.css .ui-tabs--folder); the selected tab merges into the panel surface below. */
+.sidebar-tabs.ui-tabs--folder { --ftab-panel: var(--c-surface); flex-shrink: 0; }
+.tab-btn { flex: 1; }
 
 .tab-content {
   display: none;

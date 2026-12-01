@@ -12,28 +12,35 @@ const path = require('path');
 
 const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'tournament.css'), 'utf8');
 
-/** Declarations of the first top-level rule whose selector is exactly `sel`. */
-function decls(sel) {
+// #516: the strip is now the shared folder-tab row (components.css .ui-tabs--folder); the #464 invariants live there.
+const components = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'tournament.html'), 'utf8');
+function cdecls(sel) {
   const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const m = css.match(new RegExp('(^|\\n)' + esc + '\\s*\\{([^}]*)\\}'));
+  const m = components.match(new RegExp('(^|\\n)' + esc + '\\s*\\{([^}]*)\\}'));
   if (!m) throw new Error('rule not found: ' + sel);
   return Object.fromEntries(m[2].split(';').map((d) => d.split(':').map((x) => x.trim())).filter((d) => d.length === 2 && d[0]));
 }
 
 describe('tournament sub-tabs stay on one line (#464)', () => {
+  it('the strip is the shared folder-tab row', () => {
+    expect(html).toMatch(/<div class="sub-tabs ui-tabs--folder" role="tablist">/);
+  });
   it('buttons do not shrink and their labels do not wrap', () => {
-    const btn = decls('.sub-tabs__btn');
+    const btn = cdecls('.ui-tabs--folder > :where([role="tab"])');
     expect(btn['white-space']).toBe('nowrap');
-    expect(btn.flex).toBe('none');
+    expect(btn.flex).toBe('0 0 auto');
+    expect(components).toMatch(/\.ui-tabs--folder > :where\(\[role="tab"\]\) \{ flex: 1 0 auto;/);   // phone: grows, never shrinks
   });
   it('an over-wide strip scrolls horizontally inside .sub-tabs', () => {
-    const strip = decls('.sub-tabs');
+    const strip = cdecls('.ui-tabs--folder');
     expect(strip.display).toBe('flex');
     expect(strip['overflow-x']).toBe('auto');
     expect(strip['flex-wrap'] || 'nowrap').toBe('nowrap');
+    expect(css).not.toMatch(/\.sub-tabs\s*\{[^}]*flex-wrap:\s*wrap/);
   });
   it('keyboard focus ring is drawn inside the button so the scroll strip does not clip it', () => {
     // main.css sets `:focus-visible { outline-offset: 2px !important }`; only an !important rule overrides it.
-    expect(decls('.sub-tabs__btn:focus-visible')['outline-offset']).toBe('-2px !important');
+    expect(cdecls('.ui-tabs--folder > [role="tab"]:focus-visible')['outline-offset']).toBe('-2px !important');
   });
 });

@@ -902,18 +902,17 @@
 }
 .filter-pill { appearance: none; }   /* #511: chip look (tonal, ✓ + ring when active) from components.css */
 .filter-spacer { flex: 1; }
-.filter-select {
-  font-family: inherit;
-  font-size: calc(14px * var(--fs-scale, 1));
-  font-weight: 600;
-  color: var(--c-ink-2);
-  background-color: var(--c-surface);   /* not the shorthand: it would erase the components.css chevron */
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 8px 36px 8px 10px;
-  min-height: 36px;
-  cursor: pointer;
+.filter-select {   /* B518: tonal pill like the .filter-pill chips beside it (#511), not a boxed field */
+  min-height: var(--ctl-h-md);
+  padding: 0 36px 0 var(--ctl-px-md);
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));   /* not the shorthand: it would erase the components.css chevron */
+  color: var(--c-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
+.filter-select:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
 .filter-select:focus-visible {
   outline: 2px solid var(--c-brand);
   outline-offset: 2px;

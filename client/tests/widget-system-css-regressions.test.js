@@ -62,9 +62,6 @@ describe('widget-system CSS regressions', () => {
     expect((before.match(/\{/g) || []).length).toBe((before.match(/\}/g) || []).length);
   });
 
-  test('.sub-tabs__btn does not get the ::after underline (tournament.css draws border-bottom)', () => {
-    expect(components).not.toMatch(/\.sub-tabs__btn\.is-active::after/);
-  });
 
   test('global :focus-visible in main.css paints --c-focus', () => {
     const r = rulesFor(read('main.css'), /^:focus-visible$/);
@@ -142,5 +139,120 @@ describe('widget-system CSS regressions', () => {
       const pz = read('puzzles.css');
       expect(pz).toMatch(/\.pz-page \.pz-filter \.mseg \{[^}]*overflow-x: auto;[^}]*padding: 4px/);
     });
+  });
+
+  // #513: `.pl a { color: inherit }` (0,1,1) beats `.mbtn--primary` (0,1,0), so
+  // <a class="mbtn mbtn--primary"> (puzzles-mine "Đăng puzzle mới") drew page ink on brand fill.
+  test.each(['pbtn', 'mbtn'])('.pl a.%s--primary keeps --c-on-brand text (normal + hover)', (b) => {
+    const all = [...rulesFor(components, new RegExp(`^\\.pl a\\.${b}--primary$`)),
+      ...rulesFor(platform, new RegExp(`^\\.pl a\\.${b}--primary$`))];
+    expect(all.some((r) => /(^|[;\s])color\s*:\s*var\(--c-on-brand\)/.test(r.body))).toBe(true);
+    const hover = rulesFor(components, new RegExp(`^\\.pl a\\.${b}--primary:hover$`));
+    expect(hover.length).toBeGreaterThan(0);
+  });
+
+  // #514: "Xoá ảnh" sits on the avatar tile's --tint (brand 16% into surface). Raw --c-error was
+  // tuned for --c-surface: Zen dark 3.6, Zen light 4.1, Bento light 4.4 on the tint (< 4.5:1).
+  test('avatar "Xoá ảnh" error text reaches 4.5:1 on the tile tint in all 6 themes', () => {
+    const tokens = read('tokens.css');
+    const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+    const mix = (a, b, p) => a.map((v, i) => v * p + b[i] * (1 - p));
+    const lum = (c) => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const rule = rulesFor(platform, /#st-avatar-remove$/).map((r) => r.body).join(';');
+    const m = rule.match(/color\s*:\s*color-mix\(in srgb,\s*var\(--c-error\)\s*(\d+)%,\s*var\(--c-ink\)\)/);
+    expect(m).not.toBeNull();
+    const pct = Number(m[1]) / 100;
+    const blocks = [':root {', ':root[data-mode="light"] {', ':root[data-skin="zen"] {', ':root[data-skin="zen"][data-mode="light"] {',
+      ':root[data-skin="bento"] {', ':root[data-skin="bento"][data-mode="light"] {'];
+    for (const head of blocks) {
+      const body = tokens.slice(tokens.indexOf(head)).split('}')[0];
+      const v = (n) => hex(body.match(new RegExp(`--c-${n}:\\s*(#[0-9a-fA-F]{6})`))[1]);
+      const tint = mix(v('brand'), v('surface'), 0.16);
+      const text = mix(v('error'), v('ink'), pct);
+      expect({ head, ok: ratio(text, tint) >= 4.5 }).toEqual({ head, ok: true });
+    }
+  });
+
+  // #515: Settings tabs kept the underline-tab layout (padding 8px 0 10px, spacing in a 22px gap); since #511
+  // the selected .ptab is a ringed pill, so the ring hugged the icon and clipped "Hồ sơ".
+  test('Settings tabs pad inside the pill, not with zero side padding, at every breakpoint', () => {
+    const tabs = rulesFor(platform, /^\.pset__tabs \.ptab$/);
+    expect(tabs.length).toBeGreaterThan(0);
+    for (const r of tabs) {
+      const pad = r.body.match(/padding\s*:\s*([^;]+)/);
+      if (pad) expect(pad[1].trim().split(/\s+/)[1]).not.toBe('0');
+    }
+    for (const r of rulesFor(platform, /^(\.pset )?\.pset__tabs$/)) {
+      const gap = r.body.match(/(?:^|[;\s])gap\s*:\s*([^;]+)/);
+      if (gap) expect(gap[1].trim()).toBe('var(--space-1)');
+    }
+  });
+
+  // #517: Settings › Bàn cờ — 5 palette swatches filled the whole controls column (~120px tiles) while the live
+  // preview sat in a 280px column; the preview box had no height, so resize() fell back to a viewport-height cap.
+  test('Board settings: compact swatches, a wide square preview that refits its column', () => {
+    const one = (re) => { const r = rulesFor(platform, re); expect(r.length).toBeGreaterThan(0); return r[0].body; };
+    expect(one(/^\.pboard__swatches$/)).not.toMatch(/repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+    expect(one(/^\.pboard__swatches$/)).toMatch(/minmax\(\d+px,\s*\d+px\)/);
+    expect(one(/^\.pboard__board$/)).toMatch(/aspect-ratio\s*:\s*1\b/);
+    const cols = one(/^\.pboard__grid$/).match(/minmax\(0,\s*(\d+)px\)/);
+    expect(Number(cols[1])).toBeGreaterThanOrEqual(360);
+    const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'settings-board.js'), 'utf8');
+    expect(js).toMatch(/new ResizeObserver\([\s\S]*preview\.resize\(\)[\s\S]*\.observe\(wrap\)/);
+  });
+
+  // #516: page-section rows use the shared folder tabs; filter rows keep the #511 chip look.
+  describe('#516 folder tabs', () => {
+    const html = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const rowClass = (f, re) => { const m = html(f).match(re); expect(m).not.toBeNull(); return m[1]; };
+    test.each([
+      ['settings.html', /class="([^"]*pset__tabs[^"]*)"/],
+      ['admin.html', /id="adm-tabs" class="([^"]*)"/],
+      ['tournament.html', /<div class="([^"]*sub-tabs[^"]*)" role="tablist"/],
+      ['login.html', /<nav class="([^"]*)" role="tablist"/],
+      ['room.html', /<div class="([^"]*sidebar-tabs[^"]*)" role="tablist"/],
+      ['tournament-match.html', /<div class="([^"]*sidebar-tabs[^"]*)" role="tablist"/],
+    ])('%s section tabs opt into .ui-tabs--folder', (f, re) => {
+      expect(rowClass(f, re).split(/\s+/)).toContain('ui-tabs--folder');
+    });
+    test.each([
+      ['rankings.html', 'rk-scope'], ['rankings.html', 'rk-tabs'], ['profile.html', 'pf-chart-tabs'],
+      ['clubs.html', 'cl-tabs'], ['club.html', 'cb-tabs'], ['index.html', 'rooms-tabs'], ['puzzle-editor.html', 'ed-steps'],
+    ])('%s #%s (a filter, not a page section) stays a chip row', (f, id) => {
+      const tag = html(f).match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0];
+      expect(tag).not.toMatch(/ui-tabs--folder/);
+    });
+    test('selected folder tab = panel colour + brand top edge, for every state class the rows use', () => {
+      const want = '.ui-tabs--folder > :is([aria-selected="true"], .is-active, .active, .tab-btn--active)';
+      const sel = rules(components).filter((r) => r.sel.split(/,\s*(?![^()]*\))/).map((x) => x.trim()).includes(want));
+      expect(sel.length).toBe(1);
+      expect(sel[0].body).toMatch(/background:\s*var\(--ftab-panel\)/);
+      expect(sel[0].body).toMatch(/box-shadow:\s*inset 0 3px 0 var\(--c-brand-text\)/);
+    });
+    test('old per-page tab looks are gone (one source: components.css)', () => {
+      expect(rulesFor(read('room-arena.css'), /\.tab-btn--active$/)).toEqual([]);
+      expect(rulesFor(read('room.css'), /\.tab-btn--active$/)).toEqual([]);
+      expect(rulesFor(read('login.css'), /\.tab-btn\.active$/)).toEqual([]);
+      expect(rulesFor(read('tournament.css'), /\.sub-tabs__btn\.is-active$/)).toEqual([]);
+      for (const [f, re] of [['room-arena.css', /tab-btn/], ['tournament.css', /sub-tabs/], ['login.css', /tab-btn|\.tabs/]]) {
+        for (const r of rulesFor(read(f), re).filter((x) => !/::before/.test(x.sel))) expect({ f, sel: r.sel, look: /border-bottom|border-radius|background\s*:/.test(r.body) }).toEqual({ f, sel: r.sel, look: false });
+      }
+    });
+    test('no margin between a folder row and its panel', () => {
+      expect(rulesFor(read('puzzles.css'), /^#adm-tabs$/).filter((r) => /margin-bottom/.test(r.body))).toEqual([]);
+      for (const r of rulesFor(read('tournament.css'), /^\.sub-tabs$/)) {
+        const m = r.body.match(/margin-bottom\s*:\s*([^;]+)/); if (m) expect(m[1].trim()).toBe('0');
+      }
+    });
+  });
+  test('B518: tournament format select is a tonal pill like the filter chips beside it, in every theme', () => {
+    const lobby = rulesFor(read('lobby.css'), /^\.filter-select$/).map((r) => r.body).join('\n');
+    expect(lobby).toMatch(/border-radius\s*:\s*var\(--ctl-r-pill\)/);
+    expect(lobby).toMatch(/min-height\s*:\s*var\(--ctl-h-md\)/);
+    expect(lobby).toMatch(/background-color\s*:\s*color-mix\(in srgb, var\(--c-ink\) var\(--ctl-fill-pct\)/);
+    // the Zen lobby used to flatten it into a square grey box with the label touching the left edge
+    expect(rulesFor(read('lobby-zen.css'), /\.filter-select$/)).toEqual([]);
   });
 });
