@@ -99,8 +99,6 @@ html, body {
   border: 1px solid var(--c-border-strong);
   font-size: calc(11px * var(--fs-scale, 1));
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
   color: var(--c-ink-2);
   margin-bottom: 24px;
 }
@@ -425,8 +423,6 @@ html, body {
   font-size: calc(11px * var(--fs-scale, 1));
   color: var(--c-ink-3);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 /* ── Alert Banner ─────────────────────────────────────────────────────────── */

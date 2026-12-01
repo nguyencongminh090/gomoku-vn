@@ -108,7 +108,7 @@
 /* two stat blocks: "BẠN #12 /340" | "RATING 1642", split by a rule instead of a middle dot */
 .rk-dock__st { display: inline-flex; align-items: baseline; gap: 8px; }
 .rk-dock__st--r { padding-left: 16px; margin-left: 4px; border-left: 1px solid var(--led-line); }
-.rk-dock__lbl { font-size: calc(12px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--led-ink-2); }
+.rk-dock__lbl { font-size: calc(12px * var(--fs-scale, 1)); font-weight: 800;color: var(--led-ink-2); }
 .rk-dock__of { color: var(--led-ink-2); font-variant-numeric: tabular-nums; }
 
 /* ── country flag beside a name (no city/region text on this page) ── */

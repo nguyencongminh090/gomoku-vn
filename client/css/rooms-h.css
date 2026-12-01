@@ -67,7 +67,7 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
 .vrow__you { font-weight: 600; color: var(--c-ink-3); }
 .vrow--empty { color: var(--c-ink-3); font-size: var(--text-sm); }
 .vrow .pav { flex: none; }
-.vgroup { padding: 12px 12px 4px; font-size: var(--text-xs); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--c-ink-3); }
+.vgroup { padding: 12px 12px 4px; font-size: var(--text-xs); font-weight: 800;color: var(--c-ink-3); }
 .vr { display: inline-flex; justify-content: center; flex: none; min-width: 46px; box-sizing: border-box; padding: 2px 8px; border-radius: 999px; background: var(--c-fill);
   font-size: var(--text-xs); font-weight: 800; color: var(--c-ink); white-space: nowrap; }
 .vr--top1 { background: var(--c-medal-gold); } .vr--top2 { background: var(--c-medal-silver); } .vr--top3 { background: var(--c-medal-bronze); }

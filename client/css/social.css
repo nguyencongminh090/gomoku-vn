@@ -63,7 +63,7 @@
 .sc-list { flex: 1; overflow: auto; padding: 0 8px 8px; min-height: 0; }
 .sc-group { display: grid; gap: 2px; }
 .sc-group:empty { display: none; }
-.sc-h3 { margin: 12px 8px 4px; font-size: var(--text-xs); font-weight: 800; color: var(--c-ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.sc-h3 { margin: 12px 8px 4px; font-size: var(--text-xs); font-weight: 800; color: var(--c-ink-2);}
 .sc-code { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 8px 4px; font-size: var(--text-sm); color: var(--c-ink-2); }
 .sc-code code { font-weight: 800; color: var(--c-ink); }
 
