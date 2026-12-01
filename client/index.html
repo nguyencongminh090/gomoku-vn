@@ -35,16 +35,16 @@
   <link rel="stylesheet" href="css/main.css?v=a27da566" />
   <link rel="stylesheet" href="css/tokens.css?v=db2357cc" />
   <link rel="stylesheet" href="css/components.css?v=64e4be56" />
-  <link rel="stylesheet" href="css/lobby.css?v=ea459f9b" />
+  <link rel="stylesheet" href="css/lobby.css?v=8ca5ec4f" />
   <link rel="stylesheet" href="css/lobby-zen.css?v=869f28ae" />
   <link rel="stylesheet" href="css/shell.css?v=4b10a56a" />
-  <link rel="stylesheet" href="css/platform-shell.css?v=174b5103" />
+  <link rel="stylesheet" href="css/platform-shell.css?v=b1e7294c" />
   <link rel="stylesheet" href="css/platform.css?v=0a758bca" />
   <link rel="stylesheet" href="css/pwa-banner.css?v=5b1e62d4" />
   <link rel="stylesheet" href="css/settings-panel.css?v=bc6ff6cc" />
   <link rel="stylesheet" href="css/rules-guide.css?v=d385a4ef" />
   <link rel="stylesheet" href="css/rooms-hall.css?v=3aa2d39f" />
-  <link rel="stylesheet" href="css/rooms-h.css?v=b4a165a9" />
+  <link rel="stylesheet" href="css/rooms-h.css?v=fae2d743" />
   <link rel="stylesheet" href="css/home-hero.css?v=4a2e636f" />
   <link rel="stylesheet" href="css/home-lamp.css?v=596c0d89" />
   <link rel="stylesheet" href="vendor/fonts/nunito/style.css">
@@ -255,11 +255,13 @@
     </div>
 
     <div class="filter-row">
+      <div class="filter-tabs">
       <button class="filter-pill is-active" data-filter="draft" data-i18n="tournaments.filter_upcoming">Sắp diễn ra</button>
       <button class="filter-pill" data-filter="active" data-i18n="tournaments.filter_active">Đang diễn ra</button>
       <button class="filter-pill" data-filter="completed" data-i18n="tournaments.filter_done">Đã kết thúc</button>
       <button class="filter-pill" data-filter="all" data-i18n="tournaments.filter_all">Tất cả</button>
       <button class="filter-pill" data-filter="mine_clubs" id="filter-my-clubs" hidden data-i18n="tournaments.filter_my_clubs">Của nhóm</button>
+      </div>
       <div class="filter-spacer"></div>
       <select id="tournament-format-filter" class="filter-select" aria-label="Lọc theo thể thức" data-i18n-aria="tournaments.filter_format_aria">
         <option value="" data-i18n="tournaments.filter_format_all">Mọi thể thức</option>
