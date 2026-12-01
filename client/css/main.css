@@ -311,8 +311,6 @@ p, li {
   background: var(--c-surface-2);
   color: var(--c-ink-2);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   border: 1px solid var(--c-border);
 }
 

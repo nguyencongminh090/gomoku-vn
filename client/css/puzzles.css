@@ -58,7 +58,7 @@
 
 .pz-filters { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 .pz-filter { display: flex; align-items: flex-start; gap: 12px; min-height: 42px; } /* reserve the segmented row: options are rendered by JS */
-.pz-filter__label { flex: none; min-width: 64px; padding-top: 12px; font-size: calc(12px * var(--fs-scale, 1)); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--c-ink-3); }
+.pz-filter__label { flex: none; min-width: 64px; padding-top: 12px; font-size: calc(12px * var(--fs-scale, 1)); font-weight: 600;color: var(--c-ink-3); }
 .pz-filter .pchips, .pz-filter .mseg { margin: 0; }
 .pz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--card-gap); }
 .pz-card { display: flex; flex-direction: column; gap: 8px; padding: var(--card-pad); text-decoration: none; color: var(--c-ink); background: var(--c-surface); border-radius: var(--card-radius); box-shadow: var(--shadow-card); }
@@ -301,7 +301,7 @@
    (read → answer → explore); mine = needs action, then active; editor = board + tools, inspector with steps.
    Static chips are .pz-tag (the .pz-chip toggle stays for filters/tags). Motion: --pz-dur, removed under reduce. */
 .pz-page { --pz-dur: .16s; }
-.pz-page .pz-eyebrow { margin: 0 0 4px; font-size: calc(12px * var(--fs-scale, 1)); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-ink-2); }
+.pz-page .pz-eyebrow { margin: 0 0 4px; font-size: calc(12px * var(--fs-scale, 1)); font-weight: 700;color: var(--c-ink-2); }
 .pz-page .pz-lead { margin: 4px 0 0; color: var(--c-ink-2); }
 .pz-page .pz-help { margin: 4px 0 0; font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-2); }
 .pz-page .pz-h2 { margin: 0; font-size: calc(16px * var(--fs-scale, 1)); font-weight: 700; color: var(--c-strong); }

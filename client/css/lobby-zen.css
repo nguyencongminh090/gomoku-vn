@@ -112,8 +112,6 @@ body.zen-lobby .zen-hero__eyebrow {
   margin-bottom: 12px;
   font-size: calc(14px * var(--fs-scale, 1));
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   color: var(--c-ink-3);
 }
 body.zen-lobby .zen-hero__title {
