@@ -93,12 +93,7 @@
 
 /* 3-way segmented control (inherits components.css .gset-segment/.gset-segment__opt) */
 .gset-segment { min-height: var(--ctl-h-sm); }
-.gset-segment__opt { padding: 4px 12px; }
-.gset-segment__opt.is-active {
-  color: var(--c-on-brand);
-  background: var(--c-brand);
-  box-shadow: none;
-}
+.gset-segment__opt { padding: 4px 12px; }   /* selected look: components.css (#511) */
 
 /* Toggle switch (sound) — token-driven */
 .gset-toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
@@ -158,18 +153,7 @@
   transition-property: background-color, color, border-color, box-shadow, transform, opacity;
   white-space: nowrap;
 }
-.gset-btn--primary {
-  color: var(--c-on-brand);
-  background: var(--c-brand);
-  border: 1px solid var(--c-brand);
-}
-.gset-btn--primary:hover { background: var(--c-brand-dark); }
-.gset-btn--secondary {
-  color: var(--c-ink);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-}
-.gset-btn--secondary:hover { background: var(--c-surface-2); }
+/* .gset-btn--primary / --secondary colours: components.css (#511) */
 
 /* ── Desktop: anchor as a dropdown card instead of a full bottom sheet ──── */
 @media (min-width: 769px) {

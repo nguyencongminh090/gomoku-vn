@@ -167,10 +167,9 @@ body.zen-lobby .room-bar .lobby-bar__actions { flex-wrap: wrap; }
 
 /* ── Shared components: Arena radius (pills → 5px) on every page ───────── */
 body .btn, body .btn-create, body .btn-secondary, body .btn-join,
-body .modal__actions .btn, body .modal__quick, body .gset-btn,
+body .modal__actions .btn, body .modal__quick,
 body .state-badge, body .rule-chip, body .lobby__count, body .toast,
-body .pill-group, body .pill-group label,
-body .gset-segment, body .gset-segment__opt { border-radius: var(--radius); }
+body .pill-group, body .pill-group label { border-radius: var(--radius); }   /* .gset-*: pill radius from components.css (#511) */
 
 /* ── Site links in the top bar (room) — same row as the platform pages' .pnav__links (#190).
    The room hides them ([hidden], set by room-ui.js) while you're seated in an ongoing game (#191 item 6). */
@@ -248,9 +247,6 @@ body.zen-lobby .hp-qm .qm-grp { flex-basis: 100%; margin: 4px 0 -2px; font-size:
 body.zen-lobby .hp-qm .qm-grp:first-child { margin-top: 0; }
 body.zen-lobby .hp-qm #qm-time.is-auto > .pchip:not(.is-active) { background: var(--c-surface-2); color: var(--c-ink-3); }   /* #293/#297: Auto = no clock preference, so the manual chips lose their fill (text 4.5:1, border 3:1 kept; opacity would break both); NOT :disabled (that means 'searching') */
 body.zen-lobby .hp-qm #qm-time.is-auto > .pchip:not(.is-active):hover, body.zen-lobby .hp-qm #qm-time.is-auto > .pchip:focus-visible { background: var(--c-surface-2); color: var(--c-ink); }
-body.zen-lobby .hp-qm .pchip { min-height: 38px; padding: 8px 15px; font-size: var(--text-sm); background: var(--c-surface-2); border: 1px solid color-mix(in srgb, var(--c-ink-2) 70%, var(--c-surface)); }   /* #291/#297: boundary >= 3:1 (WCAG 1.4.11) in both modes (62% gave 2.83 in light) from a thin border; the lighter fill, not a heavier line, marks it as a chip */
-body.zen-lobby .hp-qm .pchip[aria-pressed="true"] { background: var(--c-brand); border-color: transparent; box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-brand) 35%, transparent); }
-body.zen-lobby .hp-qm .pchip[aria-pressed="true"]::before { content: '✓'; margin-right: 6px; font-weight: 700; }
 body.zen-lobby .qm-start { margin: 0 0 20px; padding-bottom: 18px; border-bottom: 1px dashed var(--c-border); }   /* #290: CTA first, the chips below only adjust it */
 body.zen-lobby .qm-line .rtag { font-size: var(--text-sm); font-weight: 600; padding: 3px 10px; white-space: normal; }
 body.zen-lobby .qm-line__note { flex-basis: 100%; font-size: var(--text-sm); font-weight: 400; color: var(--c-ink-2); }   /* a sentence is a note, not a chip */

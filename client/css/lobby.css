@@ -900,30 +900,7 @@
 @media (max-width: 640px) {
   .filter-row { padding: 12px 8px 0; }
 }
-.filter-pill {
-  appearance: none;
-  background: var(--c-surface-2);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 8px 14px;
-  min-height: 36px;
-  font-size: calc(14px * var(--fs-scale, 1));
-  font-weight: 600;
-  color: var(--c-ink-2);
-  cursor: pointer;
-  font-family: inherit;
-  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
-}
-.filter-pill:hover { background: var(--c-border-light); }
-.filter-pill:focus-visible {
-  outline: 2px solid var(--c-brand);
-  outline-offset: 2px;
-}
-.filter-pill.is-active {
-  background: var(--c-brand-light);
-  color: var(--c-brand-text);
-  border-color: var(--c-brand);
-}
+.filter-pill { appearance: none; }   /* #511: chip look (tonal, ✓ + ring when active) from components.css */
 .filter-spacer { flex: 1; }
 .filter-select {
   font-family: inherit;

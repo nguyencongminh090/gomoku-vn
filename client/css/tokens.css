@@ -76,10 +76,10 @@
   --radius:     5px;
   --radius-lg:  8px;
   --radius-xl:  12px;
-  --ctl-r:      8px;
-  --ctl-r-sm:   5px;
+  --ctl-r:      12px;
+  --ctl-r-sm:   8px;
   --ctl-r-pill: 999px;
-  --ctl-r-card: 12px;
+  --ctl-r-card: 18px;
   --shadow-sm:  none;
   --shadow:     0 2px 8px rgba(0,0,0,0.35);
   --shadow-lg:  0 24px 48px -16px rgba(0,0,0,0.6);
@@ -203,10 +203,10 @@
   --radius: 2px;
   --radius-lg: 2px;
   --radius-xl: 4px;
-  --ctl-r: 2px;
-  --ctl-r-sm: 2px;
-  --ctl-r-pill: 2px;
-  --ctl-r-card: 2px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 24px 48px -16px rgba(0,0,0,0.6);
@@ -266,10 +266,10 @@
   --radius: 2px;
   --radius-lg: 2px;
   --radius-xl: 4px;
-  --ctl-r: 2px;
-  --ctl-r-sm: 2px;
-  --ctl-r-pill: 2px;
-  --ctl-r-card: 2px;
+  --ctl-r: 12px;
+  --ctl-r-sm: 8px;
+  --ctl-r-pill: 999px;
+  --ctl-r-card: 18px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 24px 48px -16px rgba(0,0,0,0.2);
@@ -451,6 +451,16 @@
 
   --ctl-bw: 1px;
   --ctl-bw-strong: 1.5px;
+
+  /* #511 soft filter-chip language: borderless tonal fills, mixed into --c-surface (opaque: user 2026-11-16
+     'no transparent button backgrounds'). Percentages only (not colours), so
+     components mix them with the --c-* in scope at the element (diag.css remaps --c-* on body.diag).
+     Dark: ink/brand-text tints; light values below. Selected ring = --ctl-ring-w of --c-brand-text. */
+  --ctl-fill-pct: 10%;         /* neutral tonal control: ink at this % into --c-surface */
+  --ctl-fill-hover-pct: 16%;
+  --ctl-tint-pct: 18%;         /* selected / tonal-brand: --c-brand-text at this % */
+  --ctl-tint-hover-pct: 26%;
+  --ctl-ring-w: 1.5px;
   --focus-w: 2px;
   --focus-offset: 2px;
 
@@ -460,6 +470,12 @@
   --dur-fast: 140ms;
   --dur-base: 240ms;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root[data-mode="light"] {
+  --ctl-fill-pct: 7%;
+  --ctl-fill-hover-pct: 12%;
+  --ctl-tint-pct: 12%;
+  --ctl-tint-hover-pct: 19%;
 }
 
 @media (max-width: 860px) {

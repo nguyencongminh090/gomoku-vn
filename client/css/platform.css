@@ -19,8 +19,7 @@ body.pl { margin: 0; background: var(--c-bg); color: var(--c-ink); font-family: 
 :where(.pl) :where(button, input, textarea, select) { font: inherit; color: inherit; }   /* B512: fully :where → (0,0,0), every component class (sizes, .mbtn--primary colour) wins */
 .pl :focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
 /* Settings panel (B192): inherits skin-aware --ctl-r from components.css. */
-.pl .gset-btn, .pl .gset-segment { border-radius: var(--ctl-r); }
-.pl .gset-segment__opt { border-radius: max(1px, calc(var(--ctl-r) - 3px)); }
+.pl .gset-btn, .pl .gset-segment__opt { border-radius: var(--ctl-r-pill); }   /* #511 pills; out-ranks settings-panel.css */
 
 /* ── Page frame ──────────────────────────────────────────────────────────── */
 .papp { max-width: 1180px; margin: 0 auto; padding: 28px 24px 96px; }
@@ -222,15 +221,15 @@ a.prow:hover { background: var(--c-hover); }
 .pset .pcheck input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-ink-2); transition: transform var(--duration-fast); }
 .pset .pcheck input:checked { background: var(--c-brand); }
 .pset .pcheck input:checked::after { transform: translateX(16px); background: var(--c-on-brand); }
-.pbtn--danger { background: var(--c-surface-2); border: 1px solid var(--c-error); color: var(--c-error); }
+.pbtn--danger { background-color: color-mix(in srgb, var(--c-error) 12%, var(--c-surface)); border-color: transparent; color: var(--c-error); }   /* #511 tonal danger */
+.pbtn--danger:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); }
 .psrow { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--c-border-light); }
 .psrow:last-child { border-bottom: 0; }
 .psrow > .icon { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--c-ink-3); }
 .psrow__t { flex: 1; min-width: 0; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; overflow-wrap: anywhere; }
 .psrow__t small { display: block; margin-top: 1px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 400; color: var(--c-ink-3); }
-.pseg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--c-fill); }
-.pseg__opt { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--c-surface-2); cursor: pointer; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-3); }
-.pseg__opt.is-active { background: var(--c-surface); color: var(--c-strong); box-shadow: 0 0 0 1px var(--c-border); }
+.pseg { flex: none; }   /* #511: look comes from components.css §6 (separate tonal chips) */
+.pseg__opt { min-width: 38px; font-size: calc(14px * var(--fs-scale, 1)); }
 .pseg__opt .icon { width: var(--icon-md); height: var(--icon-md); }
 .pswitch { position: relative; flex: none; width: 38px; height: 22px; }
 .pswitch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -392,25 +391,19 @@ a.prow:hover { background: var(--c-hover); }
 .pl { --m-r: var(--ctl-r); --m-r-lg: var(--ctl-r-card); --m-ease: var(--ease-out);
   --m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-focus);
   --m-elev: var(--shadow); }
-.mbtn, .mtbtn { border-radius: var(--ctl-r); }
 .mbtn .icon, .mtbtn .icon, .mback .icon, .mseg__opt .icon { flex: none; width: var(--icon-sm); height: var(--icon-sm); }
-/* raised primary: strictly one per view */
-.mbtn--primary, .pl a.mbtn--primary { box-shadow: var(--m-elev); }
 /* tonal secondary actions */
-.mtbtn, .pl a.mtbtn { background: color-mix(in srgb, var(--c-brand) 14%, var(--c-surface)); color: var(--c-brand-text); border-color: color-mix(in srgb, var(--c-brand-text) 75%, var(--c-surface)); }
-.mtbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--c-brand) 22%, var(--c-surface)); }
-.mtbtn--danger, .pl a.mtbtn--danger { background: color-mix(in srgb, var(--c-error) 10%, var(--c-surface)); color: var(--c-error); border-color: color-mix(in srgb, var(--c-error) 75%, var(--c-surface)); }
-.mtbtn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-error) 18%, var(--c-surface)); }
-.mtbtn--quiet, .pl a.mtbtn--quiet { background: var(--c-surface); color: var(--c-ink-2); border-color: var(--c-border-strong); font-weight: 600; }
-.mtbtn--quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
+/* #511: .mtbtn = components.css brand-tonal pill; only <a> needs its colour back (`.pl a` is (0,1,1)) */
+.pl a.mtbtn { color: var(--c-brand-text); }
+.mtbtn--danger, .pl a.mtbtn--danger { background-color: color-mix(in srgb, var(--c-error) 12%, var(--c-surface)); color: var(--c-error); border-color: transparent; }
+.mtbtn--danger:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); }
+.pl a.mtbtn--quiet { color: var(--c-ink); }
 .mtbtn--icon { min-width: var(--ctl-h-md); padding: 0; }
 /* back pill */
-.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r-pill); background: var(--c-surface); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
-.pl .mback:hover { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface)); color: var(--c-strong); }
+.mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid transparent; border-radius: var(--ctl-r-pill); background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
+.pl .mback:hover { background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-strong); }
 /* segmented control (inherits components.css .mseg/.mseg__opt) */
-.mseg { flex-wrap: wrap; }   /* keep components.css align-items: stretch, else options collapse to text height */
-.pl a.mseg__opt { text-decoration: none; }
-.pl .mseg__opt[aria-pressed="true"], .pl .mseg__opt[aria-current="page"], .pl .mseg__opt[aria-selected="true"] { background: var(--c-brand); color: var(--c-on-brand); font-weight: 700; }
+.pl a.mseg__opt { text-decoration: none; }   /* #511: selected look lives in components.css §6 only (no page brand-fill override) */
 @media (max-width: 860px) {
   .mback, .pl a.mback { min-height: 44px; }
   /* B306: 44px phone touch targets (--ctl-h-sm is only 40px there) */
@@ -456,11 +449,12 @@ a.prow:hover { background: var(--c-hover); }
 .paud { display: flex; flex-direction: column; gap: 6px; }
 .paud__lab { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); }
 .paud__lab > .icon { width: var(--icon-md); height: var(--icon-md); color: var(--c-ink-2); }
-.paudseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: var(--ctl-r); background: var(--soft); }
+.paudseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 4px 0; }   /* #511: separate chips, no track */
 .pset .pform .paudseg label:not(.pcheck):not(:first-child), .pset .pform .paudseg label { position: relative; display: flex; margin: 0; gap: 0; font-size: inherit; font-weight: inherit; }   /* margin:0 must beat the :not(:first-child) stacking rule or options 2-3 sit 12px low */
 .paudseg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 32px; padding: 0 12px; border-radius: max(1px, calc(var(--ctl-r) - 3px)); background: var(--soft); color: var(--c-ink-2); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.paudseg input:checked + span { background: var(--c-brand); color: var(--c-on-brand); }
+.paudseg span { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 32px; padding: 0 12px; border-radius: var(--ctl-r-pill); background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink); font-size: calc(14px * var(--fs-scale, 1)); font-weight: 800; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.paudseg input:checked + span { background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface)); color: var(--c-brand-text); box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text); }
+.paudseg input:checked + span::before { content: "✓"; content: "✓" / ""; margin-right: 4px; font-weight: 900; }
 .paudseg input:focus-visible + span { outline: 3px solid var(--c-brand-text); outline-offset: 2px; }
 .pbento .pset__save { grid-column: 1 / -1; z-index: 2; padding: 12px 16px; border: 0; border-radius: 22px; background: var(--c-surface); box-shadow: 0 -6px 20px -10px rgba(0, 0, 0, .5); }
 .pbento .pset__save .pbtn { min-height: 44px; }
@@ -479,22 +473,13 @@ a.prow:hover { background: var(--c-hover); }
 .pset .pform label.pbtn--primary { color: var(--c-on-brand); }
 .pset .pform label.pbtn > .icon { color: inherit; width: var(--icon-md); height: var(--icon-md); }
 
-/* One control language on every Settings tab: 14px radius, 44px height, 1px solid-tint border, opaque fills.
+/* Settings tab layout. Control look (pills, tonal fills, chip segments) comes from components.css (#511).
    Buttons, text boxes, selects, switch rows and segmented choices all share it; segments are equal-width columns. */
-.pset .pbtn { justify-content: center; background: var(--soft); border-color: var(--c-border-strong); color: var(--c-ink); }
-.pset .pbtn--primary { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
-.pset .pbtn--ghost { background: var(--soft); border-color: var(--c-border-strong); color: var(--c-ink); }
-.pset .pbtn--danger { background: var(--soft); border-color: var(--c-error); color: var(--c-error); }
+.pset .pbtn { justify-content: center; }   /* #511: button/segment look = components.css; settings keeps only layout */
 .pset .pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .pset .pform select, .pset .pform textarea { border-color: var(--c-border-strong); background-color: var(--c-field); }
 .pset .pform textarea { min-height: 96px; }
 .pbento .pcheck { border-radius: var(--ctl-r); }
-.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 4px; background: var(--soft); }
-.pset .pseg__opt { background: var(--soft); color: var(--c-ink-2); font-weight: 800; }
-.pset .pseg__opt.is-active { background: var(--c-brand); color: var(--c-on-brand); box-shadow: none; }
-.pset .pseg__opt:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
-.pset .psrow .pseg { background: var(--soft-2); }
-.pset .psrow .pseg__opt { background: var(--soft-2); }
-.pset .psrow .pseg__opt.is-active { background: var(--c-brand); }
+.pset .pseg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 8px; }
 .pset .pboard__controls .pseg { display: grid; width: 100%; }
 .pset .ptile .psrow { min-height: 52px; padding: 6px 8px 6px 14px; border: 0; border-radius: var(--ctl-r); background: var(--soft); }
 .psrow__who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

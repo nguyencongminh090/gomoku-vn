@@ -1,0 +1,890 @@
+{
+ "cur/arena/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 4.49,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 4.98,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 13.07,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 4.98,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 2.91,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 13.07,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.62,
+   "min": 3
+  }
+ ],
+ "cur/zen/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 15.07,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 15.07,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 17.04,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 1,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 15.07,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.89,
+   "min": 3
+  }
+ ],
+ "cur/bento/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 5.77,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 6.29,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 14.19,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.29,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 2.46,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 14.19,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.89,
+   "min": 3
+  }
+ ],
+ "a/arena/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 5.93,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 6.92,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.43,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.07,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.98,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 12.72,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.62,
+   "min": 3
+  }
+ ],
+ "a/zen/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 14.21,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 14.21,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 14.82,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 14.82,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.89,
+   "min": 3
+  }
+ ],
+ "a/bento/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.17,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 7.9,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.07,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.92,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 6.29,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 13.54,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.89,
+   "min": 3
+  }
+ ],
+ "b/arena/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 5.81,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.62,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.19,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.07,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.98,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 5.85,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.62,
+   "min": 3
+  }
+ ],
+ "b/zen/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 13.83,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 12.3,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 13.83,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 14.82,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 13.16,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.89,
+   "min": 3
+  }
+ ],
+ "b/bento/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.05,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.71,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 11.84,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.92,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 6.29,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 6.5,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.89,
+   "min": 3
+  }
+ ],
+ "c/arena/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 5.93,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 4.98,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.43,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.92,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.98,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 14.5,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.62,
+   "min": 3
+  }
+ ],
+ "c/zen/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 14.21,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 14.21,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 17.04,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 17.04,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.89,
+   "min": 3
+  }
+ ],
+ "c/bento/light": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.17,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 6.29,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.07,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 7.9,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 6.29,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 15.46,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 6.89,
+   "min": 3
+  }
+ ],
+ "cur/arena/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 3.01,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 4.9,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 11.82,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 3.4,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 3.93,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 11.82,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 8.92,
+   "min": 3
+  }
+ ],
+ "cur/zen/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 13.14,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 15.86,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 13.14,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 14.58,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 1,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 13.14,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.86,
+   "min": 3
+  }
+ ],
+ "cur/bento/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 2.49,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.65,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 11.72,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 2.87,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.71,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 11.72,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 7.86,
+   "min": 3
+  }
+ ],
+ "a/arena/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 7.27,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.59,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.24,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.09,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.9,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 10.25,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 8.92,
+   "min": 3
+  }
+ ],
+ "a/zen/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 12.91,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 10.23,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.91,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 11.14,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 15.86,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 11.14,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.86,
+   "min": 3
+  }
+ ],
+ "a/bento/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.33,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 4.88,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.21,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 5.28,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 5.65,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 10.2,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 7.86,
+   "min": 3
+  }
+ ],
+ "b/arena/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 7.08,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 6.42,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 11.91,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 6.09,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.9,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 5.56,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 8.92,
+   "min": 3
+  }
+ ],
+ "b/zen/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 12.46,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 9.67,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.46,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 11.14,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 15.86,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 8.63,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.86,
+   "min": 3
+  }
+ ],
+ "b/bento/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.1,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.68,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 11.78,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 5.28,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 5.65,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 4.95,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 7.86,
+   "min": 3
+  }
+ ],
+ "c/arena/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 7.27,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 4.9,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.24,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 5.59,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 4.9,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 9.41,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 8.92,
+   "min": 3
+  }
+ ],
+ "c/zen/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 12.91,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 15.86,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.91,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 10.23,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 15.86,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 10.23,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 15.86,
+   "min": 3
+  }
+ ],
+ "c/bento/dark": [
+  {
+   "n": "Seg: chỉ báo chọn (nền/viền)",
+   "r": 6.33,
+   "min": 3
+  },
+  {
+   "n": "Seg: chữ chọn / nền",
+   "r": 5.65,
+   "min": 4.5
+  },
+  {
+   "n": "Seg: chữ không chọn / nền",
+   "r": 12.21,
+   "min": 4.5
+  },
+  {
+   "n": "Chip: chỉ báo chọn (nền/viền)",
+   "r": 4.88,
+   "min": 3
+  },
+  {
+   "n": "Nút chính: chữ / nền",
+   "r": 5.65,
+   "min": 4.5
+  },
+  {
+   "n": "Nút phụ: chữ / nền",
+   "r": 9.42,
+   "min": 4.5
+  },
+  {
+   "n": "Vòng focus / nền trang",
+   "r": 7.86,
+   "min": 3
+  }
+ ]
+}

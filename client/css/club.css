@@ -53,11 +53,9 @@
   --cl-tone-hi: color-mix(in srgb, var(--c-ink) 14%, transparent);
   --cl-field-line: var(--c-border-strong);   /* field edge >=3:1 (COL-CONTRAST-UI) */
 }
-.cl-hq .pbtn { justify-content: center; min-height: var(--ctl-h-md); padding: 0 var(--ctl-px-md); border: var(--ctl-bw) solid transparent; border-radius: var(--ctl-r-pill); background: var(--cl-tone); box-shadow: none; color: var(--c-ink); font-weight: 700; white-space: nowrap; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
+.cl-hq .pbtn { justify-content: center; min-height: var(--ctl-h-md); padding: 0 var(--ctl-px-md); box-shadow: none; font-weight: 700; white-space: nowrap; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
 .cl-hq .pbtn:hover:not(:disabled) { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
-  .cl-hq .pbtn:hover:not(:disabled) { background: var(--cl-tone-hi); }
-  .cl-hq .pchip:hover { background: var(--cl-tone-hi); color: var(--c-ink); }
   .cl-hq .pform input:not([type="checkbox"]):not([type="file"]):hover, .cl-hq .pform select:hover, .cl-hq .pform textarea:hover, .cl-hq .cb-inline input:hover { border-color: var(--c-ink-2); }
   }
 .cl-hq .pbtn:active:not(:disabled) { opacity: 1; transform: scale(.96); transition-duration: 60ms; }
@@ -69,8 +67,7 @@
 .cl-hq .pbtn[aria-pressed="true"] { background: var(--cc-tint); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cc-text) 60%, transparent); color: var(--cc-text); }
 .cl-hq .cl-ib, .cl-hq .cl-send, .cl-hq .cl-ch, .cl-hq .cl-u, .cl-hq .cl-hint, .cl-hq .cb-poll__opt, .cl-list .prow { transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease), box-shadow var(--cl-fast) var(--cl-ease), transform var(--cl-fast) var(--cl-ease); }
 .cl-hq .cl-ib:active, .cl-hq .cl-send:active { transform: scale(.92); transition-duration: 60ms; }
-.cl-hq .pchip { min-height: var(--ctl-h-md); padding: 0 var(--ctl-px-md); border: var(--ctl-bw) solid transparent; border-radius: var(--ctl-r-pill); background: var(--cl-tone); box-shadow: none; color: var(--c-ink-2); font-weight: 700; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease); }
-.cl-hq .pchip[aria-selected="true"], .cl-hq .pchip[aria-pressed="true"] { background: var(--c-ink); color: var(--c-on-ink); }
+.cl-hq .pchip { font-weight: 700; transition: background-color var(--cl-fast) var(--cl-ease), color var(--cl-fast) var(--cl-ease); }
 .cl-hq .pbadge { border: 0; border-radius: var(--ctl-r-pill); background: var(--cl-tone); font-weight: 700; }
 /* Sentence case for labels and table headers (platform.css sets caps + tracking site-wide). */
 .cl-hq .pform label:not(.pcheck), .cl-hq .pform__label { font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--c-ink-2); }
@@ -368,8 +365,7 @@ dialog .cb-in:focus-visible { outline: 0 !important; border-color: var(--c-brand
 .cl-dir .psearch input { flex: 1; width: auto; min-width: 0; font-size: 16px; color: inherit; }
 .cl-dir__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .cl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.cl-chips .ptab { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-pill, 999px); background: none; box-shadow: inset 0 0 0 1px var(--c-border); color: var(--c-ink); font-weight: 800; }
-.cl-chips .ptab[aria-selected="true"] { background: var(--c-ink); color: var(--c-on-ink); box-shadow: none; }
+.cl-chips .ptab { font-weight: 800; }
 .cl-chips .ptab::after { content: none; }
 .cl-feat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
 .cl-fc { position: relative; display: block; height: 190px; overflow: hidden; border-radius: 16px; background: var(--cc); text-decoration: none; animation: cl-rise var(--duration-slow, .6s) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); transition: transform var(--cl-d) var(--ease-out), box-shadow var(--cl-d) var(--ease-out); }
