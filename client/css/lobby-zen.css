@@ -282,15 +282,6 @@ body.zen-lobby .filter-row {
   background: none;
   border: none;
 }
-body.zen-lobby .filter-select {
-  padding: 4px 28px 4px 0;
-  background-color: var(--c-surface-2);   /* keep the components.css chevron */
-  border: none;
-  border-radius: 0;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--c-ink-2);
-}
 
 body.zen-lobby .tournament-grid {
   display: flex;

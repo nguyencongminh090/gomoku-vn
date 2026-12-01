@@ -130,11 +130,10 @@
 #us-detail h3 { margin: 18px 0 8px; font-size: calc(14px * var(--fs-scale, 1)); }
 .us-avatar { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
 .us-avatar img { border-radius: 50%; object-fit: cover; background: var(--c-fill); }
-#adm-tabs { margin-bottom: 18px; }
+#adm-tabs ~ [role="tabpanel"] { padding-top: 18px; }   /* #516: folder tabs touch the panel; the space lives inside it */
 
 /* Admin → ArenaUI polish (ticket rows, raised panels, role pills). Scoped to .adm so shared .prow/.pbadge stay untouched. */
 .adm .pintro { margin-bottom: var(--space-4); }
-.adm .ptabs { margin-bottom: var(--space-5, 20px); }   /* #511 pill tabs */
 .adm .ptab:hover { color: var(--c-ink); }
 .adm .us-search { max-width: none; margin-bottom: var(--space-3); }
 .adm .us-search input { width: 100%; background: var(--c-surface); }

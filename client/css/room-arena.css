@@ -309,21 +309,15 @@ body.arena-room .rpanel {
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-body.arena-room .sidebar-tabs {
-  display: flex; gap: 0; padding: 0;
-  background: none; border-bottom: 1px solid var(--c-border);
-}
+/* #516: folder tabs (components.css .ui-tabs--folder): layout only here, the look is shared */
 body.arena-room .tab-btn {
   flex: 1; min-width: 0;
   display: flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 44px; padding: 0 4px;
-  border-radius: 0; border-bottom: 2px solid transparent;
-  font-size: 13px; color: var(--c-ink-3);
-  box-shadow: none; background: none;
+  font-size: 13px;
 }
 body.arena-room .tab-btn > .icon { display: inline-block; width: 16px; height: 16px; flex: none; }
 body.arena-room .tab-btn__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.arena-room .tab-btn--active { color: var(--c-ink); border-bottom-color: var(--c-brand-text); background: none; box-shadow: none; }
 body.arena-room .tab-content { padding: 0; overflow: auto; }
 body.arena-room #tab-users, body.arena-room #tab-settings { padding: 12px; }
 
@@ -648,13 +642,8 @@ body.arena-room .speech--bottom { background: var(--c-brand); color: var(--c-on-
 body.arena-room .speech--bottom::before { bottom: -5px; right: 30px; }
 body.arena-room .speech--top.speech--right::before { left: auto; right: 18px; }
 body.arena-room .speech--out { opacity: 0; }
-body.arena-room .rsheet .sidebar-tabs { gap: 4px; padding: 2px 12px 8px; border-bottom: 0; }
-body.arena-room .rsheet .tab-btn {
-  min-height: 40px; padding: 0 6px; border: 0; border-radius: 999px;
-  background: var(--c-fill); color: var(--c-ink-2); font-weight: 700;
-}
+body.arena-room .rsheet .tab-btn { padding: 0 6px; }
 body.arena-room .rsheet .tab-btn > .icon { display: none; }
-body.arena-room .rsheet .tab-btn--active { background: var(--c-brand); color: var(--c-on-brand); border: 0; }
 body.arena-room .rsheet .chat-messages { padding: 4px 14px 12px; }
 body.arena-room .rsheet .chat-msg--other { flex-direction: row; align-items: flex-end; gap: 7px; max-width: 88%; }
 body.arena-room .rsheet .chat-msg__av {
@@ -796,14 +785,21 @@ body.arena-room .speech--mine { background: var(--c-brand); color: var(--c-on-br
   body.arena-room .gtoasts { top: 116px; left: 12px; right: 12px; }
   body.arena-room .gtoast__t { white-space: normal; }
 
-  /* Tabs: Chat · Nước đi · ⚙ as pills; the score has its own card, so the Tỉ số/Khán giả tab is gone */
-  body.arena-room .rsheet .sidebar-tabs { padding: 0 0 8px; }
+  /* Tabs: Chat, Nước đi, ⚙ (folder tabs, #516); the score has its own card, so the Tỉ số/Khán giả tab is gone */
   body.arena-room .tab-btn[data-tab="tab-users"] { display: none; }
   body.arena-room .tab-btn[data-tab="tab-chat"] { order: -1; }
   body.arena-room .rsheet .tab-btn[data-tab="tab-settings"] { flex: 0 0 44px; }
   body.arena-room .rsheet .tab-btn[data-tab="tab-settings"] > .icon { display: inline-block; }
   body.arena-room .tab-btn[data-tab="tab-settings"] .tab-btn__label { display: none; }
-  body.arena-room .rsheet .tab-content--active { flex: 1; min-height: 0; overflow: auto; background: var(--c-surface-2); border-radius: var(--radius-lg); }
+  body.arena-room .rsheet .tab-content--active { flex: 1; min-height: 0; overflow: auto; background: var(--c-surface-2); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  body.arena-room .rsheet .sidebar-tabs { --ftab-panel: var(--c-surface-2); }   /* #516: the selected tab merges into this tile */
+  /* #516: Chat is moved first with `order`, so the DOM-order divider rule would put one on Chat's outer edge and none
+     between Chat and Nước đi: swap them here. */
+  body.arena-room .ui-tabs--folder > .tab-btn[data-tab="tab-chat"]::before { content: none; }
+  body.arena-room .ui-tabs--folder > .tab-btn[data-tab="tab-moves"]:not(.tab-btn--active)::before {
+    content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px;
+    background: color-mix(in srgb, var(--c-ink) 22%, transparent); pointer-events: none;
+  }
   body.arena-room .rsheet #tab-chat .chat-panel { height: 100%; }
   body.arena-room .rsheet .chat-msg__bubble { background: var(--c-surface); }
   body.arena-room .rsheet .chat-msg--self .chat-msg__bubble { background: var(--c-brand); color: var(--c-on-brand); }
