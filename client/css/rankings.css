@@ -165,7 +165,7 @@
 .rk-filters .pchips, .rk-filters .pbar { margin: 0; gap: 8px; }
 .rk-filters .pbar { display: contents; }
 .rk-filters .ptabs { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; }
-.rk-filters .ptab { gap: 6px; }   /* #511: pill tab look from components.css */
+.rk-filters .ptab { gap: 6px; background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); }   /* #511: scope = segment → neutral opaque chip (user 2026-11-16: no transparent buttons); selected = shared tint + ring */
 .rk-filters .ptab::after { display: none; }
 .rk-filters .ptab .rk-flag { margin: 0; }
 .rk-filters .psearch { padding: 0 var(--ctl-px-sm); min-height: var(--ctl-h-md); border-radius: var(--ctl-r-pill); background: var(--c-field); border: var(--ctl-bw) solid var(--c-border-strong); }

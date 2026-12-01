@@ -646,7 +646,7 @@ select.cb-in,
 .ui-tag--error { background-color: var(--c-error-bg); color: var(--c-error); }
 
 /* ── 5. Tabs ──────────────────────────────────────────────────────────────── */
-/* #511: pill tabs, selected = brand tint (no ✓: a tab is navigation, not a toggle).
+/* #511: pill tabs, selected = brand tint + ring (no ✓: a tab is navigation, not a toggle).
    .sub-tabs__btn keeps tournament.css's own underline (deliberate exception, see F511). */
 .ui-tabs,
 .ptabs {
@@ -694,6 +694,7 @@ select.cb-in,
 .vtab[aria-selected="true"] {
   color: var(--c-brand-text);
   background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface));
+  box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text);   /* the >=3:1 state cue (tint alone ~1.15:1) */
   font-weight: 800;
 }
 .sub-tabs__btn.is-active {
