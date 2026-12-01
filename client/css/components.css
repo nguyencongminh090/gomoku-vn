@@ -259,7 +259,7 @@
 .ui-input,
 .ui-select,
 .ui-textarea,
-.pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.pform input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"])),
 .pform select,
 .pform textarea,
 .cb-in,
@@ -301,7 +301,7 @@
 .ui-input:hover,
 .ui-select:hover,
 .ui-textarea:hover,
-.pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):hover,
+.pform input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"])):hover,
 .pform select:hover,
 .pform textarea:hover,
 .cb-in:hover,
@@ -314,7 +314,7 @@
 .ui-input:focus-visible,
 .ui-select:focus-visible,
 .ui-textarea:focus-visible,
-.pform input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus-visible,
+.pform input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"])):focus-visible,
 .pform select:focus-visible,
 .pform textarea:focus-visible,
 .cb-in:focus-visible,
@@ -660,8 +660,7 @@ select.cb-in,
 .ui-tab[aria-selected="true"]::after,
 .ui-tab.is-active::after,
 .ptab[aria-selected="true"]::after,
-.ptab.is-active::after,
-.sub-tabs__btn.is-active::after {
+.ptab.is-active::after {   /* .sub-tabs__btn: tournament.css draws its own border-bottom underline */
   content: "";
   position: absolute;
   left: 8px;
@@ -922,11 +921,11 @@ dialog.cb-sheet::backdrop {
   .ui-switch__track, .ui-switch__knob, .ui-check, .ui-radio,
   .ui-chip, .pchip, .pz-chip, .filter-pill,
   .ui-tab, .ptab, .vtab, .sub-tabs__btn,
-  .ui-seg__opt, .pseg__opt, .mseg__opt, .gset-segment__opt,
+  .ui-seg__opt, .pseg__opt, .mseg__opt, .gset-segment__opt, .mback,
   .ui-progress__fill, .ui-card--interactive {
     transition: none !important;
   }
-  .ui-btn:active, .pbtn:active, .mtbtn:active, .mbtn:active, .vbtn:active, .gset-btn:active, .diag-btn:active,
+  .ui-btn:active, .pbtn:active, .mtbtn:active, .mbtn:active, .vbtn:active, .gset-btn:active, .diag-btn:active, .mback:active,
   .ui-card--interactive:hover {
     transform: none !important;
   }

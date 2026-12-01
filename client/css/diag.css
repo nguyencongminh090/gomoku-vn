@@ -37,6 +37,22 @@
 * { box-sizing: border-box; }
 
 body.diag {
+  /* Shared controls (components.css) read --c-*; this page loads no skin-preload, so map
+     them to the paper palette (Zen light) instead of the default Arena-dark :root. */
+  --c-surface: var(--paper);
+  --c-surface-2: #f1f1ef;
+  --c-field: var(--paper);
+  --c-ink: var(--ink);
+  --c-ink-2: #565656;
+  --c-ink-3: #666666;
+  --c-border: rgba(28,28,28,0.14);
+  --c-border-strong: #707070;
+  --c-brand: var(--ink);
+  --c-brand-dark: #000000;
+  --c-brand-text: var(--ink);
+  --c-on-brand: #ffffff;
+  --c-focus: var(--ink);
+  color-scheme: light;
   margin: 0;
   min-height: 100vh;
   background: var(--paper);

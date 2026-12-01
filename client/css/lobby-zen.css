@@ -300,8 +300,8 @@ body.zen-lobby .filter-pill.is-active {
   text-underline-offset: 6px;
 }
 body.zen-lobby .filter-select {
-  padding: 4px 0;
-  background: var(--c-surface-2);
+  padding: 4px 28px 4px 0;
+  background-color: var(--c-surface-2);   /* keep the components.css chevron */
   border: none;
   border-radius: 0;
   font-size: var(--text-xs);
