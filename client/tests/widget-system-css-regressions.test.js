@@ -108,6 +108,13 @@ describe('widget-system CSS regressions', () => {
       }
     });
 
+    test('selected tabs carry the brand ring too (tint alone is ~1.15:1 vs the page)', () => {
+      for (const re of [/^\.ptab\[aria-selected="true"\]$/, /^\.ui-tab\.is-active$/, /^\.vtab\[aria-selected="true"\]$/]) {
+        expect(rulesFor(components, re).some((r) => /box-shadow:\s*inset 0 0 0 var\(--ctl-ring-w\) var\(--c-brand-text\)/.test(r.body))).toBe(true);
+      }
+      expect(rulesFor(read('rooms-h.css'), /^\.vtab\[aria-selected="true"\]$/)[0].body).toMatch(/inset 0 0 0 var\(--ctl-ring-w\) var\(--c-brand-text\)/);
+    });
+
     test('hover is declared before the selected rule, so hovering a selected chip keeps its tint', () => {
       const i = (re) => rules(components).findIndex((r) => r.sel.split(',').some((x) => re.test(x.trim())));
       expect(i(/^\.mseg__opt:hover$/)).toBeLessThan(i(/^\.mseg__opt\[aria-pressed="true"\]$/));

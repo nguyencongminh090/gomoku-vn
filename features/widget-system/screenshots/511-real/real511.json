@@ -6,6 +6,27 @@
   "small": [],
   "errs": []
  },
+ "desktop|arena/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "desktop|arena/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -15,7 +36,7 @@
  },
  "desktop|arena/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -29,14 +50,14 @@
  },
  "desktop|arena/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|arena/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -85,6 +106,27 @@
   "small": [],
   "errs": []
  },
+ "desktop|arena/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|arena/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "desktop|arena/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -94,7 +136,7 @@
  },
  "desktop|arena/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -108,14 +150,14 @@
  },
  "desktop|arena/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|arena/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -164,6 +206,29 @@
   "small": [],
   "errs": []
  },
+ "desktop|zen/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
+  ],
+  "small": [],
+  "errs": []
+ },
  "desktop|zen/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -173,7 +238,7 @@
  },
  "desktop|zen/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
   ],
@@ -189,14 +254,14 @@
  },
  "desktop|zen/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|zen/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -245,6 +310,29 @@
   "small": [],
   "errs": []
  },
+ "desktop|zen/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|zen/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
+  ],
+  "small": [],
+  "errs": []
+ },
  "desktop|zen/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -254,7 +342,7 @@
  },
  "desktop|zen/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
   ],
@@ -270,14 +358,14 @@
  },
  "desktop|zen/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|zen/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -326,6 +414,27 @@
   "small": [],
   "errs": []
  },
+ "desktop|bento/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "desktop|bento/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -335,7 +444,7 @@
  },
  "desktop|bento/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -349,14 +458,14 @@
  },
  "desktop|bento/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|bento/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -369,11 +478,11 @@
   "errs": []
  },
  "desktop|bento/dark|/tournament.html": {
-  "url": "/index.html",
-  "selected": 0,
-  "fails": [],
-  "small": [],
-  "errs": []
+  "url": "/tournament.html",
+  "err": "Error: timeout probe",
+  "errs": [
+   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
+  ]
  },
  "desktop|bento/dark|/puzzles/new": {
   "url": "/puzzles/new",
@@ -403,6 +512,29 @@
   "small": [],
   "errs": []
  },
+ "desktop|bento/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "desktop|bento/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
+  ],
+  "small": [],
+  "errs": []
+ },
  "desktop|bento/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -412,7 +544,7 @@
  },
  "desktop|bento/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
   ],
@@ -428,14 +560,14 @@
  },
  "desktop|bento/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "desktop|bento/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -484,6 +616,27 @@
   "small": [],
   "errs": []
  },
+ "phone|arena/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "phone|arena/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -493,7 +646,7 @@
  },
  "phone|arena/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -507,14 +660,14 @@
  },
  "phone|arena/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|arena/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -563,6 +716,27 @@
   "small": [],
   "errs": []
  },
+ "phone|arena/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|arena/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "phone|arena/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -572,7 +746,7 @@
  },
  "phone|arena/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -586,14 +760,14 @@
  },
  "phone|arena/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|arena/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -606,12 +780,11 @@
   "errs": []
  },
  "phone|arena/light|/tournament.html": {
-  "url": "/tournament.html",
-  "err": "Error: timeout probe",
-  "errs": [
-   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc",
-   "shot TimeoutError: page.screenshot: Timeout 10000ms exceeded.\nCal"
-  ]
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
  },
  "phone|arena/light|/puzzles/new": {
   "url": "/puzzles/new",
@@ -643,6 +816,29 @@
   "small": [],
   "errs": []
  },
+ "phone|zen/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
+  ],
+  "small": [],
+  "errs": []
+ },
  "phone|zen/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -652,7 +848,7 @@
  },
  "phone|zen/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 3.65"
   ],
@@ -668,14 +864,14 @@
  },
  "phone|zen/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|zen/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -724,6 +920,29 @@
   "small": [],
   "errs": []
  },
+ "phone|zen/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|zen/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
+  ],
+  "small": [],
+  "errs": []
+ },
  "phone|zen/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -733,7 +952,7 @@
  },
  "phone|zen/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.06"
   ],
@@ -749,14 +968,14 @@
  },
  "phone|zen/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|zen/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -769,11 +988,11 @@
   "errs": []
  },
  "phone|zen/light|/tournament.html": {
-  "url": "/tournament.html",
-  "err": "Error: timeout probe",
-  "errs": [
-   "goto page.goto: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"http://loc"
-  ]
+  "url": "/index.html",
+  "selected": 0,
+  "fails": [],
+  "small": [],
+  "errs": []
  },
  "phone|zen/light|/puzzles/new": {
   "url": "/puzzles/new",
@@ -805,6 +1024,27 @@
   "small": [],
   "errs": []
  },
+ "phone|bento/dark|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/dark|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
  "phone|bento/dark|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -814,7 +1054,7 @@
  },
  "phone|bento/dark|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
@@ -828,14 +1068,14 @@
  },
  "phone|bento/dark|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|bento/dark|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []
@@ -882,6 +1122,29 @@
   "small": [],
   "errs": []
  },
+ "phone|bento/light|/#rooms": {
+  "url": "/#rooms",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/?tab=tournaments": {
+  "url": "/#tournaments",
+  "selected": 1,
+  "fails": [],
+  "small": [],
+  "errs": []
+ },
+ "phone|bento/light|/settings.html#appearance": {
+  "url": "/settings.html#profile",
+  "selected": 1,
+  "fails": [
+   "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
+  ],
+  "small": [],
+  "errs": []
+ },
  "phone|bento/light|/puzzles": {
   "url": "/puzzles",
   "selected": 0,
@@ -891,7 +1154,7 @@
  },
  "phone|bento/light|/settings.html": {
   "url": "/settings.html#profile",
-  "selected": 0,
+  "selected": 1,
   "fails": [
    "pbtn.pbtn--ghost \"Xoá ảnh\" text 4.40"
   ],
@@ -907,14 +1170,14 @@
  },
  "phone|bento/light|/clubs.html": {
   "url": "/clubs.html",
-  "selected": 0,
+  "selected": 1,
   "fails": [],
   "small": [],
   "errs": []
  },
  "phone|bento/light|/rankings.html": {
   "url": "/rankings.html?category=freestyle",
-  "selected": 1,
+  "selected": 2,
   "fails": [],
   "small": [],
   "errs": []

@@ -10,7 +10,7 @@ const { chromium } = require(path.join(ROOT, 'node_modules', 'playwright'));
 const OUT = path.join(__dirname, 'screenshots', '511-real');
 const DB = path.join(os.tmpdir(), `gvn-511-${process.pid}.db`);
 const B = 'http://localhost:3101';
-const PAGES = ['/', '/puzzles', '/settings.html', '/social.html', '/clubs.html', '/rankings.html', '/diagnostic.html', '/tournament.html', '/puzzles/new', '/puzzles/mine', '/room.html'];
+const PAGES = ['/', '/#rooms', '/?tab=tournaments', '/settings.html#appearance', '/puzzles', '/settings.html', '/social.html', '/clubs.html', '/rankings.html', '/diagnostic.html', '/tournament.html', '/puzzles/new', '/puzzles/mine', '/room.html'];
 const THEMES = [['arena', 'dark'], ['arena', 'light'], ['zen', 'dark'], ['zen', 'light'], ['bento', 'dark'], ['bento', 'light']];
 const VPS = [['desktop', 1280, 900], ['phone', 390, 844]];
 const SHOT_THEMES = new Set(['arena/light', 'zen/dark', 'bento/light']);
@@ -23,7 +23,7 @@ const probe = () => {
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
-  const SEL = ['.mseg__opt[aria-pressed="true"]', '.mseg__opt[aria-current="page"]', '.pseg__opt.is-active', '.gset-segment__opt.is-active', '.pchip[aria-pressed="true"]', '.pchip[aria-selected="true"]', '.pchip.is-active', '.filter-pill.is-active', '.ui-chip[aria-pressed="true"]', '.pz-chip.is-active'];
+  const SEL = ['.mseg__opt[aria-pressed="true"]', '.mseg__opt[aria-current="page"]', '.pseg__opt.is-active', '.gset-segment__opt.is-active', '.pchip[aria-pressed="true"]', '.pchip[aria-selected="true"]', '.pchip.is-active', '.filter-pill.is-active', '.ui-chip[aria-pressed="true"]', '.pz-chip.is-active', '.ptab[aria-selected="true"]', '.ptab.is-active', '.vtab[aria-selected="true"]', '.ui-tab[aria-selected="true"]'];
   const fails = [];
   let n = 0;
   for (const el of document.querySelectorAll(SEL.join(','))) {

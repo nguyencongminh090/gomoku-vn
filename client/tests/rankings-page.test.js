@@ -311,6 +311,8 @@ describe('rankings page', () => {
     const comp = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
     expect(comp).not.toMatch(/var\(--ctl-(fill|tint)(-hover)?-pct\), transparent\)/);
     expect(comp).toMatch(/background-color: color-mix\(in srgb, var\(--c-ink\) var\(--ctl-fill-pct\), var\(--c-surface\)\)/);
+    // the scope tabs sit on the base .ptab (transparent), so rankings.css must give them the opaque chip fill
+    expect(rule('.rk-filters .ptab')).toMatch(/background-color: color-mix\(in srgb, var\(--c-ink\) var\(--ctl-fill-pct\), var\(--c-surface\)\)/);
   });
 
   it('a full 50-row page caps the row stagger at 17 so the cascade stays inside the opening', async () => {

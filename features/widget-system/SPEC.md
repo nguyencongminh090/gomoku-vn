@@ -89,7 +89,7 @@ Borderless tonal pills. Fills are opaque: `color-mix(in srgb, <src> <pct>, var(-
 - Neutral fill: `--c-ink` at `--ctl-fill-pct` (dark 10%, light 7%); hover `--ctl-fill-hover-pct` (16% / 12%).
 - Brand tint: `--c-brand-text` at `--ctl-tint-pct` (18% / 12%); hover `--ctl-tint-hover-pct` (26% / 19%).
 - Selected chip / segment option: brand tint + `inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text)` ring (the ≥3:1 cue)
-  + decorative `content: "✓" / ""`; weight 800. Tabs: brand tint, no ring, no ✓.
+  + decorative `content: "✓" / ""`; weight 800. Tabs: brand tint + the same ring, no ✓.
 - Percent tokens only live on `:root`; colours are mixed at the element, so a page that remaps `--c-*` (diag) still works.
 - Deliberate exception: `.sub-tabs__btn` keeps tournament.css's underline.
 
@@ -143,7 +143,7 @@ Borderless tonal pills. Fills are opaque: `color-mix(in srgb, <src> <pct>, var(-
 ### 3.6 Tabs (`.ui-tabs`, `.ui-tab`, `.ptab`, `.vtab`)
 - Container: `display: flex; gap: 6px; overflow-x: auto;` (no bottom rule).
 - Item: `min-height: var(--ctl-h-md)`, padding `0 16px`, pill, transparent, `--c-ink-2`; hover neutral fill;
-  selected (`[aria-selected="true"]`, `.is-active`): brand tint, `--c-brand-text`, weight 800.
+  selected (`[aria-selected="true"]`, `.is-active`): brand tint + ring, `--c-brand-text`, weight 800.
 
 ### 3.7 Segmented Controls (`.ui-seg`, `.pseg`, `.mseg`, `.gset-segment`, `.paudseg`)
 - Container: no frame, `display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: stretch;` height `--ctl-h-sm|md|lg`.
