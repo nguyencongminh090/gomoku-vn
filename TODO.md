@@ -17,3 +17,4 @@ in the detail file / fix-log).
 
 
 
+- **#519.** Stop uppercase overuse: sentence case, caps only for emphasis `[Model: Sonnet]` — [detail](docs/todo/F519-uppercase-text-refactor.md)

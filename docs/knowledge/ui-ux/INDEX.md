@@ -44,6 +44,7 @@ Generic notes: `CLAUDE.md`, `.claude/rules/*` and the `design-workflow` skill wi
 | [vbase-depth-motion](vbase-depth-motion.md) | How depth (shadow, elevation, borders, layers) and small motion (transitions, micro-interactions)… |
 | [vbase-layout-spacing](vbase-layout-spacing.md) | Layout and spacing rules behind any style - grids and gutters, a spacing scale, proximity grouping,… |
 | [vbase-typography](vbase-typography.md) | Web typography rules behind any style - body size, line length, line height, type scale, font pairing… |
+| [letter-case](letter-case.md) | **Project decision (2026-12-02):** sentence case everywhere; uppercase only for emphasis tags or upper-case data; never on user names; Vietnamese stacked-mark reasons |
 | [vbase-visual-principles](vbase-visual-principles.md) | The visual principles under every style - scale, visual hierarchy, balance, contrast, gestalt… |
 
 ## Choosing a style
