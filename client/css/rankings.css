@@ -165,20 +165,9 @@
 .rk-filters .pchips, .rk-filters .pbar { margin: 0; gap: 8px; }
 .rk-filters .pbar { display: contents; }
 .rk-filters .ptabs { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; }
-/* Every button here sits on a solid fill (user 2026-11-16: no transparent button backgrounds). */
-.rk-filters .pchip { min-height: var(--ctl-h-md); padding: 0 var(--ctl-px-md); border-radius: var(--ctl-r-pill); font-weight: 800; background: var(--c-surface); color: var(--c-ink); border: var(--ctl-bw) solid var(--c-border-strong); transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.rk-filters .pchip:hover { background: var(--c-surface-2); }
-.rk-filters .pchip[aria-selected="true"] { background: var(--c-ink); color: var(--c-on-ink); border-color: transparent; }
-/* scope = solid segmented control */
-.rk-filters .ptabs { padding: 3px; border-radius: var(--ctl-r-pill); background: var(--c-surface); border: var(--ctl-bw) solid var(--c-border-strong); }
-.rk-filters .ptab { display: inline-flex; align-items: center; gap: 6px; min-height: calc(var(--ctl-h-md) - 6px); padding: 0 var(--ctl-px-md); border: 0; border-radius: var(--ctl-r-pill); font-weight: 800;
-  color: var(--c-ink-2); background: var(--c-surface-2); box-shadow: none; white-space: nowrap; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.rk-filters .ptab { gap: 6px; }   /* #511: pill tab look from components.css */
 .rk-filters .ptab::after { display: none; }
-.rk-filters .ptab:hover { color: var(--c-ink); }
-.rk-filters .ptab[aria-selected="true"] { color: var(--c-on-brand); background: var(--c-brand); }
 .rk-filters .ptab .rk-flag { margin: 0; }
-.rk-page .ppager .pbtn { background: var(--c-surface); color: var(--c-ink); border: var(--ctl-bw) solid var(--c-border-strong); }
-.rk-page .ppager .pbtn:hover:not(:disabled) { background: var(--c-surface-2); }
 .rk-filters .psearch { padding: 0 var(--ctl-px-sm); min-height: var(--ctl-h-md); border-radius: var(--ctl-r-pill); background: var(--c-field); border: var(--ctl-bw) solid var(--c-border-strong); }
 .rk-filters .psearch input { width: 170px; }
 @media (max-width: 860px) { .rk-filters .psearch, .rk-filters .psearch input { width: 100%; } }

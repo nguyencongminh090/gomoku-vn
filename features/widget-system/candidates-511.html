@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<!-- #511 soft/modern widget candidates. Loads the REAL tokens.css + components.css + platform.css + puzzles.css;
+     each candidate is an override layer scoped by html[data-cand]. Overview = iframes of this same page in tile mode
+     (?tile=1&skin=&mode=&cand=&w=), so every tile has its own :root theme and its own viewport width
+     (desktop tiles render at 960px so the 860px phone breakpoint does not fire). Not served by the app. -->
+<html lang="vi" data-skin="arena" data-mode="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#511 — Ứng viên widget soft/modern</title>
+  <link rel="stylesheet" href="../../client/vendor/fonts/nunito/style.css" />
+  <link rel="stylesheet" href="../../client/css/tokens.css" />
+  <link rel="stylesheet" href="../../client/css/components.css" />
+  <link rel="stylesheet" href="../../client/css/platform.css" />
+  <link rel="stylesheet" href="../../client/css/puzzles.css" />
+  <style>
+    /* ======================================================================
+       Shared candidate tokens (would move to tokens.css on implementation)
+       ====================================================================== */
+    html[data-cand] .ui-chip { min-height: var(--ctl-h-md); }
+    html[data-cand] {
+      --soft-shadow-c: rgba(0, 0, 0, 0.45);
+      --soft-track: color-mix(in srgb, var(--c-ink) 9%, transparent);
+      --soft-tonal: color-mix(in srgb, var(--c-ink) 10%, transparent);
+      --soft-tonal-hover: color-mix(in srgb, var(--c-ink) 16%, transparent);
+      --soft-thumb: color-mix(in srgb, var(--c-ink) 13%, var(--c-surface));
+      --soft-brand-tonal: color-mix(in srgb, var(--c-brand-text) 18%, transparent);
+      --soft-brand-tonal-hover: color-mix(in srgb, var(--c-brand-text) 26%, transparent);
+      --soft-lift: 0 1px 2px var(--soft-shadow-c), 0 2px 8px color-mix(in srgb, var(--soft-shadow-c) 55%, transparent);
+      --soft-glow: 0 4px 14px color-mix(in srgb, var(--c-brand) 40%, transparent);
+    }
+    html[data-cand][data-mode="light"] {
+      --soft-shadow-c: rgba(20, 20, 30, 0.16);
+      --soft-track: color-mix(in srgb, var(--c-ink) 6%, transparent);
+      --soft-tonal: color-mix(in srgb, var(--c-ink) 7%, transparent);
+      --soft-tonal-hover: color-mix(in srgb, var(--c-ink) 12%, transparent);
+      --soft-thumb: var(--c-surface);
+      --soft-brand-tonal: color-mix(in srgb, var(--c-brand) 13%, transparent);
+      --soft-brand-tonal-hover: color-mix(in srgb, var(--c-brand) 20%, transparent);
+    }
+
+    /* ======================================================================
+       A — Tonal track + thumb (iOS / Material 3 segmented)
+       ====================================================================== */
+    html[data-cand="a"] { --ctl-r: 999px; --ctl-r-sm: 10px; --ctl-r-pill: 999px; --ctl-r-card: 20px; --m-r-lg: 20px; }
+    html[data-cand="a"] .ui-btn, html[data-cand="a"] .mtbtn {
+      border-color: transparent; background-color: var(--soft-tonal); color: var(--c-ink); box-shadow: none;
+    }
+    html[data-cand="a"] .ui-btn:hover, html[data-cand="a"] .mtbtn:hover:not(:disabled) { background-color: var(--soft-tonal-hover); border-color: transparent; }
+    html[data-cand="a"] .ui-btn--primary { background-color: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--soft-glow); }
+    html[data-cand="a"] .ui-btn--primary:hover { background-color: var(--c-brand-dark); }
+    html[data-cand="a"] .ui-btn--ghost { background-color: transparent; color: var(--c-ink-2); }
+    html[data-cand="a"] .ui-btn--danger { background-color: var(--c-danger-fill); color: var(--c-on-danger); }
+    html[data-cand="a"] .ui-btn--danger-quiet { background-color: var(--c-error-bg); color: var(--c-error); }
+    html[data-cand="a"] .mtbtn--quiet { color: var(--c-ink); font-weight: 700; }
+    html[data-cand="a"] .ui-seg, html[data-cand="a"] .mseg {
+      border-color: transparent; background-color: var(--soft-track); padding: 4px; gap: 2px;
+    }
+    html[data-cand="a"] .ui-seg__opt, html[data-cand="a"] .mseg__opt { border-radius: 999px; padding: 0 14px; }
+    html[data-cand="a"] .pl .mseg__opt[aria-pressed="true"],
+    html[data-cand="a"] .ui-seg__opt[aria-pressed="true"] {
+      background-color: var(--soft-thumb); color: var(--c-brand-text); font-weight: 800;
+      box-shadow: var(--soft-lift), inset 0 0 0 1.5px var(--c-brand-text);
+    }
+    html[data-cand="a"] .ui-chip { border-color: transparent; background-color: var(--soft-tonal); }
+    html[data-cand="a"] .ui-chip:hover { background-color: var(--soft-tonal-hover); border-color: transparent; }
+    html[data-cand="a"] .ui-chip[aria-pressed="true"] { background-color: var(--c-brand); color: var(--c-on-brand); box-shadow: inset 0 0 0 1.5px var(--c-brand-text); }
+    html[data-cand="a"] .ui-input, html[data-cand="a"] .ui-select {
+      border-radius: 12px 12px 6px 6px; border-color: transparent; background-color: var(--soft-tonal);
+      box-shadow: inset 0 -2px 0 var(--c-border-strong);
+    }
+    html[data-cand="a"] .ui-tabs { border-bottom-color: transparent; }
+    html[data-cand="a"] .ui-tab[aria-selected="true"]::after { height: 3px; left: 14px; right: 14px; border-radius: 3px; }
+    html[data-cand="a"] .ui-tag { border-color: transparent; border-radius: 999px; }
+
+    /* ======================================================================
+       B — Separate filter chips (Material 3 filter chip)
+       ====================================================================== */
+    html[data-cand="b"] { --ctl-r: 999px; --ctl-r-sm: 10px; --ctl-r-pill: 999px; --ctl-r-card: 20px; --m-r-lg: 20px; }
+    html[data-cand="b"] .ui-btn, html[data-cand="b"] .mtbtn {
+      border-color: transparent; background-color: var(--soft-brand-tonal); color: var(--c-brand-text); box-shadow: none;
+    }
+    html[data-cand="b"] .ui-btn:hover, html[data-cand="b"] .mtbtn:hover:not(:disabled) { background-color: var(--soft-brand-tonal-hover); border-color: transparent; }
+    html[data-cand="b"] .ui-btn--primary { background-color: var(--c-brand); color: var(--c-on-brand); }
+    html[data-cand="b"] .ui-btn--primary:hover { background-color: var(--c-brand-dark); }
+    html[data-cand="b"] .ui-btn--ghost { background-color: transparent; color: var(--c-ink-2); }
+    html[data-cand="b"] .ui-btn--danger { background-color: var(--c-danger-fill); color: var(--c-on-danger); }
+    html[data-cand="b"] .ui-btn--danger-quiet { background-color: var(--c-error-bg); color: var(--c-error); }
+    html[data-cand="b"] .ui-seg, html[data-cand="b"] .mseg {
+      border-color: transparent; background-color: transparent; padding: 0; gap: 8px; flex-wrap: wrap;
+    }
+    html[data-cand="b"] .ui-seg__opt, html[data-cand="b"] .mseg__opt,
+    html[data-cand="b"] .ui-chip {
+      min-height: var(--ctl-h-md); border: 0; border-radius: 999px; padding: 0 16px;
+      background-color: var(--soft-tonal); color: var(--c-ink);
+    }
+    html[data-cand="b"] .ui-seg__opt:hover, html[data-cand="b"] .mseg__opt:hover,
+    html[data-cand="b"] .ui-chip:hover { background-color: var(--soft-tonal-hover); }
+    html[data-cand="b"] .pl .mseg__opt[aria-pressed="true"],
+    html[data-cand="b"] .ui-seg__opt[aria-pressed="true"],
+    html[data-cand="b"] .ui-chip[aria-pressed="true"] {
+      background-color: var(--soft-brand-tonal); color: var(--c-brand-text); font-weight: 800;
+      box-shadow: inset 0 0 0 1.5px var(--c-brand-text); padding-left: 12px;
+    }
+    html[data-cand="b"] .pl .mseg__opt[aria-pressed="true"]::before,
+    html[data-cand="b"] .ui-seg__opt[aria-pressed="true"]::before,
+    html[data-cand="b"] .ui-chip[aria-pressed="true"]::before { content: "✓"; font-weight: 900; }
+    html[data-cand="b"] .ui-input, html[data-cand="b"] .ui-select { border-radius: 14px; }
+    html[data-cand="b"] .ui-tabs { border-bottom-color: transparent; gap: 6px; }
+    html[data-cand="b"] .ui-tab { border-radius: 999px; }
+    html[data-cand="b"] .ui-tab[aria-selected="true"] { background-color: var(--soft-brand-tonal); color: var(--c-brand-text); }
+    html[data-cand="b"] .ui-tab[aria-selected="true"]::after { display: none; }
+    html[data-cand="b"] .ui-tag { border-color: transparent; border-radius: 999px; }
+
+    /* ======================================================================
+       C — Soft elevated (clay-lite): raised surfaces, pressed-in tracks, brand gradient + glow
+       ====================================================================== */
+    html[data-cand="c"] {
+      --ctl-r: 14px; --ctl-r-sm: 10px; --ctl-r-pill: 999px; --ctl-r-card: 20px; --m-r-lg: 20px;
+      --soft-raise: inset 0 1px 0 color-mix(in srgb, white 10%, transparent), 0 1px 2px var(--soft-shadow-c), 0 4px 10px color-mix(in srgb, var(--soft-shadow-c) 45%, transparent);
+      --soft-press: inset 0 1px 3px var(--soft-shadow-c);
+      --soft-grad: linear-gradient(180deg, color-mix(in srgb, white 14%, var(--c-brand)), var(--c-brand));
+    }
+    html[data-cand="c"][data-mode="light"] { --soft-raise: inset 0 1px 0 rgba(255,255,255,.9), 0 1px 2px var(--soft-shadow-c), 0 4px 12px color-mix(in srgb, var(--soft-shadow-c) 60%, transparent); }
+    html[data-cand="c"] .ui-btn, html[data-cand="c"] .mtbtn {
+      border-color: color-mix(in srgb, var(--c-ink) 10%, transparent); background-color: var(--soft-thumb); color: var(--c-ink); box-shadow: var(--soft-raise);
+    }
+    html[data-cand="c"] .ui-btn:hover, html[data-cand="c"] .mtbtn:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-ink) 5%, var(--soft-thumb)); transform: translateY(-1px); }
+    html[data-cand="c"] .ui-btn:active { transform: translateY(0) scale(.98); box-shadow: var(--soft-press); }
+    html[data-cand="c"] .ui-btn--primary { border-color: transparent; background-image: var(--soft-grad); background-color: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--soft-glow); }
+    html[data-cand="c"] .ui-btn--ghost { background-color: transparent; border-color: transparent; box-shadow: none; color: var(--c-ink-2); }
+    html[data-cand="c"] .ui-btn--danger { border-color: transparent; background-color: var(--c-danger-fill); color: var(--c-on-danger); box-shadow: 0 4px 14px color-mix(in srgb, var(--c-danger-fill) 35%, transparent); }
+    html[data-cand="c"] .ui-btn--danger-quiet { background-color: var(--c-error-bg); color: var(--c-error); box-shadow: none; border-color: transparent; }
+    html[data-cand="c"] .mtbtn--quiet { font-weight: 700; }
+    html[data-cand="c"] .ui-seg, html[data-cand="c"] .mseg {
+      border-color: transparent; background-color: var(--soft-track); box-shadow: var(--soft-press); padding: 4px; gap: 4px;
+    }
+    html[data-cand="c"] .ui-seg__opt, html[data-cand="c"] .mseg__opt { border-radius: 10px; padding: 0 14px; }
+    html[data-cand="c"] .pl .mseg__opt[aria-pressed="true"],
+    html[data-cand="c"] .ui-seg__opt[aria-pressed="true"] {
+      background-image: var(--soft-grad); background-color: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--soft-glow), inset 0 0 0 1.5px var(--c-brand-text);
+    }
+    html[data-cand="c"] .ui-chip { border-color: color-mix(in srgb, var(--c-ink) 10%, transparent); background-color: var(--soft-thumb); box-shadow: var(--soft-raise); }
+    html[data-cand="c"] .ui-chip[aria-pressed="true"] { border-color: transparent; background-image: var(--soft-grad); background-color: var(--c-brand); color: var(--c-on-brand); box-shadow: var(--soft-glow), inset 0 0 0 1.5px var(--c-brand-text); }
+    html[data-cand="c"] .ui-input, html[data-cand="c"] .ui-select { box-shadow: var(--soft-press); }
+    html[data-cand="c"] .ui-tabs { border-bottom: 0; background-color: var(--soft-track); box-shadow: var(--soft-press); border-radius: 14px; padding: 4px; display: inline-flex; }
+    html[data-cand="c"] .ui-tab { border-radius: 10px; }
+    html[data-cand="c"] .ui-tab[aria-selected="true"] { background-color: var(--soft-thumb); box-shadow: var(--soft-raise); }
+    html[data-cand="c"] .ui-tab[aria-selected="true"]::after { display: none; }
+    html[data-cand="c"] .pcard, html[data-cand="c"] .t-card { box-shadow: var(--soft-raise); }
+
+    /* ======================================================================
+       Tile layout (not part of any candidate)
+       ====================================================================== */
+    body.tile { padding: 20px 24px; }
+    .t-sec { margin: 0 0 18px; }
+    .t-h { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--c-ink-3); }
+    .t-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .t-card { background: var(--c-surface); border-radius: var(--ctl-r-card); padding: 16px; border: 1px solid var(--c-border-light); }
+    .t-contrast { margin-top: 10px; border-collapse: collapse; font-size: 12px; color: var(--c-ink-2); }
+    .t-contrast td { padding: 2px 10px 2px 0; }
+    .t-contrast .bad { color: var(--c-error); font-weight: 800; }
+    .t-contrast .ok { color: var(--c-success); font-weight: 800; }
+    .pz-page .pz-empty { padding: 20px 18px; }
+
+    /* Overview */
+    body.ov { margin: 0; padding: 16px 20px 40px; background: #0d0d0f; color: #e8e6e1; font-family: Nunito, system-ui, sans-serif; }
+    .ov h1 { margin: 0 0 4px; font-size: 20px; }
+    .ov p { margin: 0 0 12px; color: #a8a49b; font-size: 14px; max-width: 1100px; }
+    .ov-bar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 0 0 16px; position: sticky; top: 0; background: #0d0d0f; padding: 8px 0; z-index: 2; }
+    .ov-bar button { font: inherit; font-weight: 700; padding: 6px 12px; border-radius: 8px; border: 1px solid #555; background: #1e1e1e; color: #e8e6e1; cursor: pointer; }
+    .ov-bar button[aria-pressed="true"] { background: #e8e6e1; color: #111; }
+    .ov-grid { display: grid; grid-template-columns: 140px repeat(3, max-content); gap: 14px; align-items: start; }
+    .ov-lbl { font-weight: 800; font-size: 15px; padding-top: 8px; }
+    .ov-lbl small { display: block; font-weight: 600; color: #a8a49b; font-size: 12px; margin-top: 4px; }
+    .ov-col { font-weight: 700; color: #a8a49b; font-size: 13px; }
+    .ov-frame { overflow: hidden; border-radius: 10px; border: 1px solid #333; }
+    .ov-frame iframe { border: 0; transform-origin: 0 0; display: block; }
+  </style>
+</head>
+<body>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const CANDS = [
+    ['cur', 'Hiện tại', 'Baseline (ui/widget-system)'],
+    ['a', 'A. Tonal track + thumb', 'Rãnh nền nhạt, thumb nổi'],
+    ['b', 'B. Chip rời', 'Chip tonal, chọn = ✓ + viền brand'],
+    ['c', 'C. Soft elevated', 'Nổi bằng shadow, gradient + glow'],
+  ];
+  const SKINS = ['arena', 'zen', 'bento'];
+
+  if (q.get('tile')) {
+    const root = document.documentElement;
+    root.dataset.skin = q.get('skin') || 'arena';
+    root.dataset.mode = q.get('mode') || 'dark';
+    const cand = q.get('cand') || 'cur';
+    if (cand !== 'cur') root.dataset.cand = cand;
+    document.body.className = 'pl pz-page tile';
+    const seg = (label, opts, on) => `
+      <div class="pz-filter"><span class="pz-filter__label">${label}</span>
+        <div class="mseg" role="group" aria-label="${label}">${opts.map((o) => `<button type="button" class="mseg__opt" aria-pressed="${o === on}">${o}</button>`).join('')}</div></div>`;
+    document.body.innerHTML = `
+      <section class="t-sec">
+        <h3 class="t-h">Bộ lọc puzzle (ảnh báo lỗi)</h3>
+        <div class="pz-filters">
+          ${seg('Level', ['Dễ', 'Vừa', 'Khó', 'Cao thủ'], 'Dễ')}
+          ${seg('Luật', ['Luật 1', 'Standard', 'Luật 2', 'Renju'], 'Renju')}
+          ${seg('Chủ đề', ['Tấn công', 'Phòng thủ', 'Bẫy', 'VCT', 'VCF'], null)}
+        </div>
+        <div class="pz-empty"><span>Chưa có puzzle nào khớp bộ lọc.</span><button type="button" class="mtbtn mtbtn--quiet" id="clear">Xoá lọc</button></div>
+      </section>
+      <section class="t-sec t-card">
+        <h3 class="t-h">Nút bấm</h3>
+        <div class="t-row">
+          <button type="button" class="ui-btn ui-btn--primary" id="b-pri">Chơi ngay</button>
+          <button type="button" class="ui-btn" id="b-sec">Tạo phòng</button>
+          <button type="button" class="ui-btn ui-btn--ghost">Huỷ bỏ</button>
+          <button type="button" class="ui-btn ui-btn--danger">Xoá</button>
+          <button type="button" class="ui-btn ui-btn--danger-quiet">Rời phòng</button>
+          <button type="button" class="ui-btn ui-btn--primary" disabled>Đã khoá</button>
+        </div>
+      </section>
+      <section class="t-sec t-card">
+        <h3 class="t-h">Chip · ô nhập · chọn · tab</h3>
+        <div class="t-row">
+          <button type="button" class="ui-chip" aria-pressed="true" id="chip-on">Renju</button>
+          <button type="button" class="ui-chip" aria-pressed="false" id="chip-off">Standard</button>
+          <button type="button" class="ui-chip" aria-pressed="false">Có mật khẩu</button>
+          <span class="ui-tag ui-tag--warning">Độ khó vừa</span>
+        </div>
+        <div class="t-row" style="margin-top:12px">
+          <input class="ui-input" style="flex:1;min-width:160px" placeholder="Tìm người chơi…" aria-label="Tìm" id="inp" />
+          <div class="ui-select-wrap" style="width:150px"><select class="ui-select" aria-label="Thời gian"><option>5 phút</option><option>10 phút</option></select></div>
+          <div class="ui-seg" role="group" aria-label="Chế độ"><button type="button" class="ui-seg__opt" aria-pressed="true">Tất cả</button><button type="button" class="ui-seg__opt" aria-pressed="false">Đang đấu</button></div>
+        </div>
+        <div class="ui-tabs" role="tablist" style="margin-top:12px">
+          <button type="button" class="ui-tab" role="tab" aria-selected="true">Tổng quan</button>
+          <button type="button" class="ui-tab" role="tab" aria-selected="false">Lịch sử</button>
+          <button type="button" class="ui-tab" role="tab" aria-selected="false">Thành viên</button>
+        </div>
+        <table class="t-contrast" id="ct"></table>
+      </section>`;
+
+    // Toggle behaviour so hover/press can be tried
+    document.querySelectorAll('.mseg, .ui-seg').forEach((g) => g.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const was = b.getAttribute('aria-pressed') === 'true';
+      g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+      b.setAttribute('aria-pressed', String(!was || g.classList.contains('ui-seg')));
+    }));
+    document.querySelectorAll('.ui-chip').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'))));
+    document.querySelectorAll('.ui-tab').forEach((t) => t.addEventListener('click', () => document.querySelectorAll('.ui-tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)))));
+
+    // ---- contrast measurement (sRGB WCAG, alpha composited over ancestors) ----
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+    // canvas premultiplies on read only through alpha; fill a cleared pixel → read gives the un-premultiplied colour + alpha
+    const over = (top, bot) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + bot[i] * (1 - a)).concat(1); };
+    const bgOf = (el) => {
+      const stack = [];
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) stack.push(rgba(getComputedStyle(n).backgroundColor));
+      let c = rgba(getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim() || '#000');
+      for (let i = stack.length - 1; i >= 0; i--) c = over(stack[i], c);
+      return c;
+    };
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const fg = (el) => over(rgba(getComputedStyle(el).color), bgOf(el));
+    const ringOf = (el) => { const m = getComputedStyle(el).boxShadow.match(/(rgba?\([^)]*\)|color\([^)]*\))\s+0px 0px 0px [\d.]+px inset/); return m ? rgba(m[1]) : null; };
+    const cue = (on, off) => { const f = ratio(bgOf(on), bgOf(off)); const r = ringOf(on); return Math.max(f, r ? Math.min(ratio(over(r, bgOf(on)), bgOf(on.parentElement)), ratio(over(r, bgOf(on)), bgOf(off))) : 0); };
+    const run = () => {
+      const segOn = document.querySelector('.mseg__opt[aria-pressed="true"]');
+      const segOff = segOn.parentElement.querySelector('.mseg__opt[aria-pressed="false"]');
+      const rows = [
+        ['Seg: chỉ báo chọn (nền/viền)', cue(segOn, segOff), 3],
+        ['Seg: chữ chọn / nền', ratio(fg(segOn), bgOf(segOn)), 4.5],
+        ['Seg: chữ không chọn / nền', ratio(fg(segOff), bgOf(segOff)), 4.5],
+        ['Chip: chỉ báo chọn (nền/viền)', cue(document.getElementById('chip-on'), document.getElementById('chip-off')), 3],
+        ['Nút chính: chữ / nền', ratio(fg(document.getElementById('b-pri')), bgOf(document.getElementById('b-pri'))), 4.5],
+        ['Nút phụ: chữ / nền', ratio(fg(document.getElementById('b-sec')), bgOf(document.getElementById('b-sec'))), 4.5],
+        ['Vòng focus / nền trang', ratio(rgba(getComputedStyle(document.documentElement).getPropertyValue('--c-focus').trim()), bgOf(document.body)), 3],
+      ];
+      document.getElementById('ct').innerHTML = rows.map(([n, r, min]) =>
+        `<tr><td>${n}</td><td class="${r >= min ? 'ok' : 'bad'}">${r.toFixed(2)}:1</td><td>cần ≥${min}</td></tr>`).join('');
+      window.__contrast = rows.map(([n, r, min]) => ({ n, r: +r.toFixed(2), min }));
+    };
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(run);
+    return;
+  }
+
+  // ---------------- overview ----------------
+  document.body.className = 'ov';
+  const state = { mode: q.get('mode') || 'light', vp: q.get('vp') || 'desktop' };
+  document.body.innerHTML = `
+    <h1>#511 — Ứng viên widget soft / modern</h1>
+    <p>Mỗi ô là CSS thật (tokens.css + components.css + platform.css + puzzles.css) cộng một lớp override cho ứng viên. Desktop render ở 960px rồi thu nhỏ; Phone render ở 390px (ngưỡng chạm 44px). Bảng tương phản trong mỗi ô đo trực tiếp trên trang. Bấm thử được.</p>
+    <div class="ov-bar">
+      <span>Chế độ</span><button data-k="mode" data-v="light">Sáng</button><button data-k="mode" data-v="dark">Tối</button>
+      <span>Màn hình</span><button data-k="vp" data-v="desktop">Desktop 960px</button><button data-k="vp" data-v="phone">Phone 390px</button>
+    </div>
+    <div class="ov-grid" id="g"></div>`;
+  const render = () => {
+    document.querySelectorAll('.ov-bar button').forEach((b) => b.setAttribute('aria-pressed', String(state[b.dataset.k] === b.dataset.v)));
+    const w = state.vp === 'phone' ? 390 : 960;
+    const s = state.vp === 'phone' ? 0.85 : 0.46;
+    const h = state.vp === 'phone' ? 1180 : 860;
+    let html = '<div></div>' + SKINS.map((k) => `<div class="ov-col">${k[0].toUpperCase() + k.slice(1)} · ${state.mode === 'light' ? 'Sáng' : 'Tối'}</div>`).join('');
+    for (const [id, name, sub] of CANDS) {
+      html += `<div class="ov-lbl">${name}<small>${sub}</small></div>`;
+      for (const skin of SKINS) {
+        const src = `?tile=1&skin=${skin}&mode=${state.mode}&cand=${id}`;
+        html += `<div class="ov-frame" style="width:${Math.round(w * s)}px;height:${Math.round(h * s)}px"><iframe loading="lazy" title="${name} ${skin}" src="${src}" style="width:${w}px;height:${h}px;transform:scale(${s})"></iframe></div>`;
+      }
+    }
+    document.getElementById('g').innerHTML = html;
+  };
+  document.querySelector('.ov-bar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state[b.dataset.k] = b.dataset.v; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

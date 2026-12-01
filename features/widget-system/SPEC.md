@@ -12,7 +12,7 @@ Knowledge grounded in: `ux-design-systems`, `vbase-color`, `vbase-typography`, `
 
 - **One definition per widget role** in a single shared stylesheet (`client/css/components.css`), loaded on every page right after `tokens.css` (and before page CSS).
 - **Row alignment by construction:** buttons, inputs, selects, and segmented controls share one control-height scale (**32 / 40 / 48 px**) with `box-sizing: border-box` and matching borders, so any combination placed in the same flex/grid row aligns cleanly.
-- **100% token-driven across all 6 themes:** `Arena`, `Zen`, and `Bento` × `dark` and `light`. Zero literal hex/rgba colours or hardcoded radii in widget rules. Zen keeps crisp `2px` corners; Bento keeps generous rounded corners.
+- **100% token-driven across all 6 themes:** `Arena`, `Zen`, and `Bento` × `dark` and `light`. Zero literal hex/rgba colours or hardcoded radii in widget rules. Since #511 all skins share one control radius scale and the soft chip language; skins differ by colour only.
 - **WCAG 2.2 AA built in:** ≥ 4.5:1 normal text, ≥ 3:1 UI component boundaries & tracks, visible `2px` `:focus-visible` ring on every interactive widget, ≥ 44×44 px touch targets on `≤ 860px` viewports, `prefers-reduced-motion: reduce` disables movement.
 - **Vietnamese diacritics safe:** self-hosted `Nunito` with `line-height: 1.35` on controls (`1.5` on multiline/body) and no fixed-clipping overflow on text.
 - **Content & icon rules:** Phosphor Regular SVG sprite (`16 / 20 / 24 px`, never `< 16px`, no emoji); separate elements/lines for multi-fact metadata (no `A · B · C` middle-dot strings).
@@ -31,10 +31,10 @@ Added to `:root` (Arena dark), `:root[data-mode="light"]`, `:root[data-skin="zen
 | `--c-border-strong` | `#7d7a73` | `#736f67` | `#787878` | `#707070` | `#80859c` | `#6d748a` | Resting input/control/track border (≥ 3.4:1 vs bg/surface/surface-2) |
 | `--c-focus` | `#8bc34a` | `#3d6418` | `#ececec` | `#1c1c1c` | `#a5a0ff` | `#4338ca` | Focus-visible ring (≥ 6.0:1 vs surface/surface-2) |
 | `--c-on-danger` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | Text on `--c-danger-fill` (≥ 5.4:1) |
-| `--ctl-r` | `8px` | `8px` | `2px` | `2px` | `12px` | `12px` | Default button / input / select / segment radius |
-| `--ctl-r-sm` | `5px` | `5px` | `2px` | `2px` | `8px` | `8px` | Compact controls, checkboxes, badges |
-| `--ctl-r-pill` | `999px` | `999px` | `2px` | `2px` | `999px` | `999px` | Chips, switches, pill buttons (Zen stays 2px) |
-| `--ctl-r-card` | `12px` | `12px` | `2px` | `2px` | `18px` | `18px` | Small cards, dialogs, popovers |
+| `--ctl-r` | `12px` | `12px` | `12px` | `12px` | `12px` | `12px` | Inputs, selects, rows, small media (soft rectangle; never a pill) |
+| `--ctl-r-sm` | `8px` | `8px` | `8px` | `8px` | `8px` | `8px` | Checkboxes, compact controls |
+| `--ctl-r-pill` | `999px` | `999px` | `999px` | `999px` | `999px` | `999px` | Buttons, chips, segment options, tabs, tags (#511: Zen is soft too) |
+| `--ctl-r-card` | `18px` | `18px` | `18px` | `18px` | `18px` | `18px` | Small cards, dialogs, popovers |
 
 > **Light-mode warning badge contrast note (`ui-audit-2026-11-30` F1):** In light mode, `--c-warning` (`#8f5500`) over `--c-warning-bg` composited on white measured 4.26:1. Tightening light-mode `--c-warning` to `#7d4a00` raises it above **5.1:1** on both `--c-surface` and `--c-warning-bg`.
 
@@ -84,16 +84,26 @@ Added to `:root` (Arena dark), `:root[data-mode="light"]`, `:root[data-skin="zen
 
 Canonical prefix: `.ui-*`. Existing page/JS/test classes are preserved as aliases in `components.css` (see Section 5) so no selector breaks.
 
+### 3.0 #511 soft filter-chip language (BRIEF-511.md, option B, picked 2026-12-01)
+Borderless tonal pills. Fills are opaque: `color-mix(in srgb, <src> <pct>, var(--c-surface))`.
+- Neutral fill: `--c-ink` at `--ctl-fill-pct` (dark 10%, light 7%); hover `--ctl-fill-hover-pct` (16% / 12%).
+- Brand tint: `--c-brand-text` at `--ctl-tint-pct` (18% / 12%); hover `--ctl-tint-hover-pct` (26% / 19%).
+- Selected chip / segment option: brand tint + `inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text)` ring (the ≥3:1 cue)
+  + decorative `content: "✓" / ""`; weight 800. Tabs: brand tint, no ring, no ✓.
+- Percent tokens only live on `:root`; colours are mixed at the element, so a page that remaps `--c-*` (diag) still works.
+- Deliberate exception: `.sub-tabs__btn` keeps tournament.css's underline.
+
 ### 3.1 Buttons (`.ui-btn`)
-- **Variants:**
-  - `.ui-btn--primary`: fill `--c-brand`, text `--c-on-brand`, border `1px solid transparent`; hover `--c-brand-dark`. Max **one** primary per screen/dialog.
-  - `.ui-btn--secondary` (default): fill `--c-surface-2`, text `--c-ink`, border `1px solid var(--c-border-strong)`; hover `color-mix(in srgb, var(--c-ink) 8%, var(--c-surface-2))`.
-  - `.ui-btn--ghost`: fill `transparent`, text `--c-ink-2`, border `1px solid transparent`; hover `--c-fill`, text `--c-ink`.
-  - `.ui-btn--danger`: fill `--c-danger-fill`, text `--c-on-danger`, border `1px solid transparent` (or `.ui-btn--danger-quiet`: `--c-error-bg` fill, `--c-error` text, `1px solid var(--c-error)`).
+- **Variants (all `border-radius: var(--ctl-r-pill)`, border `1px solid transparent`):**
+  - default `.ui-btn` (alias `.pbtn`, `.mbtn`, `.mtbtn`, `.vbtn`, `.gset-btn`, `.diag-btn`): brand tint fill, `--c-brand-text` text.
+  - `.ui-btn--primary`: fill `--c-brand`, text `--c-on-brand`; hover `--c-brand-dark`. Max **one** primary per screen/dialog.
+  - `.ui-btn--secondary` / `.mtbtn--quiet` / `.diag-btn--quiet`: neutral fill, `--c-ink` text.
+  - `.ui-btn--ghost`: transparent, `--c-ink-2`; hover neutral fill.
+  - `.ui-btn--danger`: fill `--c-danger-fill`, text `--c-on-danger`; `.ui-btn--danger-quiet` / `.pbtn--danger` / `.mtbtn--danger`: `--c-error` 12% into surface, `--c-error` text.
   - `.ui-btn--icon`: square (`width = min-height = var(--ctl-h-*)`, `padding: 0`), centered 20px SVG icon, mandatory `aria-label`. On `≤ 860px`, minimum `44×44px`.
-- **Sizes:** `.ui-btn--sm` (`32px`, `--text-xs`/`13px`), default `md` (`40px`, `--text-sm`), `.ui-btn--lg` (`48px`, `--text-md`). Font weight `700`, `line-height: var(--lh-ctl)`, `border-radius: var(--ctl-r)` (`.ui-btn--pill` uses `--ctl-r-pill`), `gap: 8px`.
+- **Sizes:** `.ui-btn--sm` (`32px`, `--text-xs`/`13px`), default `md` (`40px`, `--text-sm`), `.ui-btn--lg` (`48px`, `--text-md`). Font weight `700`, `line-height: var(--lh-ctl)`, `gap: 8px`.
 - **States:**
-  - `hover`: background shift + subtle border strengthen (`140ms`).
+  - `hover`: fill steps to the hover percentage (`140ms`).
   - `active`: `transform: scale(0.97)` (suppressed under `prefers-reduced-motion`).
   - `focus-visible`: `outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset);`.
   - `disabled` (`:disabled`, `[aria-disabled="true"]`): `opacity: 0.45; cursor: not-allowed; pointer-events: none; transform: none;`.
@@ -125,24 +135,20 @@ Canonical prefix: `.ui-*`. Existing page/JS/test classes are preserved as aliase
   - Full `hover`, `focus-visible`, `disabled`, `error` (`[aria-invalid="true"]`) states.
 
 ### 3.5 Chips & Tags (`.ui-chip`, `.ui-tag`)
-- **Interactive Filter/Choice Chip (`.ui-chip`):**
-  - Heights: `sm` (`32px`), default `md` (`40px`; `44px` on `≤ 860px`), padding `0 12px` / `0 16px`, radius `--ctl-r-pill`, border `1px solid var(--c-border-strong)`, background `--c-surface`, text `--c-ink`.
-  - Selected (`[aria-pressed="true"]`, `[aria-selected="true"]`, `.is-active`): fill `--c-brand`, text `--c-on-brand`, border `--c-brand` (or inverted `--c-ink` / `--c-on-ink` via `.ui-chip--ink`).
-  - States: `hover`, `active`, `focus-visible`, `disabled`, `loading`.
-- **Static Tag (`.ui-tag`):**
-  - Non-interactive label (`24px` min-height, padding `2px 8px`, `--text-xs` ≥ 12px, weight `700`, radius `--ctl-r-sm`).
-  - Semantic variants: default (`--c-surface-2` / `--c-ink-2`), `--brand`, `--success`, `--warning`, `--error`, `--accent` — every foreground/background pair verified ≥ 4.5:1 in all 6 themes.
+- **Filter/Choice Chip (`.ui-chip`, `.pchip`, `.pz-chip`, `.filter-pill`):** height `md` (`40px`, `44px` on `≤ 860px`), padding `0 16px`,
+  pill, no border, neutral fill, `--c-ink` text. Selected (`[aria-pressed|aria-selected="true"]`, `.is-active`): §3.0 recipe.
+- **Static Tag (`.ui-tag`):** `24px` min-height, padding `2px 10px`, `--text-xs`, weight `700`, pill, no border, neutral fill / `--c-ink-2`;
+  semantic variants `--brand`, `--success`, `--warning`, `--error` (each pair ≥ 4.5:1 in all 6 themes).
 
-### 3.6 Tabs (`.ui-tabs`, `.ui-tab`)
-- Container `.ui-tabs` (`role="tablist"`): `display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); overflow-x: auto;`.
-- Item `.ui-tab` (`role="tab"`): `min-height: var(--ctl-h-md)` (`40px`, `44px` on `≤ 860px`), padding `0 16px`, `--text-sm`, weight `700`, `color: var(--c-ink-2)`, `2px` bottom indicator (`--c-brand-text` / `--c-brand` when `[aria-selected="true"]` / `.is-active`, text `--c-ink`).
-- Pill variant `.ui-tabs--pills`: rounded `--ctl-r-pill` buttons with `--c-surface-2` active fill + border.
-- Full `hover`, `active`, `focus-visible`, `disabled` states.
+### 3.6 Tabs (`.ui-tabs`, `.ui-tab`, `.ptab`, `.vtab`)
+- Container: `display: flex; gap: 6px; overflow-x: auto;` (no bottom rule).
+- Item: `min-height: var(--ctl-h-md)`, padding `0 16px`, pill, transparent, `--c-ink-2`; hover neutral fill;
+  selected (`[aria-selected="true"]`, `.is-active`): brand tint, `--c-brand-text`, weight 800.
 
-### 3.7 Segmented Controls (`.ui-seg`, `.ui-seg__opt`)
-- Container `.ui-seg`: `display: inline-flex` (or `.ui-seg--block` equal-width grid), `height: var(--ctl-h-md)` (`32 / 40 / 48 px` via `--sm` / default / `--lg` so it aligns with buttons & inputs!), `padding: 3px`, `background: var(--c-surface-2)`, `border: 1px solid var(--c-border-strong)`, `border-radius: var(--ctl-r)`.
-- Option `.ui-seg__opt`: fills inner height (`100%`), `padding: 0 12px`, `border-radius: calc(var(--ctl-r) - 2px)`, `--text-sm`, weight `700`, `color: var(--c-ink-2)`.
-- Active (`[aria-pressed="true"]`, `[aria-checked="true"]`, `.is-active`): `background: var(--c-brand); color: var(--c-on-brand);` (or `--surface` variant: `background: var(--c-surface); color: var(--c-ink); box-shadow: var(--shadow);`).
+### 3.7 Segmented Controls (`.ui-seg`, `.pseg`, `.mseg`, `.gset-segment`, `.paudseg`)
+- Container: no frame, `display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: stretch;` height `--ctl-h-sm|md|lg`.
+  A container that scrolls (`overflow-x: auto`, puzzles phone) adds `padding: 4px` so the focus ring is not clipped.
+- Option: a separate chip (§3.5). Selected (`[aria-pressed|checked|selected="true"]`, `[aria-current="page"]`, `.is-active`): §3.0 recipe.
 - Full `hover`, `focus-visible`, `disabled` states.
 
 ### 3.8 Badges, Counters & Presence Dots (`.ui-badge`, `.ui-dot`)

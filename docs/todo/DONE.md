@@ -1,3 +1,4 @@
+- ✅ **#511.** Soft modern widget restyle replacing the boxed segmented/button look `[Model: Opus]` — [detail](docs/todo/F511-soft-modern-widget-restyle.md)
 - ✅ **#512.** Primary button text loses --c-on-brand on .pl pages (ui/widget-system regression) `[Model: Sonnet]` — [detail](docs/todo/B512-pl-primary-button-text-color.md)
 - ✅ **#510.** Fix blocking and major Puzzles UI audit findings `[Model: Sonnet]` — [detail](docs/todo/B510-puzzles-ui-audit-fixes.md)
 - ✅ **#505.** Evaluate promoting shared Modern control tokens from replay.css / puzzles.css into platform.css `[Model: Sonnet]` — [detail](docs/todo/B505-promote-modern-control-tokens.md)

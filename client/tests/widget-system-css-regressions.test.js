@@ -86,4 +86,54 @@ describe('widget-system CSS regressions', () => {
     // '.pl :where(…)' keeps (0,1,0) and ties with variants in the earlier components.css (B192 trap)
     expect(r[0].sel).toMatch(/^:where\(\.pl\) :where\(/);
   });
+
+  describe('#511 soft filter-chip language (BRIEF-511 option B)', () => {
+    const tokens = read('tokens.css');
+    const PAGE_CSS = fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f.endsWith('.css') && !['components.css', 'tokens.css'].includes(f));
+
+    test('one control radius scale in every skin; --ctl-r stays a soft rectangle, never a pill', () => {
+      for (const [tok, val] of [['--ctl-r', '12px'], ['--ctl-r-sm', '8px'], ['--ctl-r-pill', '999px'], ['--ctl-r-card', '18px']]) {
+        const vals = [...tokens.matchAll(new RegExp(`${tok}:\\s*([^;]+);`, 'g'))].map((m) => m[1].trim());
+        expect(vals.length).toBeGreaterThanOrEqual(5);   // arena + zen×2 + bento×2
+        expect(new Set(vals)).toEqual(new Set([val]));
+      }
+    });
+
+    test('selected chip / segment option = tint + brand ring + decorative ✓', () => {
+      for (const re of [/^\.pchip\[aria-pressed="true"\]$/, /^\.mseg__opt\[aria-pressed="true"\]$/, /^\.pseg__opt\.is-active$/, /^\.filter-pill\.is-active$/]) {
+        const sel = rulesFor(components, re);
+        expect(sel.some((r) => /box-shadow:\s*inset 0 0 0 var\(--ctl-ring-w\) var\(--c-brand-text\)/.test(r.body))).toBe(true);
+        const before = rulesFor(components, new RegExp(re.source.replace(/\$$/, '::before$')));
+        expect(before.some((r) => /content:\s*"✓"\s*\/\s*""/.test(r.body))).toBe(true);
+      }
+    });
+
+    test('hover is declared before the selected rule, so hovering a selected chip keeps its tint', () => {
+      const i = (re) => rules(components).findIndex((r) => r.sel.split(',').some((x) => re.test(x.trim())));
+      expect(i(/^\.mseg__opt:hover$/)).toBeLessThan(i(/^\.mseg__opt\[aria-pressed="true"\]$/));
+      expect(i(/^\.pchip:hover$/)).toBeLessThan(i(/^\.pchip\[aria-pressed="true"\]$/));
+    });
+
+    test('base button is a borderless pill; tonal fills are opaque (mixed into --c-surface)', () => {
+      const base = rulesFor(components, /^\.ui-btn$/)[0].body;
+      expect(base).toMatch(/border:\s*var\(--ctl-bw\) solid transparent/);
+      expect(base).toMatch(/border-radius:\s*var\(--ctl-r-pill\)/);
+      expect(components + platform).not.toMatch(/var\(--ctl-(fill|tint)(-hover)?-pct\), transparent\)/);
+    });
+
+    test('no page CSS repaints a selected segment/chip with a brand fill (one widget language)', () => {
+      for (const f of PAGE_CSS) {
+        const css = read(f);
+        for (const r of rules(css)) {
+          if (!/(mseg__opt|pseg__opt|gset-segment__opt|pchip|filter-pill)[^,]*(\[aria-(pressed|selected|current)|\.is-active)/.test(r.sel)) continue;
+          expect({ f, sel: r.sel, brandFill: /background(-color)?:\s*var\(--c-(brand|ink)\)/.test(r.body) }).toEqual({ f, sel: r.sel, brandFill: false });
+        }
+      }
+    });
+
+    test('phone puzzle filter rows that scroll keep room for the focus ring', () => {
+      const pz = read('puzzles.css');
+      expect(pz).toMatch(/\.pz-page \.pz-filter \.mseg \{[^}]*overflow-x: auto;[^}]*padding: 4px/);
+    });
+  });
 });

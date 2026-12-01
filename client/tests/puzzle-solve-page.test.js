@@ -587,8 +587,10 @@ describe('Modern control hierarchy & tokens (#504)', () => {
       expect(page).not.toMatch(/--(m|pz|rp)-(r|r-lg|ease|ring|elev)\s*:/);   // no page-local copy of a shared token
       expect(page).not.toMatch(/^\s*(\.(pz|rp)-page )?(a)?\.(mbtn|mtbtn|mback|mseg|mseg__opt)\s*[{,]/m);   // no page-local base control rule
     }
+    // #511: variant colours/shape moved to the shared widget layer (components.css); platform.css keeps the rest
+    const componentsCss = raw('css/components.css');
     for (const cls of ['.mbtn--primary', '.mtbtn--danger', '.mtbtn--quiet', '.mtbtn--icon', '.mback', '.mseg__opt']) {
-      expect(shared).toContain(cls);
+      expect(shared + componentsCss).toContain(cls);
     }
     expect(shared).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
     expect(shared).toMatch(/@media \(max-width: 860px\)[\s\S]*min-height:\s*44px/);

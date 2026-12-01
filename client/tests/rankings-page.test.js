@@ -302,11 +302,15 @@ describe('rankings page', () => {
   it('page buttons sit on solid fills, never transparent (user 2026-11-16)', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'rankings.css'), 'utf8');
     const rule = (sel) => { const m = css.match(new RegExp(sel.replace(/[.[\]"=]/g, '\\$&') + ' \\{([^}]*)\\}')); return m && m[1]; };
-    for (const sel of ['.rk-filters .pchip', '.rk-filters .ptab', '.rk-filters .ptab[aria-selected="true"]', '.rk-page .ppager .pbtn', '.rk-skip']) {
-      const body = rule(sel);
-      expect(body).toMatch(/background: var\(--c-[a-z0-9-]+\)/);
-      expect(body).not.toMatch(/background: (none|transparent)/);
-    }
+    const body = rule('.rk-skip');
+    expect(body).toMatch(/background: var\(--c-[a-z0-9-]+\)/);
+    expect(body).not.toMatch(/background: (none|transparent)/);
+    // #511: chips, tabs and pager buttons take the shared soft-chip look; rankings.css must not clear it,
+    // and the shared tonal fills are mixed into --c-surface (opaque), never into transparent.
+    expect(css).not.toMatch(/\.rk-(filters|page)[^{]*\.(pchip|ptab|pbtn)[^{]*\{[^}]*background(-color)?:\s*(none|transparent)/);
+    const comp = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
+    expect(comp).not.toMatch(/var\(--ctl-(fill|tint)(-hover)?-pct\), transparent\)/);
+    expect(comp).toMatch(/background-color: color-mix\(in srgb, var\(--c-ink\) var\(--ctl-fill-pct\), var\(--c-surface\)\)/);
   });
 
   it('a full 50-row page caps the row stagger at 17 so the cascade stays inside the opening', async () => {
