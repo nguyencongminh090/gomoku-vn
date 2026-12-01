@@ -272,7 +272,7 @@ describe('rankings page', () => {
     expect(items).toHaveLength(6);
     // [tag] NAME delta as separate parts, never a "LÊN · NAME" dot run
     expect(items.slice(0, 3).map((x) => [...x.children].map((c) => c.textContent))).toEqual([
-      ['rankings.tick_up', 'P4', '+41'], ['rankings.tick_down', 'P2', '-30'], ['rankings.tick_up', '<B>ONE</B>', '+9']]);
+      ['rankings.tick_up', 'P4', '+41'], ['rankings.tick_down', 'P2', '-30'], ['rankings.tick_up', '<b>One</b>', '+9']]);
     expect(tick.textContent).not.toContain('·');
     expect(tick.querySelector('.rk-tk__nm b')).toBeNull(); // name stays text
     expect(items[1].className).toBe('rk-tk dn');

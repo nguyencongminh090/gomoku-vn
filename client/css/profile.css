@@ -56,7 +56,7 @@
 .pf-main { grid-area: main; padding: 36px 40px 40px; min-width: 0; color: var(--c-ink); }
 .pf-top { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; padding-bottom: 20px; border-bottom: 3px solid var(--c-ink); }
 .pf-top__nm { min-width: 0; max-width: 100%; }
-.pf-top h1 { margin: 0; font-size: clamp(36px, 3.6vw + 10px, 60px); font-weight: 1000; letter-spacing: -.02em; line-height: 1.05; text-transform: uppercase;
+.pf-top h1 { margin: 0; font-size: clamp(36px, 3.6vw + 10px, 60px); font-weight: 1000; letter-spacing: -.02em; line-height: 1.05;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-facts { display: flex; flex-wrap: wrap; gap: 10px 0; margin: 14px 0 0; }
 .pf-facts div { padding: 0 22px; border-left: 1px solid var(--c-border); }

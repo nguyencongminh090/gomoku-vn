@@ -175,7 +175,7 @@
         // [LÊN] NAME +12 — a solid direction tag, then name and number; no "LÊN · NAME" dot run.
         const item = el('span', undefined, 'rk-tk ' + (p.delta7 > 0 ? 'up' : 'dn'));
         item.append(el('span', t(p.delta7 > 0 ? 'rankings.tick_up' : 'rankings.tick_down'), 'rk-tk__tag'),
-          el('b', String(p.displayName).toUpperCase(), 'rk-tk__nm'), el('span', deltaText(p.delta7), 'rk-tk__d'));
+          el('b', String(p.displayName), 'rk-tk__nm'), el('span', deltaText(p.delta7), 'rk-tk__d'));
         inner.appendChild(item);
       }
     }
