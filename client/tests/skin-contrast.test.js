@@ -63,6 +63,12 @@ const PAIRS = [
   ['--c-state-playing', '--c-surface', 3], ['--c-state-waiting', '--c-surface', 3], ['--c-state-idle', '--c-surface', 3],
   ['--c-ink', '--c-field', 4.5],
   ['--c-on-ink', '--c-ink', 4.5],   // toast: text on an ink fill (dark mode had white on light ink)
+  ['--c-on-danger', '--c-danger-fill', 4.5],
+  ['--c-border-strong', '--c-bg', 3],
+  ['--c-border-strong', '--c-surface', 3],
+  ['--c-border-strong', '--c-surface-2', 3],
+  ['--c-focus', '--c-surface', 3],
+  ['--c-focus', '--c-surface-2', 3],
 ];
 
 describe.each(SKINS.flatMap((s) => MODES.map((m) => [s, m])))('%s / %s', (skin, mode) => {
