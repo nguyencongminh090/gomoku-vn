@@ -61,7 +61,7 @@
 .pf-facts { display: flex; flex-wrap: wrap; gap: 10px 0; margin: 14px 0 0; }
 .pf-facts div { padding: 0 22px; border-left: 1px solid var(--c-border); }
 .pf-facts div:first-child { padding-left: 0; border-left: 0; }
-.pf-facts dt { font-size: calc(11px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--c-ink-2); }
+.pf-facts dt { font-size: calc(11px * var(--fs-scale, 1)); font-weight: 800;color: var(--c-ink-2); }
 .pf-facts dd { margin: 2px 0 0; font-size: calc(22px * var(--fs-scale, 1)); font-weight: 1000; line-height: 1.2; color: var(--c-brand-text); }
 .pf-delta.up { color: var(--c-success); }
 .pf-delta.dn { color: var(--c-error); }
@@ -81,7 +81,7 @@
 .pf-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .pf-nums div { display: flex; flex-direction: column; padding-top: 12px; border-top: 3px solid var(--c-ink); min-width: 0; }
 .pf-nums dd { margin: 0; font-size: calc(30px * var(--fs-scale, 1)); font-weight: 1000; line-height: 1.1; }
-.pf-nums dt { font-size: calc(12px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--c-ink-2); }
+.pf-nums dt { font-size: calc(12px * var(--fs-scale, 1)); font-weight: 800;color: var(--c-ink-2); }
 .pf-wdl { display: flex; height: 10px; margin-top: 14px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r-pill); overflow: hidden; background: var(--c-surface-2); }
 .pf-wdl i { display: block; height: 100%; transform-origin: left; animation: pf-wipe var(--d-slow, 600ms) cubic-bezier(.2, .7, .2, 1) 300ms backwards; }
 .pf-wdl .w { background: var(--c-success); }
@@ -96,7 +96,7 @@
 .pf-aw b { font-weight: 900; }
 
 .pf-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-.pf-tbl th { padding: 6px 8px 6px 0; border-bottom: 2px solid var(--c-ink); text-align: left; font-size: calc(11px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink-2); }
+.pf-tbl th { padding: 6px 8px 6px 0; border-bottom: 2px solid var(--c-ink); text-align: left; font-size: calc(11px * var(--fs-scale, 1)); font-weight: 800;color: var(--c-ink-2); }
 .pf-tbl th:not(:first-child) { width: 72px; }
 .pf-tbl td { height: 44px; padding: 0 8px 0 0; border-bottom: 1px solid var(--c-border-light); font-weight: 700; }
 .pf-game { position: relative; }

@@ -19,26 +19,6 @@ const ALLOWED = [
   '.slot-card__role', // CP
 ];
 
-// Rules still to be fixed by #519 (file: first 80 chars of selector). Each commit removes its group; empty at the end.
-const PENDING = new Set([
-  "platform.css: .pstats dt",
-  "platform.css: .ptbl th",
-  "platform.css: .pcard span",
-  "platform.css: .ptable th",
-  "profile.css: .pf-facts dt",
-  "profile.css: .pf-nums dt",
-  "profile.css: .pf-tbl th",
-  "puzzles.css: .adm #us-detail h3",
-  "puzzles.css: .adm .ri-sec__h",
-  "room.css: .score-table th",
-  "tournament.css: .standings-table th",
-  "tournament.css: .cross-table thead th",
-  "tournament.css: .bracket-round__label",
-  "tournament.css: .bracket__col-title",
-  "tournament.css: .podium__label",
-  "tournament.css: .team-builder__field label",
-]);
-
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 
 function uppercaseRules() {
@@ -56,19 +36,13 @@ describe('letter-case policy (#519)', () => {
   test('text-transform: uppercase only on allowlisted selectors', () => {
     const bad = uppercaseRules()
       .filter((r) => !r.sel.split(',').every((s) => ALLOWED.some((a) => s.includes(a))))
-      .map((r) => `${r.file}: ${r.sel.slice(0, 80)}`)
-      .filter((k) => !PENDING.has(k));
+      .map((r) => `${r.file}: ${r.sel.slice(0, 80)}`);
     expect(bad).toEqual([]);
   });
 
   test('every allowlisted selector is still used (keeps the list honest)', () => {
     const rules = uppercaseRules();
     for (const a of ALLOWED) expect(rules.some((r) => r.sel.includes(a))).toBe(true);
-  });
-
-  test('PENDING has no stale entries (remove a key when its rule is fixed)', () => {
-    const live = new Set(uppercaseRules().map((r) => `${r.file}: ${r.sel.slice(0, 80)}`));
-    expect([...PENDING].filter((k) => !live.has(k))).toEqual([]);
   });
 
   test('user display names are never case-transformed in JS', () => {
