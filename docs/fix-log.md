@@ -431,3 +431,4 @@
 | 2026-12-01 23:56 | #518 tournaments format select restyled as a tonal filter chip (lobby.css), Zen square override removed | [detail](docs/fix-log/2026-12-01-518-tournament-format-select-pill.md) |
 | 2026-12-02 06:05 | #519 A: no forced caps on names, rankings/profile titles, .btn-game; guard test no-uppercase-text | [detail](fix-log/2026-12-02-519a-uppercase-names-titles-buttons.md) |
 | 2026-12-02 06:06 | #519 B: sentence case for 31 heading/label/eyebrow rules (no caps, no wide tracking) | [detail](fix-log/2026-12-02-519b-uppercase-phrases.md) |
+| 2026-12-02 06:07 | #519 C: sentence case for 16 table-header/stat-label rules; guard test final (no pending list) | [detail](fix-log/2026-12-02-519c-uppercase-table-labels.md) |
