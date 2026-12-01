@@ -28,7 +28,7 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 | [broadcast-fanout-perf](broadcast-fanout-perf.md) | lobby/room/tournament broadcast cost, delta vs snapshot, debounce, capacity/backlog |
 | [mobile-layout-zen-ui](mobile-layout-zen-ui.md) | zen/mobile layout: z-index vs sheet, overlays vs drawer, grid tracks, dvh, touch handling |
 | [i18n-and-server-message-codes](i18n-and-server-message-codes.md) | any server message shown to users, new error codes, aria-labels, language switcher |
-| [ui-ux/INDEX](ui-ux/INDEX.md) | ANY UI/UX or front-end design work (36 notes: UX/IA/forms, a11y, CSS/state/media, perf, i18n, visual foundations, 10 style directions) — open the sub-index, then one note |
+| [ui-ux/INDEX](ui-ux/INDEX.md) | ANY UI/UX or front-end design work (37 notes: UX/IA/forms, a11y, CSS/state/media, perf, i18n, visual foundations, 10 style directions) — open the sub-index, then one note |
 | [be-data-modeling-migrations](be-data-modeling-migrations.md) | database design for the platform: constraints, indexes from query patterns, versioned migrations (`server/db/`) |
 | [data-schema-evolution](data-schema-evolution.md) | expand/migrate/contract when changing persisted data with old and new code live |
 | [data-storage-selection](data-storage-selection.md) | when SQLite stops being enough (concurrency, scale-out, search, analytics) — see platform direction |
