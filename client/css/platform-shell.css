@@ -15,7 +15,9 @@
 .pnav__links a:hover { color: var(--c-ink); }
 .pnav__links a.is-active { background: var(--c-fill); color: var(--c-strong); font-weight: 700; }
 .pnav__right { display: flex; align-items: center; gap: 14px; }
-.pnav__mode { cursor: pointer; display: inline-flex; padding: 8px; border: 0; border-radius: var(--radius); background: var(--c-fill); color: var(--c-ink); }
+.pnav__mode { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c-ink-2); transition: background-color .15s, color .15s; }
+.pnav__mode:hover { background: var(--c-fill); color: var(--c-ink); }
+.pnav__mode:focus-visible { outline: 2px solid var(--c-brand-text, currentColor); outline-offset: 2px; }
 .pnav__acct { position: relative; }
 .pnav__me { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font-size: var(--text-sm); font-weight: 600; line-height: 1.2; }
 .pnav__me > .icon { color: var(--c-ink-3); width: 16px; height: 16px; }
@@ -34,10 +36,10 @@
 
 /* ── Notification bell (#198) ── */
 .pbell { position: relative; }
-.pbell__btn { position: relative; padding: 6px; background: var(--c-surface-2); }   /* mockup .icon-btn: bare icon, no fill */
-.pnav__mode .icon, .pbell__btn .icon { width: 20px; height: 20px; }   /* #214: icon-only toolbar buttons = 20 */
-.pbell__btn:hover { background: var(--c-fill); }
-.pbell__badge { position: absolute; top: -4px; right: -4px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--c-accent); color: var(--c-on-accent); font-size: calc(10px * var(--fs-scale, 1)); font-weight: 700; line-height: 16px; text-align: center; }   /* mockup: orange dot; dark ink keeps 4.5:1 on it */
+.pbell__btn { position: relative; }
+.pnav__mode .icon, .pbell__btn .icon { width: 18px; height: 18px; }   /* #214: icon-only toolbar buttons = 20 */
+
+.pbell__badge { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--c-accent); color: var(--c-on-accent); font-size: calc(10px * var(--fs-scale, 1)); font-weight: 700; line-height: 16px; text-align: center; }   /* mockup: orange dot; dark ink keeps 4.5:1 on it */
 .pbell__badge[hidden], .pbell__panel[hidden] { display: none; }
 .pbell__panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 320px; max-width: calc(100vw - 24px); padding: 8px; background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-border); border-radius: var(--radius-lg, 12px); box-shadow: var(--shadow-pop-soft); }
 .pbell__head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 8px; font-size: var(--text-sm); }
