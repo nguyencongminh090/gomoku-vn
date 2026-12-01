@@ -1940,8 +1940,8 @@ test('#474 club controls: soft tonal buttons, aligned field rows, subtle motion 
   // no hard 1.5px ring on the base button; hover changes fill, not opacity
   expect(css).toMatch(/\.cl-hq \.pbtn \{[^}]*box-shadow: none/);
   expect(css).toMatch(/\.cl-hq \.pbtn:hover:not\(:disabled\) \{ opacity: 1;/);
-  // a button beside 44px fields takes their height (one shared bottom edge)
-  expect(css).toMatch(/:is\(\.pform__row, \.cb-inline, \.cl-filter__bulk\) > \.pbtn \{ min-height: 44px; \}/);
+  // a button beside fields takes their shared control height (one shared bottom edge)
+  expect(css).toMatch(/:is\(\.pform__row, \.cb-inline, \.cl-filter__bulk\) > \.pbtn \{ min-height: var\(--ctl-h-md\); \}/);
   // motion: transform/opacity only, never `transition: all`, all killed under reduced motion
   expect(css).not.toMatch(/transition:\s*all/);
   expect(css).toMatch(/@property --pct/);

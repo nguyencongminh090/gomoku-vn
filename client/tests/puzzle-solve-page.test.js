@@ -580,14 +580,14 @@ describe('Modern control hierarchy & tokens (#504)', () => {
     // #505: the Modern tokens + controls live once in platform.css; Replay and Puzzle only consume them.
     const platformCss = raw('css/platform.css');
     const shared = platformCss.slice(platformCss.indexOf('#505 Shared Modern controls'));
-    for (const val of ['--m-r: 10px', '--m-r-lg: 14px', '--m-ease: cubic-bezier(.2, .8, .2, 1)', '--m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-brand-text)', '--m-elev: 0 1px 2px rgba(0, 0, 0, .18), 0 4px 12px -2px rgba(0, 0, 0, .22)']) {
+    for (const val of ['--m-r: var(--ctl-r)', '--m-r-lg: var(--ctl-r-card)', '--m-ease: var(--ease-out)', '--m-ring: 0 0 0 2px var(--c-surface), 0 0 0 4px var(--c-focus)', '--m-elev: var(--shadow)']) {
       expect(shared).toContain(val);
     }
     for (const page of [css, replayCss]) {
       expect(page).not.toMatch(/--(m|pz|rp)-(r|r-lg|ease|ring|elev)\s*:/);   // no page-local copy of a shared token
       expect(page).not.toMatch(/^\s*(\.(pz|rp)-page )?(a)?\.(mbtn|mtbtn|mback|mseg|mseg__opt)\s*[{,]/m);   // no page-local base control rule
     }
-    for (const cls of ['.mbtn--primary', '.mtbtn--danger', '.mtbtn--quiet', '.mtbtn--sm', '.mtbtn--icon', '.mback', '.mseg__opt']) {
+    for (const cls of ['.mbtn--primary', '.mtbtn--danger', '.mtbtn--quiet', '.mtbtn--icon', '.mback', '.mseg__opt']) {
       expect(shared).toContain(cls);
     }
     expect(shared).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
