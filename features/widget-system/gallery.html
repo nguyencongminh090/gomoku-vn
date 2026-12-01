@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="vi" data-skin="arena" data-mode="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Play3CR — Thư viện Widget (6 giao diện)</title>
+  <link rel="stylesheet" href="../../client/vendor/fonts/nunito/style.css" />
+  <link rel="stylesheet" href="../../client/css/tokens.css" />
+  <style>
+    /* =========================================================================
+       1. PROPOSED NEW TOKENS (Phase 2 preview — to be added to client/css/tokens.css in Phase 3)
+       ========================================================================= */
+    :root {
+      --c-border-strong: #7d7a73;
+      --c-focus: #8bc34a;
+      --c-on-danger: #ffffff;
+      --ctl-r: 8px;
+      --ctl-r-sm: 5px;
+      --ctl-r-pill: 999px;
+      --ctl-r-card: 12px;
+    }
+    [data-theme-box="arena-dark"] {
+      --c-bg: #121212; --c-surface: #1e1e1e; --c-surface-2: #282828;
+      --c-border: rgba(255,255,255,0.10); --c-border-light: rgba(255,255,255,0.06);
+      --c-ink: #e8e6e1; --c-on-ink: #161512; --c-ink-2: #a8a49b; --c-ink-3: #9a968c;
+      --c-brand: #4f7d1c; --c-brand-dark: #3f6516; --c-brand-text: #8bc34a; --c-brand-light: rgba(98,153,36,0.16);
+      --c-on-brand: #ffffff; --c-knob: #ffffff; --c-field: #121212; --c-fill: rgba(255,255,255,0.06); --c-scrim: rgba(0,0,0,0.6);
+      --c-error: #f77f7f; --c-error-bg: rgba(247,127,127,0.12); --c-danger-fill: #c0392b;
+      --c-success: #8bc34a; --c-success-bg: rgba(139,195,74,0.12);
+      --c-warning: #f2a33a; --c-warning-bg: rgba(242,163,58,0.12);
+      --c-state-idle: #9a968c; --c-state-playing: #8bc34a; --c-state-waiting: #f2a33a;
+      --c-border-strong: #7d7a73; --c-focus: #8bc34a; --c-on-danger: #ffffff;
+      --ctl-r: 8px; --ctl-r-sm: 5px; --ctl-r-pill: 999px; --ctl-r-card: 12px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    :root[data-mode="light"], [data-theme-box="arena-light"] {
+      --c-bg: #fafaf8; --c-surface: #ffffff; --c-surface-2: #f4f3f0;
+      --c-border: rgba(0,0,0,0.12); --c-border-light: rgba(0,0,0,0.07);
+      --c-ink: #2b2926; --c-on-ink: #ffffff; --c-ink-2: #5f5b52; --c-ink-3: #66625a;
+      --c-brand: #4d7c1f; --c-brand-dark: #3d6418; --c-brand-text: #3d6418; --c-brand-light: rgba(77,124,31,0.10);
+      --c-on-brand: #ffffff; --c-knob: #ffffff; --c-field: #f4f3f0; --c-fill: rgba(0,0,0,0.05); --c-scrim: rgba(0,0,0,0.45);
+      --c-error: #c62828; --c-error-bg: rgba(198,40,40,0.08); --c-danger-fill: #c62828;
+      --c-success: #276a2b; --c-success-bg: rgba(46,125,50,0.08);
+      --c-warning: #7d4a00; --c-warning-bg: rgba(178,106,0,0.09);
+      --c-state-idle: #6b675e; --c-state-playing: #2e7d32; --c-state-waiting: #b26a00;
+      --c-border-strong: #736f67; --c-focus: #3d6418; --c-on-danger: #ffffff;
+      --ctl-r: 8px; --ctl-r-sm: 5px; --ctl-r-pill: 999px; --ctl-r-card: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.10);
+    }
+    :root[data-skin="zen"], [data-theme-box="zen-dark"] {
+      --c-bg: #121212; --c-surface: #1b1b1b; --c-surface-2: #242424;
+      --c-border: rgba(255,255,255,0.12); --c-border-light: rgba(255,255,255,0.07);
+      --c-ink: #ececec; --c-on-ink: #121212; --c-ink-2: #a8a8a8; --c-ink-3: #949494;
+      --c-brand: #ececec; --c-brand-dark: #ffffff; --c-brand-text: #ececec; --c-brand-light: rgba(236,236,236,0.10);
+      --c-on-brand: #121212; --c-knob: #ffffff; --c-field: #121212; --c-fill: rgba(255,255,255,0.06); --c-scrim: rgba(0,0,0,0.65);
+      --c-error: #ef6a6a; --c-error-bg: rgba(239,106,106,0.12); --c-danger-fill: #c0392b;
+      --c-success: #8bc34a; --c-success-bg: rgba(139,195,74,0.12);
+      --c-warning: #f2a33a; --c-warning-bg: rgba(242,163,58,0.12);
+      --c-state-idle: #8a8a8a; --c-state-playing: #8bc34a; --c-state-waiting: #f2a33a;
+      --c-border-strong: #787878; --c-focus: #ececec; --c-on-danger: #ffffff;
+      --ctl-r: 2px; --ctl-r-sm: 2px; --ctl-r-pill: 2px; --ctl-r-card: 2px;
+      --shadow: none;
+    }
+    :root[data-skin="zen"][data-mode="light"], [data-theme-box="zen-light"] {
+      --c-bg: #f7f7f5; --c-surface: #ffffff; --c-surface-2: #f1f1ef;
+      --c-border: rgba(28,28,28,0.14); --c-border-light: rgba(28,28,28,0.08);
+      --c-ink: #1c1c1c; --c-on-ink: #ffffff; --c-ink-2: #565656; --c-ink-3: #666666;
+      --c-brand: #1c1c1c; --c-brand-dark: #000000; --c-brand-text: #1c1c1c; --c-brand-light: rgba(28,28,28,0.07);
+      --c-on-brand: #ffffff; --c-knob: #ffffff; --c-field: #f1f1ef; --c-fill: rgba(0,0,0,0.04); --c-scrim: rgba(0,0,0,0.4);
+      --c-error: #c62828; --c-error-bg: rgba(198,40,40,0.08); --c-danger-fill: #c62828;
+      --c-success: #276a2b; --c-success-bg: rgba(46,125,50,0.08);
+      --c-warning: #7d4a00; --c-warning-bg: rgba(178,106,0,0.09);
+      --c-state-idle: #7d7d7d; --c-state-playing: #2e7d32; --c-state-waiting: #a35f00;
+      --c-border-strong: #707070; --c-focus: #1c1c1c; --c-on-danger: #ffffff;
+      --ctl-r: 2px; --ctl-r-sm: 2px; --ctl-r-pill: 2px; --ctl-r-card: 2px;
+      --shadow: none;
+    }
+    :root[data-skin="bento"], [data-theme-box="bento-dark"] {
+      --c-bg: #14151c; --c-surface: #1e202b; --c-surface-2: #282b39;
+      --c-border: rgba(255,255,255,0.10); --c-border-light: rgba(255,255,255,0.06);
+      --c-ink: #e9eaf2; --c-on-ink: #14151c; --c-ink-2: #aeb2c4; --c-ink-3: #9a9eb2;
+      --c-brand: #5a52e0; --c-brand-dark: #4a43c4; --c-brand-text: #a5a0ff; --c-brand-light: rgba(129,122,255,0.18);
+      --c-on-brand: #ffffff; --c-knob: #ffffff; --c-field: #14151c; --c-fill: rgba(255,255,255,0.06); --c-scrim: rgba(0,0,0,0.6);
+      --c-error: #ff8585; --c-error-bg: rgba(255,133,133,0.12); --c-danger-fill: #c0392b;
+      --c-success: #7ddc8f; --c-success-bg: rgba(125,220,143,0.12);
+      --c-warning: #f5b84a; --c-warning-bg: rgba(245,184,74,0.12);
+      --c-state-idle: #8a8ea2; --c-state-playing: #7ddc8f; --c-state-waiting: #f5b84a;
+      --c-border-strong: #80859c; --c-focus: #a5a0ff; --c-on-danger: #ffffff;
+      --ctl-r: 12px; --ctl-r-sm: 8px; --ctl-r-pill: 999px; --ctl-r-card: 18px;
+      --shadow: 0 6px 18px rgba(0,0,0,0.35);
+    }
+    :root[data-skin="bento"][data-mode="light"], [data-theme-box="bento-light"] {
+      --c-bg: #f2efe9; --c-surface: #ffffff; --c-surface-2: #f7f5f0;
+      --c-border: rgba(31,36,51,0.12); --c-border-light: rgba(31,36,51,0.07);
+      --c-ink: #1f2433; --c-on-ink: #ffffff; --c-ink-2: #52596d; --c-ink-3: #626a7e;
+      --c-brand: #4f46e5; --c-brand-dark: #4338ca; --c-brand-text: #4338ca; --c-brand-light: rgba(79,70,229,0.10);
+      --c-on-brand: #ffffff; --c-knob: #ffffff; --c-field: #f7f5f0; --c-fill: rgba(31,36,51,0.05); --c-scrim: rgba(31,36,51,0.45);
+      --c-error: #c62828; --c-error-bg: rgba(198,40,40,0.08); --c-danger-fill: #c62828;
+      --c-success: #276a2b; --c-success-bg: rgba(46,125,50,0.08);
+      --c-warning: #7d4a00; --c-warning-bg: rgba(178,106,0,0.09);
+      --c-state-idle: #7d8294; --c-state-playing: #2e7d32; --c-state-waiting: #a35f00;
+      --c-border-strong: #6d748a; --c-focus: #4338ca; --c-on-danger: #ffffff;
+      --ctl-r: 12px; --ctl-r-sm: 8px; --ctl-r-pill: 999px; --ctl-r-card: 18px;
+      --shadow: 0 4px 14px rgba(31,36,51,0.08);
+    }
+
+    /* Skin-independent control scale */
+    :root {
+      --ctl-h-sm: 32px;
+      --ctl-h-md: 40px;
+      --ctl-h-lg: 48px;
+      --ctl-h: var(--ctl-h-md);
+      --ctl-px-sm: 12px;
+      --ctl-px-md: 16px;
+      --ctl-px-lg: 20px;
+      --ctl-bw: 1px;
+      --ctl-bw-strong: 1.5px;
+      --focus-w: 2px;
+      --focus-offset: 2px;
+      --lh-ctl: 1.35;
+      --lh-body: 1.5;
+      --dur-fast: 140ms;
+      --dur-base: 240ms;
+      --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    @media (max-width: 860px) {
+      :root {
+        --ctl-h-sm: 40px;
+        --ctl-h-md: 44px;
+        --ctl-h-lg: 48px;
+      }
+    }
+
+    /* =========================================================================
+       2. SHARED COMPONENT LAYER PREVIEW (client/css/components.css blueprint)
+       ========================================================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: var(--lh-body);
+      background: var(--c-bg);
+      color: var(--c-ink);
+    }
+    button, input, select, textarea { font-family: inherit; }
+    svg.ic { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    svg.ic--sm { width: 16px; height: 16px; }
+    svg.ic--md { width: 20px; height: 20px; }
+
+    /* ── 3.1 Buttons ── */
+    .ui-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: var(--ctl-h-md); padding: 0 var(--ctl-px-md);
+      border: var(--ctl-bw) solid var(--c-border-strong);
+      border-radius: var(--ctl-r);
+      background: var(--c-surface-2); color: var(--c-ink);
+      font-size: var(--text-sm); font-weight: 700; line-height: var(--lh-ctl);
+      text-decoration: none; white-space: nowrap; cursor: pointer;
+      transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+    .ui-btn:hover, .ui-btn.is-hover { background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface-2)); border-color: var(--c-ink-2); }
+    .ui-btn:active, .ui-btn.is-active-press { transform: scale(0.97); }
+    .ui-btn:focus-visible, .ui-btn.is-focus { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+    .ui-btn:disabled, .ui-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; pointer-events: none; transform: none; }
+
+    .ui-btn--primary { background: var(--c-brand); color: var(--c-on-brand); border-color: transparent; }
+    .ui-btn--primary:hover, .ui-btn--primary.is-hover { background: var(--c-brand-dark); border-color: transparent; }
+
+    .ui-btn--ghost { background: transparent; color: var(--c-ink-2); border-color: transparent; }
+    .ui-btn--ghost:hover, .ui-btn--ghost.is-hover { background: var(--c-fill); color: var(--c-ink); border-color: transparent; }
+
+    .ui-btn--danger { background: var(--c-danger-fill); color: var(--c-on-danger); border-color: transparent; }
+    .ui-btn--danger:hover, .ui-btn--danger.is-hover { background: color-mix(in srgb, var(--c-strong) 14%, var(--c-danger-fill)); border-color: transparent; }
+
+    .ui-btn--danger-quiet { background: var(--c-error-bg); color: var(--c-error); border-color: var(--c-error); }
+    .ui-btn--danger-quiet:hover, .ui-btn--danger-quiet.is-hover { background: color-mix(in srgb, var(--c-error) 18%, var(--c-surface)); }
+
+    .ui-btn--sm { height: var(--ctl-h-sm); padding: 0 var(--ctl-px-sm); font-size: var(--text-xs); }
+    .ui-btn--lg { height: var(--ctl-h-lg); padding: 0 var(--ctl-px-lg); font-size: var(--text-md); }
+    .ui-btn--pill { border-radius: var(--ctl-r-pill); }
+    .ui-btn--icon { width: var(--ctl-h-md); padding: 0; }
+    .ui-btn--icon.ui-btn--sm { width: var(--ctl-h-sm); }
+    .ui-btn--icon.ui-btn--lg { width: var(--ctl-h-lg); }
+
+    .ui-btn.is-loading, .ui-btn[aria-busy="true"] { pointer-events: none; position: relative; }
+    .ui-spinner {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+      border-top-color: currentColor;
+      animation: ui-spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes ui-spin { to { transform: rotate(360deg); } }
+
+    /* ── 3.2 Inputs & Textareas ── */
+    .ui-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .ui-label { font-size: var(--text-sm); font-weight: 700; color: var(--c-ink); line-height: var(--lh-ctl); }
+    .ui-hint { font-size: var(--text-xs); color: var(--c-ink-2); line-height: var(--lh-body); }
+    .ui-error-msg { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-weight: 700; color: var(--c-error); line-height: var(--lh-ctl); }
+
+    .ui-input, .ui-select, .ui-textarea {
+      width: 100%; height: var(--ctl-h-md); padding: 0 var(--ctl-px-sm);
+      border: var(--ctl-bw) solid var(--c-border-strong);
+      border-radius: var(--ctl-r);
+      background: var(--c-field); color: var(--c-ink);
+      font-size: var(--text-sm); font-weight: 600; line-height: var(--lh-ctl);
+      transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+    .ui-input::placeholder, .ui-textarea::placeholder { color: var(--c-ink-3); font-weight: 500; }
+    .ui-input:hover, .ui-select:hover, .ui-textarea:hover, .ui-input.is-hover { border-color: var(--c-ink-2); }
+    .ui-input:focus-visible, .ui-select:focus-visible, .ui-textarea:focus-visible, .ui-input.is-focus, .ui-select.is-focus {
+      border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px;
+    }
+    .ui-input:disabled, .ui-select:disabled, .ui-textarea:disabled {
+      background: var(--c-surface-2); color: var(--c-ink-3); opacity: 0.65; cursor: not-allowed;
+    }
+    .ui-input[aria-invalid="true"], .ui-select[aria-invalid="true"], .ui-textarea[aria-invalid="true"], .is-invalid {
+      border-color: var(--c-error);
+      background: color-mix(in srgb, var(--c-error-bg) 55%, var(--c-field));
+    }
+    .ui-input--sm, .ui-select--sm { height: var(--ctl-h-sm); font-size: var(--text-xs); }
+    .ui-input--lg, .ui-select--lg { height: var(--ctl-h-lg); padding: 0 var(--ctl-px-md); font-size: var(--text-md); }
+    .ui-textarea { height: auto; min-height: 88px; padding: 10px 12px; line-height: var(--lh-body); resize: vertical; }
+
+    .ui-input-wrap { position: relative; display: flex; align-items: center; }
+    .ui-input-wrap .ui-input { padding-left: 36px; }
+    .ui-input-wrap__icon { position: absolute; left: 10px; color: var(--c-ink-3); pointer-events: none; display: inline-flex; }
+    .ui-input-wrap--trailing .ui-input { padding-left: var(--ctl-px-sm); padding-right: 36px; }
+    .ui-input-wrap__trail { position: absolute; right: 10px; color: var(--c-ink-2); pointer-events: none; display: inline-flex; }
+
+    /* ── 3.3 Selects ── */
+    .ui-select-wrap { position: relative; display: inline-flex; width: 100%; }
+    .ui-select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; }
+    .ui-select-wrap::after {
+      content: ""; position: absolute; right: 12px; top: 50%; width: 8px; height: 8px;
+      border-right: 2px solid var(--c-ink-2); border-bottom: 2px solid var(--c-ink-2);
+      transform: translateY(-65%) rotate(45deg); pointer-events: none;
+    }
+
+    /* ── 3.4 Toggles, Checkboxes & Radios ── */
+    .ui-switch {
+      position: relative; display: inline-flex; align-items: center; gap: 10px;
+      min-height: var(--ctl-h-md); background: transparent; border: 0; padding: 0;
+      color: var(--c-ink); font-size: var(--text-sm); font-weight: 700; cursor: pointer;
+    }
+    .ui-switch__track {
+      position: relative; width: 44px; height: 24px; flex-shrink: 0;
+      border-radius: var(--ctl-r-pill);
+      background: var(--c-surface-2); border: var(--ctl-bw-strong) solid var(--c-border-strong);
+      transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+    }
+    .ui-switch__knob {
+      position: absolute; top: 2px; left: 2px; width: 17px; height: 17px;
+      border-radius: var(--ctl-r-pill); background: var(--c-ink-2);
+      transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out);
+    }
+    .ui-switch[aria-checked="true"] .ui-switch__track { background: var(--c-brand); border-color: var(--c-brand); }
+    .ui-switch[aria-checked="true"] .ui-switch__knob { transform: translateX(20px); background: var(--c-on-brand); }
+    .ui-switch:focus-visible .ui-switch__track, .ui-switch.is-focus .ui-switch__track {
+      outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset);
+    }
+    .ui-switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .ui-choice { display: inline-flex; align-items: center; gap: 10px; min-height: var(--ctl-h-md); font-size: var(--text-sm); font-weight: 600; color: var(--c-ink); cursor: pointer; }
+    .ui-choice--disabled { opacity: 0.45; cursor: not-allowed; }
+    .ui-check, .ui-radio {
+      appearance: none; -webkit-appearance: none; margin: 0; width: 20px; height: 20px; flex-shrink: 0;
+      border: var(--ctl-bw-strong) solid var(--c-border-strong);
+      background: var(--c-field); cursor: pointer; display: grid; place-items: center;
+      transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+    }
+    .ui-check { border-radius: var(--ctl-r-sm); }
+    .ui-radio { border-radius: 50%; }
+    .ui-check:checked, .ui-radio:checked { background: var(--c-brand); border-color: var(--c-brand); }
+    .ui-check:checked::after {
+      content: ""; width: 10px; height: 6px;
+      border-left: 2.2px solid var(--c-on-brand); border-bottom: 2.2px solid var(--c-on-brand);
+      transform: translateY(-1px) rotate(-45deg);
+    }
+    .ui-radio:checked::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-on-brand); }
+    .ui-check:focus-visible, .ui-radio:focus-visible, .ui-check.is-focus { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+    .ui-check[aria-invalid="true"] { border-color: var(--c-error); }
+
+    /* ── 3.5 Chips & Tags ── */
+    .ui-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: var(--ctl-h-sm); padding: 0 14px;
+      border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r-pill);
+      background: var(--c-surface); color: var(--c-ink);
+      font-size: var(--text-sm); font-weight: 700; line-height: var(--lh-ctl); cursor: pointer;
+      transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+    .ui-chip--md { height: var(--ctl-h-md); padding: 0 16px; }
+    .ui-chip:hover { background: var(--c-surface-2); border-color: var(--c-ink-2); }
+    .ui-chip[aria-pressed="true"], .ui-chip.is-active { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); }
+    .ui-chip:focus-visible, .ui-chip.is-focus { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+    .ui-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .ui-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 24px; padding: 2px 8px; border-radius: var(--ctl-r-sm);
+      background: var(--c-surface-2); color: var(--c-ink-2);
+      border: var(--ctl-bw) solid var(--c-border);
+      font-size: var(--text-xs); font-weight: 700; line-height: var(--lh-ctl);
+    }
+    .ui-tag--brand { background: var(--c-brand-light); color: var(--c-brand-text); border-color: transparent; }
+    .ui-tag--success { background: var(--c-success-bg); color: var(--c-success); border-color: transparent; }
+    .ui-tag--warning { background: var(--c-warning-bg); color: var(--c-warning); border-color: transparent; }
+    .ui-tag--error { background: var(--c-error-bg); color: var(--c-error); border-color: transparent; }
+
+    /* ── 3.6 Tabs ── */
+    .ui-tabs { display: flex; gap: 4px; border-bottom: var(--ctl-bw) solid var(--c-border); overflow-x: auto; }
+    .ui-tab {
+      position: relative; display: inline-flex; align-items: center; gap: 8px;
+      height: var(--ctl-h-md); padding: 0 16px; border: 0; background: transparent;
+      color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 700; line-height: var(--lh-ctl);
+      cursor: pointer; white-space: nowrap;
+      transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+    }
+    .ui-tab:hover { color: var(--c-ink); background: var(--c-fill); }
+    .ui-tab[aria-selected="true"], .ui-tab.is-active { color: var(--c-ink); }
+    .ui-tab[aria-selected="true"]::after, .ui-tab.is-active::after {
+      content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px;
+      background: var(--c-brand-text); border-radius: 2px 2px 0 0;
+    }
+    .ui-tab:focus-visible, .ui-tab.is-focus { outline: var(--focus-w) solid var(--c-focus); outline-offset: -2px; border-radius: var(--ctl-r-sm); }
+    .ui-tab:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .ui-tabs--pills { border-bottom: 0; gap: 6px; }
+    .ui-tabs--pills .ui-tab { border-radius: var(--ctl-r-pill); }
+    .ui-tabs--pills .ui-tab[aria-selected="true"] { background: var(--c-surface-2); border: var(--ctl-bw) solid var(--c-border-strong); }
+    .ui-tabs--pills .ui-tab[aria-selected="true"]::after { display: none; }
+
+    /* ── 3.7 Segmented Controls ── */
+    .ui-seg {
+      display: inline-flex; align-items: stretch; gap: 2px;
+      height: var(--ctl-h-md); padding: 3px;
+      background: var(--c-surface-2); border: var(--ctl-bw) solid var(--c-border-strong);
+      border-radius: var(--ctl-r);
+    }
+    .ui-seg--sm { height: var(--ctl-h-sm); }
+    .ui-seg--lg { height: var(--ctl-h-lg); }
+    .ui-seg__opt {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 0 12px; border: 0; border-radius: max(1px, calc(var(--ctl-r) - 3px));
+      background: transparent; color: var(--c-ink-2);
+      font-size: var(--text-sm); font-weight: 700; line-height: 1; cursor: pointer; white-space: nowrap;
+      transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    }
+    .ui-seg--sm .ui-seg__opt { font-size: var(--text-xs); padding: 0 10px; }
+    .ui-seg__opt:hover { color: var(--c-ink); }
+    .ui-seg__opt[aria-pressed="true"], .ui-seg__opt.is-active { background: var(--c-brand); color: var(--c-on-brand); }
+    .ui-seg__opt:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: -1px; }
+    .ui-seg__opt:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* ── 3.8 Badges & Presence Dots ── */
+    .ui-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 22px; min-width: 22px; padding: 2px 8px;
+      border-radius: var(--ctl-r-pill); background: var(--c-surface-2); color: var(--c-ink);
+      border: var(--ctl-bw) solid var(--c-border);
+      font-size: var(--text-xs); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2;
+    }
+    .ui-badge--brand { background: var(--c-brand); color: var(--c-on-brand); border-color: transparent; }
+    .ui-badge--error { background: var(--c-danger-fill); color: var(--c-on-danger); border-color: transparent; }
+
+    .ui-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 600; color: var(--c-ink); }
+    .ui-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .ui-dot--playing { background: var(--c-state-playing); }
+    .ui-dot--waiting { background: var(--c-state-waiting); }
+    .ui-dot--idle { background: var(--c-state-idle); }
+    .ui-dot--error { background: var(--c-error); }
+
+    /* ── 3.9 Progress Bars ── */
+    .ui-progress {
+      width: 100%; height: 10px; border-radius: var(--ctl-r-pill);
+      background: var(--c-surface-2); border: var(--ctl-bw) solid var(--c-border-strong);
+      overflow: hidden; display: flex;
+    }
+    .ui-progress--lg { height: 14px; }
+    .ui-progress__fill { height: 100%; background: var(--c-brand); transition: width var(--dur-base) var(--ease-out); }
+    .ui-progress__fill--success { background: var(--c-success); }
+    .ui-progress__fill--warning { background: var(--c-warning); }
+    .ui-progress__fill--error { background: var(--c-danger-fill); }
+    .ui-progress--loading .ui-progress__fill { width: 40%; animation: ui-indet 1.2s var(--ease-out) infinite; }
+    @keyframes ui-indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+    /* ── 3.10 Small Cards ── */
+    .ui-card {
+      background: var(--c-surface); border: var(--ctl-bw) solid var(--c-border);
+      border-radius: var(--ctl-r-card); padding: 16px;
+    }
+    .ui-card--raised { box-shadow: var(--shadow); }
+    .ui-card--interactive {
+      cursor: pointer; text-decoration: none; color: inherit; display: block;
+      transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+    }
+    .ui-card--interactive:hover { border-color: var(--c-border-strong); transform: translateY(-2px); }
+    .ui-card--interactive:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+
+    /* ── 3.11 Modals, Popovers & Toasts ── */
+    dialog.ui-modal {
+      margin: auto; padding: 24px; max-width: 440px; width: calc(100% - 32px);
+      background: var(--c-surface); color: var(--c-ink);
+      border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r-card);
+      box-shadow: var(--shadow-lg);
+    }
+    dialog.ui-modal::backdrop { background: var(--c-scrim); }
+    .ui-modal__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .ui-modal__title { margin: 0; font-size: var(--text-lg); font-weight: 800; }
+    .ui-modal__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+    .ui-popover {
+      background: var(--c-surface); border: var(--ctl-bw) solid var(--c-border-strong);
+      border-radius: var(--ctl-r); box-shadow: var(--shadow); padding: 8px; min-width: 220px;
+    }
+    .ui-menu__item {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      min-height: var(--ctl-h-md); padding: 0 12px; border: 0; border-radius: var(--ctl-r-sm);
+      background: transparent; color: var(--c-ink); font-size: var(--text-sm); font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .ui-menu__item:hover { background: var(--c-fill); }
+    .ui-menu__item:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: -2px; }
+    .ui-menu__item--danger { color: var(--c-error); }
+
+    .ui-toast {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: var(--ctl-r);
+      background: var(--c-ink); color: var(--c-on-ink);
+      font-size: var(--text-sm); font-weight: 700; box-shadow: var(--shadow);
+    }
+    .ui-toast--error { background: var(--c-danger-fill); color: var(--c-on-danger); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ui-btn, .ui-input, .ui-select, .ui-switch__track, .ui-switch__knob, .ui-chip, .ui-tab, .ui-seg__opt, .ui-progress__fill, .ui-card--interactive { transition: none !important; }
+      .ui-btn:active, .ui-card--interactive:hover { transform: none !important; }
+      .ui-spinner, .ui-progress--loading .ui-progress__fill { animation: none !important; }
+    }
+
+    /* =========================================================================
+       3. GALLERY PAGE CHROME
+       ========================================================================= */
+    .gal-bar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 24px; background: var(--c-surface); border-bottom: 1px solid var(--c-border);
+    }
+    .gal-bar__title { font-size: 18px; font-weight: 900; margin: 0; }
+    .gal-bar__sub { font-size: 13px; color: var(--c-ink-2); }
+    .gal-main { max-width: 1240px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 28px; }
+    .gal-sec { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--ctl-r-card); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .gal-sec__h { margin: 0; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .gal-sec__meta { font-size: 12px; font-weight: 700; color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
+    .gal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .gal-row--end { align-items: flex-end; }
+    .gal-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .gal-grid-6 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .gal-theme-tile {
+      background: var(--c-bg); color: var(--c-ink); border: 1px solid var(--c-border-strong);
+      border-radius: var(--ctl-r-card); padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .gal-theme-tile__head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; }
+    .gal-ruler {
+      padding: 12px; border-radius: var(--ctl-r); background: var(--c-surface-2);
+      border: 1px dashed var(--c-border-strong); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    }
+    .gal-ruler__tag { font-size: 12px; font-weight: 800; color: var(--c-ink-2); min-width: 48px; font-variant-numeric: tabular-nums; }
+    .gal-state-lbl { font-size: 12px; font-weight: 700; color: var(--c-ink-2); min-width: 96px; }
+  </style>
+</head>
+<body>
+  <!-- Inline Phosphor-style SVG icons (16/20px, stroke-based, works over file:// and http://) -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="ic-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M8 6V4h8v2M6 6l1 14h10l1-14"></path></symbol>
+    <symbol id="ic-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="13"></line><circle cx="12" cy="16.5" r="0.8" fill="currentColor"></circle></symbol>
+    <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"></path></symbol>
+  </svg>
+
+  <header class="gal-bar">
+    <div>
+      <h1 class="gal-bar__title">Play3CR — Thư viện Widget (SPEC Phase 2)</h1>
+      <div class="gal-bar__sub">Thang chiều cao 32 / 40 / 48 px · 100% token · 6 giao diện · WCAG 2.2 AA</div>
+    </div>
+    <div class="gal-row">
+      <div class="ui-seg" role="group" aria-label="Chọn giao diện" id="skin-switcher">
+        <button type="button" class="ui-seg__opt" data-skin="arena" aria-pressed="true">Arena</button>
+        <button type="button" class="ui-seg__opt" data-skin="zen" aria-pressed="false">Zen (2px)</button>
+        <button type="button" class="ui-seg__opt" data-skin="bento" aria-pressed="false">Bento</button>
+      </div>
+      <div class="ui-seg" role="group" aria-label="Chọn chế độ sáng tối" id="mode-switcher">
+        <button type="button" class="ui-seg__opt" data-mode="dark" aria-pressed="true">Tối</button>
+        <button type="button" class="ui-seg__opt" data-mode="light" aria-pressed="false">Sáng</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="gal-main">
+    <!-- 0. All 6 Themes Side-by-Side Comparison -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>0. So sánh trực tiếp cả 6 giao diện (Arena / Zen / Bento × Tối / Sáng)</span>
+        <span class="gal-sec__meta">Cùng một HTML, chỉ đổi token</span>
+      </h2>
+      <div class="gal-grid-6" id="six-theme-grid"></div>
+    </section>
+
+    <!-- 1. Row Alignment Proof -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>1. Chứng minh thẳng hàng (32 / 40 / 48 px)</span>
+        <span class="gal-sec__meta">Input + Select + Segmented + Buttons cùng chiều cao</span>
+      </h2>
+      <div class="gal-ruler">
+        <span class="gal-ruler__tag">32 px</span>
+        <input class="ui-input ui-input--sm" style="width:180px" value="Nguyễn Thị Hồng Ánh" aria-label="Tìm 32px" />
+        <div class="ui-select-wrap" style="width:140px"><select class="ui-select ui-select--sm" aria-label="Luật 32px"><option>Luật Renju</option><option>Luật Standard</option></select></div>
+        <div class="ui-seg ui-seg--sm"><button type="button" class="ui-seg__opt" aria-pressed="true">Tất cả</button><button type="button" class="ui-seg__opt" aria-pressed="false">Đang đấu</button></div>
+        <button type="button" class="ui-btn ui-btn--sm">Lọc</button>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--sm">Tạo phòng</button>
+      </div>
+      <div class="gal-ruler">
+        <span class="gal-ruler__tag">40 px</span>
+        <input class="ui-input" style="width:180px" value="Nguyễn Thị Hồng Ánh" aria-label="Tìm 40px" />
+        <div class="ui-select-wrap" style="width:140px"><select class="ui-select" aria-label="Luật 40px"><option>Luật Renju</option><option>Luật Standard</option></select></div>
+        <div class="ui-seg"><button type="button" class="ui-seg__opt" aria-pressed="true">Tất cả</button><button type="button" class="ui-seg__opt" aria-pressed="false">Đang đấu</button></div>
+        <button type="button" class="ui-btn">Lọc</button>
+        <button type="button" class="ui-btn ui-btn--primary">Tạo phòng</button>
+      </div>
+      <div class="gal-ruler">
+        <span class="gal-ruler__tag">48 px</span>
+        <input class="ui-input ui-input--lg" style="width:180px" value="Nguyễn Thị Hồng Ánh" aria-label="Tìm 48px" />
+        <div class="ui-select-wrap" style="width:140px"><select class="ui-select ui-select--lg" aria-label="Luật 48px"><option>Luật Renju</option><option>Luật Standard</option></select></div>
+        <div class="ui-seg ui-seg--lg"><button type="button" class="ui-seg__opt" aria-pressed="true">Tất cả</button><button type="button" class="ui-seg__opt" aria-pressed="false">Đang đấu</button></div>
+        <button type="button" class="ui-btn ui-btn--lg">Lọc</button>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--lg">Chơi ngay</button>
+      </div>
+    </section>
+
+    <!-- 2. Buttons -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>2. Nút bấm (.ui-btn)</span>
+        <span class="gal-sec__meta">5 biến thể · 3 kích thước · 6 trạng thái</span>
+      </h2>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Mặc định</span>
+        <button type="button" class="ui-btn ui-btn--primary"><svg class="ic ic--sm"><use href="#ic-play"/></svg>Chơi ngay</button>
+        <button type="button" class="ui-btn"><svg class="ic ic--sm"><use href="#ic-plus"/></svg>Tạo phòng</button>
+        <button type="button" class="ui-btn ui-btn--ghost">Huỷ bỏ</button>
+        <button type="button" class="ui-btn ui-btn--danger"><svg class="ic ic--sm"><use href="#ic-trash"/></svg>Xoá</button>
+        <button type="button" class="ui-btn ui-btn--danger-quiet">Rời phòng</button>
+        <button type="button" class="ui-btn ui-btn--icon" aria-label="Cài đặt"><svg class="ic ic--md"><use href="#ic-gear"/></svg></button>
+        <button type="button" class="ui-btn ui-btn--primary ui-btn--pill">Dạng viên thuốc</button>
+      </div>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Hover</span>
+        <button type="button" class="ui-btn ui-btn--primary is-hover">Chơi ngay</button>
+        <button type="button" class="ui-btn is-hover">Tạo phòng</button>
+        <button type="button" class="ui-btn ui-btn--ghost is-hover">Huỷ bỏ</button>
+        <button type="button" class="ui-btn ui-btn--danger is-hover">Xoá</button>
+        <button type="button" class="ui-btn ui-btn--danger-quiet is-hover">Rời phòng</button>
+      </div>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Focus-visible</span>
+        <button type="button" class="ui-btn ui-btn--primary is-focus">Chơi ngay</button>
+        <button type="button" class="ui-btn is-focus">Tạo phòng</button>
+        <button type="button" class="ui-btn ui-btn--ghost is-focus">Huỷ bỏ</button>
+        <button type="button" class="ui-btn ui-btn--danger is-focus">Xoá</button>
+        <button type="button" class="ui-btn ui-btn--icon is-focus" aria-label="Cài đặt"><svg class="ic ic--md"><use href="#ic-gear"/></svg></button>
+      </div>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Disabled</span>
+        <button type="button" class="ui-btn ui-btn--primary" disabled>Chơi ngay</button>
+        <button type="button" class="ui-btn" disabled>Tạo phòng</button>
+        <button type="button" class="ui-btn ui-btn--ghost" disabled>Huỷ bỏ</button>
+        <button type="button" class="ui-btn ui-btn--danger" disabled>Xoá</button>
+        <button type="button" class="ui-btn ui-btn--icon" disabled aria-label="Cài đặt"><svg class="ic ic--md"><use href="#ic-gear"/></svg></button>
+      </div>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Loading</span>
+        <button type="button" class="ui-btn ui-btn--primary is-loading" aria-busy="true"><span class="ui-spinner" aria-hidden="true"></span>Đang tìm trận…</button>
+        <button type="button" class="ui-btn is-loading" aria-busy="true"><span class="ui-spinner" aria-hidden="true"></span>Đang lưu…</button>
+        <button type="button" class="ui-btn ui-btn--danger is-loading" aria-busy="true"><span class="ui-spinner" aria-hidden="true"></span>Đang xoá…</button>
+      </div>
+    </section>
+
+    <!-- 3. Inputs, Selects & Textarea -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>3. Ô nhập, Chọn &amp; Văn bản (.ui-input / .ui-select / .ui-textarea)</span>
+        <span class="gal-sec__meta">Đủ trạng thái: mặc định, focus, lỗi, tải, vô hiệu hoá</span>
+      </h2>
+      <div class="gal-grid-3">
+        <div class="ui-field">
+          <label class="ui-label" for="f-def">Tên hiển thị (mặc định)</label>
+          <input id="f-def" class="ui-input" value="Nguyễn Thị Hồng Ánh" placeholder="Nhập tên kỳ thủ" />
+          <span class="ui-hint">Hỗ trợ đầy đủ dấu tiếng Việt.</span>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-foc">Đang chọn (focus-visible)</label>
+          <div class="ui-input-wrap">
+            <span class="ui-input-wrap__icon"><svg class="ic ic--sm"><use href="#ic-search"/></svg></span>
+            <input id="f-foc" class="ui-input is-focus" value="Tìm kỳ thủ hoặc hội nhóm" />
+          </div>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-err">Lỗi nhập liệu (error/invalid)</label>
+          <input id="f-err" class="ui-input" value="ab" aria-invalid="true" />
+          <span class="ui-error-msg"><svg class="ic ic--sm"><use href="#ic-alert"/></svg>Tên đăng nhập cần từ 3 đến 20 ký tự.</span>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-load">Đang kiểm tra (loading)</label>
+          <div class="ui-input-wrap ui-input-wrap--trailing">
+            <input id="f-load" class="ui-input" value="ky_thu_caro" />
+            <span class="ui-input-wrap__trail"><span class="ui-spinner" aria-hidden="true"></span></span>
+          </div>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-sel">Chọn luật thi đấu (.ui-select)</label>
+          <div class="ui-select-wrap">
+            <select id="f-sel" class="ui-select">
+              <option>Renju (cấm nước đôi đen)</option>
+              <option>Standard (5 quân đúng)</option>
+              <option>Freestyle (tự do)</option>
+            </select>
+          </div>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-dis">Vô hiệu hoá (disabled)</label>
+          <input id="f-dis" class="ui-input" value="Không thể chỉnh sửa" disabled />
+        </div>
+      </div>
+      <div class="ui-field" style="max-width:520px">
+        <label class="ui-label" for="f-ta">Giới thiệu bản thân (.ui-textarea)</label>
+        <textarea id="f-ta" class="ui-textarea" placeholder="Viết vài dòng về phong cách chơi của bạn…">Thích đánh khai cuộc Renju và giải puzzle mỗi tối.</textarea>
+      </div>
+    </section>
+
+    <!-- 4. Toggles, Checkboxes, Radios -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>4. Công tắc, Hộp kiểm &amp; Nút chọn (.ui-switch / .ui-check / .ui-radio)</span>
+        <span class="gal-sec__meta">Thay thế hoàn toàn control mặc định của trình duyệt</span>
+      </h2>
+      <div class="gal-row" style="gap:24px">
+        <button type="button" class="ui-switch" role="switch" aria-checked="true" onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked')==='true'?'false':'true')">
+          <span class="ui-switch__track"><span class="ui-switch__knob"></span></span>
+          <span>Âm thanh nước đi</span>
+        </button>
+        <button type="button" class="ui-switch" role="switch" aria-checked="false" onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked')==='true'?'false':'true')">
+          <span class="ui-switch__track"><span class="ui-switch__knob"></span></span>
+          <span>Ẩn trạng thái trực tuyến</span>
+        </button>
+        <button type="button" class="ui-switch is-focus" role="switch" aria-checked="true">
+          <span class="ui-switch__track"><span class="ui-switch__knob"></span></span>
+          <span>Focus-visible</span>
+        </button>
+        <button type="button" class="ui-switch" role="switch" aria-checked="false" disabled>
+          <span class="ui-switch__track"><span class="ui-switch__knob"></span></span>
+          <span>Vô hiệu hoá</span>
+        </button>
+      </div>
+      <div class="gal-row" style="gap:24px">
+        <label class="ui-choice"><input type="checkbox" class="ui-check" checked />Cho phép khán giả trò chuyện</label>
+        <label class="ui-choice"><input type="checkbox" class="ui-check" />Bật đồng hồ đếm ngược</label>
+        <label class="ui-choice"><input type="checkbox" class="ui-check" aria-invalid="true" />Trạng thái lỗi</label>
+        <label class="ui-choice ui-choice--disabled"><input type="checkbox" class="ui-check" disabled />Vô hiệu hoá</label>
+      </div>
+      <div class="gal-row" style="gap:24px">
+        <label class="ui-choice"><input type="radio" name="r-demo" class="ui-radio" checked />Mọi người</label>
+        <label class="ui-choice"><input type="radio" name="r-demo" class="ui-radio" />Chỉ bạn bè</label>
+        <label class="ui-choice"><input type="radio" name="r-demo" class="ui-radio" />Không ai</label>
+      </div>
+    </section>
+
+    <!-- 5. Chips, Tags, Tabs & Segmented -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>5. Thẻ lọc, Nhãn trạng thái, Tab &amp; Nút phân đoạn</span>
+        <span class="gal-sec__meta">Tương phản nhãn ≥ 4.5:1 ở cả 6 giao diện</span>
+      </h2>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Chips lọc</span>
+        <button type="button" class="ui-chip" aria-pressed="true">Tất cả</button>
+        <button type="button" class="ui-chip" aria-pressed="false">Dễ</button>
+        <button type="button" class="ui-chip" aria-pressed="false">Vừa</button>
+        <button type="button" class="ui-chip is-focus" aria-pressed="false">Cao thủ</button>
+        <button type="button" class="ui-chip" disabled>Đã khoá</button>
+      </div>
+      <div class="gal-row">
+        <span class="gal-state-lbl">Nhãn (.ui-tag)</span>
+        <span class="ui-tag">Tiêu chuẩn</span>
+        <span class="ui-tag ui-tag--brand">Tính điểm</span>
+        <span class="ui-tag ui-tag--success">Đã giải</span>
+        <span class="ui-tag ui-tag--warning">Độ khó vừa</span>
+        <span class="ui-tag ui-tag--error">Cao thủ</span>
+      </div>
+      <div class="ui-tabs" role="tablist">
+        <button type="button" class="ui-tab" role="tab" aria-selected="true">Hồ sơ <span class="ui-badge">3</span></button>
+        <button type="button" class="ui-tab" role="tab" aria-selected="false">Giao diện</button>
+        <button type="button" class="ui-tab is-focus" role="tab" aria-selected="false">Cài đặt</button>
+        <button type="button" class="ui-tab" role="tab" aria-selected="false" disabled>Tài khoản</button>
+      </div>
+      <div class="ui-tabs ui-tabs--pills" role="tablist">
+        <button type="button" class="ui-tab" role="tab" aria-selected="true">Tuần này</button>
+        <button type="button" class="ui-tab" role="tab" aria-selected="false">Mùa giải</button>
+        <button type="button" class="ui-tab" role="tab" aria-selected="false">Mọi thời đại</button>
+      </div>
+    </section>
+
+    <!-- 6. Badges, Presence & Progress -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>6. Huy hiệu, Trạng thái &amp; Thanh tiến độ</span>
+        <span class="gal-sec__meta">Đường viền rãnh tiến độ ≥ 3:1 · Số bảng tabular-nums</span>
+      </h2>
+      <div class="gal-row" style="gap:20px">
+        <span class="ui-badge">12</span>
+        <span class="ui-badge ui-badge--brand">1,842</span>
+        <span class="ui-badge ui-badge--error">3</span>
+        <span class="ui-status"><span class="ui-dot ui-dot--playing" aria-hidden="true"></span>Đang chơi</span>
+        <span class="ui-status"><span class="ui-dot ui-dot--waiting" aria-hidden="true"></span>Đang chờ đối thủ</span>
+        <span class="ui-status"><span class="ui-dot ui-dot--idle" aria-hidden="true"></span>Ngoại tuyến</span>
+      </div>
+      <div class="gal-grid-3">
+        <div class="ui-field">
+          <span class="ui-label">Tiến độ giải đố (64%)</span>
+          <div class="ui-progress" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100"><div class="ui-progress__fill" style="width:64%"></div></div>
+        </div>
+        <div class="ui-field">
+          <span class="ui-label">Đang tải dữ liệu</span>
+          <div class="ui-progress ui-progress--loading" role="progressbar" aria-label="Đang tải"><div class="ui-progress__fill"></div></div>
+        </div>
+        <div class="ui-field">
+          <span class="ui-label">Thắng / Hoà / Thua</span>
+          <div class="ui-progress ui-progress--lg">
+            <div class="ui-progress__fill ui-progress__fill--success" style="width:58%"></div>
+            <div class="ui-progress__fill ui-progress__fill--warning" style="width:14%"></div>
+            <div class="ui-progress__fill ui-progress__fill--error" style="width:28%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Small Cards, Modals, Popovers & Toasts -->
+    <section class="gal-sec">
+      <h2 class="gal-sec__h">
+        <span>7. Thẻ nhỏ, Hộp thoại, Popover &amp; Thông báo</span>
+        <span class="gal-sec__meta">Bo góc &amp; viền theo đúng skin</span>
+      </h2>
+      <div class="gal-grid-3">
+        <a href="#demo-card" class="ui-card ui-card--interactive" onclick="event.preventDefault()">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong>Phòng giao hữu #482</strong>
+            <span class="ui-tag ui-tag--success">Đang mở</span>
+          </div>
+          <div style="font-size:13px;color:var(--c-ink-2);display:flex;flex-direction:column;gap:4px">
+            <span>Luật: Renju</span>
+            <span>Thời gian: 5 phút + 5 giây</span>
+          </div>
+        </a>
+        <div class="ui-popover" role="menu">
+          <button type="button" class="ui-menu__item" role="menuitem"><svg class="ic ic--sm"><use href="#ic-play"/></svg>Thách đấu ngay</button>
+          <button type="button" class="ui-menu__item" role="menuitem"><svg class="ic ic--sm"><use href="#ic-gear"/></svg>Cài đặt phòng</button>
+          <button type="button" class="ui-menu__item ui-menu__item--danger" role="menuitem"><svg class="ic ic--sm"><use href="#ic-trash"/></svg>Xoá cuộc trò chuyện</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+          <button type="button" class="ui-btn ui-btn--primary" onclick="document.getElementById('demo-modal').showModal()">Mở hộp thoại mẫu</button>
+          <div class="ui-toast" role="status"><svg class="ic ic--sm"><use href="#ic-check"/></svg>Đã lưu thay đổi thành công</div>
+          <div class="ui-toast ui-toast--error" role="alert"><svg class="ic ic--sm"><use href="#ic-alert"/></svg>Không thể kết nối máy chủ</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="demo-modal" class="ui-modal" aria-labelledby="demo-modal-title">
+    <div class="ui-modal__head">
+      <h3 id="demo-modal-title" class="ui-modal__title">Tạo phòng thi đấu mới</h3>
+      <button type="button" class="ui-btn ui-btn--ghost ui-btn--icon" aria-label="Đóng" onclick="this.closest('dialog').close()"><svg class="ic ic--md"><use href="#ic-x"/></svg></button>
+    </div>
+    <div class="ui-field">
+      <label class="ui-label" for="m-rule">Thể loại</label>
+      <div class="ui-select-wrap">
+        <select id="m-rule" class="ui-select"><option>Renju (Tính điểm)</option><option>Standard (Giao hữu)</option></select>
+      </div>
+    </div>
+    <div class="ui-modal__foot">
+      <button type="button" class="ui-btn ui-btn--ghost" onclick="this.closest('dialog').close()">Huỷ</button>
+      <button type="button" class="ui-btn ui-btn--primary" onclick="this.closest('dialog').close()">Tạo phòng</button>
+    </div>
+  </dialog>
+
+  <script>
+    // Interactive 6-theme switcher
+    const root = document.documentElement;
+    document.querySelectorAll('#skin-switcher .ui-seg__opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        root.setAttribute('data-skin', btn.dataset.skin);
+        document.querySelectorAll('#skin-switcher .ui-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+    document.querySelectorAll('#mode-switcher .ui-seg__opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        root.setAttribute('data-mode', btn.dataset.mode);
+        document.querySelectorAll('#mode-switcher .ui-seg__opt').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+
+    // Render 6-theme side-by-side preview tiles
+    const THEMES = [
+      ['arena-dark', 'Arena · Tối'],
+      ['arena-light', 'Arena · Sáng'],
+      ['zen-dark', 'Zen · Tối (2px)'],
+      ['zen-light', 'Zen · Sáng (2px)'],
+      ['bento-dark', 'Bento · Tối'],
+      ['bento-light', 'Bento · Sáng'],
+    ];
+    const grid = document.getElementById('six-theme-grid');
+    grid.innerHTML = THEMES.map(([id, label]) => `
+      <div class="gal-theme-tile" data-theme-box="${id}">
+        <div class="gal-theme-tile__head">
+          <span>${label}</span>
+          <span class="ui-tag ui-tag--warning">Độ khó vừa</span>
+        </div>
+        <div class="gal-row" style="gap:8px">
+          <button type="button" class="ui-btn ui-btn--primary ui-btn--sm">Chơi</button>
+          <button type="button" class="ui-btn ui-btn--sm">Phòng</button>
+          <button type="button" class="ui-btn ui-btn--danger ui-btn--sm">Xoá</button>
+          <button type="button" class="ui-chip" aria-pressed="true">Renju</button>
+        </div>
+        <div class="gal-row" style="gap:8px">
+          <input class="ui-input ui-input--sm" style="flex:1;min-width:110px" value="Nguyễn Hồng Ánh" aria-label="${label}" />
+          <div class="ui-select-wrap" style="width:110px"><select class="ui-select ui-select--sm" aria-label="Chọn ${label}"><option>5 phút</option></select></div>
+        </div>
+        <div class="ui-progress"><div class="ui-progress__fill" style="width:68%"></div></div>
+      </div>
+    `).join('');
+  </script>
+</body>
+</html>
