@@ -14,6 +14,4 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-
-
-
+- **#521.** DB compaction Tier 2: binary moves in game_moves side table (expand/contract) `[Model: Opus]` — [detail](docs/todo/F521-db-tier2-binary-moves.md)
