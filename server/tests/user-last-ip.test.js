@@ -274,3 +274,74 @@ describe('verifySocketToken IP recording', () => {
     spy.mockRestore();
   });
 });
+
+describe('user_ip_history (migration 032): every IP a user has used', () => {
+  const T0 = Date.parse('2026-12-03T00:00:00.000Z');
+  const HOUR = 3600 * 1000;
+  const hist = (id) => db.prepare('SELECT ip, geo, first_seen, last_seen, seen_count FROM user_ip_history WHERE user_id = ? ORDER BY ip').all(id);
+  const mk = (id) => database.createUser({ id, username: id, passwordHash: 'x', displayName: id, createdAt: '2026-12-01T00:00:00.000Z' });
+
+  beforeEach(() => {
+    db.prepare('DELETE FROM user_ip_history').run();
+    db.prepare('DELETE FROM sessions').run();
+    db.prepare('DELETE FROM users').run();
+  });
+
+  test('keeps each distinct IP; last_ip is only the latest', () => {
+    mk('u1');
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0);
+    database.addUserIpHistory('u1', '203.0.113.2', 'JP', T0 + 1);
+    expect(hist('u1').map((r) => r.ip)).toEqual(['203.0.113.1', '203.0.113.2']);
+  });
+
+  test('updateUserLastIp and createUser feed the history', () => {
+    database.createUser({ id: 'u2', username: 'u2', passwordHash: 'x', displayName: 'u2', createdAt: 'x', lastIp: '198.51.100.7', lastIpGeo: 'VN' });
+    database.updateUserLastIp('u2', '198.51.100.8', 'VN/Hanoi');
+    expect(hist('u2').map((r) => r.ip)).toEqual(['198.51.100.7', '198.51.100.8']);
+    expect(rawUser('u2').last_ip).toBe('198.51.100.8');
+  });
+
+  test('a known IP is refreshed at most hourly (write bound) and counts refreshes', () => {
+    mk('u1');
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0);
+    expect(database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0 + 59 * 60 * 1000).changes).toBe(0);
+    expect(database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0 + HOUR).changes).toBe(1);
+    expect(hist('u1')[0]).toMatchObject({ seen_count: 2, first_seen: new Date(T0).toISOString(), last_seen: new Date(T0 + HOUR).toISOString() });
+  });
+
+  test('geo upgrades to a city but never downgrades', () => {
+    mk('u1');
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0);
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN/Hanoi', T0 + HOUR);
+    expect(hist('u1')[0].geo).toBe('VN/Hanoi');
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0 + 2 * HOUR);
+    database.addUserIpHistory('u1', '203.0.113.1', null, T0 + 3 * HOUR);
+    expect(hist('u1')[0].geo).toBe('VN/Hanoi');
+  });
+
+  test('ignores empty/placeholder IP and unknown user ids are rejected by the FK', () => {
+    mk('u1');
+    expect(database.addUserIpHistory('u1', '-', 'VN', T0).changes).toBe(0);
+    expect(database.addUserIpHistory('u1', null, 'VN', T0).changes).toBe(0);
+    expect(() => database.addUserIpHistory('ghost', '203.0.113.1', 'VN', T0)).toThrow();
+  });
+
+  test('capped at 50 IPs per user: oldest by last_seen dropped', () => {
+    mk('u1'); mk('u2');
+    for (let i = 0; i < 52; i++) database.addUserIpHistory('u1', `203.0.113.${i}`, 'VN', T0 + i * 1000);
+    database.addUserIpHistory('u2', '198.51.100.1', 'VN', T0);
+    const ips = hist('u1').map((r) => r.ip);
+    expect(ips).toHaveLength(50);
+    expect(ips).not.toContain('203.0.113.0');
+    expect(ips).not.toContain('203.0.113.1');
+    expect(ips).toContain('203.0.113.51');
+    expect(hist('u2')).toHaveLength(1);
+  });
+
+  test('deleting a user removes their history', () => {
+    mk('u1');
+    database.addUserIpHistory('u1', '203.0.113.1', 'VN', T0);
+    db.prepare('DELETE FROM users WHERE id = ?').run('u1');
+    expect(hist('u1')).toEqual([]);
+  });
+});
