@@ -1,3 +1,4 @@
+- ✅ **#520.** DB compaction Tier 1: drop redundant index, ANALYZE/optimize, narrow history query `[Model: Sonnet]` — [detail](F520-db-tier1-index-analyze-history.md)
 - ✅ **#519.** Stop uppercase overuse: sentence case, caps only for emphasis `[Model: Sonnet]` — [detail](F519-uppercase-text-refactor.md)
 - ✅ **#518.** Tournaments format select is a flat grey box beside the #511 filter chips `[Model: Haiku]` — [detail](docs/todo/B518-tournament-format-select-pill.md)
 - ✅ **#517.** Settings › Bàn cờ: oversized palette swatches, thumbnail-size live preview `[Model: Sonnet]` — [detail](docs/todo/B517-settings-board-layout.md)

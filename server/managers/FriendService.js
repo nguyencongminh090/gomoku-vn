@@ -244,7 +244,7 @@ function summary(me, username) {
   const rows = db().prepare(`
     SELECT g.id, g.black_player_id, g.white_player_id, g.black_player_name, g.white_player_name,
            g.winner, g.winner_color, g.reason, g.board_size, g.ended_at,
-           CASE WHEN json_valid(g.moves) THEN json_array_length(g.moves) ELSE NULL END AS move_count
+           COALESCE(g.move_count, CASE WHEN json_valid(g.moves) THEN json_array_length(g.moves) END) AS move_count
     FROM player_games a
     JOIN player_games b ON b.game_id = a.game_id AND b.player_id = ?
     JOIN games g ON g.id = a.game_id

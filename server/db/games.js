@@ -5,6 +5,7 @@
 const logger = require('../utils/logger');
 const { db, stmt } = require('./connection');
 const { likeEscape } = require('./like');
+const { encodeMoves, decodeMoves } = require('./moves-codec');
 
 
 // ---------------------------------------------------------------------------
@@ -29,10 +30,12 @@ function saveGame(game) {
       (id, room_id, black_player_id, white_player_id,
        black_player_name, white_player_name,
        winner, winner_color, reason, board_size, rule_wall, rule_portal,
-       moves, walls, portals, started_at, ended_at, ranked, winning_rule)
+       moves, walls, portals, started_at, ended_at, ranked, winning_rule, move_count)
     VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  // F521 expand step: the JSON above stays (rollback-safe); the binary copy is what reads prefer.
+  const insertMoves = stmt('INSERT OR REPLACE INTO game_moves (game_id, data) VALUES (?, ?)');
 
   const insertPlayerGame = stmt(
     'INSERT OR IGNORE INTO player_games (player_id, game_id) VALUES (?, ?)'
@@ -56,6 +59,8 @@ function saveGame(game) {
 
   const winnerColor = toWinnerColor(winner);
 
+  const bin = encodeMoves(game.moveHistory);
+
   // Wrap in a transaction for atomicity
   const saveAll = db.transaction(() => {
     insertGame.run(
@@ -71,14 +76,18 @@ function saveGame(game) {
       game.boardSize,
       game.ruleWall  ? 1 : 0,
       game.rulePortal ? 1 : 0,
-      JSON.stringify(game.moveHistory),
+      // F521 contract step (DB_DROP_MOVES_JSON=1): the binary copy is the only one — but only when it exists.
+      (bin && process.env.DB_DROP_MOVES_JSON === '1') ? null : JSON.stringify(game.moveHistory),
       JSON.stringify(game.walls),
       JSON.stringify(game.portals),
       game.startedAt,
       game.endedAt,
       game.ranked ? 1 : 0,
-      game.winningRule || null
+      game.winningRule || null,
+      Array.isArray(game.moveHistory) ? game.moveHistory.length : null
     );
+    // After the games row: INSERT OR REPLACE on games cascades away any older game_moves row for this id.
+    if (bin) insertMoves.run(game.gameId, bin);
 
     // Link registered players to game for history lookup
     for (const p of game.players) {
@@ -250,7 +259,13 @@ function getGameById(gameId) {
            started_at, ended_at
     FROM games WHERE id = ?
   `).get(gameId);
-  return row && withWinnerName(row);
+  if (!row) return row;
+  // F521: prefer the binary copy; `moves` stays a JSON string (same shape as before) so callers don't change.
+  const bin = stmt('SELECT data FROM game_moves WHERE game_id = ?').get(gameId);
+  if (bin) {
+    try { row.moves = JSON.stringify(decodeMoves(bin.data)); } catch (err) { logger.error('[DB] game_moves decode failed, using JSON:', gameId, err); }
+  }
+  return withWinnerName(row);
 }
 
 /**
