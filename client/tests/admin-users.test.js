@@ -161,4 +161,33 @@ describe('users tab', () => {
     await settle();
     expect($('us-avatar').hidden).toBe(true);
   });
+
+  it('renders last IP and location as plain text in list and detail, and hides when absent', async () => {
+    boot(routes({
+      'GET /api/admin/users': () => ok({
+        ...LIST,
+        users: [
+          U('bob', { lastIp: '203.0.113.9', lastIpGeo: 'VN/<b>Hanoi</b>' }),
+          U('eve', { lastIp: null, lastIpGeo: null }),
+        ],
+      }),
+      'GET /api/admin/users/bob': () => ok(DETAIL('bob', { lastIp: '203.0.113.9', lastIpGeo: 'VN/<b>Hanoi</b>' })),
+      'GET /api/admin/users/eve': () => ok(DETAIL('eve', { lastIp: null, lastIpGeo: null })),
+    }));
+    await settle();
+    const rows = document.querySelectorAll('#us-list .us-row');
+    expect(rows[0].textContent).toContain('VN/<b>Hanoi</b>');
+    expect(rows[0].querySelector('.prow__meta b')).toBeNull();
+    expect(rows[1].querySelector('.prow__meta').textContent).toBe('eve');
+
+    rows[0].click();
+    await settle();
+    expect($('us-ip').hidden).toBe(false);
+    expect($('us-ip').textContent).toContain('203.0.113.9 · VN/<b>Hanoi</b>');
+    expect($('us-ip').querySelector('b')).toBeNull();
+
+    rows[1].click();
+    await settle();
+    expect($('us-ip').hidden).toBe(true);
+  });
 });

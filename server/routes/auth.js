@@ -316,6 +316,7 @@ router.post('/register', async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, config.BCRYPT_ROUNDS);
     const userId       = uuidv4();
     const now          = new Date().toISOString();
+    const loc          = clientLoc(req);
 
     db.createUser({
       id: userId,
@@ -323,6 +324,8 @@ router.post('/register', async (req, res, next) => {
       passwordHash,
       displayName: displayName.trim(),
       createdAt: now,
+      lastIp: loc.ip,
+      lastIpGeo: loc.geo,
     });
 
     const body = startSession(req, res, {
@@ -331,7 +334,7 @@ router.post('/register', async (req, res, next) => {
       isGuest: false,
     });
 
-    logger.info('[Auth] Registered user', { username, uid: userId, ...clientLoc(req) });
+    logger.info('[Auth] Registered user', { username, uid: userId, ...loc });
     return res.status(201).json(body);
 
   } catch (err) {
@@ -375,7 +378,9 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({ error: 'Tài khoản đã bị khoá.', code: 'ACCOUNT_LOCKED' });
     }
 
+    const loc = clientLoc(req);
     db.updateLastLogin(user.id, new Date().toISOString());
+    sessionManager.recordUserIp(user.id, loc.ip, loc.geo);
 
     const body = startSession(req, res, {
       userId: user.id,
@@ -383,7 +388,7 @@ router.post('/login', async (req, res, next) => {
       isGuest: false,
     });
 
-    logger.info('[Auth] Login', { username, uid: user.id, ...clientLoc(req) });
+    logger.info('[Auth] Login', { username, uid: user.id, ...loc });
     return res.json(body);
 
   } catch (err) {
@@ -597,6 +602,7 @@ router.get('/google/callback', async (req, res) => {
       return res.redirect('/login.html?error=oauth_failed');
     }
 
+    const loc = clientLoc(req);
     let user = db.getUserByOAuthId('google', payload.sub);
     if (!user) {
       const userId = uuidv4();
@@ -626,6 +632,8 @@ router.get('/google/callback', async (req, res) => {
           createdAt: now,
           oauthProvider: 'google',
           oauthId: payload.sub,
+          lastIp: loc.ip,
+          lastIpGeo: loc.geo,
         });
         // TODO.md #102: no re-read here, unlike the race-loser branch below —
         // better-sqlite3 is synchronous and nothing else touches this row
@@ -640,7 +648,7 @@ router.get('/google/callback', async (req, res) => {
           oauth_provider: 'google',
           oauth_id: payload.sub,
         };
-        logger.info('[Auth] Created account via Google OAuth', { username, uid: userId, ...clientLoc(req) });
+        logger.info('[Auth] Created account via Google OAuth', { username, uid: userId, ...loc });
       } catch (err) {
         if (err.code !== 'SQLITE_CONSTRAINT_UNIQUE' && err.code !== 'SQLITE_CONSTRAINT') throw err;
         user = db.getUserByOAuthId('google', payload.sub);
@@ -652,6 +660,7 @@ router.get('/google/callback', async (req, res) => {
     if (user.locked_at) return res.redirect('/login.html?error=account_locked');
 
     db.updateLastLogin(user.id, new Date().toISOString());
+    sessionManager.recordUserIp(user.id, loc.ip, loc.geo);
 
     const body = startSession(req, res, {
       userId: user.id,
@@ -659,7 +668,7 @@ router.get('/google/callback', async (req, res) => {
       isGuest: false,
     });
 
-    logger.info('[Auth] Google login', { username: user.username, uid: user.id, ...clientLoc(req) });
+    logger.info('[Auth] Google login', { username: user.username, uid: user.id, ...loc });
     const userPayload = encodeURIComponent(JSON.stringify(body.user));
     return res.redirect(`/oauth-complete.html#${userPayload}`);
 
