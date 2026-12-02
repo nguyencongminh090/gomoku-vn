@@ -35,7 +35,9 @@ function createUser({
     `INSERT INTO users (id, username, password_hash, display_name, created_at, oauth_provider, oauth_id, last_ip, last_ip_geo)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
-  return insert.run(id, username, passwordHash, displayName, createdAt, oauthProvider, oauthId, cleanIp, cleanGeo);
+  const res = insert.run(id, username, passwordHash, displayName, createdAt, oauthProvider, oauthId, cleanIp, cleanGeo);
+  if (cleanIp) addUserIpHistory(id, cleanIp, cleanGeo);
+  return res;
 }
 
 /**
@@ -75,6 +77,44 @@ function updateLastLogin(id, loggedInAt) {
   stmt('UPDATE users SET last_login_at = ? WHERE id = ?').run(loggedInAt, id);
 }
 
+const IP_HISTORY_MAX = 50;          // distinct IPs kept per user (oldest by last_seen dropped)
+const IP_HISTORY_REFRESH_MS = 60 * 60 * 1000; // re-touch a known IP at most hourly (bounds write load)
+
+/**
+ * Remember an IP in the user's history: insert on first sight, otherwise refresh last_seen/seen_count
+ * (at most hourly) and keep the best geo (never downgrade 'VN/Hanoi' to 'VN').
+ * @param {string} id
+ * @param {string|null} ip
+ * @param {string|null} [geo]
+ * @param {number} [nowMs]
+ */
+function addUserIpHistory(id, ip, geo = null, nowMs = Date.now()) {
+  const cleanIp = normalizeIp(ip);
+  if (!id || !cleanIp) return { changes: 0 };
+  const now = new Date(nowMs).toISOString();
+  const known = !!stmt('SELECT 1 FROM user_ip_history WHERE user_id = ? AND ip = ?').get(id, cleanIp);
+  const r = stmt(
+    `INSERT INTO user_ip_history (user_id, ip, geo, first_seen, last_seen, seen_count)
+     VALUES (@id, @ip, @geo, @now, @now, 1)
+     ON CONFLICT(user_id, ip) DO UPDATE SET
+       geo = CASE
+         WHEN @geo IS NULL THEN geo
+         WHEN substr(COALESCE(geo, ''), 1, length(@geo) + 1) = @geo || '/' THEN geo
+         ELSE @geo
+       END,
+       last_seen = @now,
+       seen_count = seen_count + 1
+     WHERE last_seen <= @before`
+  ).run({ id, ip: cleanIp, geo: normalizeGeo(geo), now, before: new Date(nowMs - IP_HISTORY_REFRESH_MS).toISOString() });
+  if (!known) {
+    // a brand-new IP: enforce the per-user cap
+    stmt(`DELETE FROM user_ip_history WHERE user_id = @id AND ip NOT IN (
+            SELECT ip FROM user_ip_history WHERE user_id = @id ORDER BY last_seen DESC, ip LIMIT @max)`)
+      .run({ id, max: IP_HISTORY_MAX });
+  }
+  return r;
+}
+
 /**
  * Record a user's last seen IP and Cloudflare-derived geo label (e.g. 'VN/Hanoi').
  * Skips the write when neither changed, and avoids downgrading a city-level geo
@@ -87,6 +127,7 @@ function updateUserLastIp(id, ip, geo = null) {
   const cleanIp = normalizeIp(ip);
   if (!id || !cleanIp) return { changes: 0 };
   const cleanGeo = normalizeGeo(geo);
+  addUserIpHistory(id, cleanIp, cleanGeo);
   return stmt(
     `UPDATE users
      SET last_ip = @ip,
@@ -199,4 +240,4 @@ function deleteExpiredSessions(before) {
 }
 
 
-module.exports = { createUser, getUserByUsername, getUserByOAuthId, getUserById, updateLastLogin, updateUserLastIp, createSession, getSessionById, hasLiveGuestSessionWithDisplayName, revokeSession, revokeSessionsForUser, touchSession, deleteExpiredSessions };
+module.exports = { createUser, getUserByUsername, getUserByOAuthId, getUserById, updateLastLogin, updateUserLastIp, addUserIpHistory, createSession, getSessionById, hasLiveGuestSessionWithDisplayName, revokeSession, revokeSessionsForUser, touchSession, deleteExpiredSessions };
