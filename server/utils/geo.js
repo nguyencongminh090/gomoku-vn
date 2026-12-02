@@ -32,6 +32,18 @@ function isPrivateIp(ip) {
 }
 
 /**
+ * Node decodes HTTP header bytes as latin1, but Cloudflare sends city/region names as raw UTF-8
+ * (each accented letter arrives as two latin1 chars). Re-decode when every char is a byte and the bytes form
+ * valid UTF-8; leave anything else (plain ASCII, already-correct text) untouched.
+ * @param {string|null|undefined} v
+ */
+function fixHeaderUtf8(v) {
+  if (!v || !/[\x80-\xff]/.test(v) || /[^\x00-\xff]/.test(v)) return v || null;
+  const out = Buffer.from(v, 'latin1').toString('utf8');
+  return out.includes('\ufffd') ? v : out;
+}
+
+/**
  * Pull whatever geo Cloudflare attached to this request's headers.
  * `CF-IPCountry` values `XX` (unknown) and `T1` (Tor) are normalized away.
  *
@@ -47,8 +59,8 @@ function geoFromHeaders(headers) {
   }
   return {
     country,
-    city: h['cf-ipcity'] || null,
-    region: h['cf-region-code'] || h['cf-region'] || null,
+    city: fixHeaderUtf8(h['cf-ipcity']),
+    region: h['cf-region-code'] || fixHeaderUtf8(h['cf-region']),
     asn: h['cf-asn'] || null,
   };
 }
