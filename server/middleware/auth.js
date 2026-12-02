@@ -130,6 +130,10 @@ function verifySocketToken(socket, next) {
     // CF-IPCountry we could trust) so geo logging keeps working.
     if (d.country) socket.handshake.headers['cf-ipcountry'] = d.country;
     sessionManager.touchSession(session.sessionId);
+    if (!session.isGuest && session.userId) {
+      const directInfo = clientInfoFromSocket(socket);
+      sessionManager.recordUserIp(session.userId, directInfo.ip, directInfo.geo);
+    }
     return next();
   }
 
@@ -142,6 +146,9 @@ function verifySocketToken(socket, next) {
       socket.user = session;
       socket.sessionId = session.sessionId;
       sessionManager.touchSession(session.sessionId);
+      if (!session.isGuest && session.userId) {
+        sessionManager.recordUserIp(session.userId, ip, geo);
+      }
       return next();
     }
     // A cookie was presented and it is dead (revoked, expired, unknown).
@@ -166,6 +173,9 @@ function verifySocketToken(socket, next) {
       isGuest: !!payload.isGuest,
       sessionId: null, // no session row — nothing to revoke or touch
     };
+    if (!socket.user.isGuest && socket.user.userId) {
+      sessionManager.recordUserIp(socket.user.userId, ip, geo);
+    }
     return next();
   } catch (err) {
     logger.warn('[Auth] Socket invalid legacy token', { err: err.message, ip, geo });

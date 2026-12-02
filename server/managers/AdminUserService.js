@@ -36,11 +36,12 @@ function requireManager(userId) {
 const shape = (r) => ({
   id: r.id, username: r.username, displayName: r.display_name, role: ROLE(r.role),
   locked: !!r.locked_at, lockedAt: r.locked_at || null, createdAt: r.created_at, lastLoginAt: r.last_login_at || null,
+  lastIp: r.last_ip || null, lastIpGeo: r.last_ip_geo || null,
   google: r.oauth_provider === 'google',
   avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.id}.webp?v=${r.avatar_v}` : null,
 });
 const ROLE = (v) => (roles.ROLES.includes(v) ? v : 'member');
-const COLS = 'id, username, display_name, role, locked_at, created_at, last_login_at, oauth_provider, avatar_v';
+const COLS = 'id, username, display_name, role, locked_at, created_at, last_login_at, last_ip, last_ip_geo, oauth_provider, avatar_v';
 
 function findUser(id) {
   const row = db().prepare(`SELECT ${COLS} FROM users WHERE id = ?`).get(String(id).slice(0, 64));
