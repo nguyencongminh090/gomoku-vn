@@ -98,6 +98,12 @@
     $('us-detail').hidden = false;
     $('us-name').textContent = u.displayName;
     $('us-meta').textContent = u.username + (u.google ? ' · Google' : '') + (u.locked ? ' · ' + t('admin.u_locked') : '');
+    const ipEl = $('us-ip');
+    if (ipEl) {
+      const ipParts = [u.lastIp, u.lastIpGeo].filter(Boolean);
+      ipEl.hidden = !ipParts.length;
+      ipEl.textContent = ipParts.length ? t('admin.u_last_ip', { value: ipParts.join(' · ') }) : '';
+    }
     $('us-avatar').hidden = !u.avatarUrl;
     if (u.avatarUrl) $('us-avatar-img').src = u.avatarUrl;
     $('us-role').value = u.role;
@@ -132,6 +138,7 @@
       const body = el('div', undefined, 'prow__body');
       const meta = el('div', undefined, 'prow__meta');
       meta.appendChild(el('span', u.username, 'muted small'));
+      if (u.lastIpGeo || u.lastIp) meta.appendChild(el('span', ' · ' + (u.lastIpGeo || u.lastIp), 'muted small'));
       body.append(el('b', u.displayName, 'prow__t'), meta);
       const badges = el('div', undefined, 'us-row__badges');
       badges.appendChild(el('span', t('admin.role_' + u.role), 'pbadge us-role us-role--' + u.role));
