@@ -39,6 +39,20 @@ describe('geoFromHeaders()', () => {
     expect(geoFromHeaders({ 'cf-ipcountry': 'T1' }).country).toBeNull();
   });
 
+  test('re-decodes UTF-8 city/region that Node read as latin1 (prod: "VN/BiÃªn HÃ²a")', () => {
+    const asHeader = (str) => Buffer.from(str, 'utf8').toString('latin1');
+    const g = geoFromHeaders({ 'cf-ipcountry': 'VN', 'cf-ipcity': asHeader('Biên Hòa'), 'cf-region': asHeader('Đồng Nai') });
+    expect(g.city).toBe('Biên Hòa');
+    expect(g.region).toBe('Đồng Nai');
+    expect(formatGeo(g, '115.76.50.176')).toBe('VN/Biên Hòa');
+  });
+
+  test('leaves ASCII and already-decoded names alone', () => {
+    expect(geoFromHeaders({ 'cf-ipcity': 'Ashburn' }).city).toBe('Ashburn');
+    expect(geoFromHeaders({ 'cf-ipcity': 'Biên Hòa' }).city).toBe('Biên Hòa');
+    expect(geoFromHeaders({ 'cf-ipcity': 'Ã' }).city).toBe('Ã'); // invalid UTF-8 → unchanged
+  });
+
   test('picks up optional city / region / asn when present', () => {
     expect(geoFromHeaders({
       'cf-ipcountry': 'US',
