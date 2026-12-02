@@ -370,7 +370,7 @@ const gracefulShutdown = () => {
   if (directListener) directListener.close();
 
   server.close(() => {
-    try { db.close(); } catch (err) { logger.error('DB close error', err); }
+    try { db.pragma('optimize'); db.close(); } catch (err) { logger.error('DB close error', err); }
     process.exit(0);
   });
 };
