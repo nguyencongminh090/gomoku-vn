@@ -161,6 +161,17 @@ function touchSession(sessionId) {
   }
 }
 
+/** Record a registered user's last seen IP + geo. Observability only — never gates auth. */
+function recordUserIp(userId, ip, geo) {
+  if (!userId || !ip || ip === '-' || typeof db.updateUserLastIp !== 'function') return;
+  try {
+    db.updateUserLastIp(userId, ip, geo);
+  } catch (err) {
+    // A failed bookkeeping write must never break an otherwise valid login or connect.
+    logger.warn('[Session] recordUserIp failed:', err.message);
+  }
+}
+
 /**
  * Delete rows past their expiry. Called at startup and on an interval —
  * unlike JWTs, which vanish on their own, session rows accumulate forever
@@ -186,5 +197,6 @@ module.exports = {
   revokeSession,
   revokeOtherSessionsForUser,
   touchSession,
+  recordUserIp,
   sweepExpiredSessions,
 };

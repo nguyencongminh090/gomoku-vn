@@ -9,16 +9,33 @@ const { stmt } = require('./connection');
 // User helpers
 // ---------------------------------------------------------------------------
 
+function normalizeIp(ip) {
+  if (typeof ip !== 'string') return null;
+  const s = ip.trim();
+  return s && s !== '-' ? s.slice(0, 64) : null;
+}
+
+function normalizeGeo(geo) {
+  if (typeof geo !== 'string') return null;
+  const s = geo.trim();
+  return s && s !== '-' ? s.slice(0, 100) : null;
+}
+
 /**
  * Insert a new user.
- * @param {{ id, username, passwordHash, displayName, createdAt, oauthProvider?, oauthId? }} user
+ * @param {{ id, username, passwordHash, displayName, createdAt, oauthProvider?, oauthId?, lastIp?, lastIpGeo? }} user
  */
-function createUser({ id, username, passwordHash, displayName, createdAt, oauthProvider = null, oauthId = null }) {
+function createUser({
+  id, username, passwordHash, displayName, createdAt,
+  oauthProvider = null, oauthId = null, lastIp = null, lastIpGeo = null,
+}) {
+  const cleanIp = normalizeIp(lastIp);
+  const cleanGeo = cleanIp ? normalizeGeo(lastIpGeo) : null;
   const insert = stmt(
-    `INSERT INTO users (id, username, password_hash, display_name, created_at, oauth_provider, oauth_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO users (id, username, password_hash, display_name, created_at, oauth_provider, oauth_id, last_ip, last_ip_geo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
-  return insert.run(id, username, passwordHash, displayName, createdAt, oauthProvider, oauthId);
+  return insert.run(id, username, passwordHash, displayName, createdAt, oauthProvider, oauthId, cleanIp, cleanGeo);
 }
 
 /**
@@ -56,6 +73,39 @@ function getUserById(id) {
  */
 function updateLastLogin(id, loggedInAt) {
   stmt('UPDATE users SET last_login_at = ? WHERE id = ?').run(loggedInAt, id);
+}
+
+/**
+ * Record a user's last seen IP and Cloudflare-derived geo label (e.g. 'VN/Hanoi').
+ * Skips the write when neither changed, and avoids downgrading a city-level geo
+ * (e.g. 'VN/Hanoi' -> 'VN' or null) when the IP itself did not change.
+ * @param {string} id
+ * @param {string|null} ip
+ * @param {string|null} [geo]
+ */
+function updateUserLastIp(id, ip, geo = null) {
+  const cleanIp = normalizeIp(ip);
+  if (!id || !cleanIp) return { changes: 0 };
+  const cleanGeo = normalizeGeo(geo);
+  return stmt(
+    `UPDATE users
+     SET last_ip = @ip,
+         last_ip_geo = CASE
+           WHEN last_ip IS NOT @ip THEN @geo
+           WHEN @geo IS NULL THEN last_ip_geo
+           WHEN substr(COALESCE(last_ip_geo, ''), 1, length(@geo) + 1) = @geo || '/' THEN last_ip_geo
+           ELSE @geo
+         END
+     WHERE id = @id
+       AND (
+         last_ip IS NOT @ip
+         OR (
+           @geo IS NOT NULL
+           AND last_ip_geo IS NOT @geo
+           AND substr(COALESCE(last_ip_geo, ''), 1, length(@geo) + 1) != @geo || '/'
+         )
+       )`
+  ).run({ id, ip: cleanIp, geo: cleanGeo });
 }
 
 // ---------------------------------------------------------------------------
@@ -149,4 +199,4 @@ function deleteExpiredSessions(before) {
 }
 
 
-module.exports = { createUser, getUserByUsername, getUserByOAuthId, getUserById, updateLastLogin, createSession, getSessionById, hasLiveGuestSessionWithDisplayName, revokeSession, revokeSessionsForUser, touchSession, deleteExpiredSessions };
+module.exports = { createUser, getUserByUsername, getUserByOAuthId, getUserById, updateLastLogin, updateUserLastIp, createSession, getSessionById, hasLiveGuestSessionWithDisplayName, revokeSession, revokeSessionsForUser, touchSession, deleteExpiredSessions };

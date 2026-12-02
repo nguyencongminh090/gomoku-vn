@@ -443,9 +443,10 @@ async function handleListUsers(flags) {
     return;
   }
 
-  const headers = ['#', 'Username', 'ID', 'Display Name', 'Games', 'Created', 'Last Login'];
+  const headers = ['#', 'Username', 'ID', 'Display Name', 'Games', 'Created', 'Last Login', 'Last IP', 'Location'];
   const tableRows = rows.map((u, i) => [
     i + 1, u.username, u.id, u.display_name, u.game_count, u.created_at, u.last_login_at || 'never',
+    u.last_ip || '-', u.last_ip_geo || '-',
   ]);
   for (const line of renderTable(headers, tableRows)) console.log(`  ${line}`);
   console.log(`\n${rows.length} user(s) found.`);
@@ -479,8 +480,8 @@ const TABLE_VIEWS = {
       SELECT u.*, (SELECT COUNT(*) FROM player_games pg WHERE pg.player_id = u.id) as game_count
       FROM users u ORDER BY username LIMIT ? OFFSET ?
     `,
-    columns: ['Username', 'Display Name', 'Games', 'Created', 'Last Login'],
-    toRow: (u) => [u.username, u.display_name, u.game_count, u.created_at, u.last_login_at || 'never'],
+    columns: ['Username', 'Display Name', 'Games', 'Created', 'Last Login', 'Last IP', 'Location'],
+    toRow: (u) => [u.username, u.display_name, u.game_count, u.created_at, u.last_login_at || 'never', u.last_ip || '-', u.last_ip_geo || '-'],
   },
   games: {
     countSql: 'SELECT COUNT(*) as count FROM games',
