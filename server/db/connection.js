@@ -48,12 +48,24 @@ runMigrations(db, {
 });
 // Not version-gated: retries the UNIQUE upgrade each boot until oauth duplicates are cleaned up (#94/#100).
 ensureOauthUniqueIndex(db);
+// F521: binary move copies for games saved before game_moves existed. Idempotent; a failure leaves the JSON, which reads fall back to.
+try {
+  const bf = require('./moves-backfill').backfillGameMoves(db);
+  if (bf.written || bf.skipped) logger.info('[DB] game_moves backfill', bf);
+  if (process.env.DB_DROP_MOVES_JSON === '1') { // contract step, explicit opt-in (see moves-backfill.js)
+    const dr = require('./moves-backfill').dropMovesJson(db);
+    if (dr.dropped || dr.kept) logger.info('[DB] games.moves JSON dropped where a verified binary copy exists', dr);
+  }
+} catch (err) {
+  logger.error('[DB] game_moves backfill failed:', err);
+}
 
 // Periodic WAL checkpoint to prevent unbounded growth. unref(): the HTTP server keeps the process
 // alive; this timer must not, or every script/test that loads the DB never exits on its own.
 const walTimer = setInterval(() => {
   try {
     db.pragma('wal_checkpoint(PASSIVE)');
+    db.pragma('optimize'); // F520: cheap; re-ANALYZEs only tables whose size changed a lot since the last stats
   } catch (err) {
     logger.error('[DB] WAL checkpoint failed:', err);
   }
