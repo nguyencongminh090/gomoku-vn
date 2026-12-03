@@ -18,4 +18,3 @@ in the detail file / fix-log).
 - **#525.** Graceful drain on deploy: keep live games across restart (L, design first) `[Model: Opus]` — [detail](docs/todo/F525-graceful-drain-deploy.md)
 - **#526.** Observability: /healthz, RED metrics, move-latency SLO, alert `[Model: Sonnet]` — [detail](docs/todo/F526-observability-health-slo.md)
 - **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](docs/todo/F529-secret-and-dependency-scanning.md)
-- **#532.** capacity-test worker waits for `game:moved` (gone since #522) `[Model: Haiku]` — [detail](docs/todo/B532-capacity-test-stale-moved-event.md)
