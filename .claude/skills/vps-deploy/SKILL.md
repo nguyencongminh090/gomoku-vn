@@ -25,6 +25,7 @@ Secrets (JWT, Google keys, tokens, passphrases): **the user enters them; never p
    the change must work with old and new code (note `data-schema-evolution`); a pre-deploy backup is taken by the script.
 4. New/changed env var? Edit the VPS `.env` (step 4) **before** the restart so one restart applies both.
 5. Optional dry run: `dev.play3cr.win` (§6).
+6. `npm audit --omit=dev` (#529): a new high/critical in a runtime dep with a non-breaking fix → `npm audit fix` on a `fix/*` branch first, or note why it can wait. Record only actionable items.
 
 ## 2. Deploy
 `ssh deploy@$VPS '~/update-gomoku.sh'` (prompts) or `… -y` after the user's go. It: lock → refuse dirty tree → `~/backup-gomoku.sh`

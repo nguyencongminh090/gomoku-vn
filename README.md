@@ -150,7 +150,7 @@ scripts/                Utility scripts (e.g. capacity-test load harness)
 Contributions are welcome — bug fixes, new features, documentation improvements, and security findings alike. To get started:
 
 1. Fork the repository and create a branch off `dev` for your change (active development happens on `dev`; `main` is the stable/deployed branch and is merged into periodically).
-2. Run `npm install` and confirm `npm test` passes before you start.
+2. Run `npm install`, then `node scripts/secret-scan.js --install` once (pre-commit hook that blocks DB/backup/CSV files and credential patterns), and confirm `npm test` passes before you start.
 3. Make your change, add or update tests for it, and keep `npm test` green.
 4. Open a pull request against `dev` describing what changed and why.
 

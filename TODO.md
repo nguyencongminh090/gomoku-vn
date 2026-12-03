@@ -16,3 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#524.** Continuous off-site WAL replication (Litestream-style) `[Model: Opus]` — [detail](docs/todo/F524-continuous-wal-offsite-backup.md)
 - **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](docs/todo/F529-secret-and-dependency-scanning.md)
+- **#533.** npm audit: 8 runtime vulns (proxy-addr critical, ws high), all auto-fixable `[Model: Haiku]` — [detail](docs/todo/B533-npm-audit-fix-runtime-deps.md)
