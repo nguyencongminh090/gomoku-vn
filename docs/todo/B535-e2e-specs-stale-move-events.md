@@ -1,5 +1,5 @@
 # B535 — other e2e specs still use `game:move` / `game:moved` (gone since #522)
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-03 — turn-watchdog-resync hooks game:moved2; other 3 specs still valid (legacy game:move accepted), see fix-log #535
 **Area:** `e2e/turn-watchdog-resync.spec.ts`, `e2e/special-cell-rejection.spec.ts`, `e2e/concurrent-move-race.spec.ts`, `e2e/move-validation.spec.ts`
 **From:** #534 trap grep, 2026-12-03   **Depends:** —
 
