@@ -1,5 +1,5 @@
 # F525 — Graceful drain on deploy (no dropped games on restart)
-**Status:** DEPLOYED to prod 2026-12-03 (1305e7ef), flag off — enable via VPS `.env` GRACEFUL_DRAIN=1 = user
+**Status:** DEPLOYED to prod 2026-12-03 (1305e7ef), GRACEFUL_DRAIN=1 enabled in VPS `.env` 2026-12-03 (backup `.env.bak-pre-graceful-drain`); first drain restart not yet observed
 **Area:** server/socket/drain.js, server/managers/room-snapshot.js, server/index.js, client/js/socket-client.js (banner), ops/vps/update-gomoku.sh
 **From:** BigTech summary 2026-12-03; design in features/graceful-drain   **Depends:** —
 
