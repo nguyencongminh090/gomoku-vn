@@ -1,3 +1,5 @@
+- ✅ **#522.** Compact `game:moved` payload (positional array, drop derivable fields; low priority) `[Model: Sonnet]` — [detail](F522-game-moved-compact-payload.md)
+- ✅ **#521.** DB compaction Tier 2: binary moves in game_moves side table (expand/contract) `[Model: Opus]` — [detail](F521-db-tier2-binary-moves.md)
 - ✅ **#520.** DB compaction Tier 1: drop redundant index, ANALYZE/optimize, narrow history query `[Model: Sonnet]` — [detail](F520-db-tier1-index-analyze-history.md)
 - ✅ **#519.** Stop uppercase overuse: sentence case, caps only for emphasis `[Model: Sonnet]` — [detail](F519-uppercase-text-refactor.md)
 - ✅ **#518.** Tournaments format select is a flat grey box beside the #511 filter chips `[Model: Haiku]` — [detail](docs/todo/B518-tournament-format-select-pill.md)

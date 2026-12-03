@@ -1,5 +1,5 @@
 # F521 — DB compaction Tier 2: binary moves in game_moves side table
-**Status:** OPEN — all steps implemented 2026-12-03 on feature/db-compaction (not merged/deployed); prod rollout pending (see Rollout)
+**Status:** ✅ DONE 2026-12-03 — merged to dev (5ff7ae51), deployed to prod, contract + VACUUM applied
 **Area:** server/db/{games,tournaments,schema.sql,migrations/034*}, server/routes/games.js, FriendService, scripts/admin.js, tools/build-sim-db.js
 **From:** user choice "Tier 1 + Tier 2", 2026-12-03; features/db-compaction   **Depends:** F520 (order only), restore rehearsal before prod
 
@@ -24,5 +24,7 @@ migration 034 (game_moves WITHOUT ROWID + games.move_count), server/db/moves-cod
 Codec v2 (colour by parity, cells packed 10 bits, v1 kept as fallback/readable): 4.25 -> 3.5 B/move, prod corpus 2830/2830 games v2, BLOBs 376 -> 311 KB. Contract is behind `DB_DROP_MOVES_JSON=1` (default off): saveGame stores NULL JSON when a BLOB exists; boot `dropMovesJson` NULLs only rows whose BLOB decodes to the identical JSON. Prod-backup copy with the flag + VACUUM: 11.69 MB -> 4.50 MB (-61.5 %), 2830/2830 identical to the original JSON, integrity ok, 0 FK violations.
 ## Rollout (not done)
 1. Deploy WITHOUT the flag (expand: 033/034 + dual-write + backfill). 2. Rehearse a restore of a fresh backup. 3. Later release/restart with `DB_DROP_MOVES_JSON=1` (irreversible for old code: it reads games.moves). 4. Offline `sqlite3 gomoku.db VACUUM` to shrink the file (new rows reuse freed pages meanwhile).
+## Production rollout (done 2026-12-03 evening)
+Deploy 8c0b29cc -> 5ff7ae51 (migrations 033/034, backfill 2905/2905). Then `DB_DROP_MOVES_JSON=1` in VPS .env (backup .env.bak-drop-moves-json), app stopped, fresh backup ~/backups/gomoku-20261202T181935Z.db.gz, boot drop 2905 dropped / 0 kept, sqlite3 VACUUM: 12.69 MB (+8.4 MB WAL) -> 4.77 MB, integrity ok, FK check clean, replay API unchanged. Rollback by code is no longer possible (old code reads games.moves): only DB restore from that backup. NOT verified: replay page in a real browser; restore rehearsal never run.
 ## Done when
 - Roundtrip + backfill tests; all history/replay/admin tests green; `dbstat` shows file smaller; API output byte-identical to before on the prod-copy corpus.

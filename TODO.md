@@ -14,4 +14,10 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#521.** DB compaction Tier 2: binary moves in game_moves side table (expand/contract) `[Model: Opus]` — [detail](docs/todo/F521-db-tier2-binary-moves.md)
+- **#523.** Restore rehearsal + automated backup verification `[Model: Sonnet]` — [detail](docs/todo/F523-restore-rehearsal-automated.md)
+- **#524.** Continuous off-site WAL replication (Litestream-style) `[Model: Opus]` — [detail](docs/todo/F524-continuous-wal-offsite-backup.md)
+- **#525.** Graceful drain on deploy: keep live games across restart (L, design first) `[Model: Opus]` — [detail](docs/todo/F525-graceful-drain-deploy.md)
+- **#526.** Observability: /healthz, RED metrics, move-latency SLO, alert `[Model: Sonnet]` — [detail](docs/todo/F526-observability-health-slo.md)
+- **#527.** Verify client reconnect backoff/jitter after restart `[Model: Haiku]` — [detail](docs/todo/F527-client-reconnect-jitter-check.md)
+- **#528.** Uniform per-socket event rate limit (token bucket) `[Model: Sonnet]` — [detail](docs/todo/F528-socket-event-rate-limit.md)
+- **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](docs/todo/F529-secret-and-dependency-scanning.md)
