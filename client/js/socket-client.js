@@ -194,6 +194,17 @@ class SocketClient {
       }
     });
 
+    // F525: a deploy restart that keeps live games (graceful drain). Show the banner at once, not after
+    // BANNER_DELAY_MS — the drop that follows is expected; the next connect hides it (room:joined resyncs).
+    this.socket.on('server:restarting', () => {
+      this._restarting = true;
+      if (!this._statusEl) return;
+      clearTimeout(this._bannerTimer);
+      this._bannerTimer = null;
+      this._renderBanner();
+      this._statusEl.classList.add('visible');
+    });
+
     // Socket.io v4 emits 'reconnect_attempt'/'reconnect'/'reconnect_error' on
     // the Manager (`socket.io`), not on the Socket itself — `socket.on(...)`
     // for these never fires. Both listeners below (status banner + the
@@ -611,6 +622,7 @@ class SocketClient {
   _setStatus(status, detail) {
     // Drives the full-screen lag overlay (session.js), banner or not.
     window.dispatchEvent(new CustomEvent('gvn:conn', { detail: status }));
+    if (status === 'connected') this._restarting = false;
     if (!this._statusEl) return;
     this._lastStatus = status;
     this._lastDetail = detail;
@@ -638,7 +650,8 @@ class SocketClient {
   }
 
   _renderBanner() {
-    this._statusEl.textContent = this._lastStatus === 'reconnecting'
+    this._statusEl.textContent = this._restarting ? t('conn.server_restarting')
+      : this._lastStatus === 'reconnecting'
       ? t('conn.reconnecting_attempt', { n: this._lastDetail })
       : t('conn.disconnected_retrying');
   }

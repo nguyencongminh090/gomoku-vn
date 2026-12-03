@@ -315,6 +315,12 @@ tournamentManager.loadTournamentsFromDb();
 // Wire up event handlers
 socketHandler.init(io);
 
+// F525: put back the games saved by the previous process's graceful drain (flag-gated; before listen).
+const drain = require('./socket/drain');
+if (config.GRACEFUL_DRAIN) {
+  drain.restoreOnBoot(io, { file: config.DRAIN_SNAPSHOT_PATH, ttlMs: config.DRAIN_SNAPSHOT_TTL_MS, rejoinMs: config.DRAIN_REJOIN_MS });
+}
+
 // The unlisted diagnostic namespace (TODO.md #168). Registered AFTER
 // `io.use(verifySocketToken)` above and deliberately unaffected by it —
 // `io.use` binds to the main namespace only, which is what lets `/diag` be
@@ -372,6 +378,8 @@ process.on('unhandledRejection', (reason) => {
 
 const gracefulShutdown = () => {
   logger.info('[Server] Shutdown signal received. Shutting down gracefully.');
+  // F525: freeze + save ongoing games first (sync), before anything that can take pm2's kill_timeout.
+  if (config.GRACEFUL_DRAIN && drain.drainForShutdown(io, { file: config.DRAIN_SNAPSHOT_PATH }) === null) return;
   io.emit('server:shutdown', { message: 'Server đang khởi động lại. Vui lòng chờ.', code: 'SERVER_RESTARTING' });
   
   // Force close socket connections so the HTTP server can actually close

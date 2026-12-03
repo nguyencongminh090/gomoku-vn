@@ -86,3 +86,31 @@ describe('#367 quiet connection banner', () => {
     expect(el.textContent).toBe('conn.disconnected_retrying');
   });
 });
+
+describe('F525 server:restarting (graceful drain)', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('shows the restart text at once, keeps it through the drop and retries, hides on reconnect', () => {
+    const { handlers, ioHandlers, el } = setup();
+    handlers['server:restarting']({ code: 'SERVER_RESTARTING', resumable: true });
+    expect(el.classList.contains('visible')).toBe(true);
+    expect(el.textContent).toBe('conn.server_restarting');
+    handlers.disconnect('io server disconnect');
+    ioHandlers.reconnect_attempt(1);
+    jest.advanceTimersByTime(9000);
+    expect(el.textContent).toBe('conn.server_restarting');
+    handlers.connect();
+    expect(el.classList.contains('visible')).toBe(false);
+  });
+
+  test('after the restart, a later ordinary drop shows the ordinary text again', () => {
+    const { handlers, el } = setup();
+    handlers['server:restarting']({});
+    handlers.disconnect('io server disconnect');
+    handlers.connect();
+    handlers.disconnect('transport close');
+    jest.advanceTimersByTime(8000);
+    expect(el.textContent).toBe('conn.disconnected_retrying');
+  });
+});
