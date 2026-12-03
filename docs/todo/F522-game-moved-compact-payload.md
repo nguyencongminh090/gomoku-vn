@@ -1,5 +1,5 @@
 # F522 — Compact `game:moved` payload (positional array, drop derivable fields)
-**Status:** IMPLEMENTED on feature/game-moved-compact (2026-12-03), uncommitted; real-browser pass + deploy pending
+**Status:** ✅ DONE, deployed to prod 2026-12-03 (7c598ecf); removal of the object format pending the 24h switch
 **Area:** server/socket/handlers/GameHandler.js (movePayload ~128-186), client/js/room-socket.js (`game:moved` ~337-430), client/js/diag/**
 **From:** user pasted a real frame (237 B) and asked "Đã tối ưu chưa?" then "list with encode instead of JSON?"   **Depends:** —
 
@@ -33,3 +33,5 @@ Payload is already architecturally optimal; fan-out count, not bytes, is the cos
 - Cleanup release: remove `game:moved` object emit + CAP_ROOM split.
 - Tests: server/tests/moved-codec.test.js, client/tests/game-moved2-compact.test.js.
 - Removal switch: `moved-emit.js` logs `[moved2] no legacy game:moved receiver for 24h` once when safe (grep the server log); then delete the object emit + CAP_ROOM split. Resets on any legacy send or restart.
+- Real frame on prod (user, real browser): `42["game:moved2",[7,13,2,25,5,5,1796258925668]]` = 47 B incl. socket.io envelope vs 237 B object frame (-80%). Play verified by the user.
+- Object `game:moved` format REMOVED (feature/drop-legacy-game-moved, user's call: ~1 user). Server emits only `game:moved2`; CAP_ROOM + 24h switch gone. A stale tab sees a frozen board until its watchdog's `game:resync`.

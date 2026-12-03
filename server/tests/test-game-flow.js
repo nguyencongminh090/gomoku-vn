@@ -117,9 +117,9 @@ async function run() {
   // 8. First move (must be in firstMoveZone due to WALL rule)
   const fmz = gameInit.firstMoveZones[0];
   s1.emit('game:move', { x: fmz.x, y: fmz.y });
-  const moved1 = await waitFor(s1, 'game:moved');
-  assert(moved1.color === 'BLACK', 'First move is BLACK');
-  assert(moved1.nextTurn !== null, 'Next turn set');
+  const moved1 = await waitFor(s1, 'game:moved2');
+  assert(Array.isArray(moved1) && (moved1[3] & 1) === 0, 'First move is BLACK');
+  assert(moved1.length >= 7, 'Positional frame');
 
   // 9. Second move (White) — find a safe empty cell
   // Avoid walls, portals, firstMoveZones, and the first move
@@ -137,13 +137,13 @@ async function run() {
     }
   }
   // s2 also receives s1's move broadcast — drain it first
-  await waitFor(s2, 'game:moved');
+  await waitFor(s2, 'game:moved2');
 
   s2.emit('game:move', { x: safeX, y: safeY });
 
   // Listen for either game:moved or game:error
   const moved2Result = await Promise.race([
-    waitFor(s2, 'game:moved').then(d => ({ type: 'moved', data: d })),
+    waitFor(s2, 'game:moved2').then(d => ({ type: 'moved', data: d })),
     waitFor(s2, 'game:error').then(d => ({ type: 'error', data: d })),
   ]);
 
