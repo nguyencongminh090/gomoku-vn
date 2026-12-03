@@ -1,5 +1,5 @@
 # F526 — Observability: /healthz, RED metrics, move-latency SLO, alerts
-**Status:** IMPLEMENTED on feature/526-observability (not committed) — deploy + PC timer pending
+**Status:** MERGED to dev 2026-12-03 (0bb3acc3) — deploy + PC timer + NTFY_TOPIC pending (user)
 **Area:** server/index.js, server/config.js, pm2/VPS, docs/knowledge
 **From:** BigTech summary 2026-12-03   **Depends:** —
 
