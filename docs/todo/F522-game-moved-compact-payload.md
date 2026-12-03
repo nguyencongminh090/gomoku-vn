@@ -1,5 +1,5 @@
 # F522 — Compact `game:moved` payload (positional array, drop derivable fields)
-**Status:** ✅ DONE, deployed to prod 2026-12-03 (7c598ecf); removal of the object format pending the 24h switch
+**Status:** ✅ DONE 2026-12-03 on dev (769c13e0, pushed origin/dev). Prod has only the dual-format step (7c598ecf); object-format removal + `game:move2` await deploy
 **Area:** server/socket/handlers/GameHandler.js (movePayload ~128-186), client/js/room-socket.js (`game:moved` ~337-430), client/js/diag/**
 **From:** user pasted a real frame (237 B) and asked "Đã tối ưu chưa?" then "list with encode instead of JSON?"   **Depends:** —
 
@@ -36,3 +36,4 @@ Payload is already architecturally optimal; fan-out count, not bytes, is the cos
 - Real frame on prod (user, real browser): `42["game:moved2",[7,13,2,25,5,5,1796258925668]]` = 47 B incl. socket.io envelope vs 237 B object frame (-80%). Play verified by the user.
 - Object `game:moved` format REMOVED (feature/drop-legacy-game-moved, user's call: ~1 user). Server emits only `game:moved2`; CAP_ROOM + 24h switch gone. A stale tab sees a frozen board until its watchdog's `game:resync`.
 - Upstream too (feature/game-move-compact): client sends `game:move2` [x, y, moveId, crtt?] with an 8-char base36 moveId (unique per game is enough); server accepts both `game:move2` and the old object `game:move` (stale tabs). Frame 89 B -> 38 B. Falls back to `game:move` when MovedCodec is not loaded.
+- Browser pass 2026-12-03 (isolated :3101, temp DB): page sends `game:move2` only (`[8,8,"sz2j8j7x"]`, crtt from 2nd move), receives 6/6 `game:moved2`, 0 object frames; stale-tab object `game:move` from a socket client still accepted; 6 stones rendered, clocks run, 0 console/page errors.
