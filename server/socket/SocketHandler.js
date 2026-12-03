@@ -25,6 +25,7 @@ const database           = require('../db/database');
 const chatManager        = require('../managers/ChatHandler'); // #396: was required per disconnect
 const { createTransportStats } = require('./transport-stats');
 const { metrics } = require('../utils/metrics'); // #526
+const { createEventLimiter } = require('./event-rate-limit'); // #528
 
 // #434: share of sockets on long-polling, logged every TRANSPORT_LOG_MS.
 const transportStats = createTransportStats();
@@ -308,9 +309,28 @@ function init(io) {
     // a network-driven reconnect apart from a deliberate disconnect.
     const origOn = socket.on.bind(socket);
     const RAW_PAYLOAD_EVENTS = new Set(['disconnect']);
+    // #528: per-event token buckets (event-rate-limit.js). Charged per listener call; every C→S
+    // event has exactly one listener, so that is one charge per packet.
+    const limiter = createEventLimiter();
+    const lastLimitNotice = new Map(); // bucket → ms of the last room:error / log line
     socket.on = function wrappedOn(event, listener) {
       if (typeof listener !== 'function') return origOn(event, listener);
       return origOn(event, (...args) => {
+        const bucket = limiter.take(event);
+        if (bucket) {
+          metrics.socketRateLimited();
+          const message = 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng chờ.'; // = i18n err.rate_limited
+          const ack = args[args.length - 1];
+          const t = Date.now();
+          const quiet = t - (lastLimitNotice.get(bucket) || 0) < 1000;
+          if (!quiet) {
+            lastLimitNotice.set(bucket, t);
+            logger.warn('[Socket] Event rate-limited', { event, bucket, uid: user.userId });
+          }
+          if (typeof ack === 'function') ack({ ok: false, error: message, code: 'RATE_LIMITED' });
+          else if (!quiet) socket.emit('room:error', { message, code: 'RATE_LIMITED' });
+          return;
+        }
         if (!RAW_PAYLOAD_EVENTS.has(event) && args.length > 0 && (typeof args[0] !== 'object' || args[0] === null)) {
           args[0] = {};
         }
