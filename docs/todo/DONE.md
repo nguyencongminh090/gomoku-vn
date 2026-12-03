@@ -1,3 +1,4 @@
+- ✅ **#531.** Daily VPS backup omits server/data/club-images `[Model: Haiku]` — [detail](B531-backup-club-images.md)
 - ✅ **#530.** VPS migration kit: provision/backup/cutover scripts for the new 3-year VPS `[Model: Sonnet]` — [detail](F530-vps-migration-kit.md)
 - ✅ **#523.** Restore rehearsal + automated backup verification `[Model: Sonnet]` — [detail](F523-restore-rehearsal-automated.md)
 - ✅ **#522.** Compact `game:moved` payload (positional array, drop derivable fields; low priority) `[Model: Sonnet]` — [detail](F522-game-moved-compact-payload.md)

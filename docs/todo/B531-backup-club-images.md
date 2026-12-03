@@ -1,5 +1,5 @@
 # B531 — Daily VPS backup omits server/data/club-images
-**Status:** IN PROGRESS 2026-12-03 — repo scripts fixed + tested on fix/531-backup-club-images; VPS + PC install pending user go
+**Status:** ✅ FIXED 2026-12-03 — VPS ~/backup-gomoku.sh installed (old kept as .bak-pre531), run once: avatars 28/28 + club-images 6/6 files archived; PC pull script reinstalled, club-images-*.tgz pulled. Commit 60c4f454.
 **Area:** `ops/vps/backup-gomoku.sh`, VPS `~/backup-gomoku.sh`, `scripts/verify-backup.js`, PC pull retention
 **From:** F530 inventory 2026-12-03 (live script tars only `server/data/avatars`)   **Depends:** F530
 
