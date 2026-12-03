@@ -1,0 +1,2 @@
+# deploy user's crontab (installed by provision.sh). VPS timezone must be Asia/Ho_Chi_Minh: 03:30 is local time.
+30 3 * * * /home/deploy/backup-gomoku.sh >> /home/deploy/backups/backup.log 2>&1

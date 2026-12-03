@@ -1,0 +1,33 @@
+# #415 direct route: CloudFront -> this Caddy :443 -> node 127.0.0.1:3001 (socket.io only).
+# 443 is ufw-limited to CloudFront origin-facing ranges (ufw-cloudfront-sync). Wildcard cert via DNS-01,
+# so CT logs show only *.<ZONE>, never the origin name. provision.sh fills __ZONE__ / __ORIGIN_HOST__
+# from env; the real origin hostname is NOT in this public repo (agent memory / user).
+# Needs a caddy build with dns.providers.cloudflare and /etc/caddy/cf-token.env (CF_API_TOKEN=..., user-supplied).
+{
+	auto_https disable_redirects
+	servers :443 {
+		timeouts {
+			read_header 10s
+			idle 5m
+		}
+	}
+}
+
+*.__ZONE__:443 {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+	@origin host __ORIGIN_HOST__
+	handle @origin {
+		handle /socket.io/* {
+			reverse_proxy 127.0.0.1:3001
+		}
+		handle {
+			respond 404
+		}
+	}
+	handle {
+		abort
+	}
+}
