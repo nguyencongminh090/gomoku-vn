@@ -1,3 +1,4 @@
+- ✅ **#535.** other e2e specs use `game:move`/`game:moved` (gone since #522) `[Model: Haiku]` — [detail](B535-e2e-specs-stale-move-events.md)
 - ✅ **#534.** e2e ack-resync spec hooks `game:move` (gone since #522) `[Model: Haiku]` — [detail](B534-e2e-ack-resync-stale-move-event.md)
 - ✅ **#533.** npm audit: 8 runtime vulns (proxy-addr critical, ws high), all auto-fixable `[Model: Haiku]` — [detail](B533-npm-audit-fix-runtime-deps.md)
 - ✅ **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](F529-secret-and-dependency-scanning.md)
