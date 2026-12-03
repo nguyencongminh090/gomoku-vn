@@ -15,4 +15,4 @@ in the detail file / fix-log).
 
 ## Open
 - **#524.** Continuous off-site WAL replication (Litestream-style) `[Model: Opus]` — [detail](docs/todo/F524-continuous-wal-offsite-backup.md)
-- **#533.** npm audit: 8 runtime vulns (proxy-addr critical, ws high), all auto-fixable `[Model: Haiku]` — [detail](docs/todo/B533-npm-audit-fix-runtime-deps.md)
+- **#534.** e2e ack-resync spec hooks `game:move` (gone since #522) `[Model: Haiku]` — [detail](docs/todo/B534-e2e-ack-resync-stale-move-event.md)

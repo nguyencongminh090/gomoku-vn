@@ -435,3 +435,4 @@
 | 2026-12-02 17:00 | geo city/region mojibake: re-decode CF-IPCity UTF-8 read as latin1 | [detail](fix-log/2026-12-02-geo-city-mojibake.md) |
 | 2026-12-03 14:03 | #531 VPS daily backup also archives server/data/club-images (+ PC pull retention) | [detail](fix-log/2026-12-03-531-backup-club-images.md) |
 | 2026-12-03 15:23 | #532 capacity-test worker waits for game:moved2 (decoded via moved-codec) | [detail](fix-log/2026-12-03-532-capacity-test-moved2.md) |
+| 2026-12-03 16:23 | #533 npm audit fix runtime deps (proxy-addr, ws, compression, body-parser, qs, express 4.22.3): 0 runtime vulns; lockfile floor test | [detail](fix-log/2026-12-03-533-npm-audit-runtime-deps.md) |

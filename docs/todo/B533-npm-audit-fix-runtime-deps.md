@@ -1,5 +1,5 @@
 # B533 — npm audit: 8 runtime-dependency vulnerabilities (all auto-fixable)
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-03 — 0 runtime vulns; see fix-log 2026-12-03-533
 **Area:** `package.json`, `package-lock.json`
 **From:** F529 audit `npm audit --omit=dev`, 2026-12-03   **Depends:** —
 
