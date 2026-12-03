@@ -1,3 +1,4 @@
+- ✅ **#533.** npm audit: 8 runtime vulns (proxy-addr critical, ws high), all auto-fixable `[Model: Haiku]` — [detail](B533-npm-audit-fix-runtime-deps.md)
 - ✅ **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](F529-secret-and-dependency-scanning.md)
 - ✅ **#525.** Graceful drain on deploy: keep live games across restart (L, design first) `[Model: Opus]` — [detail](docs/todo/F525-graceful-drain-deploy.md)
 - ✅ **#526.** Observability: /healthz, RED metrics, move-latency SLO, alert `[Model: Sonnet]` — [detail](docs/todo/F526-observability-health-slo.md)
