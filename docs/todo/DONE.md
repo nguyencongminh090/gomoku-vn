@@ -1,3 +1,4 @@
+- ✅ **#526.** Observability: /healthz, RED metrics, move-latency SLO, alert `[Model: Sonnet]` — [detail](docs/todo/F526-observability-health-slo.md)
 - ✅ **#532.** capacity-test worker waits for `game:moved` (gone since #522) `[Model: Haiku]` — [detail](B532-capacity-test-stale-moved-event.md)
 - ✅ **#528.** Uniform per-socket event rate limit (token bucket) `[Model: Sonnet]` — [detail](F528-socket-event-rate-limit.md)
 - ✅ **#527.** Verify client reconnect backoff/jitter after restart `[Model: Haiku]` — [detail](F527-client-reconnect-jitter-check.md)
