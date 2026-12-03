@@ -49,7 +49,7 @@ function makeClientStub() {
     on(event, cb) { this.listeners[event] = cb; return this; },
     emit(event, data) { this.plainEmits.push({ event, data }); },
     emitAck(event, data, timeoutMs, cb) {
-      this.ackCalls.push({ event, data, timeoutMs, cb });
+      this.ackCalls.push({ event, data: Array.isArray(data) ? window.MovedCodec.decodeMove(data) : data, raw: data, timeoutMs, cb }); // #522: game:move2 is positional
     },
     /** Fire the Nth outstanding attempt's callback as a timeout. */
     timeout(i) { this.ackCalls[i].cb(new Error('operation has timed out')); },
@@ -119,11 +119,21 @@ describe('GameUI.sendMove — ack, timeout, one retry, then resync', () => {
 
     expect(client.ackCalls).toHaveLength(1);
     const { event, data, timeoutMs } = client.ackCalls[0];
-    expect(event).toBe('game:move');
+    expect(event).toBe('game:move2');
     expect(data).toMatchObject({ x: 3, y: 4 });
     expect(typeof data.moveId).toBe('string');
-    expect(data.moveId.length).toBeGreaterThan(0);
+    expect(data.moveId).toMatch(/^[0-9a-z]{8}$/); // #522: short id, not a 36-char UUID
+    expect(client.ackCalls[0].raw).toEqual([3, 4, data.moveId]); // positional, no crtt yet
     expect(timeoutMs).toBe(5000);
+  });
+
+  test('without MovedCodec (non-room page / old load order) it falls back to the object game:move', () => {
+    const { client } = loadRoomModules();
+    const codec = window.MovedCodec;
+    delete window.MovedCodec;
+    try { window.GameUI.sendMove(3, 4); } finally { window.MovedCodec = codec; }
+    expect(client.ackCalls[0].event).toBe('game:move');
+    expect(client.ackCalls[0].raw).toMatchObject({ x: 3, y: 4 });
   });
 
   test('the retry reuses the SAME moveId — a fresh one would defeat server dedupe', () => {

@@ -48,7 +48,7 @@ function makeClientStub() {
     on(event, cb) { this.listeners[event] = cb; return this; },
     emit(event, data) { this.plainEmits.push({ event, data }); },
     emitAck(event, data, timeoutMs, cb) {
-      this.ackCalls.push({ event, data, timeoutMs, cb });
+      this.ackCalls.push({ event, data: Array.isArray(data) ? window.MovedCodec.decodeMove(data) : data, raw: data, timeoutMs, cb }); // #522: game:move2 is positional
     },
     timeout(i) { this.ackCalls[i].cb(new Error('operation has timed out')); },
     respond(i, res) { this.ackCalls[i].cb(null, res); },
