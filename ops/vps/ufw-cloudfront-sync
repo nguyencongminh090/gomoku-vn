@@ -1,0 +1,13 @@
+#!/bin/bash
+# #415 C2: keep ufw 443/tcp open ONLY to AWS CLOUDFRONT_ORIGIN_FACING IPv4 ranges (VPS is IPv4-only).
+# Repo copy of VPS /usr/local/sbin/ufw-cloudfront-sync (F530); cron: ops/vps/cron.d-ufw-cloudfront-sync.
+set -euo pipefail
+TAG="cloudfront-origin-415"
+json=$(curl -fsS --max-time 30 https://ip-ranges.amazonaws.com/ip-ranges.json)
+want=$(printf "%s" "$json" | python3 -c "import json,sys;print(\"\n\".join(sorted({p[\"ip_prefix\"] for p in json.load(sys.stdin)[\"prefixes\"] if p[\"service\"]==\"CLOUDFRONT_ORIGIN_FACING\"})))")
+n=$(printf "%s\n" "$want" | grep -c .)
+[ "$n" -ge 20 ] || { echo "only $n ranges, refusing" >&2; exit 1; }
+have=$(ufw status | awk -v t="$TAG" "\$0 ~ t && \$1==\"443/tcp\" {print \$3}" | sort -u)
+for c in $want; do grep -qx "$c" <<<"$have" || ufw allow proto tcp from "$c" to any port 443 comment "$TAG" >/dev/null; done
+for c in $have; do grep -qx "$c" <<<"$want" || ufw delete allow proto tcp from "$c" to any port 443 >/dev/null; done
+echo "$(date -Is) cloudfront ranges: $n"

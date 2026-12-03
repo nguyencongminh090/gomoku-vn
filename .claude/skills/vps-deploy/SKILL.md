@@ -8,6 +8,7 @@ compatibility: claude-code-only
 
 Facts, topology and traps → `docs/knowledge/vps-production-topology.md` (read it once). The VPS address, tunnel IDs and
 Cloudflare zone IDs are NOT in the repo (public): they are in agent memory `reference-vps-ssh`; if absent, ask the user.
+Box setup and moving to a new VPS: `ops/vps/README.md` (`provision.sh`, `migrate.sh`; scripts there are the source of the VPS copies).
 Secrets (JWT, Google keys, tokens, passphrases): **the user enters them; never print or retype them.**
 
 ## Rules

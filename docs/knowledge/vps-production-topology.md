@@ -5,7 +5,7 @@ domain: gomoku-vn
 tags: vps,pm2,cloudflare-tunnel,deploy,rollback,backup,cors,pwa
 apply_when: "Deploying or restarting production, changing VPS .env, moving/adding a hostname, restoring a backup, or debugging 502 / 'bad origin' on a play3cr domain."
 sources: "2026-11-17 VPS cutover session (memory reference-vps-ssh), docs/todo/F411-legacy-host-redirect.md, SKILLS_TREE web-development/webops-release-rollback, docs/knowledge/db-backup-restore-retention.md"
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-03
 confidence: medium
 ---
 # Production topology (workflow → skill `vps-deploy`)
@@ -14,14 +14,17 @@ confidence: medium
 browser ─► Cloudflare edge ─► tunnel GomokuVPS ─► cloudflared (VPS) ─► node :3000 (pm2 `gomoku`) ─► SQLite (WAL)
 dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :3000 on the PC   (test only, stale DB)
 ```
-- One Node process (single-threaded game loop, rooms **in RAM**), 2 vCPU / 2 GB. No nginx/certbot; ufw allows only SSH. Client is served as-is (no Vite build).
+- One Node process (single-threaded game loop, rooms **in RAM**), 2 vCPU / 2 GB. No nginx/certbot. Client is served as-is (no Vite build).
+- #415 direct route (VN sockets): CloudFront → Caddy :443 (wildcard cert by DNS-01, cloudflare module, apt-held) → node 127.0.0.1:3001 (socket.io only).
+  ufw: SSH + 443 from CloudFront origin ranges only (`ufw-cloudfront-sync`, weekly cron). Origin host / CloudFront ID: agent memory only.
+- Everything on the box is reproducible from `ops/vps/` (F530): `provision.sh`, `migrate.sh` (cutover), live script copies; README = runbook.
 - Hostnames: `play3cr.win`, `play3cr.dpdns.org` (HTML → 302 to apex), `www` (edge 301 → apex) all on the VPS tunnel. Host/IDs live in agent memory, not here (public repo).
 - Real data exists only on the VPS. The PC copy is a snapshot; two writers = divergence (accounts, ratings, games).
 
 ## Update, backup, rollback
 | Step | Mechanism | Note |
 |---|---|---|
-| update | `~/update-gomoku.sh [-y]` | backup → `git pull --ff-only` → `npm ci` if lockfile changed → `pm2 restart` → health check; stops and prints rollback on failure |
+| update | `~/update-gomoku.sh [-y]` (source: `ops/vps/`) | backup → `git pull --ff-only` → `npm ci` if lockfile changed → `pm2 restart` → health check; stops and prints rollback on failure |
 | restart cost | rooms/games lost, sockets dropped (clients reconnect, get ROOM_GONE) | ask before; no zero-downtime path on one process (webops-release-rollback: blue-green would need 2 instances + sticky rooms) |
 | backup | cron 03:30 `sqlite3 .backup` + integrity_check + avatars tgz, keep 7; PC pulls daily via rsync to `/run/media/ngmint/Data/Backup/gomoku-vps-backups` (`~/.local/bin/pull-gomoku-backups.sh`, user timer 04:30) | follows `db-backup-restore-retention`; restore rehearsed 2026-12-03 (`scripts/verify-backup.js` 0.1 s + app booted on the restored copy, 200 in 0.45 s; F523), weekly PC check; VPS-side pm2 swap not rehearsed |
 | rollback | `git reset --hard <old>` + `npm ci` + restart | does not undo migrations → expand/contract (`data-schema-evolution`) |
