@@ -105,6 +105,9 @@ function loadRoomModules({ gameStatus = 'ongoing', moveCount = 5 } = {}) {
   window.GameUI.initBoard = jest.fn();
   window.GameUI.renderSwap2 = jest.fn();
   window.eval(ROOM_SOCKET_SOURCE);
+  // #522: the server only sends the positional `game:moved2`; tests keep handing objects, via the real codec.
+  window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'moved-codec.js'), 'utf8'));
+  { const l = window.RoomClient.listeners; const via = (o) => l['game:moved2'](window.MovedCodec.encode(o)); l['game:moved'] = via; }
 
   return { client, systemMessages, rendered, st: window.RoomState };
 }
