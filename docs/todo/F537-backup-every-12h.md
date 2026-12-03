@@ -1,5 +1,5 @@
 # F537 — DB backup every 12 h (RPO 24 h → 12 h), PC pull twice a day
-**Status:** OPEN
+**Status:** OPEN — installed 2026-12-03 17:32 (VPS crontab `30 3,15`, KEEP=14; PC timer 04:30+16:30, first pull ok); waiting to see the first 15:30 run + 16:30 pull
 **Area:** ops/vps/crontab.deploy, ops/vps/backup-gomoku.sh, ops/vps/pull-gomoku-backups.sh, scripts/systemd/gomoku-backup-pull.*
 **From:** owner decision 2026-12-03 replacing F524 (Litestream), no R2   **Depends:** —
 
