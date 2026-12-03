@@ -1,6 +1,7 @@
 #!/bin/bash
 # Update gomoku-vn on the VPS: backup -> git pull --ff-only -> npm ci (only if lockfile changed) -> pm2 restart -> health check.
-# WARNING: pm2 restart drops all in-memory rooms and games in progress. Use -y to skip the confirmation.
+# WARNING: pm2 restart drops all in-memory rooms and games in progress, unless .env has GRACEFUL_DRAIN=1 (F525:
+# ongoing games are saved on SIGTERM and restored at boot; waiting rooms still close). Use -y to skip the confirmation.
 set -euo pipefail
 # Repo copy of the live VPS ~/update-gomoku.sh (F530). Only APP/NAME/URL/BACKUP became env overrides.
 APP=${APP:-$HOME/gomoku-vn}
@@ -12,7 +13,11 @@ exec 9>/tmp/update-gomoku.lock
 flock -n 9 || { echo "Another update is running." >&2; exit 1; }
 fail() { echo "FAILED: $1 (nothing further was done; app still on $(git rev-parse --short HEAD))" >&2; exit 1; }
 
-echo "!! Restarting the app DROPS all rooms and games being played right now."
+if grep -qE '^GRACEFUL_DRAIN=(1|true)' "$APP/.env" 2>/dev/null; then
+  echo "!! GRACEFUL_DRAIN on: games in progress resume after the restart; waiting rooms close."
+else
+  echo "!! Restarting the app DROPS all rooms and games being played right now."
+fi
 if [ "${1:-}" != "-y" ]; then read -r -p "Continue? [y/N] " a; [ "$a" = y ] || { echo "Cancelled."; exit 0; }; fi
 
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status -s; fail "working tree has local changes"; }
