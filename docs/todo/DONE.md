@@ -1,3 +1,4 @@
+- ✅ **#523.** Restore rehearsal + automated backup verification `[Model: Sonnet]` — [detail](F523-restore-rehearsal-automated.md)
 - ✅ **#522.** Compact `game:moved` payload (positional array, drop derivable fields; low priority) `[Model: Sonnet]` — [detail](F522-game-moved-compact-payload.md)
 - ✅ **#521.** DB compaction Tier 2: binary moves in game_moves side table (expand/contract) `[Model: Opus]` — [detail](F521-db-tier2-binary-moves.md)
 - ✅ **#520.** DB compaction Tier 1: drop redundant index, ANALYZE/optimize, narrow history query `[Model: Sonnet]` — [detail](F520-db-tier1-index-analyze-history.md)

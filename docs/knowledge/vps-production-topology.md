@@ -23,7 +23,7 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 |---|---|---|
 | update | `~/update-gomoku.sh [-y]` | backup → `git pull --ff-only` → `npm ci` if lockfile changed → `pm2 restart` → health check; stops and prints rollback on failure |
 | restart cost | rooms/games lost, sockets dropped (clients reconnect, get ROOM_GONE) | ask before; no zero-downtime path on one process (webops-release-rollback: blue-green would need 2 instances + sticky rooms) |
-| backup | cron 03:30 `sqlite3 .backup` + integrity_check + avatars tgz, keep 7; PC pulls daily via rsync | follows `db-backup-restore-retention`; **a restore was never rehearsed** |
+| backup | cron 03:30 `sqlite3 .backup` + integrity_check + avatars tgz, keep 7; PC pulls daily via rsync to `/run/media/ngmint/Data/Backup/gomoku-vps-backups` (`~/.local/bin/pull-gomoku-backups.sh`, user timer 04:30) | follows `db-backup-restore-retention`; restore of the file rehearsed 2026-12-03 (`scripts/verify-backup.js`, 0.1 s, F523), weekly PC check; full service swap not rehearsed |
 | rollback | `git reset --hard <old>` + `npm ci` + restart | does not undo migrations → expand/contract (`data-schema-evolution`) |
 
 ## Traps (each hit once)

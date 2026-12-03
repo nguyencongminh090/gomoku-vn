@@ -1,0 +1,7 @@
+[Unit]
+Description=Weekly gomoku backup restore rehearsal (after the 04:30 pull)
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
