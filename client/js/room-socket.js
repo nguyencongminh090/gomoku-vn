@@ -334,7 +334,7 @@
     RoomUI.updateUI();
   });
 
-  client.on('game:moved', (data) => {
+  function onGameMoved(data) {
     const st = S();
     if (!st.gameState) return;
 
@@ -445,6 +445,14 @@
     // throttled phone) is for room data, which a move leaves alone. A game-ending move
     // flips status (site links, card dots), so it still refreshes the room UI.
     if (data.gameOver) RoomUI.updateUI();
+  }
+
+  client.on('game:moved', onGameMoved);
+  // #522: compact positional twin; MovedCodec rebuilds the same object, so one handler serves both.
+  client.on('game:moved2', (arr) => {
+    const st = S();
+    if (!st.gameState || !global.MovedCodec) return;
+    onGameMoved(global.MovedCodec.decode(arr, st.gameState.players));
   });
 
   client.on('game:swap2_state', (data) => {
