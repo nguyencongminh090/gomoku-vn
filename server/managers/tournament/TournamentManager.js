@@ -1664,6 +1664,7 @@ class TournamentManager extends EventEmitter {
     for (const [, tournament] of this.tournaments) {
       const club = clubs.get(tournament.tournamentId) || null;
       const isTeam = tournament.format === 'team';
+      const rs = tournament.ruleSet || {};
       list.push({
         tournamentId: tournament.tournamentId,
         name: tournament.name,
@@ -1686,9 +1687,35 @@ class TournamentManager extends EventEmitter {
         // without a round-trip per card — the list summary otherwise has no
         // per-entry detail at all.
         entryUserIds: Array.from(tournament.entries.values()).map((e) => e.userId),
+        // #538: schedule + time control + rule for the day-grouped list. ruleSet-only values
+        // (never Date.now()-derived) so _diffTournamentList's JSON compare stays stable.
+        startsAt: rs.startsAt ?? null,
+        registrationClosesAt: rs.registrationClosesAt ?? null,
+        endsAt: rs.endsAt ?? null,
+        timerMode: rs.timerMode ?? null,
+        timerSeconds: rs.timerSeconds ?? null,
+        timerIncrementSeconds: rs.timerIncrementSeconds ?? null,
+        winningRule: rs.winningRule ?? null,
+        boardSize: rs.boardSize ?? null,
+        champion: this._listChampion(tournament),
       });
     }
     return list;
+  }
+
+  /**
+   * Champion of a completed tournament for the list summary (#538): the single
+   * finalRank 1 entry (team format: the single finalRank 1 team, named by club).
+   * A shared first place (team draw, tied standings) has no single champion → null.
+   */
+  _listChampion(tournament) {
+    if (tournament.status !== 'completed') return null;
+    if (tournament.format === 'team') {
+      const firsts = Array.from(tournament.teams.values()).filter((t) => t.finalRank === 1);
+      return firsts.length === 1 ? { name: firsts[0].clubName, userId: null } : null;
+    }
+    const firsts = Array.from(tournament.entries.values()).filter((e) => e.finalRank === 1);
+    return firsts.length === 1 ? { name: firsts[0].displayName, userId: firsts[0].userId } : null;
   }
 
   /** Get a tournament by ID. */

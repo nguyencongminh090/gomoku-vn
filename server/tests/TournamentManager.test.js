@@ -575,6 +575,66 @@ describe('TournamentManager — listTournaments / serialization', () => {
     expect(summary.entryUserIds).toEqual([player.userId]);
   });
 
+  test('listTournaments carries schedule, time control, rule and board size from the ruleSet (#538)', () => {
+    const t = tournamentManager.createTournament(user(), {
+      format: 'swiss',
+      ruleSet: {
+        startsAt: '2027-01-10', endsAt: '2027-01-12', registrationClosesAt: '2027-01-09',
+        timerMode: 'per_game', timerSeconds: 300, timerIncrementSeconds: 5,
+        winningRule: 'standard', boardSize: 15,
+      },
+    }).tournament;
+    const row = tournamentManager.listTournaments().find((x) => x.tournamentId === t.tournamentId);
+    expect(row).toMatchObject({
+      startsAt: '2027-01-10', endsAt: '2027-01-12', registrationClosesAt: '2027-01-09',
+      timerMode: 'per_game', timerSeconds: 300, timerIncrementSeconds: 5,
+      winningRule: 'standard', boardSize: 15, champion: null,
+    });
+  });
+
+  test('listTournaments is null-safe on an old ruleSet without dates/timer fields (#538)', () => {
+    const t = tournamentManager.createTournament(user(), { format: 'swiss' }).tournament;
+    t.ruleSet = { winningRule: 'freestyle' }; // pre-#246 row shape
+    const row = tournamentManager.listTournaments().find((x) => x.tournamentId === t.tournamentId);
+    expect(row).toMatchObject({
+      startsAt: null, endsAt: null, registrationClosesAt: null,
+      timerMode: null, timerSeconds: null, timerIncrementSeconds: null,
+      winningRule: 'freestyle', boardSize: null, champion: null,
+    });
+    t.ruleSet = undefined;
+    expect(() => tournamentManager.listTournaments()).not.toThrow();
+  });
+
+  test('listTournaments summary is stable between calls (no time-derived fields, _diffTournamentList trap) (#538)', () => {
+    tournamentManager.createTournament(user(), { format: 'swiss', ruleSet: { startsAt: '2027-01-10' } });
+    const a = JSON.stringify(tournamentManager.listTournaments());
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    expect(JSON.stringify(tournamentManager.listTournaments())).toBe(a);
+  });
+
+  test('listTournaments champion: only for completed, unique rank 1; null on a shared rank 1 (#538)', () => {
+    const organizer = user();
+    const t = tournamentManager.createTournament(organizer, { format: 'swiss' }).tournament;
+    const p1 = user({ displayName: 'Winner' }); const p2 = user();
+    const { entryId: e1 } = tournamentManager.registerPlayer(p1, t.tournamentId);
+    const { entryId: e2 } = tournamentManager.registerPlayer(p2, t.tournamentId);
+    const pick = () => tournamentManager.listTournaments().find((x) => x.tournamentId === t.tournamentId);
+
+    t.entries.get(e1).finalRank = 1; // rank set but not completed → no champion
+    expect(pick().champion).toBeNull();
+
+    t.status = 'completed';
+    t.entries.get(e2).finalRank = 2;
+    expect(pick().champion).toEqual({ name: 'Winner', userId: p1.userId });
+
+    t.entries.get(e2).finalRank = 1; // tie for first
+    expect(pick().champion).toBeNull();
+
+    t.status = 'cancelled';
+    t.entries.get(e2).finalRank = 2;
+    expect(pick().champion).toBeNull();
+  });
+
   test('serializeTournament includes ruleSet, organizerName, and full entry list', () => {
     const organizer = user({ displayName: 'GrimLark' });
     const tournament = tournamentManager.createTournament(organizer, { format: 'swiss' }).tournament;
