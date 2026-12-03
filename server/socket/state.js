@@ -40,6 +40,9 @@ const emptyRoomGraceTimers = new Map();
  */
 const spectatorGraceTimers = new Map();
 
+/** F525: true from SIGTERM (graceful drain) on — the dropping sockets must not start grace/absence. */
+const drainState = { draining: false };
+
 /** Per-room ready-window timers (Start modal 15s countdown): roomId → Timeout */
 const readyTimers = new Map();
 
@@ -1375,6 +1378,7 @@ function buildRoomStatePayload(room) {
 
 module.exports = {
   ONLINE_USERS_DEBOUNCE_MS,
+  drainState,
   timerMap,
   disconnectTimers,
   emptyRoomGraceTimers,

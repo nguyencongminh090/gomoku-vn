@@ -25,7 +25,7 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 | Step | Mechanism | Note |
 |---|---|---|
 | update | `~/update-gomoku.sh [-y]` (source: `ops/vps/`) | backup → `git pull --ff-only` → `npm ci` if lockfile changed → `pm2 restart` → health check; stops and prints rollback on failure |
-| restart cost | rooms/games lost, sockets dropped (clients reconnect, get ROOM_GONE) | ask before; no zero-downtime path on one process (webops-release-rollback: blue-green would need 2 instances + sticky rooms) |
+| restart cost | rooms/games lost, sockets dropped (clients reconnect, get ROOM_GONE). With `GRACEFUL_DRAIN=1` (F525) ongoing games are saved to `server/db/room-snapshot.json` on SIGTERM and restored at boot (TTL 120 s, clocks frozen across the gap); waiting rooms and tournament matches still close | ask before; no zero-downtime path on one process (webops-release-rollback: blue-green would need 2 instances + sticky rooms) |
 | backup | cron 03:30 `sqlite3 .backup` + integrity_check + avatars tgz, keep 7; PC pulls daily via rsync to `/run/media/ngmint/Data/Backup/gomoku-vps-backups` (`~/.local/bin/pull-gomoku-backups.sh`, user timer 04:30) | follows `db-backup-restore-retention`; restore rehearsed 2026-12-03 (`scripts/verify-backup.js` 0.1 s + app booted on the restored copy, 200 in 0.45 s; F523), weekly PC check; VPS-side pm2 swap not rehearsed |
 | monitoring | `/healthz` `/readyz` public; metrics JSON on `127.0.0.1:9464` (ssh + curl); PC timer `gomoku-uptime.timer` probes `https://play3cr.win/healthz` + pm2 restarts → ntfy (#526) | `observability-slo` |
 | rollback | `git reset --hard <old>` + `npm ci` + restart | does not undo migrations → expand/contract (`data-schema-evolution`) |

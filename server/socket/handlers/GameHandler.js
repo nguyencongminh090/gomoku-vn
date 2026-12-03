@@ -710,8 +710,9 @@ function register(io, socket) {
  *   these ids instead of looking players up by `color`. Needed for Swap2,
  *   where `startGame()` must start the clock before colors are assigned
  *   (`player.color` is still `null`); see instruction.md §B37.
+ * @param {{black: number, white: number, activeColor: string}} [restore] — F525: resume a saved clock.
  */
-function startTimerForGame(io, room, engine, idOverride) {
+function startTimerForGame(io, room, engine, idOverride, restore) {
   const roomId = room.roomId;
   const settings = room.settings;
 
@@ -764,6 +765,13 @@ function startTimerForGame(io, room, engine, idOverride) {
       });
     },
   });
+
+  // F525: a game restored after a restart resumes from the clock saved at shutdown.
+  if (restore) {
+    timer.black = restore.black;
+    timer.white = restore.white;
+    timer.activeColor = restore.activeColor === 'white' ? 'white' : 'black';
+  }
 
   timerMap.set(roomId, timer);
   timer.start();
@@ -1195,4 +1203,4 @@ function finishSeries(io, room, reason) {
   })) emit(null);
 }
 
-module.exports = { register, startGame, handleGameEnd, finishSeries, GAME_LOG_MAX };
+module.exports = { register, startGame, startTimerForGame, handleGameEnd, finishSeries, GAME_LOG_MAX };

@@ -730,6 +730,7 @@ const TRANSLATIONS = {
     'conn.disconnected_retrying': 'Mất kết nối. Đang thử kết nối lại...',
     'conn.reconnecting_attempt': 'Kết nối lại... (lần {n})',
     'conn.lagging': 'Đang tải… mạng chậm',
+    'conn.server_restarting': 'Máy chủ đang cập nhật — ván đấu sẽ tiếp tục sau vài giây.',
 
     // ── Start modal (ready window) ─────────────────────────────
     'start_modal.title': 'Sẵn sàng vào trận?',
@@ -2979,6 +2980,7 @@ const TRANSLATIONS = {
     'conn.disconnected_retrying': 'Connection lost. Reconnecting...',
     'conn.reconnecting_attempt': 'Reconnecting... (attempt {n})',
     'conn.lagging': 'Loading… connection is slow',
+    'conn.server_restarting': 'The server is updating — your game will continue in a few seconds.',
 
     // ── Start modal (ready window) ─────────────────────────────
     'start_modal.title': 'Ready to start?',

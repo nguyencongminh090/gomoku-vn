@@ -248,6 +248,15 @@ const ENGINE_MAX_LEASES       = parseInt(process.env.ENGINE_MAX_LEASES, 10) || 2
 // there (#408). Empty by default: COEP blocks cross-origin subresources such as the Cloudflare beacon.
 const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 
+// Graceful drain on deploy (F525, features/graceful-drain). OFF by default: SIGTERM then writes ongoing games to
+// a JSON file next to the DB and the next boot restores them. Older than the TTL = a stale file, ignored.
+const GRACEFUL_DRAIN          = process.env.GRACEFUL_DRAIN === '1' || process.env.GRACEFUL_DRAIN === 'true';
+const DRAIN_SNAPSHOT_PATH     = process.env.DRAIN_SNAPSHOT_PATH
+  || require('path').join(require('path').dirname(process.env.GOMOKU_DB_PATH || require('path').join(__dirname, 'db', 'gomoku.db')), 'room-snapshot.json');
+const DRAIN_SNAPSHOT_TTL_MS   = parseInt(process.env.DRAIN_SNAPSHOT_TTL_MS, 10) || 120_000;
+// After a restore, a seated player still without a socket after this long enters the normal disconnect path.
+const DRAIN_REJOIN_MS         = parseInt(process.env.DRAIN_REJOIN_MS, 10) || 30_000;
+
 // Per-game clock for the solo measurement board. Deliberately NOT
 // DEFAULT_TIMER_SECONDS: a ~60s run against a 60s per-game budget would time
 // out mid-measurement and end the session before enough samples exist. Sized
@@ -255,6 +264,10 @@ const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 const DIAG_TIMER_SECONDS      = parseInt(process.env.DIAG_TIMER_SECONDS, 10) || 300;
 
 module.exports = {
+  GRACEFUL_DRAIN,
+  DRAIN_SNAPSHOT_PATH,
+  DRAIN_SNAPSHOT_TTL_MS,
+  DRAIN_REJOIN_MS,
   MAX_ROOMS,
   MAX_ROOMS_PER_IP,
   MAX_GRACE_ROOMS_PER_IP,

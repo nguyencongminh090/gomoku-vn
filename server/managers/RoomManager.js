@@ -742,6 +742,19 @@ class RoomManager extends EventEmitter {
     return { room, kicked, missCount: room.readyMissCount };
   }
 
+  /**
+   * F525: put a room restored from the drain snapshot back. Refused when its id or any of its users is
+   * already taken (never at boot in practice; a guard against applying a snapshot twice).
+   * @returns {boolean}
+   */
+  adoptRoom(room) {
+    if (!room || !room.roomId || this.rooms.has(room.roomId)) return false;
+    for (const id of room.users.keys()) if (this.userRoomMap.has(id)) return false;
+    this.rooms.set(room.roomId, room);
+    for (const id of room.users.keys()) this.userRoomMap.set(id, room.roomId);
+    return true;
+  }
+
   /** Helper: get the room a user is in, or null. */
   _getUserRoom(userId) {
     const roomId = this.userRoomMap.get(userId);
