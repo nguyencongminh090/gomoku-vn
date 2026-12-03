@@ -43,15 +43,15 @@ import { ROOM_URL_WITH_ID } from './helpers/room';
 
 type Player = { ctx: BrowserContext; page: Page; actor: string; displayName: string };
 
-/** Swallow the next `count` inbound `game:moved` broadcasts before any handler sees them. */
+/** Swallow the next `count` inbound move broadcasts (`game:moved2` since #522) before any handler sees them. */
 async function dropIncomingMoved(page: Page, count: number) {
   await page.evaluate((n) => {
     const s: any = (window as any).RoomClient.socket;
-    const real = s.listeners('game:moved').slice();
-    s.off('game:moved');
+    const real = s.listeners('game:moved2').slice();
+    s.off('game:moved2');
     let left = n;
     (window as any).__swallowed = 0;
-    s.on('game:moved', (data: any) => {
+    s.on('game:moved2', (data: any) => {
       if (left > 0) { left--; (window as any).__swallowed++; return; }
       for (const fn of real) fn(data);
     });
