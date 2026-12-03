@@ -436,3 +436,4 @@
 | 2026-12-03 14:03 | #531 VPS daily backup also archives server/data/club-images (+ PC pull retention) | [detail](fix-log/2026-12-03-531-backup-club-images.md) |
 | 2026-12-03 15:23 | #532 capacity-test worker waits for game:moved2 (decoded via moved-codec) | [detail](fix-log/2026-12-03-532-capacity-test-moved2.md) |
 | 2026-12-03 16:23 | #533 npm audit fix runtime deps (proxy-addr, ws, compression, body-parser, qs, express 4.22.3): 0 runtime vulns; lockfile floor test | [detail](fix-log/2026-12-03-533-npm-audit-runtime-deps.md) |
+| 2026-12-03 16:30 | #534 e2e ack-resync spec drops game:move2 / swallows game:moved2 (stale since #522); chromium green on isolated server | [detail](fix-log/2026-12-03-534-e2e-ack-resync-move2.md) |

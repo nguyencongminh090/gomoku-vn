@@ -15,4 +15,4 @@ in the detail file / fix-log).
 
 ## Open
 - **#524.** Continuous off-site WAL replication (Litestream-style) `[Model: Opus]` — [detail](docs/todo/F524-continuous-wal-offsite-backup.md)
-- **#534.** e2e ack-resync spec hooks `game:move` (gone since #522) `[Model: Haiku]` — [detail](docs/todo/B534-e2e-ack-resync-stale-move-event.md)
+- **#535.** other e2e specs use `game:move`/`game:moved` (gone since #522) `[Model: Haiku]` — [detail](docs/todo/B535-e2e-specs-stale-move-events.md)
