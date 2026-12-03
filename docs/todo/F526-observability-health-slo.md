@@ -1,5 +1,5 @@
 # F526 — Observability: /healthz, RED metrics, move-latency SLO, alerts
-**Status:** OPEN
+**Status:** IMPLEMENTED on feature/526-observability (not committed) — deploy + PC timer pending
 **Area:** server/index.js, server/config.js, pm2/VPS, docs/knowledge
 **From:** BigTech summary 2026-12-03   **Depends:** —
 
@@ -17,3 +17,15 @@ No health endpoint found in server/ (grep "health": none); incidents are noticed
 RED + one SLO is the minimum SRE baseline. Rejected: full Prometheus/Grafana stack for one node.
 ## Done when
 - Endpoint tests; a forced outage triggers the alert; SLO number recorded.
+
+## Result (2026-12-03, branch feature/526-observability)
+- `server/routes/health.js`: `/healthz`, `/readyz` (503 on DB throw), loopback metrics server `127.0.0.1:METRICS_PORT` (default 9464, 0 = off, off in Jest).
+  Not an IP-gated route: behind the tunnel every request is loopback.
+- `server/utils/metrics.js`: counters + 2048-move ring; hooks in GameHandler.onMove, SocketHandler wrap, errorHandler 500, uncaught handlers.
+- SLO: move handler p99 + event-loop delay p99 (perf_hooks.monitorEventLoopDelay) ≤ 20 ms; handler time alone
+  can't see a blocked loop. Measured 40 rooms / ~820 moves/min: handler p99 0.27 ms, loop p99 ≤ 1 ms, sum ≈ 1.1 ms. → `docs/knowledge/observability-slo.md`.
+- Alert (user choice: PC timer + ntfy): `ops/vps/gomoku-uptime-alert.sh` + `scripts/systemd/gomoku-uptime.{service,timer}`.
+  Forced outage on dev.play3cr.win → urgent alert, recovery alert; SPA 200-HTML fallback counted as down; pm2 restart/errored via fake ssh/pm2.
+- Tests: `server/tests/health-metrics.test.js`, `game-move-ack-resync.test.js` (#526 block).
+- Deviation: the measurement used a scratch copy of the capacity harness — the repo one waits for `game:moved`, gone since #522 (→ #532).
+- Pending (user): deploy; install timer on PC; `NTFY_TOPIC=` in `~/.config/gomoku-vps.env`; subscribe the topic in the ntfy app.

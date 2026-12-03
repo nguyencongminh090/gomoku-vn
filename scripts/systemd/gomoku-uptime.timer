@@ -1,0 +1,8 @@
+[Unit]
+Description=Probe play3cr.win every 2 minutes (#526)
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=15s
+[Install]
+WantedBy=timers.target

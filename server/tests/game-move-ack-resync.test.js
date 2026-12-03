@@ -381,3 +381,27 @@ describe('game:resync', () => {
     expect(socket.emittedOf('room:joined')[0]).toEqual({ roomId: 'room1' });
   });
 });
+
+describe('#526 metrics — move handler feeds the SLO window', () => {
+  const { metrics } = require('../utils/metrics');
+
+  test('accepted move (both wire forms) is counted with a latency sample; rejection and dedupe replay are not', () => {
+    const io = makeIo();
+    const room = makeRoom();
+    mockRoomManager.getRoomByUser.mockReturnValue(room);
+    const p1 = connect(io, 'p1');
+    const p2 = connect(io, 'p2');
+    const before = metrics.snapshot();
+
+    p1.handlers['game:move']({ x: 7, y: 7, moveId: 'm1' }, jest.fn());
+    p2.handlers['game:move2']([8, 8, 'm2'], jest.fn());
+    p1.handlers['game:move']({ x: 7, y: 7, moveId: 'm1' }, jest.fn()); // dedupe replay
+    p2.handlers['game:move']({ x: 1, y: 1 }, jest.fn());               // NOT_YOUR_TURN
+
+    const after = metrics.snapshot();
+    expect(after.movesAccepted - before.movesAccepted).toBe(2);
+    expect(after.moveMs.n - before.moveMs.n).toBe(2);
+    expect(after.movesRejected - before.movesRejected).toBe(1);
+    expect(after.moveMs.p99).toBeGreaterThanOrEqual(0);
+  });
+});

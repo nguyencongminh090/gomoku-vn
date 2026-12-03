@@ -13,6 +13,7 @@
  */
 
 const logger = require('../utils/logger');
+const { metrics } = require('../utils/metrics');
 
 /**
  * Operational error with an HTTP status code.
@@ -56,6 +57,7 @@ function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-va
   }
 
   // Unexpected error — log full stack, return generic message
+  metrics.http5xx();
   logger.error(`[Express] Unhandled error on ${req.method} ${req.path}:`, err);
   return res.status(500).json({ error: 'Lỗi máy chủ. Vui lòng thử lại.', code: 'SERVER_ERROR' });
 }

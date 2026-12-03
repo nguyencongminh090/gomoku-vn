@@ -184,6 +184,11 @@ const LISTEN_BACKLOG = parseInt(process.env.LISTEN_BACKLOG, 10) || 4096;
 // #417: interface for HTTP_PORT. Unset = all interfaces (dev/LAN). Production sets
 // 127.0.0.1 so only the local cloudflared can reach Node even if ufw is misconfigured.
 const LISTEN_HOST = (process.env.LISTEN_HOST || '').trim() || undefined;
+// #526: loopback-only metrics listener (127.0.0.1). 0 = off; off under Jest so suites that boot
+// index.js don't fight over the port.
+const METRICS_PORT = process.env.METRICS_PORT !== undefined
+  ? (parseInt(process.env.METRICS_PORT, 10) || 0)
+  : (process.env.NODE_ENV === 'test' ? 0 : 9464);
 
 // --- Security ---
 const MAX_EVENTS_PER_SECOND = 50; // Socket flood protection
@@ -299,6 +304,7 @@ module.exports = {
   HTTP_PORT,
   LISTEN_BACKLOG,
   LISTEN_HOST,
+  METRICS_PORT,
   MAX_EVENTS_PER_SECOND,
   FLOOD_DISCONNECT_STREAK,
   TOURNAMENT_FORMATS,
