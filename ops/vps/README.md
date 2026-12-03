@@ -9,7 +9,7 @@ they live in agent memory (`reference-vps-ssh`) or with the user.
 | `provision.sh` | run once as root on a fresh Ubuntu 24.04 | idempotent; Node 22, pm2 7.1.2, cloudflared (not started), ufw, swap, TZ, unattended-upgrades, clone + `npm ci`, scripts + cron. `ENABLE_DIRECT=1 ZONE=… ORIGIN_HOST=…` adds the #415 Caddy route |
 | `migrate.sh` | run on the PC | cutover OLD → NEW, see below |
 | `update-gomoku.sh` | `~deploy/update-gomoku.sh` | = live copy, paths as env overrides |
-| `backup-gomoku.sh` | `~deploy/backup-gomoku.sh` | = live copy; club-images gap → #531 |
+| `backup-gomoku.sh` | `~deploy/backup-gomoku.sh` | = live copy; avatars + club-images archives (#531) |
 | `crontab.deploy` | deploy crontab | backup 03:30 local (TZ Asia/Ho_Chi_Minh) |
 | `ecosystem.config.cjs` | `pm2 start ops/vps/ecosystem.config.cjs` | fork, 1 instance (rooms in RAM), 700M restart |
 | `ufw-cloudfront-sync`, `cron.d-ufw-cloudfront-sync` | `/usr/local/sbin/`, `/etc/cron.d/` | #415: 443 only from CloudFront origin ranges |

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PC side: pull the VPS SQLite/avatar backups (no --delete: the PC keeps history beyond the VPS's 7).
+# PC side: pull the VPS SQLite/avatar/club-image backups (no --delete: the PC keeps history beyond the VPS's 7).
 # Installed as ~/.local/bin/pull-gomoku-backups.sh, run by the systemd user timer gomoku-backup-pull.timer (04:30).
 # The VPS address is NOT in this public repo: VPS_HOST (e.g. deploy@203.0.113.5) comes from the env
 # or from ~/.config/gomoku-vps.env (one line: VPS_HOST=deploy@...). Change that file when the VPS moves.
@@ -15,5 +15,5 @@ DEST=${DEST:-$DATA/Backup/gomoku-vps-backups}
 [ -d "$DEST" ] || { echo "$(date -Is) FAIL $DEST missing" >&2; exit 1; }
 rsync -a --partial -e "ssh -o BatchMode=yes -o ConnectTimeout=15" "$VPS_HOST:backups/" "$DEST/"
 # keep 60 newest of each kind locally
-for p in 'gomoku-*.db.gz' 'avatars-*.tgz'; do { ls -1t "$DEST"/$p 2>/dev/null || true; } | tail -n +61 | xargs -r rm -f; done
+for p in 'gomoku-*.db.gz' 'avatars-*.tgz' 'club-images-*.tgz'; do { ls -1t "$DEST"/$p 2>/dev/null || true; } | tail -n +61 | xargs -r rm -f; done
 echo "$(date -Is) ok $(ls "$DEST" | wc -l) files ($VPS_HOST)"
