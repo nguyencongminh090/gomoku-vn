@@ -242,6 +242,8 @@ function init(io) {
     const user = socket.user;
     const { ip, geo } = clientInfoFromSocket(socket);
     const handshakeAuth = (socket.handshake && socket.handshake.auth) || {};
+    // #522: this client decodes the positional `game:moved2`; others keep getting `game:moved`.
+    if (handshakeAuth.moved2) { socket.data = socket.data || {}; socket.data.moved2 = true; socket.join(require('./moved-emit').CAP_ROOM); }
     logger.info('[Socket] Connected', {
       user: user.displayName, uid: user.userId, sid: socket.id, ip, geo,
       ...(socket.data && socket.data.route === 'direct' ? { route: 'direct' } : {}), // #415

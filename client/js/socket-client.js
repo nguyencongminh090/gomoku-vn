@@ -85,6 +85,8 @@ class SocketClient {
     // mid-game lands on another page; the server then keeps the game paused and sends that page
     // room:joined (lobby.js navigates back into the room) instead of resuming it there.
     auth.roomPage = SocketClient.isRoomPage(window.location.pathname);
+    // #522: ask for the compact positional `game:moved2` (room page only: that's where MovedCodec loads).
+    if (auth.roomPage && window.MovedCodec) auth.moved2 = 1;
     // #492 (F3): a room page names its room from the first handshake (the URL), so the server treats a
     // returning member as watching at once instead of marking them away until room:join arrives.
     if (auth.roomPage) {

@@ -35,6 +35,7 @@ const RatingService   = require('../../managers/RatingService');
 const FairPlayPresence = require('../../managers/FairPlayPresence');
 const ChallengeSeries = require('../../managers/ChallengeSeries');
 const config          = require('../../config');
+const movedEmit       = require('../moved-emit'); // #522
 const moveLag         = require('../../utils/move-lag'); // TEMP — TODO.md #167 measurement harness
 const FORBIDDEN_CODE = { overline: 'GAME_FORBIDDEN_OVERLINE', double_three: 'GAME_FORBIDDEN_DOUBLE_THREE', double_four: 'GAME_FORBIDDEN_DOUBLE_FOUR' }; // #425
 const {
@@ -99,7 +100,7 @@ function register(io, socket) {
       // Replay to the retrying socket only. The opponent already received the
       // original broadcast; re-broadcasting would hand them a moveCount that
       // has gone backwards, which their gap check reads as a desync.
-      socket.emit('game:moved', prev);
+      movedEmit.emitMovedTo(socket, prev);
       if (hasAck) ack({ ok: true, moveCount: prev.moveCount, duplicate: true });
       return;
     }
@@ -181,7 +182,7 @@ function register(io, socket) {
     // Broadcast first, ack second: if the ack is the packet that gets lost,
     // the mover still has the game:moved path to learn its move landed. Two
     // independent routes, so losing one is survivable.
-    io.to(room.roomId).emit('game:moved', movePayload);
+    movedEmit.emitMoved(io, room.roomId, movePayload);
     if (hasAck) ack({ ok: true, moveCount: movePayload.moveCount });
     room.lastActivity = Date.now();
 
