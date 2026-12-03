@@ -18,6 +18,7 @@
 
 const { io: ioClient } = require('socket.io-client');
 const jwt = require('jsonwebtoken');
+const { waitForMove } = require('./move-wait');
 const { randomUUID } = require('crypto');
 
 const cfg = JSON.parse(process.env.CAPACITY_WORKER_CONFIG);
@@ -151,9 +152,9 @@ async function playOneRoom(roomIndex) {
       const cell = pickEmptyCell(board, boardSize);
       if (!cell) break; // board full
 
-      // game:moved is a room-wide broadcast — the mover's own socket
+      // game:moved2 (#522) is a room-wide broadcast — the mover's own socket
       // receives it too, no need to listen on the other player's socket.
-      const movedPromise = once(mover, 'game:moved', 10000);
+      const movedPromise = waitForMove(mover, init.players, 10000);
       const errorPromise = once(mover, 'game:error', 4000).then((e) => { throw new Error(e.message); });
 
       const t0 = Date.now();
