@@ -1,0 +1,9 @@
+# #537: one hour after each VPS backup (cron 03:30 / 15:30 local). Persistent: a run missed while the PC was off fires at boot.
+[Unit]
+Description=Pull gomoku VPS backups twice a day
+[Timer]
+OnCalendar=*-*-* 04:30:00
+OnCalendar=*-*-* 16:30:00
+Persistent=true
+[Install]
+WantedBy=timers.target

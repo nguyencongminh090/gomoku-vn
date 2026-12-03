@@ -1,12 +1,12 @@
 #!/bin/bash
-# Daily SQLite backup for gomoku-vn (online .backup, safe under WAL). Keeps 7 newest.
+# 12-hourly SQLite backup for gomoku-vn (online .backup, safe under WAL). Keeps 14 newest = 7 days (#537).
 set -euo pipefail
 # Repo copy of the live VPS ~/backup-gomoku.sh (F530). Only APP/DB/DEST/KEEP became env overrides.
 # #531: also archives server/data/club-images (was missing before).
 APP=${APP:-$HOME/gomoku-vn}
 DB=${DB:-$APP/server/db/gomoku.db}
 DEST=${DEST:-$HOME/backups}
-KEEP=${KEEP:-7}
+KEEP=${KEEP:-14}
 umask 077
 mkdir -p "$DEST"; chmod 700 "$DEST"
 TS=$(date -u +%Y%m%dT%H%M%SZ)
