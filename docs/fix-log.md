@@ -438,3 +438,4 @@
 | 2026-12-03 16:23 | #533 npm audit fix runtime deps (proxy-addr, ws, compression, body-parser, qs, express 4.22.3): 0 runtime vulns; lockfile floor test | [detail](fix-log/2026-12-03-533-npm-audit-runtime-deps.md) |
 | 2026-12-03 16:30 | #534 e2e ack-resync spec drops game:move2 / swallows game:moved2 (stale since #522); chromium green on isolated server | [detail](fix-log/2026-12-03-534-e2e-ack-resync-move2.md) |
 | 2026-12-03 16:37 | #535 turn-watchdog-resync spec swallows game:moved2 (stale since #522); 3 other specs verified valid on legacy game:move | [detail](fix-log/2026-12-03-535-e2e-specs-move2.md) |
+| 2026-12-03 17:07 | #524 admin.js pre-op backup used TRUNCATE+copy (stale + 5 s write stall under Litestream) → VACUUM INTO snapshotCopy; regression test | [detail](fix-log/2026-12-03-524-admin-backup-vacuum-into.md) |
