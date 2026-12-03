@@ -1,0 +1,8 @@
+[Unit]
+Description=Verify newest gomoku VPS backup (restore rehearsal, F523)
+After=gomoku-backup-pull.service
+[Service]
+Type=oneshot
+WorkingDirectory=/run/media/ngmint/Data/Programming/Programming/HTML/gomoku-vn
+ExecStartPre=/usr/bin/mountpoint -q /run/media/ngmint/Data
+ExecStart=/usr/bin/node scripts/verify-backup.js /run/media/ngmint/Data/Backup/gomoku-vps-backups
