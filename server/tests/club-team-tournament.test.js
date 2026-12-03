@@ -425,6 +425,10 @@ describe('B236 — club-vs-club team tournament lifecycle', () => {
       { slug: slugA, score: 0, rank: 2, finalRank: 2 },
       { slug: slugB, score: 2, rank: 1, finalRank: 1 },
     ]);
+    // #538: list summary names the winning club; the tied team tournament above has no champion.
+    const listRow = (id) => tournamentManager.listTournaments().find((x) => x.tournamentId === id);
+    expect(listRow(tForfeit.tournamentId).champion).toEqual({ name: tForfeit.teams.get(fSnap.teams[1].teamId).clubName, userId: null });
+    expect(listRow(tid).champion).toBeNull();
 
     mockFindSocketsByUserId.mockReset();
   });
