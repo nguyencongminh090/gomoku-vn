@@ -28,22 +28,26 @@ import { ROOM_URL_WITH_ID } from './helpers/room';
 
 type Player = { ctx: BrowserContext; page: Page; actor: string; displayName: string };
 
-/** Drop the next `count` outgoing packets for `event` at the wire layer. */
-async function dropOutgoing(page: Page, event: string, count: number) {
-  await page.evaluate(([ev, n]) => {
+/**
+ * Drop the next `count` outgoing move packets at the wire layer. Matches both the
+ * positional `game:move2` the room page emits since #522 and the legacy `game:move`.
+ */
+const MOVE_EVENTS = ['game:move2', 'game:move'];
+async function dropOutgoing(page: Page, count: number) {
+  await page.evaluate(([evs, n]) => {
     const s: any = (window as any).RoomClient.socket;
     if (!s.__origPacket) s.__origPacket = s.packet.bind(s);
     let left = n as number;
     (window as any).__dropped = 0;
     s.packet = (packet: any) => {
-      if (left > 0 && packet.data && packet.data[0] === ev) {
+      if (left > 0 && packet.data && (evs as string[]).includes(packet.data[0])) {
         left--;
         (window as any).__dropped++;
         return;
       }
       s.__origPacket(packet);
     };
-  }, [event, count] as [string, number]);
+  }, [MOVE_EVENTS, count] as [string[], number]);
 }
 
 async function stopDropping(page: Page) {
@@ -53,14 +57,14 @@ async function stopDropping(page: Page) {
   });
 }
 
-/** Swallow the next `count` inbound `game:moved` broadcasts before any handler sees them. */
+/** Swallow the next `count` inbound move broadcasts (`game:moved2` since #522) before any handler sees them. */
 async function dropIncomingMoved(page: Page, count: number) {
   await page.evaluate((n) => {
     const s: any = (window as any).RoomClient.socket;
-    const real = s.listeners('game:moved').slice();
-    s.off('game:moved');
+    const real = s.listeners('game:moved2').slice();
+    s.off('game:moved2');
     let left = n;
-    s.on('game:moved', (data: any) => {
+    s.on('game:moved2', (data: any) => {
       if (left > 0) { left--; return; }
       for (const fn of real) fn(data);
     });
@@ -159,7 +163,7 @@ test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
     await expect.poll(() => moveCount(black), { timeout: 15000 }).toBe(1);
 
     // ── 2. The move packet is lost; the retry (same moveId) lands it ───────
-    await dropOutgoing(white.page, 'game:move', 1);
+    await dropOutgoing(white.page, 1);
     await clickCell(white, whiteId, 12, 5);
     expect(await white.page.evaluate(() => (window as any).__dropped)).toBe(1);
 
@@ -177,7 +181,7 @@ test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
     await stopDropping(white.page);
 
     // ── 3. Every move packet is lost: two timeouts, then resync, no freeze ─
-    await dropOutgoing(black.page, 'game:move', 99);
+    await dropOutgoing(black.page, 99);
     await clickCell(black, blackId, 5, 6);
 
     // ~10 s (2 x 5 s) later the client gives up retrying and pulls fresh
