@@ -1,5 +1,5 @@
 # F529 — Secret scanning (pre-commit) + dependency audit
-**Status:** IMPLEMENTED 2026-12-03 on `feature/529-secret-scan` (uncommitted). `scripts/secret-scan.js` + `scripts/hooks/pre-commit` (core.hooksPath set in this checkout via `--install`); a real `git commit` of a staged `.bak` was rejected; tests `server/tests/secret-scan.test.js` (fake secret + .bak rejected in a temp repo). gitleaks not installed → built-in rules; gitleaks used automatically if it appears on PATH. Audit 2026-12-03: 8 runtime vulns, all fixable by `npm audit fix` → #533.
+**Status:** ✅ DONE 2026-12-03 — 1e735ce1, merged to dev 3a3a708f (its own commit passed the hook). `scripts/secret-scan.js` + `scripts/hooks/pre-commit` (core.hooksPath set in this checkout via `--install`); a real `git commit` of a staged `.bak` was rejected; tests `server/tests/secret-scan.test.js` (fake secret + .bak rejected in a temp repo). gitleaks not installed → built-in rules; gitleaks used automatically if it appears on PATH. Audit 2026-12-03: 8 runtime vulns, all fixable by `npm audit fix` → #533.
 **Area:** .git hooks / CI-less script, package.json
 **From:** BigTech summary 2026-12-03; leaked .bak precedent (memory project-leaked-bak-password-reset)   **Depends:** —
 
