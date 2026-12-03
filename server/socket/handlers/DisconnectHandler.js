@@ -16,6 +16,7 @@ const presenceCore = require('../../presence/presence-core');
 const {
   timerMap,
   disconnectTimers,
+  drainState,
   emptyRoomGraceTimers,
   spectatorGraceTimers,
   broadcastLobbyUpdate,
@@ -277,6 +278,8 @@ function returnFromAbsence(io, socket, entry, room) {
  * @param {import('socket.io').Socket} socket
  */
 function handleDisconnect(io, socket) {
+  // F525: the server is draining for a restart; the game was snapshotted and resumes after boot.
+  if (drainState && drainState.draining) return;
   const user = socket.user;
   // #493 Q13: SocketHandler already removed this socket from `sessions` if it was the live one; an
   // evicted tab (a newer socket took over) is not a drop.
@@ -347,6 +350,20 @@ function handleDisconnect(io, socket) {
   }
 
   startSpectatorGrace(io, room, user);
+}
+
+/**
+ * F525: a seated player of a game restored after a restart who has not reconnected within the rejoin
+ * window — treat it as a drop now, through the same path as a live disconnect (rated: absence, casual: grace).
+ * @returns {boolean} true when a grace/absence was started
+ */
+function enterRestoredAbsence(io, room, user) {
+  if (!room || !room.gameState || room.gameState.status !== 'ongoing') return false;
+  if (!room.gameState.players.some((p) => p.userId === user.userId)) return false;
+  if (disconnectTimers.has(user.userId) || findSocketsByUserId(io, user.userId).length > 0) return false;
+  if (isRatedEngine(room.gameState)) startAbsence(io, room, user);
+  else startDisconnectGrace(io, room, user);
+  return true;
 }
 
 /** True if anyone other than `userId` in the room is still connected. */
@@ -762,6 +779,6 @@ function cancelDisconnectGrace(io, socket) {
 }
 
 module.exports = {
-  handleDisconnect, cancelDisconnectGrace, cancelEmptyRoomGrace, cancelSpectatorGrace,
+  handleDisconnect, cancelDisconnectGrace, cancelEmptyRoomGrace, cancelSpectatorGrace, enterRestoredAbsence,
   absenceWindowMs, voidsClockTimeout, inOutage, ABORT_MS, BOTH_GONE_MS, _resetOutage,
 };
