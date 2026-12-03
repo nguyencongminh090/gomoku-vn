@@ -224,6 +224,41 @@ describe('game:move — old clients that pass no ack', () => {
   });
 });
 
+describe('game:move2 — positional upstream (#522)', () => {
+  test('[x, y, moveId, crtt] is applied, acked and broadcast like the object form', () => {
+    const io = makeIo();
+    const room = makeRoom();
+    mockRoomManager.getRoomByUser.mockReturnValue(room);
+    const socket = connect(io, 'p1');
+    const ack = jest.fn();
+    socket.handlers['game:move2']([7, 7, 'k3f9a2xq', 40], ack);
+    expect(ack).toHaveBeenCalledWith({ ok: true, moveCount: 1 });
+    expect(io.broadcastsOf('room1', 'game:moved2')).toHaveLength(1);
+  });
+
+  test('a retry of the same short moveId via game:move2 is deduped', () => {
+    const io = makeIo();
+    const room = makeRoom();
+    mockRoomManager.getRoomByUser.mockReturnValue(room);
+    const socket = connect(io, 'p1');
+    socket.handlers['game:move2']([5, 5, 'abcdefgh'], jest.fn());
+    const ack2 = jest.fn();
+    socket.handlers['game:move2']([5, 5, 'abcdefgh'], ack2);
+    expect(ack2).toHaveBeenCalledWith({ ok: true, moveCount: 1, duplicate: true });
+    expect(room.gameState.moveCount).toBe(1);
+  });
+
+  test.each([[null], [{ x: 1 }], ['junk']])('malformed frame %p is rejected as INVALID_COORDS', (bad) => {
+    const io = makeIo();
+    const room = makeRoom();
+    mockRoomManager.getRoomByUser.mockReturnValue(room);
+    const socket = connect(io, 'p1');
+    const ack = jest.fn();
+    socket.handlers['game:move2'](bad, ack);
+    expect(ack).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_COORDS' }));
+  });
+});
+
 describe('game:move — moveId idempotency', () => {
   test('resending the same moveId replays the stored payload instead of erroring', () => {
     const io = makeIo();

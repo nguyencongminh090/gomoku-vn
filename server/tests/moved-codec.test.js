@@ -50,3 +50,19 @@ describe('emitMoved', () => {
     expect(s.emit).toHaveBeenCalledWith('game:moved2', MovedCodec.encode(payload));
   });
 });
+
+describe('upstream game:move2 codec', () => {
+  test('round-trips with and without crtt', () => {
+    for (const m of [{ x: 6, y: 10, moveId: 'k3f9a2xq', crtt: 6 }, { x: 0, y: 0, moveId: 'abcdefgh' }]) {
+      expect(MovedCodec.decodeMove(MovedCodec.encodeMove(m))).toEqual(m);
+    }
+  });
+  test('non-array input decodes to {} (server rejects as INVALID_COORDS)', () => {
+    for (const bad of [null, undefined, {}, 'x', 5]) expect(MovedCodec.decodeMove(bad)).toEqual({});
+  });
+  test('frame is well under half the object frame', () => {
+    const obj = { x: 6, y: 10, moveId: 'c101afaa-32e2-4d33-9a1a-51fb2339c67c', crtt: 6 };
+    const arr = MovedCodec.encodeMove({ ...obj, moveId: 'k3f9a2xq' });
+    expect(JSON.stringify(arr).length).toBeLessThan(JSON.stringify(obj).length / 2);
+  });
+});

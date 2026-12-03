@@ -37,12 +37,19 @@
   // resync path kicks in — changing it changes that number too.
   const MOVE_ACK_TIMEOUT_MS = 5000;
 
-  /** Idempotency key for one move attempt; reused verbatim across the retry. */
+  /**
+   * Idempotency key for one move attempt; reused verbatim across the retry.
+   * Only has to be unique among one game's moves (server `room._moveAcks`, cleared per game),
+   * so 8 base36 chars (~2.8e12 values) replace the 36-char UUID on the wire (#522).
+   */
   function newMoveId() {
-    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
-      return global.crypto.randomUUID();
+    let id = '';
+    if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+      const b = global.crypto.getRandomValues(new Uint8Array(8));
+      for (const v of b) id += (v % 36).toString(36);
+      return id;
     }
-    return `m-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    return Math.random().toString(36).slice(2, 10).padEnd(8, '0');
   }
 
   function moveNotice(text) {
@@ -143,7 +150,11 @@
       // engine.io ping/pong reading and never feeds it into any timeout math.
       // Omitted until the first ack has produced an estimate.
       const crtt = S().halfRttMs > 0 ? Math.round(S().halfRttMs) : undefined;
-      global.RoomClient.emitAck('game:move', { x, y, moveId, crtt }, MOVE_ACK_TIMEOUT_MS, (err, res) => {
+      // #522: positional `game:move2` when the codec is loaded (room page); else the object form.
+      const codec = global.MovedCodec;
+      const move = { x, y, moveId, crtt };
+      if (crtt === undefined) delete move.crtt;
+      global.RoomClient.emitAck(codec ? 'game:move2' : 'game:move', codec ? codec.encodeMove(move) : move, MOVE_ACK_TIMEOUT_MS, (err, res) => {
         // Any real server reply — accept or reject — is a full round trip on
         // the live game path; feed it to the transit-delay estimate (TODO.md
         // #165). A timeout (`err`) is not a measurement: the clock we read is
