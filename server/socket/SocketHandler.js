@@ -24,6 +24,7 @@ const config             = require('../config');
 const database           = require('../db/database');
 const chatManager        = require('../managers/ChatHandler'); // #396: was required per disconnect
 const { createTransportStats } = require('./transport-stats');
+const { metrics } = require('../utils/metrics'); // #526
 
 // #434: share of sockets on long-polling, logged every TRANSPORT_LOG_MS.
 const transportStats = createTransportStats();
@@ -316,6 +317,7 @@ function init(io) {
         try {
           listener(...args);
         } catch (err) {
+          metrics.socketHandlerError();
           logger.error(`[Socket] Handler error on '${event}' for ${user.displayName} (${user.userId}):`, err.stack || err.message);
           socket.emit('room:error', { message: 'Đã xảy ra lỗi. Vui lòng thử lại.', code: 'GENERIC_ERROR' });
         }

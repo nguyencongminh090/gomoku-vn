@@ -15,6 +15,7 @@ they live in agent memory (`reference-vps-ssh`) or with the user.
 | `ufw-cloudfront-sync`, `cron.d-ufw-cloudfront-sync` | `/usr/local/sbin/`, `/etc/cron.d/` | #415: 443 only from CloudFront origin ranges |
 | `Caddyfile.template` | `/etc/caddy/Caddyfile` | `__ZONE__`, `__ORIGIN_HOST__` filled by provision; token in `/etc/caddy/cf-token.env` (user) |
 | `pull-gomoku-backups.sh` | PC `~/.local/bin/` (timer 04:30) | host from `~/.config/gomoku-vps.env` (`VPS_HOST=deploy@…`) |
+| `gomoku-uptime-alert.sh` | PC `~/.local/bin/` + `scripts/systemd/gomoku-uptime.{service,timer}` (2 min) | #526 outside probe of `/healthz` + pm2 restarts over ssh → ntfy; `NTFY_TOPIC`, `VPS_HOST` in `~/.config/gomoku-vps.env` |
 | `dryrun/run.sh <scratchdir>` | — | two Ubuntu containers, synthetic DB, provision ×2 + migrate `--no-switch` |
 
 ## Moving to a new VPS (announced window, no players)
