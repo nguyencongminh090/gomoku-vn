@@ -1,5 +1,5 @@
 # F526 — Observability: /healthz, RED metrics, move-latency SLO, alerts
-**Status:** MERGED to dev 2026-12-03 (0bb3acc3) — deploy + PC timer + NTFY_TOPIC pending (user)
+**Status:** ✅ VERIFIED 2026-12-03 on prod (1305e7ef): /healthz + /readyz 200 via public URL; PC uptime timer running with NTFY_TOPIC set (16:11 probe: code=200, delay_p99 6.18 ms, 5xx=0).
 **Area:** server/index.js, server/config.js, pm2/VPS, docs/knowledge
 **From:** BigTech summary 2026-12-03   **Depends:** —
 
@@ -28,4 +28,4 @@ RED + one SLO is the minimum SRE baseline. Rejected: full Prometheus/Grafana sta
   Forced outage on dev.play3cr.win → urgent alert, recovery alert; SPA 200-HTML fallback counted as down; pm2 restart/errored via fake ssh/pm2.
 - Tests: `server/tests/health-metrics.test.js`, `game-move-ack-resync.test.js` (#526 block).
 - Deviation: the measurement used a scratch copy of the capacity harness — the repo one waits for `game:moved`, gone since #522 (→ #532).
-- Pending (user): deploy; install timer on PC; `NTFY_TOPIC=` in `~/.config/gomoku-vps.env`; subscribe the topic in the ntfy app.
+- Pending items done 2026-12-03: deployed, PC timer active, NTFY_TOPIC set. Not checked by agent: the ntfy app subscription on the phone.

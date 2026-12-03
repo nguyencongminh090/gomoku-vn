@@ -16,5 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#524.** Continuous off-site WAL replication (Litestream-style) `[Model: Opus]` — [detail](docs/todo/F524-continuous-wal-offsite-backup.md)
 - **#525.** Graceful drain on deploy: keep live games across restart (L, design first) `[Model: Opus]` — [detail](docs/todo/F525-graceful-drain-deploy.md)
-- **#526.** Observability: /healthz, RED metrics, move-latency SLO, alert `[Model: Sonnet]` — [detail](docs/todo/F526-observability-health-slo.md)
 - **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](docs/todo/F529-secret-and-dependency-scanning.md)
