@@ -44,6 +44,26 @@ async function runBackup(db, { dir, keep = 7 }) {
 }
 
 /**
+ * Synchronous consistent copy for CLI use (admin.js pre-operation backups). `VACUUM INTO` reads a snapshot, so it
+ * includes rows still in -wal and needs no checkpoint. The old TRUNCATE checkpoint + file copy (F524) waited the busy timeout
+ * behind any open reader (the app, a cron `.backup`), stalled the app's writes, left the WAL in place, and copied a live file.
+ */
+function snapshotCopy(db, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+  const tmp = dest + '.tmp';
+  try { fs.unlinkSync(tmp); } catch (_) { /* VACUUM INTO needs a missing or empty target */ }
+  try {
+    db.prepare('VACUUM INTO ?').run(tmp);
+    fs.chmodSync(tmp, 0o600);
+    fs.renameSync(tmp, dest);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* nothing to clean */ }
+    throw err;
+  }
+  return dest;
+}
+
+/**
  * Start the unref'd timer. No-op under NODE_ENV=test. Failures are logged and retried next tick.
  * Env: DB_BACKUP_INTERVAL_HOURS (default 24, 0 = off), DB_BACKUP_KEEP (default 7).
  */
@@ -61,4 +81,4 @@ function startBackupScheduler(db, { dir, env = process.env } = {}) {
   return timer;
 }
 
-module.exports = { runBackup, startBackupScheduler, rotate, PREFIX };
+module.exports = { runBackup, startBackupScheduler, snapshotCopy, rotate, PREFIX };

@@ -4,7 +4,7 @@ const fs   = require('fs');
 const os   = require('os');
 const path = require('path');
 const Database = require('better-sqlite3');
-const { runBackup, startBackupScheduler, PREFIX } = require('../db/backup');
+const { runBackup, startBackupScheduler, snapshotCopy, PREFIX } = require('../db/backup');
 
 describe('db backup (#254)', () => {
   let dir, db;
@@ -54,5 +54,26 @@ describe('db backup (#254)', () => {
     const t = startBackupScheduler(db, { dir, env: {} });
     expect(t).not.toBeNull();
     clearInterval(t);
+  });
+
+  // F524: with any other reader open (app, cron .backup), admin.js's old "wal_checkpoint(TRUNCATE) + copyFileSync"
+  // waited the full busy timeout, returned busy=1 and copied a main file that lacked the WAL-only rows.
+  test('snapshotCopy: includes WAL-only rows while another reader pins the WAL, no busy wait', () => {
+    db.pragma('wal_autocheckpoint = 0');
+    db.exec('INSERT INTO t VALUES (3)'); // lives only in -wal
+    const reader = new Database(path.join(dir, 'live.db'));
+    reader.exec('BEGIN'); reader.prepare('SELECT COUNT(*) FROM t').get(); // replicator-style read lock
+    try {
+      const dest = path.join(dir, 'admin', 'snap.db');
+      const t0 = Date.now();
+      expect(snapshotCopy(db, dest)).toBe(dest);
+      expect(Date.now() - t0).toBeLessThan(1000);
+      expect(fs.statSync(dest).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(dest + '.tmp')).toBe(false);
+      const b = new Database(dest, { readonly: true });
+      expect(b.pragma('integrity_check', { simple: true })).toBe('ok');
+      expect(b.prepare('SELECT COUNT(*) c FROM t').get().c).toBe(3);
+      b.close();
+    } finally { reader.exec('COMMIT'); reader.close(); }
   });
 });

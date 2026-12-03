@@ -1,0 +1,6 @@
+# PC user unit: pull VPS backups (ops/vps/pull-gomoku-backups.sh installed in ~/.local/bin). #537
+[Unit]
+Description=Pull gomoku VPS backups
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/pull-gomoku-backups.sh

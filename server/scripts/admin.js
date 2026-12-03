@@ -13,6 +13,7 @@ const fs       = require('fs');
 const bcrypt   = require('bcrypt');
 const { select, autocomplete, confirm, input, password: passwordPrompt } = require('enquirer');
 const { db }   = require('../db/database');
+const { snapshotCopy } = require('../db/backup');
 
 const BCRYPT_ROUNDS = 12; // matches config.js BCRYPT_ROUNDS used by createUser
 const DB_PATH      = path.join(__dirname, '..', 'db', 'gomoku.db');
@@ -56,11 +57,8 @@ function isoStamp() {
 }
 
 function backupDatabase() {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
-  db.pragma('wal_checkpoint(TRUNCATE)'); // flush WAL so the copy is self-contained
-  const backupPath = path.join(BACKUP_DIR, `gomoku-${isoStamp()}.db`);
-  fs.copyFileSync(DB_PATH, backupPath);
-  return backupPath;
+  // F524: VACUUM INTO, not a TRUNCATE checkpoint + file copy — that blocked 5 s behind any reader and copied a stale live file.
+  return snapshotCopy(db, path.join(BACKUP_DIR, `gomoku-${isoStamp()}.db`));
 }
 
 function logAction({ command, flags, rowsAffected, backupPath }) {
