@@ -1,5 +1,5 @@
 # F525 — Graceful drain on deploy (no dropped games on restart)
-**Status:** DEPLOYED to prod 2026-12-03 (1305e7ef), GRACEFUL_DRAIN=1 enabled in VPS `.env` 2026-12-03 (backup `.env.bak-pre-graceful-drain`); first drain restart not yet observed
+**Status:** ✅ VERIFIED 2026-12-03 on prod (1305e7ef, GRACEFUL_DRAIN=1 live since the 09:03Z restart): drain restart 09:16Z logged "0 ongoing game(s) saved" + "restored 0/0 … 1599 ms ago"; public / + /healthz 200, socket connects. A drain with live games was verified only in the isolated pass (below), not yet on prod.
 **Area:** server/socket/drain.js, server/managers/room-snapshot.js, server/index.js, client/js/socket-client.js (banner), ops/vps/update-gomoku.sh
 **From:** BigTech summary 2026-12-03; design in features/graceful-drain   **Depends:** —
 
