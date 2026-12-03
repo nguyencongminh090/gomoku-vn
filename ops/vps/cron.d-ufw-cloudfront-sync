@@ -1,0 +1,2 @@
+# /etc/cron.d/ufw-cloudfront-sync (#415 direct route): keep 443 open only to CloudFront origin-facing ranges.
+17 4 * * 1 root /usr/local/sbin/ufw-cloudfront-sync >> /var/log/ufw-cloudfront-sync.log 2>&1
