@@ -1,7 +1,6 @@
 'use strict';
 const MovedCodec = require('../../client/js/moved-codec');
-const logger = require('../utils/logger');
-const { emitMoved, emitMovedTo, CAP_ROOM, SAFE_AFTER_MS, _resetForTest } = require('../socket/moved-emit');
+const { emitMoved, emitMovedTo } = require('../socket/moved-emit');
 const TimerManager = require('../managers/TimerManager');
 
 const players = [{ userId: 'u-b', color: 'BLACK' }, { userId: 'u-w', color: 'WHITE' }];
@@ -39,60 +38,15 @@ describe('MovedCodec', () => {
 });
 
 describe('emitMoved', () => {
-  function io(rooms) {
-    const sent = [];
-    return {
-      sent,
-      of: () => ({ adapter: { rooms: new Map(Object.entries(rooms).map(([k, v]) => [k, new Set(v)])) } }),
-      to(target) {
-        return { except: (ex) => ({ emit: (e, d) => sent.push({ target, ex, e, d }) }), emit: (e, d) => sent.push({ target, e, d }) };
-      },
-    };
-  }
   const payload = { x: 1, y: 2, color: 'BLACK', nextTurn: 'u-w', moveCount: 1, timer: null };
-  test('v2 members get game:moved2, rest get game:moved', () => {
-    const i = io({ R: ['a', 'b'], [CAP_ROOM]: ['b', 'zzz'] });
-    emitMoved(i, 'R', payload);
-    expect(i.sent[0]).toMatchObject({ target: 'R', ex: CAP_ROOM, e: 'game:moved', d: payload });
-    expect(i.sent[1]).toMatchObject({ target: ['b'], e: 'game:moved2', d: MovedCodec.encode(payload) });
-  });
-  test('no capable sockets: one plain game:moved to the room', () => {
-    const i = io({ R: ['a'] });
-    emitMoved(i, 'R', payload);
-    expect(i.sent).toEqual([{ target: 'R', e: 'game:moved', d: payload }]);
-  });
-  test('io without adapter (test doubles) still emits game:moved', () => {
+  test('broadcasts only the positional game:moved2 to the room', () => {
     const sent = [];
-    emitMoved({ to: () => ({ emit: (e, d) => sent.push([e, d]) }) }, 'R', payload);
-    expect(sent).toEqual([['game:moved', payload]]);
+    emitMoved({ to: (r) => ({ emit: (e, d) => sent.push([r, e, d]) }) }, 'R', payload);
+    expect(sent).toEqual([['R', 'game:moved2', MovedCodec.encode(payload)]]);
   });
-  test('replay picks the format per socket', () => {
-    const a = { data: { moved2: true }, emit: jest.fn() }; const b = { emit: jest.fn() };
-    emitMovedTo(a, payload); emitMovedTo(b, payload);
-    expect(a.emit).toHaveBeenCalledWith('game:moved2', MovedCodec.encode(payload));
-    expect(b.emit).toHaveBeenCalledWith('game:moved', payload);
-  });
-});
-
-describe('removal switch', () => {
-  const payload = { x: 1, y: 2, color: 'BLACK', nextTurn: 'u-w', moveCount: 1, timer: null };
-  const mk = (rooms) => ({ of: () => ({ adapter: { rooms: new Map(Object.entries(rooms).map(([k, v]) => [k, new Set(v)])) } }), to: () => ({ except() { return this; }, emit() {} }) });
-  let now; let spy;
-  beforeEach(() => { _resetForTest(); now = Date.now(); spy = jest.spyOn(Date, 'now').mockImplementation(() => now); jest.spyOn(logger, 'info').mockImplementation(() => {}); });
-  afterEach(() => jest.restoreAllMocks());
-  const said = () => logger.info.mock.calls.filter((c) => /moved2/.test(c[0])).length;
-
-  test('announces once after 24h with only capable sockets', () => {
-    const io = mk({ R: ['a'], [CAP_ROOM]: ['a'] });
-    now += SAFE_AFTER_MS - 1; emitMoved(io, 'R', payload); expect(said()).toBe(0);
-    now += 1; emitMoved(io, 'R', payload); emitMoved(io, 'R', payload); expect(said()).toBe(1);
-  });
-  test('a legacy socket resets the clock and re-arms the message', () => {
-    const ok = mk({ R: ['a'], [CAP_ROOM]: ['a'] });
-    const old = mk({ R: ['a', 'b'], [CAP_ROOM]: ['a'] });
-    now += SAFE_AFTER_MS; emitMoved(ok, 'R', payload); expect(said()).toBe(1);
-    emitMoved(old, 'R', payload);
-    now += SAFE_AFTER_MS - 1; emitMoved(ok, 'R', payload); expect(said()).toBe(1);
-    now += 1; emitMoved(ok, 'R', payload); expect(said()).toBe(2);
+  test('replay to one socket uses the same format', () => {
+    const s = { emit: jest.fn() };
+    emitMovedTo(s, payload);
+    expect(s.emit).toHaveBeenCalledWith('game:moved2', MovedCodec.encode(payload));
   });
 });

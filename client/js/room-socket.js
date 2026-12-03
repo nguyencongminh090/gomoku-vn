@@ -447,8 +447,7 @@
     if (data.gameOver) RoomUI.updateUI();
   }
 
-  client.on('game:moved', onGameMoved);
-  // #522: compact positional twin; MovedCodec rebuilds the same object, so one handler serves both.
+  // #522: positional frame; MovedCodec rebuilds the move object for onGameMoved.
   client.on('game:moved2', (arr) => {
     const st = S();
     if (!st.gameState || !global.MovedCodec) return;
