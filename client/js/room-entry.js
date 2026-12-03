@@ -26,5 +26,5 @@ import './chat-ui.js?v=48746649';
 import './room-invite.js?v=9d126390';
 import './room-ui.js?v=0ee6f08e';
 import './room-stage.js?v=dc01fa02';
-import './game-ui.js?v=3a9d595a';
+import './game-ui.js?v=e16286dd';
 import './room-socket.js?v=303d443d';

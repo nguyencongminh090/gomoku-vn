@@ -36,6 +36,7 @@ const FairPlayPresence = require('../../managers/FairPlayPresence');
 const ChallengeSeries = require('../../managers/ChallengeSeries');
 const config          = require('../../config');
 const movedEmit       = require('../moved-emit'); // #522
+const MovedCodec      = require('../../../client/js/moved-codec');
 const moveLag         = require('../../utils/move-lag'); // TEMP — TODO.md #167 measurement harness
 const FORBIDDEN_CODE = { overline: 'GAME_FORBIDDEN_OVERLINE', double_three: 'GAME_FORBIDDEN_DOUBLE_THREE', double_four: 'GAME_FORBIDDEN_DOUBLE_FOUR' }; // #425
 const {
@@ -63,7 +64,11 @@ function register(io, socket) {
 
   // ── game:move ────────────────────────────────────────────────────────────
 
-  socket.on('game:move', (payload = {}, ack) => {
+  // #522: `game:move2` is the positional twin ([x, y, moveId, crtt?]); old tabs keep sending `game:move`.
+  socket.on('game:move2', (arr, ack) => onMove(MovedCodec.decodeMove(arr), ack));
+  socket.on('game:move', (payload, ack) => onMove(payload, ack));
+
+  function onMove(payload = {}, ack) {
     // TEMP (TODO.md #167): monotonic mark for when this move packet was
     // received, taken before any validation so it reflects arrival, not
     // processing.
@@ -219,7 +224,7 @@ function register(io, socket) {
         });
       }
     }
-  });
+  }
 
   // ── game:resync ──────────────────────────────────────────────────────────
 

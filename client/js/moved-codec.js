@@ -69,5 +69,21 @@
     return out;
   }
 
-  return { encode, decode };
+  /**
+   * Upstream `game:move2` (#522 follow-up): {x, y, moveId, crtt?} ⇄ [x, y, moveId, crtt?].
+   * Anything that is not an array decodes to {} so the server rejects it as INVALID_COORDS.
+   */
+  function encodeMove(m) {
+    const out = [m.x, m.y, m.moveId];
+    if (m.crtt !== undefined) out.push(m.crtt);
+    return out;
+  }
+  function decodeMove(arr) {
+    if (!Array.isArray(arr)) return {};
+    const out = { x: arr[0], y: arr[1], moveId: arr[2] };
+    if (arr.length > 3) out.crtt = arr[3];
+    return out;
+  }
+
+  return { encode, decode, encodeMove, decodeMove };
 }));
