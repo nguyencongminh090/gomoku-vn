@@ -1,0 +1,4 @@
+#!/bin/sh
+# #529 — block secrets / DB dumps / exports from being committed.
+# Installed per checkout with: node scripts/secret-scan.js --install
+exec node "$(git rev-parse --show-toplevel)/scripts/secret-scan.js"
