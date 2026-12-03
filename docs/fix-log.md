@@ -433,3 +433,4 @@
 | 2026-12-02 06:06 | #519 B: sentence case for 31 heading/label/eyebrow rules (no caps, no wide tracking) | [detail](fix-log/2026-12-02-519b-uppercase-phrases.md) |
 | 2026-12-02 06:07 | #519 C: sentence case for 16 table-header/stat-label rules; guard test final (no pending list) | [detail](fix-log/2026-12-02-519c-uppercase-table-labels.md) |
 | 2026-12-02 17:00 | geo city/region mojibake: re-decode CF-IPCity UTF-8 read as latin1 | [detail](fix-log/2026-12-02-geo-city-mojibake.md) |
+| 2026-12-03 14:03 | #531 VPS daily backup also archives server/data/club-images (+ PC pull retention) | [detail](fix-log/2026-12-03-531-backup-club-images.md) |
