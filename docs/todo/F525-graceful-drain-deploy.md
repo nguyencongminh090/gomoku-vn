@@ -1,5 +1,5 @@
 # F525 — Graceful drain on deploy (no dropped games on restart)
-**Status:** MERGED to dev 2026-12-03 (not pushed) — flag off; dev.play3cr.win trial + prod `.env` = user
+**Status:** DEPLOYED to prod 2026-12-03 (1305e7ef), flag off — enable via VPS `.env` GRACEFUL_DRAIN=1 = user
 **Area:** server/socket/drain.js, server/managers/room-snapshot.js, server/index.js, client/js/socket-client.js (banner), ops/vps/update-gomoku.sh
 **From:** BigTech summary 2026-12-03; design in features/graceful-drain   **Depends:** —
 
