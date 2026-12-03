@@ -1,5 +1,5 @@
 # B532 — capacity-test worker waits for `game:moved`, gone since #522
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-03 — worker waits `game:moved2` via `move-wait.js`; `--rooms=3` PASS (90 moves, p95 1 ms). [fix-log](../fix-log/2026-12-03-532-capacity-test-moved2.md)
 **Area:** scripts/capacity-test/worker.js (~156)
 **From:** #526 SLO measurement 2026-12-03   **Depends:** —
 
