@@ -1,5 +1,5 @@
 # B534 — e2e game-move-ack-resync hooks `game:move`, client sends `game:move2` since #522
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-03 — spec hooks game:move2/game:moved2; chromium green on isolated server (fix-log #534)
 **Area:** `e2e/game-move-ack-resync.spec.ts`
 **From:** #533 real-browser pass, 2026-12-03   **Depends:** —
 
