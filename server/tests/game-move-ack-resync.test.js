@@ -37,6 +37,7 @@ const mockState = {
 };
 jest.mock('../socket/state', () => mockState);
 
+const MovedCodec = require('../../client/js/moved-codec');
 const GameHandler = require('../socket/handlers/GameHandler');
 
 function makeIo() {
@@ -131,7 +132,7 @@ describe('game:move — ack contract', () => {
     socket.handlers['game:move']({ x: 7, y: 7, moveId: 'mv-1' }, ack);
 
     expect(ack).toHaveBeenCalledWith({ ok: true, moveCount: 1 });
-    const moved = io.broadcastsOf('room1', 'game:moved');
+    const moved = io.broadcastsOf('room1', 'game:moved2').map((a) => MovedCodec.decode(a, room.gameState.players));
     expect(moved).toHaveLength(1);
     expect(moved[0]).toMatchObject({ x: 7, y: 7, color: 'BLACK', moveCount: 1 });
   });
@@ -150,7 +151,7 @@ describe('game:move — ack contract', () => {
     });
     const socket = connect(io, 'p1');
     socket.handlers['game:move']({ x: 7, y: 7, moveId: 'mv-t' }, jest.fn());
-    const [moved] = io.broadcastsOf('room1', 'game:moved');
+    const [moved] = io.broadcastsOf('room1', 'game:moved2').map((a) => MovedCodec.decode(a, room.gameState.players));
     expect(moved.timerSync).toMatchObject({ black: 50, white: 60, activeColor: 'white' });
     expect(moved).not.toHaveProperty('timer');
   });
@@ -185,7 +186,7 @@ describe('game:move — ack contract', () => {
     expect(ack).toHaveBeenCalledTimes(1);
     expect(ack.mock.calls[0][0]).toMatchObject({ code });
     expect(ack.mock.calls[0][0].ok).toBeUndefined();
-    expect(io.broadcastsOf('room1', 'game:moved')).toHaveLength(0);
+    expect(io.broadcastsOf('room1', 'game:moved2')).toHaveLength(0);
   });
 
   test('rejection with an ack does NOT also emit game:error (no duplicate notice)', () => {
@@ -208,7 +209,7 @@ describe('game:move — old clients that pass no ack', () => {
     const socket = connect(io, 'p1');
 
     expect(() => socket.handlers['game:move']({ x: 3, y: 3 })).not.toThrow();
-    expect(io.broadcastsOf('room1', 'game:moved')).toHaveLength(1);
+    expect(io.broadcastsOf('room1', 'game:moved2')).toHaveLength(1);
   });
 
   test('rejected move falls back to the game:error event', () => {
@@ -241,8 +242,8 @@ describe('game:move — moveId idempotency', () => {
     expect(room.gameState.currentTurn).toBe('p2');
     // The replay goes to the retrying socket only — re-broadcasting a stale
     // moveCount would read as a desync to the opponent.
-    expect(socket.emittedOf('game:moved')).toHaveLength(1);
-    expect(io.broadcastsOf('room1', 'game:moved')).toHaveLength(1);
+    expect(socket.emittedOf('game:moved2')).toHaveLength(1);
+    expect(io.broadcastsOf('room1', 'game:moved2')).toHaveLength(1);
   });
 
   test('dedupe survives an opponent move landing between the original and the retry', () => {

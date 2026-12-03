@@ -1,5 +1,5 @@
 /**
- * #522 — `game:moved2` (positional) must land exactly like the object `game:moved`.
+ * #522 — the positional `game:moved2` frame is applied to room state.
  * @jest-environment jsdom
  */
 'use strict';
@@ -34,17 +34,17 @@ function load() {
   return { listeners, st: window.RoomState };
 }
 
-test('game:moved2 applies the same state as game:moved', () => {
+test('game:moved2 applies the move, turn, count and clock', () => {
   const now = Date.now();
   const obj = { x: 3, y: 4, color: 'WHITE', nextTurn: 'me', moveCount: 5,
     timerSync: { black: 50, white: 58, activeColor: 'black', deadline: now + 50000, serverTime: now, running: true } };
-  const a = load(); a.listeners['game:moved'](obj);
-  const viaObject = JSON.parse(JSON.stringify({ ...a.st.gameState, moveHistory: a.st.gameState.moveHistory.map(({ x, y, color }) => ({ x, y, color })) }));
-  const b = load(); b.listeners['game:moved2'](window.MovedCodec.encode(obj));
-  const viaArray = JSON.parse(JSON.stringify({ ...b.st.gameState, moveHistory: b.st.gameState.moveHistory.map(({ x, y, color }) => ({ x, y, color })) }));
-  expect(viaArray).toEqual(viaObject);
-  expect(b.st.gameState.currentTurn).toBe('me');
-  expect(b.st.gameState.moveCount).toBe(5);
+  const { listeners, st } = load();
+  listeners['game:moved2'](window.MovedCodec.encode(obj));
+  expect(st.gameState.board[4][3]).toBe(2);
+  expect(st.gameState.currentTurn).toBe('me');
+  expect(st.gameState.moveCount).toBe(5);
+  expect(st.gameState.moveHistory).toHaveLength(1);
+  expect(st.timerValues.white).toBe(58);
 });
 
 test('game:moved2 duplicates / gaps use the same moveCount rules', () => {

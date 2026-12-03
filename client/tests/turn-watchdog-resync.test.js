@@ -150,6 +150,9 @@ function loadRoomModules({ gameStatus = 'ongoing', moveCount = 5 } = {}) {
   window.GameUI.renderGameControls = jest.fn();
   window.GameUI.setTurnBarVisible = jest.fn();
   window.eval(ROOM_SOCKET_SOURCE);
+  // #522: the server only sends the positional `game:moved2`; tests keep handing objects, via the real codec.
+  window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'moved-codec.js'), 'utf8'));
+  { const l = window.RoomClient.listeners; const via = (o) => l['game:moved2'](window.MovedCodec.encode(o)); l['game:moved'] = via; }
 
   return { client, boardRenderer, st: window.RoomState };
 }
@@ -262,7 +265,7 @@ describe('turn watchdog — when it fires', () => {
 
     jest.advanceTimersByTime(FIRE_AT - 5000);
     client.listeners['game:moved']({
-      x: 1, y: 2, color: 'WHITE', nextTurn: 'them', moveCount: 6,
+      x: 1, y: 2, color: 'BLACK', nextTurn: 'them', moveCount: 6,
       timerSync: sync(),
     });
     st.gameState.currentTurn = 'them';
