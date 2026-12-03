@@ -20,4 +20,3 @@ in the detail file / fix-log).
 - **#527.** Verify client reconnect backoff/jitter after restart `[Model: Haiku]` — [detail](docs/todo/F527-client-reconnect-jitter-check.md)
 - **#528.** Uniform per-socket event rate limit (token bucket) `[Model: Sonnet]` — [detail](docs/todo/F528-socket-event-rate-limit.md)
 - **#529.** Secret scanning pre-commit + dependency audit `[Model: Haiku]` — [detail](docs/todo/F529-secret-and-dependency-scanning.md)
-- **#531.** Daily VPS backup omits server/data/club-images `[Model: Haiku]` — [detail](docs/todo/B531-backup-club-images.md)
