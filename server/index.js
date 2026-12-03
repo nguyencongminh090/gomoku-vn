@@ -55,6 +55,8 @@ const tournamentManager = require('./managers/tournament/TournamentManager');
 const { db }         = require('./db/database');
 const database       = require('./db/database');
 const { optionalUserId } = require('./utils/optional-user');
+const { metrics } = require('./utils/metrics');
+const { createHealthRouter, startMetricsServer } = require('./routes/health');
 
 // ---------------------------------------------------------------------------
 // Express
@@ -110,6 +112,9 @@ app.use(compression());
 
 // Parse JSON bodies for REST endpoints
 app.use(express.json());
+
+// #526 probes: before accessLog (a 1-min uptime probe must not flood LOG_HTTP) and the SPA catch-all.
+app.use(createHealthRouter({ db }));
 
 // Opt-in HTTP access log (LOG_HTTP=true) — one line per request, with the
 // Cloudflare-resolved client IP + geo. Mounted before static/routes so it
@@ -348,16 +353,20 @@ setInterval(remindClubEvents, 60 * 1000).unref();
 server.listen({ port: config.HTTP_PORT, host: config.LISTEN_HOST, backlog: config.LISTEN_BACKLOG }, () => {
   logger.info(`[Server] Play3CR listening on http://${config.LISTEN_HOST || 'localhost'}:${config.HTTP_PORT}`);
 });
+// #526: RED counters + move p99 on 127.0.0.1 only (never through the tunnel).
+startMetricsServer({ port: config.METRICS_PORT, metrics, liveStats: () => ({ sockets: io.of('/').sockets.size }), logger });
 const directListener = directCfg.enabled ? directRoute.startDirectListener(server, directCfg.port) : null;
 
 // Last-resort safety net: an error that escapes every other try/catch (e.g. a
 // bug in a socket handler not covered by SocketHandler.js's per-handler wrap)
 // must not silently kill the whole process and drop every connected player.
 process.on('uncaughtException', (err) => {
+  metrics.uncaught();
   logger.error('[Server] Uncaught exception:', err.stack || err.message);
 });
 
 process.on('unhandledRejection', (reason) => {
+  metrics.uncaught();
   logger.error('[Server] Unhandled rejection:', reason instanceof Error ? (reason.stack || reason.message) : reason);
 });
 

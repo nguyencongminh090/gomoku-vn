@@ -36,6 +36,7 @@ const FairPlayPresence = require('../../managers/FairPlayPresence');
 const ChallengeSeries = require('../../managers/ChallengeSeries');
 const config          = require('../../config');
 const movedEmit       = require('../moved-emit'); // #522
+const { metrics }     = require('../../utils/metrics'); // #526
 const MovedCodec      = require('../../../client/js/moved-codec');
 const moveLag         = require('../../utils/move-lag'); // TEMP — TODO.md #167 measurement harness
 const FORBIDDEN_CODE = { overline: 'GAME_FORBIDDEN_OVERLINE', double_three: 'GAME_FORBIDDEN_DOUBLE_THREE', double_four: 'GAME_FORBIDDEN_DOUBLE_FOUR' }; // #425
@@ -82,6 +83,7 @@ function register(io, socket) {
     // With an ack the rejection travels back on the ack itself; emitting
     // game:error too would show the same refusal twice in the chat log.
     const fail = (message, code) => {
+      metrics.moveRejected();
       if (hasAck) ack({ error: message, code });
       else socket.emit('game:error', { message, code });
     };
@@ -189,6 +191,7 @@ function register(io, socket) {
     // independent routes, so losing one is survivable.
     movedEmit.emitMoved(io, room.roomId, movePayload);
     if (hasAck) ack({ ok: true, moveCount: movePayload.moveCount });
+    metrics.recordMove(Number(process.hrtime.bigint() - moveRecvNs) / 1e6); // #526 SLO: arrival → broadcast+ack
     room.lastActivity = Date.now();
 
     if (engine.settings && engine.settings.winningRule === 'renju' && !engine.hasOpening() && engine.moveCount === 3) {

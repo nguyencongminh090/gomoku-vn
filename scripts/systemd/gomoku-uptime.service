@@ -1,0 +1,6 @@
+[Unit]
+Description=Outside probe of play3cr.win /healthz + pm2 restarts, ntfy alert (#526)
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/gomoku-uptime-alert.sh
