@@ -48,6 +48,9 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
 const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
+const { seoPage } = require('./seo/page-meta');
+const { ogImageRouter } = require('./seo/og-image');
+const { sitemapEntities } = require('./seo/sitemap-entities');
 const socketHandler  = require('./socket/SocketHandler');
 const diagNamespace  = require('./socket/diag-namespace');
 const directRoute    = require('./socket/direct-route');
@@ -126,7 +129,9 @@ app.use(accessLog);
 app.use(legacyHostRedirect({ hosts: process.env.LEGACY_HOSTS, canonical: process.env.CANONICAL_ORIGIN }));
 // #545: test hosts never indexed; robots.txt/sitemap.xml before express.static (which would make them immutable).
 app.use(noindexHosts());
-app.use(seoRouter());
+app.use(seoRouter({ entities: sitemapEntities }));
+// #546: per-entity link-preview images (text cards, disk-cached).
+app.use('/og', ogImageRouter());
 
 // `client/` is what ships, in every environment (TODO.md #109).
 //
@@ -191,6 +196,9 @@ if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sess
 
 // Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
 app.use(indexLinkHints(clientPath));
+// #546: tournament detail is a static file URL (?id=), so its meta route must precede express.static.
+app.get('/tournament.html', seoPage(path.join(clientPath, 'tournament.html'), 'tournament',
+  (req) => ({ id: typeof req.query.id === 'string' ? req.query.id : '' }), setHtmlHeaders));
 app.use(express.static(clientPath, staticOptions));
 
 // Reject cross-site writes before any /api router (#350).
@@ -238,16 +246,12 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(clientPath, 'admin.html'));
 });
 app.get('/puzzles/review', (req, res) => res.redirect(301, '/admin#puzzles'));
-app.get('/puzzle/:id', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'puzzle.html'));
-});
+// #546: server-rendered meta (title/OG/canonical/robots) per entity; see server/seo/page-meta.js.
+app.get('/puzzle/:id', seoPage(path.join(clientPath, 'puzzle.html'), 'puzzle', (req) => ({ id: req.params.id }), setHtmlHeaders));
 
 // Replay page (B202): /replay/<gameId> — same HTML for every id; replay.js reads the path.
-app.get('/replay/:id', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'replay.html'));
-});
+app.get('/replay/:id', seoPage(path.join(clientPath, 'replay.html'), 'replay',
+  (req) => ({ id: req.params.id, source: req.query.source === 'tournament' ? 'tournament' : undefined }), setHtmlHeaders));
 
 // Retired global history page (B202): old shared links keep working. `?id=` → the replay;
 // otherwise the visitor's own profile history, or the login page. The file itself is gone, so
@@ -263,10 +267,7 @@ app.get('/history.html', (req, res) => {
   res.redirect(302, user ? `/u/${encodeURIComponent(user.username)}#games` : '/login.html');
 });
 
-app.get('/u/:username', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'profile.html'));
-});
+app.get('/u/:username', seoPage(path.join(clientPath, 'profile.html'), 'profile', (req) => ({ username: req.params.username }), setHtmlHeaders));
 app.use('/api', tournamentGamesRouter);
 
 // Catch-all: serve login page for unknown routes (SPA-style fallback)

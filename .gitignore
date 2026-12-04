@@ -74,6 +74,7 @@ tools/profanity-training/data/
 /playwright/.auth/
 server/data/avatars/
 server/data/club-images/
+server/data/og/
 
 # DB safety copies (real user data) — never commit
 server/db/*.bak-*
