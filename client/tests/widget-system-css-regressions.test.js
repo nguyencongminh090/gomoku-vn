@@ -210,7 +210,7 @@ describe('widget-system CSS regressions', () => {
     test.each([
       ['settings.html', /class="([^"]*pset__tabs[^"]*)"/],
       ['admin.html', /id="adm-tabs" class="([^"]*)"/],
-      ['tournament.html', /<div class="([^"]*sub-tabs[^"]*)" role="tablist"/],
+      // tournament.html left this list with #539 (M4: sections + anchors instead of tabs; tournament-detail-anchors-css.test.js).
       ['login.html', /<nav class="([^"]*)" role="tablist"/],
       ['room.html', /<div class="([^"]*sidebar-tabs[^"]*)" role="tablist"/],
       ['tournament-match.html', /<div class="([^"]*sidebar-tabs[^"]*)" role="tablist"/],

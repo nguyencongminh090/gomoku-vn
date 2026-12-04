@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M3 Bảng điều khiển</title>
+<link rel="stylesheet" href="../../../client/vendor/fonts/nunito/style.css"><link rel="stylesheet" href="../../../client/css/tokens.css"><link rel="stylesheet" href="common.css">
+<style>
+/* M3 "Bảng điều khiển": vstyle-bento-modular. Heterogeneous tiles, no tabs; a tile opens a sheet.
+   Same-kind items (the tournament list) stay a list, per the note's "Do not use when". */
+.m3-bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.m3-t { grid-column: span 12; padding: clamp(16px, 1.6vw, 22px); border-radius: 22px; background: var(--c-surface); display: grid; gap: 10px; align-content: start; min-width: 0; position: relative; }
+.m3-t h2 { font-size: 15px; font-weight: 800; color: var(--c-ink-2); display: flex; align-items: center; gap: 8px; }
+.m3-t .big { font-size: clamp(28px, 1rem + 2vw, 40px); font-weight: 900; line-height: 1.05; }
+.m3-t--hero { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-brand) 55%, var(--c-surface)); }
+.m3-open { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 800; text-decoration: none; color: var(--c-brand-text); }
+@media (min-width: 640px) { .s6 { grid-column: span 6; } .s4 { grid-column: span 6; } .s3 { grid-column: span 6; } }
+@media (min-width: 1000px) { .s4 { grid-column: span 4; } .s3 { grid-column: span 3; } .s8 { grid-column: span 8; } .s5 { grid-column: span 5; } .s7 { grid-column: span 7; } .r2 { grid-row: span 2; } }
+@media (max-width: 639px) { .ph6 { grid-column: span 6; } }
+.m3-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+/* Dense list (same-kind items) */
+.m3-list { margin-top: 12px; border-radius: 22px; background: var(--c-surface); padding: 8px clamp(12px, 1.6vw, 22px); }
+.m3-list__bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 10px; border-bottom: 1px solid var(--c-border-light); }
+.m3-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 70px 80px 120px; gap: 12px; align-items: center; min-height: 56px; border-bottom: 1px solid var(--c-border-light); }
+.m3-row:last-child { border-bottom: 0; }
+.m3-row { position: relative; }
+.m3-row a.n::after { content: ""; position: absolute; inset: 0; }
+.m3-row .r > * { position: relative; z-index: 1; }
+.m3-row a.n { font-weight: 800; text-decoration: none; display: block; padding: 12px 0; }
+.m3-row .r { text-align: right; }
+.m3-st { display: inline-flex; gap: 6px; align-items: center; font-weight: 800; font-size: 14px; }
+.m3-st--live { color: var(--c-brand-text); }
+.m3-reg { min-height: 40px; padding: 0 16px; background: var(--brand-soft); color: var(--c-brand-text); }
+@media (max-width: 860px) {
+  .m3-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n a" "m a"; row-gap: 0; padding: 8px 0; }
+  .m3-row a.n { grid-area: n; padding: 6px 0 0; }
+  .m3-row .m { grid-area: m; display: flex; gap: 12px; color: var(--c-ink-2); font-size: 14px; padding-bottom: 6px; }
+  .m3-row .d { display: none; }
+  .m3-row .r { grid-area: a; }
+  .m3-reg { min-height: 44px; }
+}
+@media (min-width: 861px) { .m3-row .m { display: contents; } }
+/* Detail tiles */
+.m3-ring { --p: .7; width: 112px; height: 112px; border-radius: 50%; background: conic-gradient(var(--c-brand) calc(var(--p) * 360deg), var(--soft-2) 0); display: grid; place-items: center; flex: none; }
+.m3-ring > span { width: 88px; height: 88px; border-radius: 50%; background: var(--c-surface); display: grid; place-items: center; text-align: center; line-height: 1.1; }
+.m3-ring b { font-size: 24px; font-weight: 900; }
+
+.m3-regrow { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.m3-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.m3-kv dt { color: var(--c-ink-2); font-weight: 700; } .m3-kv dd { margin: 0; font-weight: 800; text-align: right; }
+.m3-avs { display: flex; flex-wrap: wrap; gap: 6px; }
+.m3-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: var(--c-ink-2); text-decoration: none; }
+.m3-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
+.m3-title h1 { font-size: clamp(24px, 1rem + 1.4vw, 34px); flex-basis: 100%; }
+.m3-vs { display: flex; align-items: center; gap: 12px; }
+.m3-vs .av { width: 48px; height: 48px; font-size: 16px; }
+.m3-mini { width: 100%; height: auto; display: block; }
+.m3-alive { display: grid; gap: 6px; }
+.m3-alive li { display: flex; justify-content: space-between; gap: 8px; }
+.m3-alive { list-style: none; padding: 0; margin: 0; }
+/* Sheet (full bracket), opened from the Nhánh đấu tile */
+.m3-sheet { position: fixed; inset: 0; z-index: 40; background: var(--c-scrim); display: grid; place-items: end center; }
+.m3-sheet[hidden] { display: none; }
+.m3-sheet__box { width: min(1100px, 100%); max-height: 86vh; overflow: auto; background: var(--c-bg); border-radius: 24px 24px 0 0; padding: 20px var(--sp) 32px; animation: rise var(--dur-base) var(--ease-out) both; }
+.m3-sheet__bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.m3-x { width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--soft); display: grid; place-items: center; }
+.m3-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.m3-bm { padding: 8px 12px; border-radius: 12px; background: var(--c-surface); margin-bottom: 8px; }
+.m3-bm div { display: flex; justify-content: space-between; } .m3-bm .w { font-weight: 900; } .m3-bm .l { color: var(--c-ink-2); }
+</style></head>
+<body class="m3"><div id="app"></div>
+<script src="icons.js"></script><script src="data.js"></script><script src="common.js"></script>
+<script>
+const { icon, esc, list, reg, live, FORMAT, RULE, initials, statusLabel } = TD;
+function listView() {
+  const nx = list[1].next;
+  const rows = list.map((t, i) => {
+    let a = '';
+    if (t.status === 'draft' && t.mine) a = `<span class="m3-st">${icon('check-circle', 'sm')}Đã đăng ký</span>`;
+    else if (t.status === 'draft' && t.open) a = `<button class="btn m3-reg" type="button" data-register>Đăng ký</button>`;
+    else if (t.status === 'draft') a = `<span class="muted">Đủ chỗ</span>`;
+    else if (t.status === 'active') a = `<span class="m3-st m3-st--live"><i class="dot"></i>Đang đấu</span>`;
+    else a = `<span class="muted">Đã kết thúc</span>`;
+    return `<div class="m3-row" style="--i:${i}"><a class="n name" data-stretched href="${Mock.url(t.status === 'draft' ? 'reg' : 'live')}">${esc(t.name)}</a><span class="m"><span>${FORMAT[t.format]}</span><span class="num">${t.startsAt}</span><span class="num">${t.players}/${t.max}</span></span><span class="d"></span><span class="r">${a}</span></div>`;
+  }).join('');
+  return `<main class="page">
+    <div class="m3-head"><h1>Giải đấu</h1><button class="btn btn--quiet" type="button">${icon('plus-circle', 'sm')}Tạo giải</button></div>
+    <div class="m3-bento enter">
+      <section class="m3-t m3-t--hero s6" style="--i:0"><h2>${icon('calendar', 'sm')}Đáng tham gia</h2><div class="big">${esc(reg.name)}</div>
+        <dl class="m3-kv"><dt>Thể thức</dt><dd>${FORMAT[reg.format]}</dd><dt>Bắt đầu</dt><dd class="num">${reg.startsAt}</dd></dl>
+        <div class="m3-regrow"><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><span><b class="num">Còn ${reg.max - reg.players} chỗ</b><br><span class="muted">Đóng ${reg.regCloses}</span></span></div></section>
+      <section class="m3-t s6" style="--i:1"><h2>${icon('sword', 'sm')}Trận kế tiếp của bạn</h2><div class="m3-vs"><span class="av">LT</span><div><b>${esc(nx.opp)}</b><br><span class="muted num">${nx.when}</span></div></div><a class="m3-open" href="${Mock.url('live')}">Mở giải ${icon('caret-right', 'sm')}</a></section>
+      <section class="m3-t s4 ph6" style="--i:2"><h2>${icon('broadcast', 'sm')}Trực tiếp</h2><div class="big num">5</div><span class="muted">trận đang đấu</span></section>
+      <section class="m3-t s4 ph6" style="--i:3"><h2>${icon('check-circle', 'sm')}Của bạn</h2><div class="big num">2</div><span class="muted">giải đã đăng ký</span></section>
+      <section class="m3-t s4" style="--i:4"><h2>${icon('trophy', 'sm')}Vừa kết thúc</h2><b>${esc(list[7].name)}</b><span class="muted">Vô địch ${esc(list[7].champion)}</span></section>
+    </div>
+    <section class="m3-list" aria-label="Tất cả giải"><div class="m3-list__bar"><h2 style="font-size:18px">Tất cả giải</h2><div class="seg" role="tablist" aria-label="Lọc"><button role="tab" aria-selected="true">Tất cả</button><button role="tab" aria-selected="false">Mở</button><button role="tab" aria-selected="false">Đang đấu</button></div></div>${rows}</section>
+  </main>`;
+}
+function head(t, pill) {
+  return `<a class="m3-back" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a><div class="m3-title"><h1>${esc(t.name)}</h1>${pill}<span class="muted">${FORMAT[t.format]}</span></div>`;
+}
+function regView(done) {
+  const n = reg.players + (done ? 1 : 0);
+  const act = done ? `<div class="done-pop"><span class="btn btn--tonal btn--lg" role="status">${icon('check-circle')}Đã đăng ký</span><p style="margin:8px 0 0">Bạn là người thứ ${n}. <a href="#" class="muted">Huỷ đăng ký</a></p></div>`
+    : `<div><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><p class="muted" style="margin:8px 0 0">Đóng đăng ký ${reg.regCloses}</p></div>`;
+  return `<main class="page">${head(reg, `<span class="pill">${icon('calendar', 'sm')}Sắp diễn ra</span>`)}
+    <div class="m3-bento">
+      <section class="m3-t m3-t--hero s5 r2"><h2>${icon('user-plus', 'sm')}Đăng ký</h2><div class="m3-regrow"><div class="m3-ring" style="--p:${n / reg.max}"><span><span><b class="num">${n}</b><br><span class="muted num">trên ${reg.max}</span></span></span></div>${act}</div></section>
+      <section class="m3-t s7"><h2>${icon('calendar', 'sm')}Lịch</h2><dl class="m3-kv"><dt>Bắt đầu</dt><dd>${reg.startsDay}</dd><dt>Đóng đăng ký</dt><dd class="num">${reg.regCloses}</dd><dt>Số vòng</dt><dd class="num">${reg.rounds}</dd><dt>Hẹn giờ</dt><dd>${reg.window}</dd></dl></section>
+      <section class="m3-t s4"><h2>${icon('flag-checkered', 'sm')}Luật chơi</h2><dl class="m3-kv"><dt>Luật</dt><dd>${RULE[reg.rule]}</dd><dt>Thời gian</dt><dd class="num">${reg.time}</dd><dt>Bàn cờ</dt><dd>${reg.board}</dd></dl></section>
+      <section class="m3-t s3"><h2>${icon('users-three', 'sm')}Kỳ thủ</h2><div class="m3-avs">${(done ? ['Minh Anh', ...reg.entrants] : reg.entrants).slice(0, 8).map((p, i) => `<span class="av ${done && i === 0 ? 'av--me' : ''}" title="${esc(p)}">${initials(p)}</span>`).join('')}</div><a class="m3-open" href="#">Xem ${n} người ${icon('caret-right', 'sm')}</a></section>
+      <section class="m3-t s8"><h2>${icon('info', 'sm')}Giới thiệu</h2><p style="margin:0;max-width:62ch">${esc(reg.about)}</p></section>
+      <section class="m3-t s4"><h2>${icon('crown-simple', 'sm')}Tổ chức</h2><b>${esc(reg.org)}</b><span class="muted">Hội nhóm ${esc(reg.club)}</span></section>
+    </div></main>`;
+}
+// Mini bracket overview (SVG): one dot-bar per match; my path in brand colour.
+function mini() {
+  const cols = [...live.winners, { matches: [live.final] }];
+  const W = 320, H = 150, cw = W / cols.length;
+  let s = '';
+  cols.forEach((r, c) => r.matches.forEach((m, k) => {
+    const y = (H / r.matches.length) * (k + .5), x = c * cw + 8;
+    const me = m.a === 0 || m.b === 0 || m.mine;
+    s += `<rect x="${x}" y="${y - 9}" width="${cw - 26}" height="18" rx="9" fill="${me ? 'var(--c-brand)' : 'var(--soft-2)'}"/>`;
+    if (c < cols.length - 1) s += `<path d="M${x + cw - 26} ${y} H${x + cw - 8}" stroke="var(--c-border-strong)" stroke-width="2"/>`;
+  }));
+  return `<svg class="m3-mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sơ đồ nhánh thắng, đường của bạn tô xanh">${s}</svg>`;
+}
+function sheet() {
+  const P = live.players;
+  const bm = (m) => `<div class="m3-bm">${[[m.a, m.pa], [m.b, m.pb]].map(([i, ph]) => i == null ? `<div class="l">${esc(ph)}</div>` : `<div class="${m.w == null ? '' : m.w === i ? 'w' : 'l'}"><span>${esc(P[i])}</span><span class="num">${m.w == null ? '' : m.w === i ? 1 : 0}</span></div>`).join('')}</div>`;
+  const sec = (t, rs) => `<h3 style="margin:16px 0 8px">${t}</h3><div class="m3-cols">${rs.map((r) => `<div><p class="label" style="margin:0 0 6px">${r.title}</p>${r.matches.map(bm).join('')}</div>`).join('')}</div>`;
+  return `<div class="m3-sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="Nhánh đấu đầy đủ"><div class="m3-sheet__box"><div class="m3-sheet__bar"><h2>Nhánh đấu</h2><button class="m3-x" type="button" aria-label="Đóng" data-close>${icon('x')}</button></div>${sec('Nhánh thắng', live.winners)}${sec('Nhánh thua', live.losers)}</div></div>`;
+}
+function liveView() {
+  const nx = list[1].next;
+  return `<main class="page">${head(live, '<span class="pill pill--live"><i class="dot"></i>Đang đấu</span>')}
+    <div class="m3-bento">
+      <section class="m3-t m3-t--hero s7"><h2>${icon('sword', 'sm')}Trận kế tiếp của bạn</h2>
+        <div class="m3-vs"><span class="av">LT</span><div><b style="font-size:20px">${esc(nx.opp)}</b><br><span class="muted">${nx.round}</span></div></div>
+        <div class="m3-regrow"><button class="btn btn--primary btn--lg" type="button" data-primary>Sẵn sàng</button><span><b class="num">${nx.when}</b><br><span class="muted">còn 25 phút</span></span></div></section>
+      <section class="m3-t s5"><h2>${icon('git-branch', 'sm')}Nhánh đấu</h2>${mini()}<button class="btn btn--tonal" type="button" data-sheet>Mở nhánh đầy đủ</button></section>
+      <section class="m3-t s4"><h2>${icon('broadcast', 'sm')}Đang đấu trực tiếp</h2><b>Trần Quốc Bảo <span class="muted">gặp</span> Phạm Đức Huy</b><span class="muted">${icon('eye', 'sm')} 12 người xem</span><a class="m3-open" href="#">Xem trận ${icon('caret-right', 'sm')}</a></section>
+      <section class="m3-t s4"><h2>${icon('users-three', 'sm')}Còn trụ lại</h2><ul class="m3-alive">${live.alive.slice(0, 4).map((a) => `<li><span class="${a.me ? 'm3-st m3-st--live' : ''}">${esc(a.name)}</span><span class="muted num">thua ${a.lost}</span></li>`).join('')}</ul><a class="m3-open" href="#">6 người còn trong giải ${icon('caret-right', 'sm')}</a></section>
+      <section class="m3-t s4"><h2>${icon('flag-checkered', 'sm')}Thể lệ</h2><dl class="m3-kv"><dt>Thời gian</dt><dd class="num">${live.time}</dd><dt>Hẹn giờ</dt><dd>${live.window}</dd><dt>Tiến độ</dt><dd class="num">6 trên 14 trận</dd></dl></section>
+    </div>${sheet()}</main>`;
+}
+Mock.mount({ id: 'M3', title: 'Bảng điều khiển', list: listView, reg: regView, live: liveView, after() {
+  const sh = document.getElementById('sheet'); if (!sh) return;
+  const opener = document.querySelector('[data-sheet]');
+  opener.addEventListener('click', () => { sh.hidden = false; sh.querySelector('[data-close]').focus(); });
+  sh.querySelector('[data-close]').addEventListener('click', () => { sh.hidden = true; opener.focus(); });
+  sh.addEventListener('keydown', (e) => { if (e.key === 'Escape') { sh.hidden = true; opener.focus(); } });
+} });
+</script></body></html>

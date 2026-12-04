@@ -1,3 +1,5 @@
+- ✅ **#541.** Standings, cross table, games history in the M4 style `[Model: Sonnet]` — [detail](F541-tournament-tables-m4-style.md)
+- ✅ **#539.** Tournaments list + detail redesign (M4 Hành trình) `[Model: Opus]` — [detail](F539-tournaments-redesign-m4.md)
 - ✅ **#538.** Tournament list summary: schedule, time control, rule, champion `[Model: Sonnet]` — [detail](F538-tournament-list-fields.md)
 - ✅ **#524.** Continuous off-site WAL replication (Litestream-style) — CLOSED: evaluated, replaced by #537 `[Model: Opus]` — [detail](F524-continuous-wal-offsite-backup.md)
 - ✅ **#535.** other e2e specs use `game:move`/`game:moved` (gone since #522) `[Model: Haiku]` — [detail](B535-e2e-specs-stale-move-events.md)

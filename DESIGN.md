@@ -131,3 +131,68 @@ Mockup m9 in `features/home-desktop-minimal/`, picked by the user 2026-11-19. St
 - Shared control height scale: **32 / 40 / 48 px** (`--ctl-h-sm` / `--ctl-h-md` / `--ctl-h-lg`, rising to `44px` minimum touch target at `≤860px`) shared by buttons, inputs, selects, and segmented controls so controls in the same row align to the exact pixel.
 - Shared stylesheet `client/css/components.css` (built strictly from `client/css/tokens.css`, no literal colours or radii) defines all 11 widget roles (`primary` / `secondary` / `ghost` / `danger` / `icon` variants) and all states (`default`, `hover`, `active`, `focus-visible`, `disabled`, `loading`, `error/invalid`) across all 6 themes (Arena, Zen, Bento × dark, light).
 - Locked designs remain untouched: `BoardRenderer` / board canvas / stones, desktop Home `#424` (`home-lamp.css`), phone Home `#418` hero CTA & glass Tạo phòng, Rankings LED arena, and mobile room top scoreboard `#413`.
+
+## Tournaments (Giải đấu, brief 2026-12-03, M4 Hành trình chosen 2026-12-03)
+Scope: the list (`#panel-tournaments` in `client/index.html`, `tournaments.js`) and the detail page (`tournament.html`, `tournament-detail.js`, `tournament.css`). Out: `tournament-match.html` (BoardRenderer locked). Work folder `features/tournaments-redesign/` (5 mockups, comparison `index.html`, audit `audit/audit.md`, open questions `planning.md`).
+
+### Facts
+- Site type and goal: game platform; on these screens: find a tournament worth joining, register in one step, see my next match and where I stand, follow the bracket.
+- Audience: Vietnamese Caro players, casual to club level, about half on phones, mostly returning users.
+- Brand words: fluid, light, airy, minimal, UX first (user), plus the site's nhanh, rõ ràng.
+- Constraints: Arena tokens, green brand, dark and light, Nunito, Vietnamese diacritics, WCAG AA, vanilla JS, no server change (data gaps listed in `planning.md`), no "A · B · C" joined facts and no comma-joined facts in one line, sentence case (`docs/knowledge/ui-ux/letter-case.md`).
+- Content density: many records of one kind (list), heterogeneous facts (detail), tree data (bracket).
+- Longevity: product (years).
+- Hard filters applied: task-critical (the state's primary action inside the first screen at 375×812, below the 56px nav and above the 64px tab bar); accessibility (text 4.5:1, filled button vs its background 3:1, targets 44px at ≤860px and 24px elsewhere); language (Nunito covers vi, line-height ≥ 1.22 on headings for stacked marks); no colour-only status (`vpick-choosing-style` step 2); performance (no photos, no WebGL).
+
+### The user's words made checkable
+| Word | Check | Measured by |
+|---|---|---|
+| Fluid | reflow 360 to 1440, no horizontal scroll; gutter `clamp(16px, 1.2rem + 1.2vw, 40px)`, h1 `clamp(26px, 1.1rem + 1.6vw, 40px)` | `shoot.js` h-scroll at 360, 375, 1440 |
+| Light and airy | one accent per view (brand green only; status by label + icon + position, never a second hue); flat surfaces, separation by `--soft` fills and hairlines, no card shadows | review |
+| Minimal | one filled button per view (table in `diagram/state-primary-action.md`); rules, entrants, past rounds disclosed on demand | `shoot.js` primary detection |
+| UX first | primary inside the first screen at 375×812; status readable in one glance | `shoot.js` `inFirstScreen` |
+
+### Information hierarchy
+- List: (1) my next match if any; (2) tournaments open for registration with start date, time control, seats left and Đăng ký; (3) running ones with live count; (4) finished, collapsed. Status is the grouping or a labelled pill, not a chip among equals (audit U5).
+- Detail, not registered: name and status, then Đăng ký with seats left and the closing date, then the rules as label/value pairs (format, rounds, rule, time, board, scheduling window, tie-break, organizer), then description and entrants (collapsed).
+- Detail, playing: my next match (opponent, agreed time, time left, round) with Sẵn sàng; then the bracket (DE) or standings (Swiss, RR); then rules. Spectators get Xem nhánh đấu as the primary and the bracket first.
+- Organizer tools: one "Quản lý" control, never filled.
+- Standings per direction (not drawn, Swiss/RR): M1 full table with tabular figures; M2 top-3 cards then list; M3 top-5 tile then sheet; M4 "quanh bạn" (2 above, 2 below) then the full table on demand; M5 table in the right pane beside the round list.
+
+### Tokens
+- Reuse: `--c-bg`, `--c-surface`, `--c-ink`, `--c-ink-2`, `--c-brand` (filled button: 4.9:1 white text dark, 4.98:1 light), `--c-brand-text`, `--c-border`, `--c-border-light`, `--c-border-strong` (control edges ≥ 3:1), `--c-focus` (3px ring), `--ctl-h-*` (40, 44 at ≤860px), `--dur-fast` 140ms, `--dur-base` 240ms, `--ease-out`.
+- Add (page-scoped, opaque): `--soft` = `color-mix(--c-ink 6%, --c-surface)`, `--soft-2` = 10%, `--brand-soft` = `color-mix(--c-brand 16%, --c-surface)`; `--dur-step` 320ms and `--ease-in-out` cubic-bezier(.65, 0, .35, 1) for bracket advance only. Grounded in `vbase-color` (semantic roles, one accent) and `fe-web-animation` "Timing and easing".
+- Never a filled brand button on `--brand-soft` (measured 2.9:1 in dark mode, M3 draft); use an outline tint instead.
+- Type: Nunito; h1 clamp above w900; section h2 18 to 22px w800; labels 13px w700 `--c-ink-2`, sentence case, no tracking; numbers `tabular-nums`. At most three sizes per section (`vbase-typography`).
+- Radius: buttons and pills 999px, tiles 20 to 24px, rows 14px.
+
+### Motion (level: subtle)
+| Moment | Trigger | Animation | Duration, easing | Reduced motion |
+|---|---|---|---|---|
+| List item enter | first render of the list only (not on filter change) | rise 8px + fade, stagger 40ms, max 8 items | `--dur-base`, `--ease-out` | no movement, items shown at once |
+| Tab or view switch | segmented tab, filter chip, round pager | panel fade | `--dur-fast`, `--ease-out` | instant swap |
+| Bracket advance | a result arrives (`pairings_patch`) or the round pager moves | winner name slides 12px into the next slot; connector to it turns brand | `--dur-step` 320ms, `--ease-in-out` | no slide, connector colour changes at once |
+| Registration success | Đăng ký pressed and acked | button becomes "Đã đăng ký" with a scale .95 to 1 pop; seats meter grows from old to new value | pop `--dur-base`; meter 480ms `--ease-out` | text swap only, meter at final width |
+| Sheet or dialog open (M3) | tile click | rise + fade | `--dur-base`, `--ease-out` | fade only |
+- Transform and opacity only, never `transition: all`, nothing on the board or stones, no animation delays data (`fe-web-animation`, `vbase-depth-motion`). Hover effects behind `(hover: hover)`.
+
+### Directions (5 mockups, `features/tournaments-redesign/mockups/`)
+| | Style note | Structure | Why it fits | Main risk |
+|---|---|---|---|---|
+| M1 Sổ cái | vstyle-minimalism-swiss | Ledger | returning users compare many same-kind records; labelled columns scan fastest | can read as dry, Excel-like (the old Rankings complaint) |
+| M2 Thẻ mời | vstyle-flat-material | Stacked sections | friendly date-block cards; primary in a thumb-reach sticky bar | cards compare worse than rows (`vstyle-bento-modular` "Do not use when"); sticky bar costs 76px |
+| M3 Bảng điều khiển | vstyle-bento-modular | Bento | detail facts are heterogeneous; everything in one screen | eye jumps between tiles; full bracket is one more tap |
+| M4 Hành trình | vstyle-handmade-organic (accent only: one inline SVG ink stroke) | Single column | me first: next match and check-in at the top, timeline of my path | spectators see the full bracket late; the hand-drawn accent must stay a single stroke |
+| M5 Hai ngăn | vpick-page-structure "Sticky split" over vstyle-flat-material | Sticky split | best bracket following; desktop switches tournaments without losing context | phones lose the split; 64-player trees need zoom (not drawn) |
+
+### Chosen
+Style: vstyle-handmade-organic as an accent only (one inline SVG ink stroke), over a flat single column (max 760px).
+Structure: Single column, me first (M4 Hành trình, `features/tournaments-redesign/mockups/m4-hanh-trinh.html`). Chosen by the user 2026-12-03.
+Decided 2026-12-04 (#539 slice 3): "Toàn bộ nhánh đấu" uses M5's bracket canvas on desktop (≥ 1100px breaks out to ≤ 1240px; zoom/pan only when it overflows); phones keep one round behind a pager.
+
+### Forbidden
+- A second accent hue for status (orange "đã báo giờ", blue "ready"); status = label + icon + position.
+- Filled organizer or destructive buttons; text-link-sized primary actions (audit U1).
+- "A · B · C" or comma-joined facts; uppercase labels; names wrapping (ellipsis, `min-width: 0`).
+- Card in card in card (audit U8); every past round expanded by default on phones (audit U7).
+- Horizontal page scroll; a bracket in a horizontal scroller on phones without a visible round pager.

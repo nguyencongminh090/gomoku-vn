@@ -15,7 +15,7 @@
   <script src="js/session.js?v=7d763f30"></script>
   <!-- Lobby REST calls, started during parsing and taken by the modules (TODO.md #263). Needs only
        session.js, so it runs before socket.io.min.js (~50 KB to fetch and parse) instead of after it. -->
-  <script src="js/api-early.js?v=3c367911"></script>
+  <script src="js/api-early.js?v=641058ef"></script>
   <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
   <script src="js/socket-client.js?v=8aa51c7d"></script>
   <script src="js/socket-early.js?v=a384ff9d"></script>
@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="css/rooms-h.css?v=fae2d743" />
   <link rel="stylesheet" href="css/home-hero.css?v=4a2e636f" />
   <link rel="stylesheet" href="css/home-lamp.css?v=596c0d89" />
+  <link rel="stylesheet" href="css/tournaments-m4.css?v=600f7ce5" />
   <link rel="stylesheet" href="vendor/fonts/nunito/style.css">
 
 
@@ -54,13 +55,13 @@
   <!-- Phosphor Icons -->
 
   <!-- modulepreload hints (TODO.md #126) — must exactly match js/index-entry.js's import list -->
-  <link rel="modulepreload" href="js/i18n.js?v=a02e28fe" />
+  <link rel="modulepreload" href="js/i18n.js?v=eaa952f8" />
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
   <link rel="modulepreload" href="js/platform-shell.js?v=ee86dad9" />
   <link rel="modulepreload" href="js/lobby.js?v=eca1bf58" />
   <link rel="modulepreload" href="js/private-chat.js?v=19302822" />
-  <link rel="modulepreload" href="js/tournaments.js?v=fd14c28d" />
+  <link rel="modulepreload" href="js/tournaments.js?v=82d04af8" />
   <link rel="modulepreload" href="js/room-rules-guide.js?v=69333b4f" />
   <link rel="modulepreload" href="js/lobby-home.js?v=6185811f" />
   <link rel="modulepreload" href="js/home-lamp.js?v=bbe72945" />
@@ -86,6 +87,7 @@
     <div>
       <span class="zen-hero__eyebrow" id="hero-eyebrow" data-i18n="lobby.eyebrow_tables">Sảnh chờ</span>
       <h1 class="zen-hero__title" id="hero-title"></h1>
+      <svg class="tm4-stroke tm4-stroke--hero" viewBox="0 0 220 14" aria-hidden="true" focusable="false"><path d="M3 9 C 40 3, 70 12, 110 7 S 180 3, 217 8"/></svg>
       <p class="zen-hero__sub" id="hero-sub" hidden></p>
     </div>
     <div class="lobby-bar__actions" id="lobby-bar">
@@ -245,34 +247,40 @@
   </div>
 
   <!-- ══════════════════════════ SCREEN: Giải đấu (Tournaments) ═══════════ -->
-  <div class="tab-panel" id="panel-tournaments">
-    <div id="live-matches-panel" class="live-matches-panel" style="display:none;">
-      <div class="live-matches-panel__header">
-        <svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-broadcast"></use></svg>
-        <span data-i18n="live_matches.title">Trận đang diễn ra</span>
-      </div>
-      <div id="live-matches-list" class="live-matches-panel__list"></div>
+  <!-- #539 M4 "Hành trình" (DESIGN.md › Tournaments): my next match first, then my tournaments, open ones by
+       start day, running and finished collapsed. Filled by js/tournaments.js; styles in css/tournaments-m4.css. -->
+  <div class="tab-panel tm4" id="panel-tournaments">
+    <section class="tm4-next" id="t-next" data-i18n-aria="tournaments.next_aria" aria-label="Trận tiếp theo của bạn" hidden></section>
+    <p class="tm4-nomatch" id="t-nomatch" data-i18n="tournaments.no_next_match" hidden>Bạn chưa có trận nào cần đấu.</p>
+
+    <section class="tm4-sec" id="t-mine" aria-labelledby="t-mine-h" hidden>
+      <h2 id="t-mine-h" data-i18n="tournaments.sec_mine">Giải đấu của tôi</h2>
+      <div id="t-mine-list"></div>
+    </section>
+
+    <section class="tm4-sec" id="t-open" aria-labelledby="t-open-h" hidden>
+      <h2 id="t-open-h" data-i18n="tournaments.sec_open">Giải đang mở đăng ký</h2>
+      <p class="tm4-sub" data-i18n="tournaments.sec_open_sub">Xếp theo ngày bắt đầu</p>
+      <div id="t-open-list"></div>
+    </section>
+
+    <section class="tm4-sec tm4-sec--more" id="t-more">
+      <details class="tm4-more" id="t-running" hidden>
+        <summary><span data-i18n="tournaments.sec_running">Giải đang diễn ra</span><span class="tm4-more__n"><span id="t-running-n"></span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></span></summary>
+        <div id="t-running-list"></div>
+      </details>
+      <details class="tm4-more" id="t-done" hidden>
+        <summary><span data-i18n="tournaments.sec_done">Giải đã kết thúc</span><span class="tm4-more__n"><span id="t-done-n"></span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></span></summary>
+        <div id="t-done-list"></div>
+      </details>
+    </section>
+
+    <div id="tournament-list" class="tm4-empty" hidden>
+      <p class="tm4-empty__t" data-i18n="tournaments.no_tournaments">Chưa có giải đấu nào.</p>
+      <p class="tm4-sub" data-i18n="tournaments.no_tournaments_sub">Hãy tạo giải đấu mới để bắt đầu!</p>
     </div>
 
-    <div class="filter-row">
-      <div class="filter-tabs">
-      <button class="filter-pill is-active" data-filter="draft" data-i18n="tournaments.filter_upcoming">Sắp diễn ra</button>
-      <button class="filter-pill" data-filter="active" data-i18n="tournaments.filter_active">Đang diễn ra</button>
-      <button class="filter-pill" data-filter="completed" data-i18n="tournaments.filter_done">Đã kết thúc</button>
-      <button class="filter-pill" data-filter="all" data-i18n="tournaments.filter_all">Tất cả</button>
-      <button class="filter-pill" data-filter="mine_clubs" id="filter-my-clubs" hidden data-i18n="tournaments.filter_my_clubs">Của nhóm</button>
-      </div>
-      <div class="filter-spacer"></div>
-      <select id="tournament-format-filter" class="filter-select" aria-label="Lọc theo thể thức" data-i18n-aria="tournaments.filter_format_aria">
-        <option value="" data-i18n="tournaments.filter_format_all">Mọi thể thức</option>
-        <option value="swiss" data-i18n="tournaments.format_swiss">Swiss system</option>
-        <option value="round_robin" data-i18n="tournaments.format_round_robin">Round robin</option>
-        <option value="double_elim" data-i18n="tournaments.format_double_elim">Double Elimination</option>
-        <option value="team" data-i18n="tournaments.format_team">Đấu đội CLB</option>
-      </select>
-    </div>
-
-    <div id="tournament-list" class="tournament-grid"></div>
+    <div class="tm4-toast" id="t-toast" role="status" aria-live="polite" hidden><span id="t-toast-text"></span><button type="button" id="t-toast-undo" data-i18n="tournaments.undo" hidden>Hoàn tác</button></div>
   </div>
 
 </main>
@@ -664,11 +672,12 @@
 <!-- Socket.io CDN -->
 <!-- socket.io.min.js now loads in <head> (TODO.md #145) -->
 <script src="js/escape-utils.js?v=05dffe1e"></script>
+<script src="js/tournament-labels.js?v=7ea807a9"></script>
 <script src="js/audio-manager.js?v=05f3d9fe"></script>
 <script src="js/action-delegate.js?v=7420bbed"></script>
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=03154a4b"></script>
+<script type="module" src="js/index-entry.js?v=080a7bc3"></script>
 </body>
 </html>

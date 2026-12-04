@@ -18,6 +18,7 @@ function setup() {
   document.body.innerHTML = BODY_HTML;
   window.GvnSession = { requireAuth: jest.fn(), getUser: jest.fn(() => ({ userId: 'u2', displayName: 'X', isGuest: false })) };
   window.t = jest.fn((key, p) => (p ? `${key}:${Object.values(p).join(',')}` : key));
+  window.TournamentLabels = require('../js/tournament-labels.js');
   window.EscapeUtils = { escapeAttr: (s) => String(s).replace(/"/g, '&quot;') };
   window.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ games: [], pagination: {} }) }));
   window.SocketClient = class {
@@ -87,8 +88,9 @@ describe('bracket views in the Standings tab', () => {
     expect(document.querySelectorAll('.bracket--swiss .bracket__col').length).toBe(2);
     expect(document.querySelectorAll('.bracket--swiss .bm').length).toBe(3);
     expect(document.querySelector('.standings-table')).not.toBeNull();
-    // newest round first, like the Pairings tab
-    expect([...document.querySelectorAll('.bracket--swiss .bracket__col-title')].map((e) => e.textContent)).toEqual(['tdetail.round_word 2', 'tdetail.round_word 1']);
+    // #539 slice 3: oldest round first so the round pager reads left to right; it opens on the latest round
+    expect([...document.querySelectorAll('.bracket--swiss .bracket__col-title')].map((e) => e.textContent)).toEqual(['tdetail.round_word 1', 'tdetail.round_word 2']);
+    expect(document.querySelector('.bracket--swiss .bracket__col.is-on .bracket__col-title').textContent).toBe('tdetail.round_word 2');
   });
 
   test('cards with two players are keyboard-focusable links carrying their pairing id; byes are not', () => {

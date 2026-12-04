@@ -1,0 +1,242 @@
+[
+ {
+  "name": "list-dark-375",
+  "hscroll": 0,
+  "minBtnH": 16,
+  "primary": [
+   {
+    "t": "Đăng ký",
+    "y": 291,
+    "h": 16
+   },
+   {
+    "t": "Bắt đầu",
+    "y": 590,
+    "h": 16
+   }
+  ],
+  "docH": 865,
+  "errs": []
+ },
+ {
+  "name": "detail-active-dark-375",
+  "hscroll": 0,
+  "minBtnH": 36,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 342,
+    "h": 39
+   },
+   {
+    "t": "Sẵn sàng",
+    "y": 612,
+    "h": 36
+   }
+  ],
+  "docH": 2185,
+  "errs": []
+ },
+ {
+  "name": "detail-active-standings-dark-375",
+  "hscroll": 0,
+  "minBtnH": 39,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 342,
+    "h": 39
+   }
+  ],
+  "docH": 1817,
+  "errs": []
+ },
+ {
+  "name": "detail-draft-dark-375",
+  "hscroll": 0,
+  "minBtnH": 44,
+  "primary": [],
+  "docH": 812,
+  "errs": []
+ },
+ {
+  "name": "list-dark-1440",
+  "hscroll": 0,
+  "minBtnH": 19,
+  "primary": [
+   {
+    "t": "Đăng ký",
+    "y": 266,
+    "h": 19
+   },
+   {
+    "t": "Bắt đầu",
+    "y": 435,
+    "h": 19
+   }
+  ],
+  "docH": 900,
+  "errs": []
+ },
+ {
+  "name": "detail-active-dark-1440",
+  "hscroll": 0,
+  "minBtnH": 38,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 221,
+    "h": 42
+   },
+   {
+    "t": "Sẵn sàng",
+    "y": 506,
+    "h": 38
+   }
+  ],
+  "docH": 1819,
+  "errs": []
+ },
+ {
+  "name": "detail-active-standings-dark-1440",
+  "hscroll": 0,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 221,
+    "h": 42
+   }
+  ],
+  "docH": 1403,
+  "errs": []
+ },
+ {
+  "name": "detail-draft-dark-1440",
+  "hscroll": 0,
+  "minBtnH": 40,
+  "primary": [],
+  "docH": 900,
+  "errs": []
+ },
+ {
+  "name": "list-light-375",
+  "hscroll": 0,
+  "minBtnH": 16,
+  "primary": [
+   {
+    "t": "Đăng ký",
+    "y": 291,
+    "h": 16
+   },
+   {
+    "t": "Bắt đầu",
+    "y": 590,
+    "h": 16
+   }
+  ],
+  "docH": 865,
+  "errs": []
+ },
+ {
+  "name": "detail-active-light-375",
+  "hscroll": 0,
+  "minBtnH": 36,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 342,
+    "h": 39
+   },
+   {
+    "t": "Sẵn sàng",
+    "y": 612,
+    "h": 36
+   }
+  ],
+  "docH": 2185,
+  "errs": []
+ },
+ {
+  "name": "detail-active-standings-light-375",
+  "hscroll": 0,
+  "minBtnH": 39,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 342,
+    "h": 39
+   }
+  ],
+  "docH": 1817,
+  "errs": []
+ },
+ {
+  "name": "detail-draft-light-375",
+  "hscroll": 0,
+  "minBtnH": 44,
+  "primary": [],
+  "docH": 812,
+  "errs": []
+ },
+ {
+  "name": "list-light-1440",
+  "hscroll": 0,
+  "minBtnH": 19,
+  "primary": [
+   {
+    "t": "Đăng ký",
+    "y": 266,
+    "h": 19
+   },
+   {
+    "t": "Bắt đầu",
+    "y": 435,
+    "h": 19
+   }
+  ],
+  "docH": 900,
+  "errs": []
+ },
+ {
+  "name": "detail-active-light-1440",
+  "hscroll": 0,
+  "minBtnH": 38,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 221,
+    "h": 42
+   },
+   {
+    "t": "Sẵn sàng",
+    "y": 506,
+    "h": 38
+   }
+  ],
+  "docH": 1819,
+  "errs": []
+ },
+ {
+  "name": "detail-active-standings-light-1440",
+  "hscroll": 0,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem cặp đấu",
+    "y": 221,
+    "h": 42
+   }
+  ],
+  "docH": 1403,
+  "errs": []
+ },
+ {
+  "name": "detail-draft-light-1440",
+  "hscroll": 0,
+  "minBtnH": 40,
+  "primary": [],
+  "docH": 900,
+  "errs": []
+ }
+]
