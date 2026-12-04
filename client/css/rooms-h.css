@@ -158,8 +158,8 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
 .vsheet { position: fixed; inset: 0; z-index: 40; }
 .vsheet__scrim { position: absolute; inset: 0; background: var(--rh-scrim); }
 .vsheet__panel { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: 86dvh; box-sizing: border-box;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--c-surface); box-shadow: var(--rh-shadow-pop); }
-.vsheet__grip { align-self: center; width: 40px; height: 4px; margin: 4px 0 8px; border-radius: 4px; background: var(--c-border); }
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-width: var(--ctl-bw) 0 0; border-radius: var(--ctl-r-modal) var(--ctl-r-modal) 0 0; }   /* surface: components.css §10 (#543) */
+.vsheet__grip { align-self: center; width: 40px; height: 4px; margin: 4px 0 8px; border-radius: 4px; background: var(--c-border-strong); }
 .vsheet__head { display: flex; align-items: flex-start; gap: 8px; padding: 0 8px 8px 12px; }
 .vsheet__head > div { flex: 1; }
 .vsheet__head h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--c-ink); }

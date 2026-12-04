@@ -196,3 +196,11 @@ Decided 2026-12-04 (#539 slice 3): "Toàn bộ nhánh đấu" uses M5's bracket 
 - "A · B · C" or comma-joined facts; uppercase labels; names wrapping (ellipsis, `min-width: 0`).
 - Card in card in card (audit U8); every past round expanded by default on phones (audit U7).
 - Horizontal page scroll; a bracket in a horizontal scroller on phones without a visible round pager.
+
+## Modals (#543, chosen 2026-12-04: direction A "Một cột phẳng")
+Scope: every dialog/sheet (index, tournament, room, tournament-match, club, settings, social/profile). Brief + inventory + mockups: `features/modal-redesign/`. Spec: `features/widget-system/SPEC.md` §3.11; one source `client/css/components.css` §10, token `--ctl-r-modal`.
+- One surface, flat (hairline + one shadow), no header divider; title 20px w800; sticky footer; one filled button per dialog; destructive = tonal error.
+- Phone ≤860px: bottom sheet with a grip; footer = one 48px row, primary fills it.
+- Choices = shared chips (tint + brand ring + ✓), wrapping, single-line labels; labels sentence case, no tracking.
+- Start card over the board stays non-blocking. Club CL4 sheets keep their structure (surface, title, buttons harmonised).
+- Forbidden: page CSS repainting a dialog surface; filled destructive buttons; inline colour styles on dialog buttons; two filled buttons in one dialog (create-room Lite: "Tạo nhanh" turns tonal once Advanced is open).

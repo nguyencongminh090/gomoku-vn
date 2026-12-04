@@ -6,7 +6,7 @@ const css = (f) => fs.readFileSync(path.join(__dirname, '../css', f), 'utf8');
 
 const CARDS = [
   ['lobby.css', '.tournament-card'], ['lobby-zen.css', 'body.zen-lobby .tournament-card'], ['tournament.css', '.pairing-card'],
-  ['tournament.css', '.match-result-card'], ['puzzles.css', '.pz-card'],
+  ['puzzles.css', '.pz-card'],   // .match-result-card is a dialog since #543 (modal shell below)
   ['platform.css', '.pcard'], ['platform.css', '.prows--tickets .prow'], ['shell.css', 'body.zen-lobby .hrow'],
 ];
 
@@ -27,6 +27,12 @@ describe('card tokens', () => {
     expect(b).toMatch(/padding:\s*(var\(--card-pad(-lg)?\)|var\(--space-\d\)[^;]*)/);
     expect(b).toMatch(/border-radius:\s*var\(--(card-radius|radius-xl)\)/);
   });
+});
+
+test('#543: the tournament match-result card is a dialog surface (components.css modal shell), not a card', () => {
+  const comp = css('components.css');
+  const shell = comp.slice(comp.indexOf('dialog.ui-modal,'), comp.indexOf('dialog.ui-modal::backdrop'));
+  expect(shell).toMatch(/\.match-result-card\s*\{[^}]*border-radius:\s*var\(--ctl-r-modal\)/);
 });
 
 test('the puzzle shelf leaves room for card shadows inside its scrollport', () => {

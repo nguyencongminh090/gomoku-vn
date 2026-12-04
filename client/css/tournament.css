@@ -252,17 +252,15 @@ body.arena-room.tmatch-room .tab-btn[data-tab="tab-users"] { display: flex; }
 .swap2-banner__actions .btn-secondary, .swap2-banner__actions .btn { padding: 6px 12px; font-size: calc(12px * var(--fs-scale, 1)); }
 
 .match-result-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+  position: fixed; inset: 0; background: var(--c-scrim); padding: 16px;
   display: none; align-items: center; justify-content: center; z-index: 200;
 }
 .match-result-overlay.visible { display: flex; }
-.match-result-card {
-  background: var(--c-surface); border-radius: var(--radius-xl); padding: var(--space-5) var(--space-6);
-  text-align: center; max-width: 360px; box-shadow: var(--shadow);
-}
-.match-result-card__icon { font-size: calc(40px * var(--fs-scale, 1)); margin-bottom: 8px; }
-.match-result-card__title { font-size: calc(18px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); margin-bottom: 6px; }
-.match-result-card__sub { font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-2); margin-bottom: 18px; }
+.match-result-card { box-sizing: border-box; width: min(360px, 100%); text-align: center; }   /* surface + buttons: components.css §10 (#543) */
+.match-result-card__icon { width: 40px; height: 40px; margin-bottom: 8px; color: var(--c-brand-text); }
+.match-result-card__title { font-size: calc(20px * var(--fs-scale, 1)); font-weight: 800; line-height: 1.25; color: var(--c-ink); margin-bottom: 4px; }
+.match-result-card__sub { font-size: calc(15px * var(--fs-scale, 1)); color: var(--c-ink-2); margin-bottom: 20px; }
+.match-result-card .btn { width: 100%; text-decoration: none; }
 
 @media (max-width: 640px) {
   .pairing-list, .round-group__title { padding-left: 8px; padding-right: 8px; }
