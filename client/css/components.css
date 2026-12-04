@@ -1010,17 +1010,281 @@ select.cb-in,
 }
 
 /* ── 10. Modals, Popovers & Toasts ────────────────────────────────────────── */
+/* #543 one modal look for every dialog family (features/modal-redesign/brief.md, direction A):
+   .modal (index, tournament, room: class-toggled or JS-built), .pcrop__dlg (avatar crop, challenge),
+   dialog.cb-sheet (club), .gset-panel (settings), .vsheet__panel (rooms), .start-modal__card (room).
+   Desktop = centred dialog; ≤860px = bottom sheet with a grip. Flat: hairline + one soft shadow, no
+   header divider, no blur. Footer sticks to the bottom of the scrolling body so the action never
+   scrolls away. One filled button per dialog; destructive = tonal error, never filled. */
 dialog.ui-modal,
-dialog.cb-sheet {
+dialog.cb-sheet,
+.modal,
+.pcrop__dlg,
+.gset-panel,
+.vsheet__panel,
+.start-modal__card,
+.match-result-card {
   background: var(--c-surface);
   color: var(--c-ink);
-  border: var(--ctl-bw) solid var(--c-border-strong);
-  border-radius: var(--ctl-r-card);
+  border: var(--ctl-bw) solid var(--c-border);
+  border-radius: var(--ctl-r-modal);
   box-shadow: var(--shadow-lg);
 }
 dialog.ui-modal::backdrop,
 dialog.cb-sheet::backdrop {
   background: var(--c-scrim);
+}
+@keyframes ui-modal-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes ui-modal-up { from { transform: translateY(100%); } }
+@keyframes ui-modal-fade { from { opacity: 0; } }
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--c-scrim);
+}
+.modal-overlay.visible { display: flex; animation: ui-modal-fade var(--dur-fast) var(--ease-out); }
+.modal {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  max-height: min(880px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: ui-modal-rise var(--dur-base) var(--ease-out);
+}
+.modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px 4px;
+  border: 0;
+  background: none;
+}
+.modal__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: calc(20px * var(--fs-scale, 1));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--c-ink);
+}
+.modal__close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: -6px -8px 0 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+  color: var(--c-ink-2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.modal__close .icon { width: 20px; height: 20px; }
+.modal__close:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-ink); }
+.modal__close:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+.modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 24px 24px;
+}
+.modal__body:has(> .modal__actions) { padding-bottom: 0; }
+.modal__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 24px -24px 0;
+  padding: 14px 24px 20px;
+  background: var(--c-surface);
+  border-top: var(--ctl-bw) solid var(--c-border-light);
+}
+
+/* Dialog buttons: pill, 44px; confirm = the one fill, cancel = neutral tonal, danger = tonal error. */
+.modal .btn,
+.match-result-card .btn,
+.modal .btn-primary,
+.start-modal__card .btn-primary,
+.modal .btn-secondary,
+.start-modal__card .btn-secondary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: calc(16px * var(--fs-scale, 1));
+  font-weight: 800;
+  line-height: var(--lh-ctl);
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.modal .btn-confirm,
+.match-result-card .btn-confirm,
+.modal .btn-primary,
+.start-modal__card .btn-primary { background-color: var(--c-brand); color: var(--c-on-brand); }
+.modal .btn-confirm:hover,
+.match-result-card .btn-confirm:hover,
+.modal .btn-primary:hover,
+.start-modal__card .btn-primary:hover { background-color: var(--c-brand-dark); color: var(--c-on-brand); box-shadow: none; transform: none; }
+.modal .btn-cancel,
+.modal .btn-secondary,
+.start-modal__card .btn-secondary {
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+  color: var(--c-ink);
+}
+.modal .btn-cancel:hover,
+.modal .btn-secondary:hover,
+.start-modal__card .btn-secondary:hover {
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface));
+  color: var(--c-ink);
+  box-shadow: none;
+  transform: none;
+}
+.modal .btn-danger { background-color: var(--c-error-bg); color: var(--c-error); }
+.modal .btn-danger:hover { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); color: var(--c-error); }
+.modal .btn:active,
+.modal .btn-primary:active,
+.start-modal__card .btn-primary:active,
+.modal .btn-secondary:active,
+.start-modal__card .btn-secondary:active { transform: scale(0.97); }
+
+/* Form rows inside a dialog: sentence-case labels, no tracking; choices are the shared chips (§4 recipe). */
+.modal .setting-row { margin: 0 0 20px; }
+.modal .setting-row:last-child { margin-bottom: 0; }
+.modal .setting-row--pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.modal .setting-row--pair[hidden] { display: none; }
+.modal .setting-label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: calc(13px * var(--fs-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--c-ink-2);
+}
+.modal .setting-hint { margin: 8px 0 0; font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-2); }
+.modal .setting-select,
+.modal .timer-input input:is([type="text"], [type="number"], [type="date"], [type="datetime-local"], [type="search"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--ctl-bw) solid var(--c-border-strong);
+  border-radius: var(--ctl-r);
+  background-color: var(--c-field);
+  color: var(--c-ink);
+  font-family: inherit;
+  font-size: calc(15px * var(--fs-scale, 1));
+  font-weight: 600;
+  box-shadow: none;
+}
+.modal .setting-select { padding-right: 36px; }
+.modal .timer-input input:focus-visible,
+.modal .setting-select:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); border-color: var(--c-border-strong); box-shadow: none; }
+.modal .timer-input { display: flex; align-items: center; gap: 8px; width: 100%; }
+.modal .timer-input input[type="number"] { flex: 1; font-variant-numeric: tabular-nums; }
+.modal .timer-input .unit { flex: none; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-2); }
+.modal .pill-group {
+  position: relative;   /* anchors the visually hidden radios inside the scrolling body */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.modal .pill-group input[type="radio"] { display: block; position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }   /* focusable (lobby.css hid it with display:none): arrows move between chips */
+.modal .pill-group label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ctl-h-md);
+  padding: 0 var(--ctl-px-md);
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+  box-shadow: none;
+  color: var(--c-ink);
+  font-size: calc(15px * var(--fs-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.modal .pill-group input:not(:checked) + label:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-ink); }
+.modal .pill-group input:checked + label {
+  background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface));
+  color: var(--c-brand-text);
+  box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text);
+  font-weight: 800;
+  padding-left: calc(var(--ctl-px-md) - 4px);
+}
+.modal .pill-group input:checked + label::before { content: "✓"; content: "✓" / ""; font-weight: 900; }
+.modal .pill-group input:focus-visible + label { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+.modal .pill-group input:disabled + label { opacity: 0.45; cursor: not-allowed; }
+.modal .toggle-row { min-height: 48px; padding: 4px 0; margin: 0; border-bottom: var(--ctl-bw) solid var(--c-border-light); }
+.modal .toggle-row:last-child { border-bottom: 0; }
+.modal .toggle-name { font-size: calc(15px * var(--fs-scale, 1)); font-weight: 700; }
+
+/* Start card over the board: same surface, stays NON-blocking (game.css keeps pointer-events). */
+.start-modal__card,
+.match-result-card { padding: 24px; }
+
+/* Phone: every dialog is a bottom sheet with a grip; footer = one 48px row, primary fills the rest. */
+@media (max-width: 860px) {
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal-overlay > .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    border-width: var(--ctl-bw) 0 0;
+    border-radius: var(--ctl-r-modal) var(--ctl-r-modal) 0 0;
+    animation: ui-modal-up var(--dur-base) var(--ease-out);
+  }
+  .modal::before {
+    content: "";
+    flex: none;
+    width: 40px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 4px;
+    background: var(--c-border-strong);
+  }
+  .modal__header { padding: 10px 16px 4px; }
+  .modal__close { width: 44px; height: 44px; margin: -6px -6px 0 0; }
+  .modal__body { padding: 12px 16px 16px; }
+  .modal__actions { margin: 20px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .modal__actions .btn { min-height: 48px; }
+  .modal__actions .btn:last-child { flex: 1; }
+  .modal .pill-group label { min-height: 44px; }
 }
 .ui-popover {
   background: var(--c-surface);
@@ -1090,4 +1354,8 @@ dialog.cb-sheet::backdrop {
   .btn.is-loading::before, .btn[aria-busy="true"]::before {
     animation: none !important;
   }
+  /* #543 dialogs: no rise / slide-up, a short fade only; no press scale */
+  .modal, .modal-overlay.visible, .start-modal__card { animation: ui-modal-fade var(--dur-fast) linear !important; }
+  .modal .btn:active, .modal .btn-primary:active, .modal .btn-secondary:active,
+  .start-modal__card .btn-primary:active, .start-modal__card .btn-secondary:active { transform: none !important; }
 }

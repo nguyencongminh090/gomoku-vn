@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#543 Modal mockups</title>
+<link rel="stylesheet" href="../../../client/vendor/fonts/nunito/style.css">
+<link rel="stylesheet" href="../../../client/css/tokens.css">
+<link rel="stylesheet" href="modals.css">
+<style>
+/* Direction B "Nhóm mục": long forms grouped under small headings on --soft panels, label-left value-right rows. */
+.dir-b .grp + .grp { margin-top: 22px; }
+.dir-b .grp__h { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--c-ink-2); }
+.dir-b .panel { border-radius: 16px; background: var(--soft); padding: 2px 16px; }
+.dir-b .r { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-height: 56px; padding: 8px 0; }
+.dir-b .r + .r { border-top: 1px solid var(--c-border-light); }
+.dir-b .r > label, .dir-b .r > span { font-weight: 700; }
+.dir-b .r--stack { grid-template-columns: 1fr; padding: 12px 0 14px; }
+.dir-b .r--stack > span { font-size: 15px; }
+.dir-b .r input[type=text] { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-border-strong); }
+.dir-b .r .unit input, .dir-b .r > input[type=number], .dir-b .r > input[type=date] { width: 132px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-border-strong); text-align: right; font-variant-numeric: tabular-nums; }
+.dir-b .r .unit input { padding-right: 48px; }
+.dir-b .r > input[type=date] { width: 160px; text-align: left; }
+.dir-b .sel { appearance: none; min-height: 40px; padding: 0 36px 0 14px; border: 0; border-radius: 999px; background: var(--c-surface) no-repeat right 12px center / 14px; box-shadow: inset 0 0 0 1px var(--c-border-strong); font-weight: 700; }
+.dir-b .chips { gap: 6px; }
+.dir-b .chip label { min-height: 36px; padding: 0 14px; background: var(--c-surface); }
+@media (max-width: 860px) { .dir-b .chip label { min-height: 44px; } .dir-b .sel, .dir-b .r .unit input, .dir-b .r > input[type=number], .dir-b .r > input[type=date] { min-height: 44px; } .dir-b .r > input[type=date] { width: 150px; } }
+.mockbar { position: fixed; z-index: 200; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--c-ink); color: var(--c-on-ink); font-size: 12px; font-weight: 800; }
+.mockbar a { color: inherit; text-decoration: none; padding: 4px 8px; border-radius: 999px; }
+.mockbar a[aria-current] { background: var(--c-on-ink); color: var(--c-ink); }
+.is-shot .mockbar { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="x" viewBox="0 0 256 256"><path d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128 47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z"/></symbol>
+  <symbol id="ck" viewBox="0 0 256 256"><path d="M232.49 80.49l-128 128a12 12 0 0 1-17 0l-56-56a12 12 0 1 1 17-17L96 183 215.51 63.51a12 12 0 0 1 17 17Z"/></symbol>
+  <symbol id="play" viewBox="0 0 256 256"><path d="M128 24a104 104 0 1 0 104 104A104.11 104.11 0 0 0 128 24Zm0 192a88 88 0 1 1 88-88 88.1 88.1 0 0 1-88 88Zm48.24-94.78-64-40A8 8 0 0 0 100 88v80a8 8 0 0 0 12.24 6.78l64-40a8 8 0 0 0 0-13.56ZM116 153.57v-51.14L156.91 128Z"/></symbol>
+</svg>
+<nav class="mockbar" id="mockbar"></nav>
+<main id="stage"></main>
+<script>
+const q = new URLSearchParams(location.search);
+const D = q.get('d') || 'a', M = q.get('m') || 'tournament';
+document.documentElement.dataset.mode = q.get('mode') || 'dark';
+if (q.get('skin')) document.documentElement.dataset.skin = q.get('skin');
+if (q.has('shot')) document.documentElement.classList.add('is-shot');
+document.body.classList.add('dir-' + D);
+const ic = (id, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const link = (k, v, label) => { const p = new URLSearchParams(q); p.set(k, v); return `<a href="?${p}"${(q.get(k) || {d:'a',m:'tournament',mode:'dark'}[k]) === v ? ' aria-current="true"' : ''}>${label}</a>`; };
+document.getElementById('mockbar').innerHTML = [link('d','a','A Một cột'), link('d','b','B Nhóm mục'), '|', link('m','tournament','Tạo giải'), link('m','cancel','Huỷ giải'), link('m','online','Online'), link('m','start','Sẵn sàng'), '|', link('mode','dark','Tối'), link('mode','light','Sáng')].join('');
+
+let n = 0;
+const chips = (name, opts, sel = 0) => `<div class="chips" role="radiogroup">${opts.map((o, i) => { const id = name + (n++); return `<span class="chip"><input type="radio" name="${name}" id="${id}"${i === sel ? ' checked' : ''}><label for="${id}">${ic('ck')}${o}</label></span>`; }).join('')}</div>`;
+const field = (label, inner, hint = '') => `<div class="field"><span class="field__label">${label}</span>${inner}${hint ? `<p class="field__hint">${hint}</p>` : ''}</div>`;
+const unit = (v, u) => `<div class="unit"><input type="number" value="${v}"><span>${u}</span></div>`;
+const toggle = (label, on = false) => `<div class="toggle"><span>${label}</span><span class="switch${on ? ' on' : ''}" role="switch" aria-checked="${on}"></span></div>`;
+const head = (title, sub = '') => `<div class="modal__grip" aria-hidden="true"></div><div class="modal__header"><div class="modal__heading"><h2 class="modal__title">${title}</h2>${sub ? `<p class="modal__sub">${sub}</p>` : ''}</div><button class="modal__close" type="button" aria-label="Đóng">${ic('x')}</button></div>`;
+const shell = (cls, title, sub, body, actions, plain = false) => `<div class="modal-overlay"><div class="modal ${cls}" role="dialog" aria-modal="true">${head(title, sub)}<div class="modal__body">${body}<div class="modal__actions${plain ? ' modal__actions--plain' : ''}">${actions}</div></div></div></div>`;
+const OPTS = {
+  format: ['Swiss system', 'Round robin', 'Double elimination', 'Đấu đội CLB'],
+  size: ['15×15', '17×17', '19×19', '20×20'],
+  rule: ['Luật 1', 'Tiêu chuẩn', 'Luật 2', 'Renju'],
+  opening: ['Không', 'Swap2', 'Taraguchi-10', 'Yamaguchi'],
+  timer: ['Mỗi nước', 'Mỗi ván', 'Blitz'],
+  series: ['1 ván', 'Số ván cố định', 'Race-to-margin'],
+};
+const ACT_CREATE = '<button class="btn btn-cancel" type="button">Huỷ</button><button class="btn btn-confirm" type="button">Tạo giải đấu</button>';
+
+function tournamentA() {
+  const body = [
+    field('Tên giải đấu', '<input type="text" placeholder="Tùy chọn (để trống tự tạo tên)">'),
+    field('Thể thức', chips('fmt', OPTS.format)),
+    field('Kích thước bàn', chips('size', OPTS.size, 1)),
+    field('Luật thắng', chips('rule', OPTS.rule)),
+    `<div class="field"><span class="field__label">Luật đặc biệt</span><div class="toggles">${toggle('Ô khoá')}${toggle('Hố đen')}</div></div>`,
+    field('Luật mở đầu', chips('open', OPTS.opening)),
+    field('Bộ đếm giờ', chips('timer', OPTS.timer)),
+    `<div class="pair">${field('Thời gian', unit(60, 'giây'))}${field('Cộng thêm', unit(0, 'giây'))}</div>`,
+    `<div class="pair">${field('Từ ngày', '<input type="date" value="2026-12-10">')}${field('Tới ngày', '<input type="date" value="2026-12-24">')}</div>`,
+    `<div class="pair">${field('Số người tối đa', '<input type="number" placeholder="Không giới hạn">')}${field('Hạn đăng ký', '<input type="date" value="2026-12-09">')}</div>`,
+    field('Hạn báo lịch mỗi trận', unit(48, 'giờ')),
+    field('Số ván mỗi cặp đấu', chips('series', OPTS.series)),
+  ].join('');
+  return shell('', 'Tạo giải đấu mới', '', body, ACT_CREATE);
+}
+function tournamentB() {
+  const r = (label, ctl) => `<div class="r"><span>${label}</span>${ctl}</div>`;
+  const rs = (label, ctl) => `<div class="r r--stack"><span>${label}</span>${ctl}</div>`;
+  const grp = (h, rows) => `<section class="grp"><h3 class="grp__h">${h}</h3><div class="panel">${rows}</div></section>`;
+  const body = [
+    grp('Cơ bản', rs('Tên giải đấu', '<input type="text" placeholder="Tùy chọn (để trống tự tạo tên)">') + rs('Thể thức', chips('fmt', OPTS.format))),
+    grp('Luật chơi', rs('Kích thước bàn', chips('size', OPTS.size, 1)) + rs('Luật thắng', chips('rule', OPTS.rule)) + rs('Luật mở đầu', chips('open', OPTS.opening)) + `<div class="r"><span>Ô khoá</span><span class="switch" role="switch" aria-checked="false"></span></div><div class="r"><span>Hố đen</span><span class="switch" role="switch" aria-checked="false"></span></div>`),
+    grp('Thời gian', rs('Bộ đếm giờ', chips('timer', OPTS.timer)) + r('Thời gian', unit(60, 'giây')) + r('Cộng thêm', unit(0, 'giây')) + rs('Số ván mỗi cặp đấu', chips('series', OPTS.series))),
+    grp('Lịch và số người', r('Từ ngày', '<input type="date" value="2026-12-10">') + r('Tới ngày', '<input type="date" value="2026-12-24">') + r('Hạn đăng ký', '<input type="date" value="2026-12-09">') + r('Số người tối đa', '<input type="number" placeholder="∞">') + r('Hạn báo lịch mỗi trận', unit(48, 'giờ'))),
+  ].join('');
+  return shell('modal--wide', 'Tạo giải đấu mới', '', body, ACT_CREATE);
+}
+function cancel() {
+  const body = `<p class="modal__text">Hành động này huỷ toàn bộ giải đấu ngay lập tức và không thể hoàn tác. Mọi trận đang diễn ra sẽ bị dừng, các cặp đấu chưa xong sẽ không có người thắng.</p>
+    <div class="field" style="margin-top:20px"><span class="field__label">Lý do</span><input type="text" maxlength="200"></div>`;
+  return shell('modal--sm', 'Huỷ giải đấu', 'Cúp Mùa Đông 2026', body, '<button class="btn btn-cancel" type="button">Huỷ</button><button class="btn btn-danger" type="button">Xác nhận huỷ giải đấu</button>', true);
+}
+function online() {
+  const people = [['Nguyễn Văn An', 'Đang chơi'], ['Trần Minh Khoa', 'Rảnh'], ['Lê Thị Hồng Nhung Phương', 'Rảnh'], ['Phạm Quốc Bảo', 'Đang xem'], ['Hoàng Gia Huy', 'Rảnh'], ['Đỗ Thùy Linh', 'Đang chơi']];
+  const list = `<ul class="list">${people.map(([nm, st]) => `<li><span class="av">${nm.split(' ').slice(-2).map(w => w[0]).join('')}</span><span class="who"><b>${nm}</b><span>${st}</span></span><button class="btn btn-cancel" type="button">Nhắn tin</button></li>`).join('')}</ul>`;
+  const body = field('Tìm người chơi', '<input type="search" placeholder="Nhập tên">') + list;
+  return `<div class="modal-overlay"><div class="modal modal--sm" role="dialog" aria-modal="true">${head('Đang online <span class="count">128</span>')}<div class="modal__body" style="padding-bottom:16px">${body}</div></div></div>`;
+}
+function start() {
+  return `<div class="board-stage"><div class="start-modal"><div class="start-modal__card">
+    <div class="start-modal__icon">${ic('play')}</div>
+    <div class="start-modal__title">Sẵn sàng vào trận?</div>
+    <div class="start-modal__countdown">Còn <b>12</b> giây</div>
+    <button class="btn btn-confirm" type="button">Bắt đầu</button>
+    <button class="btn btn-cancel" type="button">Về trang chủ</button>
+  </div></div></div>`;
+}
+const bg = `<div class="bg"><h1>Giải đấu</h1><p>Tìm giải, đăng ký một chạm, theo dõi trận của bạn.</p><div class="row"></div><div class="row"></div><div class="row"></div></div>`;
+document.getElementById('stage').innerHTML = M === 'start' ? start() : bg + ({ tournament: D === 'b' ? tournamentB : tournamentA, cancel, online })[M]();
+</script>
+</body></html>

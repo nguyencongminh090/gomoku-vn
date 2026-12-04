@@ -167,12 +167,14 @@ Borderless tonal pills. Fills are opaque: `color-mix(in srgb, <src> <pct>, var(-
 - Interactive card (`.ui-card--interactive`): `hover` shifts border to `--c-border-strong` + `translateY(-2px)` (`prefers-reduced-motion: none`); `focus-visible` shows `2px solid var(--c-focus)` outline.
 
 ### 3.11 Modals, Popovers & Toasts (`.ui-modal`, `.ui-popover`, `.ui-toast`)
-- **Modal / Dialog (`.ui-modal`, `dialog.ui-modal`):**
-  - Backdrop: `var(--c-scrim)`.
-  - Surface: `background: var(--c-surface)`, `border: 1px solid var(--c-border)`, `border-radius: var(--ctl-r-card)`, `box-shadow: var(--shadow-lg)`, `padding: 24px` (`16px` on `≤ 860px`).
-  - Header row: title + `.ui-btn--icon` close button (`40px` / `44px` mobile, `aria-label="Đóng"`).
-  - Footer row: right-aligned action buttons (`gap: 8px`), one primary + one secondary/ghost.
-  - Entrance: `140ms` opacity + `scale(0.97)` via `@starting-style` (instant under reduced motion).
+- **Modal / Dialog — one shell for every family (#543, `features/modal-redesign/`):** `.modal` (class-toggled + JS-built), `.pcrop__dlg`, `dialog.cb-sheet` / `dialog.ui-modal`, `.gset-panel`, `.vsheet__panel`, `.start-modal__card`, `.match-result-card`. Page CSS never repaints the surface (guard: `client/tests/modal-shell.test.js`).
+  - Backdrop: `var(--c-scrim)`, no blur.
+  - Surface: `--c-surface`, `1px solid var(--c-border)`, `border-radius: var(--ctl-r-modal)` (24px), `var(--shadow-lg)`; no header divider.
+  - Header: title 20px w800, sentence case, no tracking + 40px round tonal close (`44px` ≤860px).
+  - Body scrolls; `.modal__actions` is `position: sticky; bottom: 0` with a hairline, right-aligned, gap 10px. Buttons 44px pills: confirm = the one `--c-brand` fill, cancel = neutral tonal, danger (`.btn-danger`) = `--c-error-bg` + `--c-error`, never filled.
+  - Form rows: labels 13px w700 `--c-ink-2`; inputs/selects 44px `--c-field` + `--c-border-strong`; `.pill-group` choices = the §4 chip recipe (tint + ring + ✓), wrapping, never two-line.
+  - ≤860px: bottom sheet (full width, top corners only, 4px grip, 92dvh, safe-area); footer one 48px row, last (primary) button fills it.
+  - Motion: rise+fade 240ms (sheet: slide up); reduced motion → 140ms fade. `.start-modal` stays non-blocking over the board.
 - **Popover / Menu (`.ui-popover`, `.ui-menu`):**
   - `background: var(--c-surface)`, `border: 1px solid var(--c-border-strong)`, `border-radius: var(--ctl-r)`, `box-shadow: var(--shadow)`, `padding: 8px`.
   - Menu items `.ui-menu__item`: `min-height: 40px` (`44px` mobile), `padding: 0 12px`, `border-radius: var(--ctl-r-sm)`, `hover` `--c-fill`, `focus-visible` ring.

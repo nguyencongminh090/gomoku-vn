@@ -23,11 +23,7 @@
   max-width: 420px;
   max-height: min(80vh, 640px);
   margin: 0 8px 8px;
-  padding: 0;
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--ctl-r-card);
-  background: var(--c-surface);
-  box-shadow: var(--shadow-lg);
+  padding: 0;   /* surface, hairline, radius, shadow: components.css §10 (#543) */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -37,11 +33,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--c-border);
+  padding: 18px 18px 6px 24px;   /* no header divider (#543) */
   flex-shrink: 0;
 }
-.gset-panel__title { font-size: calc(16px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); }
+.gset-panel__title { font-size: calc(20px * var(--fs-scale, 1)); font-weight: 800; line-height: 1.25; color: var(--c-ink); }
 .gset-panel__close {
   display: flex;
   align-items: center;
@@ -168,6 +163,10 @@
   }
 }
 @media (max-width: 860px) { .gset-panel__close { width: 44px; height: 44px; } }   /* B306: touch target */
+/* Phone: a full-width bottom sheet like every other dialog (#543). */
+@media (max-width: 768px) {
+  .gset-panel { max-width: none; margin: 0; border-width: var(--ctl-bw) 0 0; border-radius: var(--ctl-r-modal) var(--ctl-r-modal) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
 
 /* Volume sliders (Settings panel, Settings page, room Settings tab) */
 .gset-range-wrap { display: inline-flex; align-items: center; gap: 10px; min-width: 150px; }

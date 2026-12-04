@@ -461,6 +461,7 @@
   --ctl-tint-pct: 18%;         /* selected / tonal-brand: --c-brand-text at this % */
   --ctl-tint-hover-pct: 26%;
   --ctl-ring-w: 1.5px;
+  --ctl-r-modal: 24px;         /* #543: every dialog / bottom sheet (features/modal-redesign) */
   --focus-w: 2px;
   --focus-offset: 2px;
 

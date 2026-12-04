@@ -200,20 +200,29 @@ a.cb-chat__name:hover { text-decoration: underline; }
 .cb-act--danger, .cb-act--danger .icon { color: var(--c-error); }
 
 /* Sheets and dialogs: phone = bottom sheet, desktop = centred dialog; inside .cl-hq so --cc* and .cl-hq .pbtn apply */
-dialog.cb-sheet { width: min(30rem, calc(100% - 2rem)); max-height: 88dvh; margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 20px; background: var(--c-surface); color: var(--c-ink); box-shadow: var(--shadow-card); }
-dialog.cb-sheet::backdrop { background: rgb(0 0 0 / .5); }
+dialog.cb-sheet { width: min(30rem, calc(100% - 2rem)); max-height: 88dvh; margin: auto; padding: 0; overflow: auto; }   /* surface + backdrop: components.css §10 (#543) */
 dialog.cb-sheet:focus, dialog.cb-sheet:focus-visible { outline: 0 !important; }   /* opened by touch: focus sits on the sheet itself */
 .cb-sheet__in { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px; }
 .cb-sheet__grip { display: none; }
 .cb-sheet__head { display: flex; align-items: center; gap: 10px; }
-.cb-sheet__head h3 { flex: 1; margin: 0; font-size: 18px; font-weight: 900; }
+.cb-sheet__head { align-items: flex-start; }
+.cb-sheet__head h3 { flex: 1; margin: 0; font-size: calc(20px * var(--fs-scale, 1)); font-weight: 800; line-height: 1.25; }   /* = .modal__title (#543) */
+.cb-sheet__head .cl-ib { margin: -6px -8px 0 0; border-radius: var(--ctl-r-pill); background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); }   /* = .modal__close */
+.cb-sheet__head .cl-ib:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
+.cb-sheet__foot .pbtn { min-height: 44px; padding: 0 22px; font-size: calc(16px * var(--fs-scale, 1)); font-weight: 800; }
+.cb-sheet__foot .pbtn:not(.pbtn--primary):not(.pbtn--danger) { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink); }   /* cancel = neutral tonal, like every dialog */
+.cb-sheet__foot .pbtn:not(.pbtn--primary):not(.pbtn--danger):hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
+.cb-sheet__foot .pbtn--danger { background-color: var(--c-error-bg); color: var(--c-error); }   /* destructive = tonal error, never filled (= .modal .btn-danger) */
+.cb-sheet__foot .pbtn--danger:hover { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); color: var(--c-error); }
 .cb-sheet__foot { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 @media (max-width: 860px) {
-  dialog.cb-sheet { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; }
+  dialog.cb-sheet { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; border-width: var(--ctl-bw) 0 0; border-radius: var(--ctl-r-modal) var(--ctl-r-modal) 0 0; }
   .cb-sheet__in { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
   .cb-sheet__grip { display: block; width: 40px; height: 4px; margin: 2px auto 4px; border-radius: 2px; background: var(--c-border-strong); }
-  .cb-sheet__foot { flex-direction: column; }
-  .cb-sheet__foot .pbtn { width: 100%; min-height: 48px; }
+  .cb-sheet__foot { flex-wrap: nowrap; }   /* one 48px row, primary fills the rest (#543) */
+  .cb-sheet__foot .pbtn { min-height: 48px; }
+  .cb-sheet__foot .pbtn:first-child { flex: 1; }
+  .cb-sheet__head .cl-ib { width: 44px; height: 44px; }
 }
 .cb-quote { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 12px; border-radius: 14px; background: var(--c-fill); }
 .cb-quote .pav { width: 32px; height: 32px; font-size: 12px; }
