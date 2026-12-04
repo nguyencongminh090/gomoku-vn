@@ -181,7 +181,7 @@ function renderNext() {
   }
   if (noMatchEl) noMatchEl.hidden = true;
   const detail = `tournament.html?id=${encodeURIComponent(m.tournamentId)}`;
-  let head, sub, primary, href;
+  let head, sub, primary, href, intent = '';
   if (m.state === 'InProgress') {
     head = t('tournaments.next_live'); sub = '';
     primary = t('tdetail.btn_enter_match');
@@ -191,6 +191,7 @@ function renderNext() {
     sub = leftLabel(m.agreedTime) || t('tournaments.next_due');
     primary = t('tdetail.btn_ready');
     href = `${detail}&ready=${encodeURIComponent(m.pairingId)}`;
+    intent = ` data-ready-intent="${escapeAttr(m.pairingId)}" data-tournament-id="${escapeAttr(m.tournamentId)}"`;
   } else if (m.state === 'Reported') {
     head = t('tournaments.next_reported');
     sub = m.deadline ? t('tournaments.next_deadline', { left: leftLabel(m.deadline) || t('tdetail.deadline_overdue') }) : '';
@@ -206,10 +207,20 @@ function renderNext() {
     <div class="tm4-now">
       <div class="tm4-now__when"><span class="tm4-mine">${icon('sword')}${escapeHtml(head)}</span>${sub ? `<span class="tm4-sub">${escapeHtml(sub)}</span>` : ''}</div>
       <div class="tm4-now__vs">${avatarHtml(m.opponent)}<div class="tm4-now__who"><b class="tm4-name">${escapeHtml(t('tournaments.next_vs', { name: m.opponent }))}</b><span class="tm4-sub tm4-name">${escapeHtml(m.tournamentName)}</span></div></div>
-      <div class="tm4-cta"><a class="tm4-btn tm4-btn--primary tm4-btn--lg" href="${escapeAttr(href)}" data-next-primary>${escapeHtml(primary)}</a><a class="tm4-quiet" href="${escapeAttr(detail)}">${escapeHtml(t('tournaments.next_path'))}</a></div>
+      <div class="tm4-cta"><a class="tm4-btn tm4-btn--primary tm4-btn--lg" href="${escapeAttr(href)}" data-next-primary${intent}>${escapeHtml(primary)}</a><a class="tm4-quiet" href="${escapeAttr(detail)}">${escapeHtml(t('tournaments.next_path'))}</a></div>
     </div>`;
   nextEl.hidden = false;
 }
+
+// #542: the ?ready= link alone only focuses Sẵn sàng on the detail page; this real click stores the
+// same-origin intent (read + cleared there, ≤ 30 s) that keeps the hero one-tap.
+if (nextEl) nextEl.addEventListener('click', (ev) => {
+  const a = ev.target.closest('[data-ready-intent]');
+  if (!a) return;
+  try {
+    sessionStorage.setItem('gvn_tournament_ready_intent', JSON.stringify({ tournamentId: a.dataset.tournamentId, pairingId: a.dataset.readyIntent, ts: Date.now() }));
+  } catch (_) { /* storage blocked: the detail page falls back to focusing the button */ }
+});
 
 // ---------------------------------------------------------------------------
 // One-tap register + undo toast (planning.md decision 3: no confirm, ~5 s undo).

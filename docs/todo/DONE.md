@@ -1,3 +1,4 @@
+- ✅ **#542.** `?ready=` deep link checks a player in without a click `[Model: Sonnet]` — [detail](B542-tournament-ready-deeplink-auto-checkin.md)
 - ✅ **#541.** Standings, cross table, games history in the M4 style `[Model: Sonnet]` — [detail](F541-tournament-tables-m4-style.md)
 - ✅ **#539.** Tournaments list + detail redesign (M4 Hành trình) `[Model: Opus]` — [detail](F539-tournaments-redesign-m4.md)
 - ✅ **#538.** Tournament list summary: schedule, time control, rule, champion `[Model: Sonnet]` — [detail](F538-tournament-list-fields.md)
