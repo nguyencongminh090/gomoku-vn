@@ -47,6 +47,7 @@ const { accessLog } = require('./middleware/accessLog');
 const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
+const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
 const socketHandler  = require('./socket/SocketHandler');
 const diagNamespace  = require('./socket/diag-namespace');
 const directRoute    = require('./socket/direct-route');
@@ -123,6 +124,9 @@ app.use(accessLog);
 
 // Old public hostname → canonical one for page navigations (no-op unless LEGACY_HOSTS + CANONICAL_ORIGIN are set).
 app.use(legacyHostRedirect({ hosts: process.env.LEGACY_HOSTS, canonical: process.env.CANONICAL_ORIGIN }));
+// #545: test hosts never indexed; robots.txt/sitemap.xml before express.static (which would make them immutable).
+app.use(noindexHosts());
+app.use(seoRouter());
 
 // `client/` is what ships, in every environment (TODO.md #109).
 //
@@ -268,6 +272,12 @@ app.use('/api', tournamentGamesRouter);
 // Catch-all: serve login page for unknown routes (SPA-style fallback)
 app.get('*', (req, res) => {
   // If not an API request, redirect to login
+  // #545: a file-looking path (robots-style probes, stale asset URLs) is a real 404, not a soft-404 login page.
+  if (!req.path.startsWith('/api') && isFileLikePath(req.path)) {
+    res.setHeader('Cache-Control', REVALIDATE);
+    res.status(404).type('text/plain').send('Not found');
+    return;
+  }
   if (!req.path.startsWith('/api')) {
     // Same policy as express.static gives HTML — this path bypasses its
     // setHeaders hook, so set it explicitly (TODO.md #106). Browser policy only: this answers
