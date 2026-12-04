@@ -38,14 +38,13 @@ test.describe('room.html with no ?id= and no room intent', () => {
 
     await hostPage.goto('/index.html#rooms');
     await hostPage.click('#btn-create');
-    await hostPage.click('#modal-advanced-toggle');
     await hostPage.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (el.checked) {
         el.checked = false;
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });
-    await hostPage.click('#btn-quick-match');
+    await hostPage.click('#modal-confirm');
     await hostPage.waitForURL(/room\.html/, { timeout: 15000 });
     await expect(hostPage.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const roomId = new URL(hostPage.url()).searchParams.get('id')!;

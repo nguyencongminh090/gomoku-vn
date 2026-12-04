@@ -50,9 +50,8 @@ describe('#543 modal shell', () => {
     expect(phone).toMatch(/\.modal::before \{[^}]*height: 4px/);
   });
 
-  test('Default (non-Lite) create-room keeps "Tạo nhanh" hidden: the hide out-specifies `.modal .btn`', () => {
-    const hide = rules(css('lobby.css')).find((r) => r.sel.split(/,\s*/).includes('.modal .modal__quick'));
-    expect(hide.body).toMatch(/display:\s*none/);
+  test('#544: no Lite/Advanced/Tạo nhanh styles left in lobby.css', () => {
+    expect(css('lobby.css')).not.toMatch(/modal--lite|modal__advanced|modal__quick|modal__summary/);
   });
 
   test('dialog labels: sentence case, no tracking', () => {

@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="css/main.css?v=cd2e9357" />
   <link rel="stylesheet" href="css/tokens.css?v=4bfbdb8d" />
   <link rel="stylesheet" href="css/components.css?v=17ff8a43" />
-  <link rel="stylesheet" href="css/lobby.css?v=f4a34029" />
+  <link rel="stylesheet" href="css/lobby.css?v=819d0ddf" />
   <link rel="stylesheet" href="css/lobby-zen.css?v=3b8ffba5" />
   <link rel="stylesheet" href="css/shell.css?v=3218f7a4" />
   <link rel="stylesheet" href="css/platform-shell.css?v=b1e7294c" />
@@ -55,15 +55,15 @@
   <!-- Phosphor Icons -->
 
   <!-- modulepreload hints (TODO.md #126) — must exactly match js/index-entry.js's import list -->
-  <link rel="modulepreload" href="js/i18n.js?v=eaa952f8" />
+  <link rel="modulepreload" href="js/i18n.js?v=44b4c3eb" />
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
   <link rel="modulepreload" href="js/platform-shell.js?v=ee86dad9" />
-  <link rel="modulepreload" href="js/lobby.js?v=eca1bf58" />
-  <link rel="modulepreload" href="js/private-chat.js?v=19302822" />
-  <link rel="modulepreload" href="js/tournaments.js?v=2eac603e" />
+  <link rel="modulepreload" href="js/lobby.js?v=5ff4cee6" />
+  <link rel="modulepreload" href="js/private-chat.js?v=c8feee3d" />
+  <link rel="modulepreload" href="js/tournaments.js?v=e09ca487" />
   <link rel="modulepreload" href="js/room-rules-guide.js?v=69333b4f" />
-  <link rel="modulepreload" href="js/lobby-home.js?v=6185811f" />
+  <link rel="modulepreload" href="js/lobby-home.js?v=d0189f43" />
   <link rel="modulepreload" href="js/home-lamp.js?v=bbe72945" />
 
 </head>
@@ -325,21 +325,7 @@
         <p class="setting-hint" id="ps-hint" data-i18n="modal.scope_all_desc">Ai vào phòng cũng được ngồi chơi.</p>
       </div>
 
-      <p id="modal-summary" class="modal__summary" aria-live="polite"></p>
-
-      <!-- Lite: one-tap create with last-used (or default) settings -->
-      <button id="btn-quick-match" class="btn btn-confirm modal__quick" type="button" data-i18n="modal.quick_match">Tạo nhanh</button>
-
-      <!-- Lite: everything below collapses behind this disclosure -->
-      <button id="modal-advanced-toggle" class="modal__advanced-toggle" type="button" aria-expanded="false" aria-controls="modal-advanced">
-        <span data-i18n="modal.advanced">Tuỳ chọn nâng cao</span>
-        <span class="modal__advanced-arrow" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </span>
-      </button>
-
-      <div id="modal-advanced" class="modal__advanced">
-
+      <!-- Order (#544): board → time → rules; no Advanced disclosure, every setting is visible. -->
       <div class="setting-row">
         <label class="setting-label" for="bs-select" data-i18n="modal.board_size">Kích thước bàn</label>
         <select class="setting-select" id="bs-select" name="boardSize">
@@ -348,27 +334,6 @@
           <option value="19" selected>19×19</option>
           <option value="20">20×20</option>
         </select>
-      </div>
-
-      <div class="setting-row">
-        <label class="setting-label" for="wr-select" data-i18n="modal.win_rule">Luật thắng</label>
-        <select class="setting-select" id="wr-select" name="winRule">
-          <option value="freestyle" data-i18n="rule.freestyle">Luật 1</option>
-          <option value="standard" data-i18n="rule.standard">Tiêu chuẩn</option>
-          <option value="caro" data-i18n="rule.caro">Luật 2</option>
-          <option value="renju" data-i18n="rule.renju">Renju</option>
-        </select>
-      </div>
-
-      <div class="setting-row">
-        <label class="setting-label" for="or-select" data-i18n="modal.opening">Luật mở đầu</label>
-        <select class="setting-select" id="or-select" name="openRule">
-          <option value="none" data-i18n="rule.none">Không</option>
-          <option value="swap2">Swap2</option>
-          <option value="taraguchi10" data-i18n="rule.opening_taraguchi10">Taraguchi-10</option>
-          <option value="yamaguchi" data-i18n="rule.opening_yamaguchi">Yamaguchi</option>
-        </select>
-        <p class="setting-hint" id="or-renju-hint" data-i18n="modal.opening_renju_hint" hidden>Taraguchi-10 và Yamaguchi chỉ dùng với Renju trên bàn 15×15, không tường/cổng.</p>
       </div>
 
       <!-- Board setup (checkboxes — may combine) -->
@@ -417,7 +382,26 @@
         </div>
       </div>
 
-      </div><!-- /#modal-advanced -->
+      <div class="setting-row">
+        <label class="setting-label" for="wr-select" data-i18n="modal.win_rule">Luật thắng</label>
+        <select class="setting-select" id="wr-select" name="winRule">
+          <option value="freestyle" data-i18n="rule.freestyle">Luật 1</option>
+          <option value="standard" data-i18n="rule.standard">Tiêu chuẩn</option>
+          <option value="caro" data-i18n="rule.caro">Luật 2</option>
+          <option value="renju" data-i18n="rule.renju">Renju</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label class="setting-label" for="or-select" data-i18n="modal.opening">Luật mở đầu</label>
+        <select class="setting-select" id="or-select" name="openRule">
+          <option value="none" data-i18n="rule.none">Không</option>
+          <option value="swap2">Swap2</option>
+          <option value="taraguchi10" data-i18n="rule.opening_taraguchi10">Taraguchi-10</option>
+          <option value="yamaguchi" data-i18n="rule.opening_yamaguchi">Yamaguchi</option>
+        </select>
+        <p class="setting-hint" id="or-renju-hint" data-i18n="modal.opening_renju_hint" hidden>Taraguchi-10 và Yamaguchi chỉ dùng với Renju trên bàn 15×15, không tường/cổng.</p>
+      </div>
 
       <!-- Actions -->
       <div class="modal__actions">
@@ -440,25 +424,21 @@
 
       <!-- Tournament name -->
       <div class="setting-row">
-        <span class="setting-label" data-i18n="tournaments.name_label">Tên giải đấu</span>
-        <div class="timer-input" style="width: 100%;">
-          <input type="text" id="tournament-name" data-i18n-placeholder="tournaments.name_placeholder" placeholder="Tùy chọn (để trống tự tạo tên)" style="width: 100%; box-sizing: border-box;" maxlength="60" />
+        <label class="setting-label" for="tournament-name" data-i18n="tournaments.name_label">Tên giải đấu</label>
+        <div class="timer-input timer-input--block">
+          <input type="text" id="tournament-name" data-i18n-placeholder="tournaments.name_placeholder" placeholder="Tùy chọn (để trống tự tạo tên)" maxlength="60" />
         </div>
       </div>
 
-      <!-- Format (radio — pick one) -->
+      <!-- Format -->
       <div class="setting-row">
-        <span class="setting-label" data-i18n="tournaments.format_label">Thể thức</span>
-        <div class="pill-group">
-          <input type="radio" name="tFormat" id="tf-swiss" value="swiss" checked />
-          <label for="tf-swiss" data-i18n="tournaments.format_swiss">Swiss system</label>
-          <input type="radio" name="tFormat" id="tf-round-robin" value="round_robin" />
-          <label for="tf-round-robin" data-i18n="tournaments.format_round_robin">Round robin</label>
-          <input type="radio" name="tFormat" id="tf-double-elim" value="double_elim" />
-          <label for="tf-double-elim" data-i18n="tournaments.format_double_elim">Double Elimination</label>
-          <input type="radio" name="tFormat" id="tf-team" value="team" />
-          <label for="tf-team" data-i18n="tournaments.format_team">Đấu đội CLB</label>
-        </div>
+        <label class="setting-label" for="tf-select" data-i18n="tournaments.format_label">Thể thức</label>
+        <select class="setting-select" id="tf-select" name="tFormat">
+          <option value="swiss" data-i18n="tournaments.format_swiss">Swiss system</option>
+          <option value="round_robin" data-i18n="tournaments.format_round_robin">Round robin</option>
+          <option value="double_elim" data-i18n="tournaments.format_double_elim">Double Elimination</option>
+          <option value="team" data-i18n="tournaments.format_team">Đấu đội CLB</option>
+        </select>
       </div>
 
       <!-- Club team options (B460: shown when format === 'team') -->
@@ -473,34 +453,15 @@
         </div>
       </div>
 
-      <!-- Board size -->
+      <!-- Order (#544, same as the create-room modal): board → time → rules. -->
       <div class="setting-row">
-        <span class="setting-label" data-i18n="modal.board_size">Kích thước bàn</span>
-        <div class="pill-group">
-          <input type="radio" name="tBoardSize" id="tbs-15" value="15" />
-          <label for="tbs-15">15×15</label>
-          <input type="radio" name="tBoardSize" id="tbs-17" value="17" checked />
-          <label for="tbs-17">17×17</label>
-          <input type="radio" name="tBoardSize" id="tbs-19" value="19" />
-          <label for="tbs-19">19×19</label>
-          <input type="radio" name="tBoardSize" id="tbs-20" value="20" />
-          <label for="tbs-20">20×20</label>
-        </div>
-      </div>
-
-      <!-- Winning rule (radio — pick one) -->
-      <div class="setting-row">
-        <span class="setting-label" data-i18n="modal.win_rule">Luật thắng</span>
-        <div class="pill-group">
-          <input type="radio" name="tWinRule" id="twr-freestyle" value="freestyle" checked />
-          <label for="twr-freestyle" data-i18n="rule.freestyle">Luật 1</label>
-          <input type="radio" name="tWinRule" id="twr-standard" value="standard" />
-          <label for="twr-standard" data-i18n="rule.standard">Tiêu chuẩn</label>
-          <input type="radio" name="tWinRule" id="twr-caro" value="caro" />
-          <label for="twr-caro" data-i18n="rule.caro">Luật 2</label>
-          <input type="radio" name="tWinRule" id="twr-renju" value="renju" />
-          <label for="twr-renju" data-i18n="rule.renju">Renju</label>
-        </div>
+        <label class="setting-label" for="tbs-select" data-i18n="modal.board_size">Kích thước bàn</label>
+        <select class="setting-select" id="tbs-select" name="tBoardSize">
+          <option value="15">15×15</option>
+          <option value="17" selected>17×17</option>
+          <option value="19">19×19</option>
+          <option value="20">20×20</option>
+        </select>
       </div>
 
       <!-- Board setup (checkboxes — may combine) -->
@@ -522,51 +483,52 @@
         </div>
       </div>
 
-      <!-- Opening rule (radio — pick one) -->
       <div class="setting-row">
-        <span class="setting-label" data-i18n="modal.opening">Luật mở đầu</span>
-        <div class="pill-group">
-          <input type="radio" name="tOpenRule" id="tor-none" value="none" checked />
-          <label for="tor-none" data-i18n="rule.none">Không</label>
-          <input type="radio" name="tOpenRule" id="tor-swap2" value="swap2" />
-          <label for="tor-swap2">Swap2</label>
-          <input type="radio" name="tOpenRule" id="tor-taraguchi10" value="taraguchi10" />
-          <label for="tor-taraguchi10" data-i18n="rule.opening_taraguchi10">Taraguchi-10</label>
-          <input type="radio" name="tOpenRule" id="tor-yamaguchi" value="yamaguchi" />
-          <label for="tor-yamaguchi" data-i18n="rule.opening_yamaguchi">Yamaguchi</label>
-        </div>
-        <p class="setting-hint" id="tor-renju-hint" data-i18n="modal.opening_renju_hint" hidden>Taraguchi-10 và Yamaguchi chỉ dùng với Renju trên bàn 15×15, không tường/cổng.</p>
-      </div>
-
-      <!-- Timer mode -->
-      <div class="setting-row">
-        <span class="setting-label" data-i18n="modal.timer_mode">Bộ đếm giờ</span>
-        <div class="pill-group">
-          <input type="radio" name="tTimerMode" id="ttm-move" value="per_move" checked />
-          <label for="ttm-move" data-i18n="modal.per_move">Mỗi nước</label>
-          <input type="radio" name="tTimerMode" id="ttm-game" value="per_game" />
-          <label for="ttm-game" data-i18n="modal.per_game">Mỗi ván</label>
-          <input type="radio" name="tTimerMode" id="ttm-blitz" value="blitz" />
-          <label for="ttm-blitz" data-i18n="modal.blitz">Blitz</label>
-        </div>
+        <label class="setting-label" for="ttm-select" data-i18n="modal.timer_mode">Bộ đếm giờ</label>
+        <select class="setting-select" id="ttm-select" name="tTimerMode">
+          <option value="per_move" data-i18n="modal.per_move">Mỗi nước</option>
+          <option value="per_game" data-i18n="modal.per_game">Mỗi ván</option>
+          <option value="blitz" data-i18n="modal.blitz">Blitz</option>
+        </select>
       </div>
 
       <!-- Timer seconds + increment -->
       <div class="setting-row setting-row--pair">
         <div>
-        <label class="setting-label" for="t-timer-seconds" data-i18n="modal.time_label">Thời gian</label>
-        <div class="timer-input">
-          <input type="number" id="t-timer-seconds" value="60" min="5" max="3600" step="5" />
-          <span class="unit" data-i18n="modal.time_unit">giây</span>
-        </div>
+          <label class="setting-label" for="t-timer-seconds" data-i18n="modal.time_label">Thời gian</label>
+          <div class="timer-input">
+            <input type="number" id="t-timer-seconds" value="60" min="5" max="3600" step="5" />
+            <span class="unit" data-i18n="modal.time_unit">giây</span>
+          </div>
         </div>
         <div id="t-timer-increment-row">
-        <label class="setting-label" for="t-timer-increment" data-i18n="modal.time_plus">Cộng thêm</label>
-        <div class="timer-input">
-          <input type="number" id="t-timer-increment" value="0" min="0" max="600" step="1" disabled />
-          <span class="unit" data-i18n="modal.time_unit">giây</span>
+          <label class="setting-label" for="t-timer-increment" data-i18n="modal.time_plus">Cộng thêm</label>
+          <div class="timer-input">
+            <input type="number" id="t-timer-increment" value="0" min="0" max="600" step="1" disabled />
+            <span class="unit" data-i18n="modal.time_unit">giây</span>
+          </div>
         </div>
-        </div>
+      </div>
+
+      <div class="setting-row">
+        <label class="setting-label" for="twr-select" data-i18n="modal.win_rule">Luật thắng</label>
+        <select class="setting-select" id="twr-select" name="tWinRule">
+          <option value="freestyle" data-i18n="rule.freestyle">Luật 1</option>
+          <option value="standard" data-i18n="rule.standard">Tiêu chuẩn</option>
+          <option value="caro" data-i18n="rule.caro">Luật 2</option>
+          <option value="renju" data-i18n="rule.renju">Renju</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label class="setting-label" for="tor-select" data-i18n="modal.opening">Luật mở đầu</label>
+        <select class="setting-select" id="tor-select" name="tOpenRule">
+          <option value="none" data-i18n="rule.none">Không</option>
+          <option value="swap2">Swap2</option>
+          <option value="taraguchi10" data-i18n="rule.opening_taraguchi10">Taraguchi-10</option>
+          <option value="yamaguchi" data-i18n="rule.opening_yamaguchi">Yamaguchi</option>
+        </select>
+        <p class="setting-hint" id="tor-renju-hint" data-i18n="modal.opening_renju_hint" hidden>Taraguchi-10 và Yamaguchi chỉ dùng với Renju trên bàn 15×15, không tường/cổng.</p>
       </div>
 
       <!-- Scheduling window — decision 2, "overtime" per pairing -->
@@ -604,13 +566,11 @@
 
       <!-- Series mode (TODO.md #50/#53) — how many games each pairing plays -->
       <div class="setting-row">
-        <span class="setting-label" data-i18n="tournaments.series_mode_label">Số ván mỗi cặp đấu</span>
-        <div class="pill-group">
-          <input type="radio" name="tSeriesMode" id="tsm-fixed" value="fixedCount" checked />
-          <label for="tsm-fixed" data-i18n="tournaments.series_fixed">Số ván cố định</label>
-          <input type="radio" name="tSeriesMode" id="tsm-race" value="raceToMargin" />
-          <label for="tsm-race" data-i18n="tournaments.series_race">Race-to-margin</label>
-        </div>
+        <label class="setting-label" for="tsm-select" data-i18n="tournaments.series_mode_label">Số ván mỗi cặp đấu</label>
+        <select class="setting-select" id="tsm-select" name="tSeriesMode">
+          <option value="fixedCount" data-i18n="tournaments.series_fixed">Số ván cố định</option>
+          <option value="raceToMargin" data-i18n="tournaments.series_race">Race-to-margin</option>
+        </select>
       </div>
 
       <!-- Fixed game count — only shown/used in "fixedCount" series mode -->
@@ -678,6 +638,6 @@
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=5bebe47f"></script>
+<script type="module" src="js/index-entry.js?v=83211f17"></script>
 </body>
 </html>

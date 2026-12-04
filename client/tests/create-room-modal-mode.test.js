@@ -58,7 +58,6 @@ describe('create-room modal: dropdowns + remembered settings (F402)', () => {
       let hasClubs = ${clubs};
       const t = (k) => k;
       ${fn('readLocalSettings')} ${fn('rememberedSettings')} ${fn('readFormSettings')} ${fn('applySettingsToForm')} ${fn('syncScopeOption')}
-      function updateModalSummary() {}
       function updateModeHint() { hintCalls.push(pick('roomMode')); }
       return { hintCalls, rememberedSettings, readFormSettings, applySettingsToForm, setHasClubs: (v) => { hasClubs = v; }, syncScopeOption };`;
     return new Function('LITE_DEFAULT_SETTINGS', 'localStorage', src)(LITE, { getItem: () => (local ? JSON.stringify(local) : null) });
@@ -80,12 +79,6 @@ describe('create-room modal: dropdowns + remembered settings (F402)', () => {
     const h = load({ server: saved });
     h.applySettingsToForm(h.rememberedSettings());
     expect(h.readFormSettings()).toEqual(saved);
-  });
-
-  test('summary is one chip per setting, never a "a · b · c" string', () => {
-    const body = lobby.match(/function updateModalSummary\(\) \{[\s\S]*?\n\}\n/)[0];
-    expect(body).not.toMatch(/join\(/);
-    expect(body).toMatch(/modal__chip/);
   });
 
   test('applying settings refreshes the mode hint (synthetic change does not bubble)', () => {
@@ -177,4 +170,46 @@ describe('create-room modal: dropdowns + remembered settings (F402)', () => {
     'i18n key %s exists in vi and en', (k) => {
       expect(read('js/i18n.js').split(`'${k}':`).length - 1).toBe(2);
     });
+});
+
+// #544: both create modals use the same controls, no Advanced disclosure, order board → time → rules.
+describe('create modals in sync (#544)', () => {
+  const html = read('index.html');
+  const body = () => { document.body.innerHTML = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)[1]; };
+  const order = (modalId, ids) => {
+    const modal = document.getElementById(modalId);
+    const all = [...modal.querySelectorAll('[id]')].map((el) => el.id);
+    return ids.map((id) => all.indexOf(id));
+  };
+
+  test('create room: no Advanced toggle, no Tạo nhanh, one confirm', () => {
+    body();
+    const modal = document.getElementById('modal-create');
+    for (const id of ['modal-advanced', 'modal-advanced-toggle', 'btn-quick-match', 'modal-summary']) expect(document.getElementById(id)).toBeNull();
+    expect(modal.querySelectorAll('.btn-confirm')).toHaveLength(1);
+    expect(document.getElementById('modal-confirm')).not.toBeNull();
+  });
+
+  test.each([
+    ['modal-create', ['room-name', 'rm-select', 'ps-select', 'bs-select', 'rule-wall', 'tm-select', 'timer-seconds', 'wr-select', 'or-select']],
+    ['modal-create-tournament', ['tournament-name', 'tf-select', 'tbs-select', 't-rule-wall', 'ttm-select', 't-timer-seconds', 'twr-select', 'tor-select', 't-scheduling-hours']],
+  ])('%s: board → time → rules order', (modalId, ids) => {
+    body();
+    const idx = order(modalId, ids);
+    expect(idx).not.toContain(-1);
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+  });
+
+  test('create tournament: every choice is a labelled select, no radio pills', () => {
+    body();
+    const modal = document.getElementById('modal-create-tournament');
+    for (const n of ['tFormat', 'tBoardSize', 'tWinRule', 'tOpenRule', 'tTimerMode', 'tSeriesMode']) {
+      const sel = modal.querySelector(`select[name="${n}"]`);
+      expect(sel).not.toBeNull();
+      expect(modal.querySelector(`label[for="${sel.id}"]`)).not.toBeNull();
+    }
+    expect(modal.querySelectorAll('input[type="radio"], .pill-group')).toHaveLength(0);
+    expect(modal.querySelector('select[name="tBoardSize"]').value).toBe('17');
+    expect(modal.querySelector('select[name="tFormat"]').value).toBe('swiss');
+  });
 });
