@@ -81,15 +81,6 @@
 .action-banner__sub { font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-2); margin-top: 2px; }
 .action-banner__spacer { flex: 1; }
 
-/* ── Sub tabs (Pairings / Standings) ──────────────────────────────────── */
-/* #516: folder tabs (components.css .ui-tabs--folder); the strip scrolls inside itself (#464), the panel below
-   starts flush with it and keeps the old 16px gap as its own padding. */
-.sub-tabs { margin-bottom: 0; }
-.sub-tab-panel.is-active { padding-top: 16px; }
-@media (max-width: 520px) { .sub-tabs__btn > .icon { display: none; } }   /* like Settings (#515): labels decide the width on phones */
-.sub-tab-panel { display: none; }
-.sub-tab-panel.is-active { display: block; }
-
 /* ── Standings table ──────────────────────────────────────────────────── */
 .standings-table { width: 100%; border-collapse: collapse; font-size: calc(13px * var(--fs-scale, 1)); }
 .standings-table th {

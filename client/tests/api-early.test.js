@@ -24,7 +24,7 @@ const SESSION_JS = read('js', 'session.js');
 const API_EARLY_JS = read('js', 'api-early.js');
 const INDEX_HTML = read('index.html');
 
-const ALL = ['/api/home', '/api/clubs/mine', '/api/shell']; // B269: /api/shell = notifications + rankings/me + admin/me
+const ALL = ['/api/home', '/api/shell']; // B269: /api/shell = notifications + rankings/me + admin/me; #539 dropped /api/clubs/mine (no "Của nhóm" filter)
 
 function boot({ user = null, hash = '', search = '', hidden = false } = {}) {
   localStorage.clear();
@@ -59,24 +59,30 @@ describe('api-early.js — which requests start during parsing', () => {
     expect(calls).toEqual([]);
   });
 
-  test('member on home: all three, same-origin credentials', () => {
+  test('member on home: both, same-origin credentials', () => {
     const calls = boot({ user: MEMBER });
     expect(calls.map((c) => c.url).sort()).toEqual([...ALL].sort());
     for (const c of calls) expect(c.init).toEqual({ credentials: 'same-origin' });
   });
 
-  test('guest on home: only /api/home and /api/clubs/mine (the shell call is members-only)', () => {
-    expect(boot({ user: GUEST }).map((c) => c.url).sort()).toEqual(['/api/clubs/mine', '/api/home']);
+  test('guest on home: only /api/home (the shell call is members-only)', () => {
+    expect(boot({ user: GUEST }).map((c) => c.url).sort()).toEqual(['/api/home']);
+  });
+
+  test('rooms screen: no /api/home', () => {
+    const urls = boot({ user: MEMBER, hash: '#rooms' }).map((c) => c.url);
+    expect(urls).not.toContain('/api/home');
+    expect(urls).toContain('/api/shell');
   });
 
   test.each([
-    ['#rooms', ''],
     ['#tournaments', ''],
     ['', '?tab=tournaments'],
-  ])('not the home screen (hash %p search %p): no /api/home', (hash, search) => {
+  ])('tournaments screen (hash %p search %p): /api/home once for a member (#539 next-match hero), none for a guest', (hash, search) => {
     const urls = boot({ user: MEMBER, hash, search }).map((c) => c.url);
-    expect(urls).not.toContain('/api/home');
+    expect(urls.filter((u) => u === '/api/home')).toHaveLength(1);
     expect(urls).toContain('/api/shell');
+    expect(boot({ user: GUEST, hash, search })).toEqual([]);
   });
 
   test('hidden tab still starts /api/shell (it also carries me + admin)', () => {
@@ -117,7 +123,7 @@ describe('api-early.js — handing the response to the module', () => {
 describe('consumers take the early response', () => {
   test.each([
     ['lobby-home.js', '/api/home'],
-    ['tournaments.js', '/api/clubs/mine'],
+    ['tournaments.js', '/api/home'],
     ['platform-shell.js', '/api/shell'],
   ])('%s fetches %s through GvnEarly', (file, url) => {
     const src = read('js', file);

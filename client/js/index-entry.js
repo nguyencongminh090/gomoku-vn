@@ -7,13 +7,13 @@
 // room-entry.js for why they load as classic <script> tags in index.html
 // instead of an ES import here (a bare side-effect import of a CJS-shaped
 // file never runs in a production Vite build).
-import './i18n.js?v=a02e28fe';
+import './i18n.js?v=eaa952f8';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=ee86dad9';
 import './lobby.js?v=eca1bf58';
 import './private-chat.js?v=19302822';
-import './tournaments.js?v=fd14c28d';
+import './tournaments.js?v=82d04af8';
 import './room-rules-guide.js?v=69333b4f';
 import './lobby-home.js?v=6185811f';
 import './home-lamp.js?v=bbe72945';

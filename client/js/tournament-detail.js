@@ -46,15 +46,33 @@ const detailMetaEl = document.getElementById('detail-meta');
 const actionBannerSlot = document.getElementById('action-banner-slot');
 const teamPanelSlot = document.getElementById('team-panel-slot');
 const detailCancelSlot = document.getElementById('detail-cancel-slot');
-const subTabPairings = document.getElementById('sub-tab-pairings');
-const subTabStandings = document.getElementById('sub-tab-standings');
-const subTabGames = document.getElementById('sub-tab-games');
-const subtabPairingsPanel = document.getElementById('subtab-pairings');
-const subtabStandingsPanel = document.getElementById('subtab-standings');
-const subtabGamesPanel = document.getElementById('subtab-games');
+// #539 M4: sections instead of the old three sub-tabs.
+const primarySlot = document.getElementById('detail-primary');
+const anchorsEl = document.getElementById('detail-anchors');
+const pathSec = document.getElementById('path');
+const pathTitle = document.getElementById('path-title');
+const pathSum = document.getElementById('path-sum');
+const pathList = document.getElementById('path-list');
+const aroundSec = document.getElementById('around');
+const aroundSub = document.getElementById('around-sub');
+const aroundList = document.getElementById('around-list');
+const bracketSec = document.getElementById('bracket');
+const bracketMore = document.getElementById('bracket-more');
+const bracketTitle = document.getElementById('bracket-title');
+const pairingsMore = document.getElementById('pairings-more');
+const gamesMore = document.getElementById('games-more');
+const rulesMore = document.getElementById('rules-more');
+const rulesList = document.getElementById('rules-list');
+const entrantsMore = document.getElementById('entrants-more');
+const entrantsN = document.getElementById('entrants-n');
+const entrantsList = document.getElementById('entrants-list');
 const pairingsContainer = document.getElementById('pairings-container');
 const standingsContainer = document.getElementById('standings-container');
 const gamesContainer = document.getElementById('games-container');
+
+const SPRITE = 'assets/icons/phosphor-sprite.svg?v=1d6d0a18';
+const icon = (id, weight = 'regular') => `<svg class="icon" aria-hidden="true"><use href="${SPRITE}#ph-${weight}-${id}"></use></svg>`;
+const Labels = globalThis.TournamentLabels;
 
 const escapeHtml = (str) => {
   const div = document.createElement('div');
@@ -267,7 +285,32 @@ client.on('tournament:detail', (data) => {
   pairingsById = new Map(data.pairings.map((p) => [p.pairingId, p]));
   checkAutoEnterMatch();
   renderAll();
+  handleDeepLink();
 });
+
+// #539: the lobby's "next match" hero hands its primary action over to this page, which owns the
+// check-in + auto-enter flow: ?ready=<pairingId> checks in (Sẵn sàng), ?report=<pairingId> opens Báo giờ,
+// ?pairing=<pairingId> scrolls to the pairing. Runs once, then drops the param so a reload never re-sends it.
+let deepLinkDone = false;
+function handleDeepLink() {
+  if (deepLinkDone) return;
+  deepLinkDone = true;
+  const readyId = params.get('ready');
+  const reportId = params.get('report');
+  const focusId = params.get('pairing') || readyId || reportId;
+  if (!focusId) return;
+  const me = myEntry();
+  const p = pairingsById.get(focusId);
+  if (p && me && isMinePairing(p)) {
+    if (readyId && p.state === 'Ready' && !(p.readyPlayers || []).includes(me.entryId)) {
+      client.emit('tournament:ready', { tournamentId, pairingId: p.pairingId });
+    } else if (reportId && (p.state === 'Negotiating' || p.state === 'Paired')) {
+      openReportModal(p.pairingId);
+    }
+  }
+  if (p) scrollToPairing(p.pairingId);
+  try { history.replaceState(null, '', `${location.pathname}?id=${encodeURIComponent(tournamentId)}${location.hash}`); } catch (_) { /* keep URL */ }
+}
 
 client.on('tournament:updated', (data) => {
   if (!tournament || data.tournamentId !== tournamentId) return;
@@ -289,34 +332,63 @@ client.on('tournament:pairings_patch', (data) => {
 });
 
 client.on('tournament:error', (data) => {
+  if (regPending) { regPending = false; regAction = null; renderPrimary(); }
   const key = data.code ? 'err.' + data.code.toLowerCase() : '';
   const msg = key && t(key) !== key ? t(key) : (data.message || key);
   alert(msg);
 });
 
-// ── Sub-tabs ─────────────────────────────────────────────────────────────
+// ── Sections (#539 M4: disclosures instead of the old sub-tabs) ─────────────
 
-const SUB_TABS = {
-  pairings: { btn: subTabPairings, panel: subtabPairingsPanel },
-  standings: { btn: subTabStandings, panel: subtabStandingsPanel },
-  games: { btn: subTabGames, panel: subtabGamesPanel },
-};
+// Games history has no live socket payload (unlike pairings/standings, which are derived from data already
+// in memory): fetch lazily, the first time its section is opened.
+let gamesLoaded = false;
+gamesMore.addEventListener('toggle', () => {
+  if (gamesMore.open && !gamesLoaded) { gamesLoaded = true; loadGamesHistory(); }
+});
 
-function activateSubTab(name) {
-  for (const [key, { btn, panel }] of Object.entries(SUB_TABS)) {
-    const isActive = key === name;
-    btn.classList.toggle('is-active', isActive);
-    btn.setAttribute('aria-selected', String(isActive));
-    panel.classList.toggle('is-active', isActive);
-  }
-  // Games history has no live socket payload (unlike pairings/standings,
-  // which are derived from data already in memory) — fetch lazily, only
-  // when the tab is actually opened.
-  if (name === 'games') loadGamesHistory();
+/** Open the disclosure holding `el` (if any) and bring `el` into view. */
+function reveal(el) {
+  if (!el) return;
+  const box = el.closest('details');
+  if (box && !box.open) box.open = true;
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: el.id ? 'start' : 'center' }));
 }
-subTabPairings.addEventListener('click', () => activateSubTab('pairings'));
-subTabStandings.addEventListener('click', () => activateSubTab('standings'));
-subTabGames.addEventListener('click', () => activateSubTab('games'));
+
+// In-page anchors open the section they point at (a closed <details> would scroll to a bare summary).
+anchorsEl.addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[href^="#"]');
+  if (!a) return;
+  const target = document.getElementById(a.getAttribute('href').slice(1));
+  if (!target) return;
+  ev.preventDefault();
+  if (target.tagName === 'DETAILS') target.open = true;
+  reveal(target);
+});
+
+// ── Registration (individual formats; team rosters go through the team panel) ──────────────────
+
+let regPending = false;
+function register() {
+  if (regPending) return;
+  regPending = true;
+  client.emit('tournament:register', { tournamentId });
+  renderPrimary();
+}
+function unregister() {
+  if (regPending) return;
+  regPending = true;
+  client.emit('tournament:unregister', { tournamentId });
+  renderPrimary();
+}
+// The server takes an unregistered socket out of the tournament room before it broadcasts the new entry
+// list, so this page would never see its own removal and would stop getting live updates. Ask again:
+// tournament:get re-joins the room and answers with a fresh snapshot.
+client.on('tournament:unregistered', (data) => {
+  if (data.tournamentId !== tournamentId) return;
+  client.emit('tournament:get', { tournamentId });
+});
 
 // ── Formatting helpers ───────────────────────────────────────────────────
 
@@ -364,31 +436,45 @@ function closeManageMenu() {
 document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#manage-menu, #btn-manage')) closeManageMenu(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeManageMenu(); });
 
+const STATUS_ICON = { draft: 'calendar', active: 'sword', completed: 'flag-checkered', cancelled: 'x' };
+
+// "Vòng 2 / 5" for round-based formats once rounds exist; '' otherwise.
+function roundFact() {
+  const isTeam = tournament.format === 'team';
+  if (tournament.format === 'double_elim' || !tournament.totalRounds || tournament.status === 'draft') return '';
+  // round_robin's currentRoundIndex is a 0-based array index server-side
+  // (Swiss's and Team's are already 1-based) — normalize to a 1-based display number.
+  const displayRound = tournament.format === 'round_robin'
+    ? (tournament.currentRoundIndex || 0) + 1
+    : (tournament.currentRoundIndex || 1);
+  return t('tdetail.round_label', { n: Math.min(displayRound, tournament.totalRounds), total: tournament.totalRounds });
+}
+
 function renderHeader() {
   detailNameEl.textContent = tournament.name;
-  const badge = statusBadgeInfo(tournament.status);
+  const rs = tournament.ruleSet || {};
   const isTeam = tournament.format === 'team';
-  let roundMeta = '';
-  if (tournament.format !== 'double_elim' && tournament.totalRounds && (!isTeam || tournament.status !== 'draft')) {
-    // round_robin's currentRoundIndex is a 0-based array index server-side
-    // (Swiss's and Team's are already 1-based) — normalize to a 1-based display number.
-    const displayRound = tournament.format === 'round_robin'
-      ? (tournament.currentRoundIndex || 0) + 1
-      : (tournament.currentRoundIndex || 1);
-    roundMeta = `<span class="detail-meta-item"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-flag-checkered"></use></svg>${t('tdetail.round_label', { n: Math.min(displayRound, tournament.totalRounds), total: tournament.totalRounds })}</span>`;
+  // One fact per span (DESIGN.md › Tournaments: never "A · B · C" or comma-joined facts).
+  const facts = [`<span class="tm4-status">${icon(STATUS_ICON[tournament.status] || 'calendar')}<b>${escapeHtml(statusBadgeInfo(tournament.status).label)}</b></span>`,
+    `<span><b>${escapeHtml(formatLabel(tournament.format))}</b></span>`];
+  const round = roundFact();
+  if (round) facts.push(`<span class="tm4-num">${escapeHtml(round)}</span>`);
+  if (isTeam) {
+    facts.push(`<span>${t('tdetail.team_clubs_count', { n: (tournament.teams || []).length })}</span>`,
+      `<span>${t('tdetail.team_boards_per_team', { n: rs.boardCount || 3 })}</span>`,
+      `<span>${t('tdetail.team_unrated')}</span>`);
+  } else {
+    const n = tournament.entries.length;
+    facts.push(`<span class="tm4-num"><b>${rs.maxPlayers ? `${n}/${rs.maxPlayers}` : n}</b> ${escapeHtml(t('tournaments.players_suffix'))}</span>`);
   }
-  const participantsMeta = isTeam
-    ? `<span class="detail-meta-item"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-users-three"></use></svg>${t('tdetail.team_clubs_count', { n: (tournament.teams || []).length })}</span>
-       <span class="detail-meta-item">${t('tdetail.team_boards_per_team', { n: (tournament.ruleSet && tournament.ruleSet.boardCount) || 3 })}</span>
-       <span class="detail-meta-item">${t('tdetail.team_unrated')}</span>`
-    : `<span class="detail-meta-item"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-users-three"></use></svg>${tournament.entries.length} ${t('tournaments.players_suffix')}</span>`;
-  detailMetaEl.innerHTML = `
-    <span class="badge badge--format">${formatLabel(tournament.format)}</span>
-    <span class="badge ${badge.cls}">${badge.label}</span>
-    ${participantsMeta}
-    <span class="detail-meta-item"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-user-circle"></use></svg>${t('tournaments.organized_by', { name: escapeHtml(tournament.organizerName || '—') })}</span>
-    ${roundMeta}
-  `;
+  const tc = Labels.timeControlLabel(rs);
+  if (tc) facts.push(`<span class="tm4-num">${escapeHtml(tc)}</span>`);
+  facts.push(`<span>${t('tournaments.organized_by', { name: escapeHtml(tournament.organizerName || '—') })}</span>`);
+  if (tournament.status === 'completed' && !isTeam) {
+    const champs = tournament.entries.filter((e) => e.finalRank === 1);
+    if (champs.length === 1) facts.push(`<span class="tm4-champ">${icon('trophy')}${escapeHtml(t('tdetail.cross_table_champion'))} <b class="tm4-name">${escapeHtml(champs[0].displayName)}</b></span>`);
+  }
+  detailMetaEl.innerHTML = facts.join('');
 
   const me = myEntry();
   const canWithdraw = tournament.status === 'active' && me && !me.withdrawn;
@@ -396,15 +482,19 @@ function renderHeader() {
     ? tournament.entries.filter((e) => !e.withdrawn) : [];
   const canCancel = isOrganizer() && (tournament.status === 'draft' || tournament.status === 'active');
   const canStartTeam = isTeam && tournament.status === 'draft' && isOrganizer() && (tournament.teams || []).length === 2;
-  const item = (id, ico, key) => `<button class="manage-menu__item" type="button" role="menuitem" id="${id}"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-${ico}"></use></svg>${t(key)}</button>`;
-  const menuItems = (canWithdraw ? item('btn-withdraw', 'sign-out', 'tdetail.btn_withdraw') : '')
+  // #539: Start for individual formats moved here from the list card (organizer tools behind one Quản lý control).
+  const canStart = !isTeam && tournament.status === 'draft' && isOrganizer() && tournament.entries.length >= 2;
+  const item = (id, ico, key) => `<button class="manage-menu__item" type="button" role="menuitem" id="${id}">${icon(ico)}${t(key)}</button>`;
+  const menuItems = (canStart ? item('btn-start-tournament', 'play', 'tournaments.btn_start') : '')
+    + (canWithdraw ? item('btn-withdraw', 'sign-out', 'tdetail.btn_withdraw') : '')
     + (droppable.length ? item('btn-drop-player', 'user-minus', 'tdetail.btn_drop_player') : '')
     + (canCancel ? item('btn-cancel-tournament', 'warning', 'tdetail.btn_cancel_tournament') : '');
+  // Organizer controls are never filled (DESIGN.md › Tournaments): the view's one filled button belongs to the player.
   const startBtnHtml = canStartTeam
-    ? `<button class="btn btn-confirm" type="button" id="btn-start-team-tournament">${t('tdetail.team_start')}</button>`
+    ? `<button class="tm4-btn tm4-btn--tonal" type="button" id="btn-start-team-tournament">${t('tdetail.team_start')}</button>`
     : '';
   detailCancelSlot.innerHTML = startBtnHtml + (menuItems
-    ? `<button class="btn-secondary manage-btn" type="button" id="btn-manage" aria-haspopup="menu" aria-expanded="false">${t('tdetail.btn_manage')}<svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></button><div class="manage-menu" id="manage-menu" role="menu" hidden>${menuItems}</div>`
+    ? `<div class="manage-wrap"><button class="tm4-btn tm4-btn--quiet manage-btn" type="button" id="btn-manage" aria-haspopup="menu" aria-expanded="false">${t('tdetail.btn_manage')}${icon('caret-down')}</button><div class="manage-menu" id="manage-menu" role="menu" hidden>${menuItems}</div></div>`
     : '');
   const startTeamBtn = document.getElementById('btn-start-team-tournament');
   if (startTeamBtn) {
@@ -421,6 +511,7 @@ function renderHeader() {
     document.getElementById('cancel-tournament-reason-input').value = '';
     document.getElementById('modal-cancel-tournament').classList.add('visible');
   });
+  onItem('btn-start-tournament', () => client.emit('tournament:start', { tournamentId }));
   onItem('btn-withdraw', () => {
     if (confirm(t('tdetail.confirm_withdraw'))) client.emit('tournament:withdraw', { tournamentId });
   });
@@ -432,31 +523,26 @@ function renderHeader() {
       if (confirm(t('tdetail.confirm_drop_player'))) client.emit('tournament:withdraw', { tournamentId, entryId: b.dataset.dropEntry });
     }));
   });
-
-  if (tournament.status === 'cancelled') {
-    detailCancelSlot.innerHTML = `
-      <div class="dispute-notice"><svg class="icon" style="font-size:18px;"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-warning"></use></svg>
-        <span>${t('tdetail.cancelled_notice')}${tournament.cancelReason ? ` — ${escapeHtml(tournament.cancelReason)}` : ''}</span>
-      </div>
-    `;
-  }
 }
 
-// ── "Your turn" banner ───────────────────────────────────────────────────
+// ── Who needs to act ─────────────────────────────────────────────────────
 
+/** The organizer's open decision (a disputed time, then a reschedule request), or null. */
+function organizerAttentionPairing() {
+  if (!isOrganizer()) return null;
+  const pairings = Array.from(pairingsById.values());
+  const disputed = pairings.find((p) => p.disputed && p.state === 'Reported');
+  if (disputed) return { type: 'organizer_dispute', pairing: disputed };
+  const reschedule = pairings.find((p) => p.rescheduleRequest);
+  if (reschedule) return { type: 'organizer_reschedule', pairing: reschedule };
+  return null;
+}
+
+/** My pairing that needs me now (in progress, confirm, check in, report), or null. Player side only. */
 function findMyActionablePairing() {
   const me = myEntry();
-  const pairings = Array.from(pairingsById.values());
-
-  if (isOrganizer()) {
-    const disputed = pairings.find((p) => p.disputed && p.state === 'Reported');
-    if (disputed) return { type: 'organizer_dispute', pairing: disputed };
-    const reschedule = pairings.find((p) => p.rescheduleRequest);
-    if (reschedule) return { type: 'organizer_reschedule', pairing: reschedule };
-  }
-
   if (!me) return null;
-  const mine = pairings.filter((p) => p.player1EntryId === me.entryId || p.player2EntryId === me.entryId);
+  const mine = Array.from(pairingsById.values()).filter((p) => p.player1EntryId === me.entryId || p.player2EntryId === me.entryId);
 
   const inProgress = mine.find((p) => p.state === 'InProgress');
   if (inProgress) return { type: 'in_progress', pairing: inProgress };
@@ -467,78 +553,421 @@ function findMyActionablePairing() {
   const needsCheckIn = mine.find((p) => p.state === 'Ready' && !p.readyPlayers.includes(me.entryId));
   if (needsCheckIn) return { type: 'needs_checkin', pairing: needsCheckIn };
 
-  const needsReport = mine.find((p) => p.state === 'Negotiating');
+  const needsReport = mine.find((p) => p.state === 'Negotiating' || p.state === 'Paired');
   if (needsReport) return { type: 'needs_report', pairing: needsReport };
 
   return null;
 }
 
+/** The cancelled notice, or the organizer's open decision as a quiet row (never a filled button). */
 function renderActionBanner() {
-  const action = findMyActionablePairing();
-  if (!action) { actionBannerSlot.innerHTML = ''; return; }
-
-  const opponentName = (() => {
-    const me = myEntry();
-    if (!me) return '';
-    const oppId = action.pairing.player1EntryId === me.entryId ? action.pairing.player2EntryId : action.pairing.player1EntryId;
-    return entryName(oppId);
-  })();
-
-  let title, sub, btnLabel, onClick;
-  switch (action.type) {
-    case 'organizer_dispute':
-      title = t('tdetail.banner_organizer_dispute_title');
-      sub = t('tdetail.banner_organizer_dispute_sub', { p1: entryName(action.pairing.player1EntryId), p2: entryName(action.pairing.player2EntryId) });
-      btnLabel = t('tdetail.banner_view'); onClick = () => scrollToPairing(action.pairing.pairingId);
-      break;
-    case 'organizer_reschedule':
-      title = t('tdetail.banner_organizer_reschedule_title');
-      sub = t('tdetail.banner_organizer_reschedule_sub', { p1: entryName(action.pairing.player1EntryId), p2: entryName(action.pairing.player2EntryId) });
-      btnLabel = t('tdetail.banner_view'); onClick = () => scrollToPairing(action.pairing.pairingId);
-      break;
-    case 'in_progress':
-      title = t('tdetail.banner_in_progress_title');
-      sub = t('tdetail.banner_in_progress_sub', { name: opponentName });
-      btnLabel = t('tdetail.banner_enter_match');
-      onClick = () => goToMatch(action.pairing.pairingId);
-      break;
-    case 'needs_confirm':
-      title = t('tdetail.banner_needs_confirm_title');
-      sub = t('tdetail.banner_needs_confirm_sub', { name: opponentName, time: formatDateTime(action.pairing.proposedTime) });
-      btnLabel = t('tdetail.banner_view'); onClick = () => scrollToPairing(action.pairing.pairingId);
-      break;
-    case 'needs_checkin':
-      title = t('tdetail.banner_needs_checkin_title');
-      sub = t('tdetail.banner_needs_checkin_sub', { time: formatDateTime(action.pairing.agreedTime) });
-      btnLabel = t('tdetail.banner_view'); onClick = () => scrollToPairing(action.pairing.pairingId);
-      break;
-    case 'needs_report':
-      title = t('tdetail.banner_needs_report_title');
-      sub = t('tdetail.banner_needs_report_sub', { name: opponentName });
-      btnLabel = t('tdetail.banner_view'); onClick = () => scrollToPairing(action.pairing.pairingId);
-      break;
+  if (tournament.status === 'cancelled') {
+    actionBannerSlot.innerHTML = `<div class="dispute-notice tm4-notice">${icon('warning')}<span>${t('tdetail.cancelled_notice')}${tournament.cancelReason ? ` — ${escapeHtml(tournament.cancelReason)}` : ''}</span></div>`;
+    return;
   }
-
+  const action = organizerAttentionPairing();
+  if (!action) { actionBannerSlot.innerHTML = ''; return; }
+  const names = { p1: entryName(action.pairing.player1EntryId), p2: entryName(action.pairing.player2EntryId) };
+  const key = action.type === 'organizer_dispute' ? 'tdetail.banner_organizer_dispute' : 'tdetail.banner_organizer_reschedule';
   actionBannerSlot.innerHTML = `
-    <div class="action-banner">
-      <div class="action-banner__icon"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-bold-hourglass-medium"></use></svg></div>
-      <div>
-        <div class="action-banner__title">${escapeHtml(title)}</div>
-        <div class="action-banner__sub">${escapeHtml(sub)}</div>
-      </div>
-      <div class="action-banner__spacer"></div>
-      <button class="btn btn-confirm" type="button" id="action-banner-btn">${escapeHtml(btnLabel)}</button>
-    </div>
-  `;
-  document.getElementById('action-banner-btn').addEventListener('click', onClick);
+    <div class="tm4-attn">
+      ${icon('crown-simple')}
+      <div class="tm4-attn__t"><b>${escapeHtml(t(key + '_title'))}</b><span class="tm4-sub">${escapeHtml(t(key + '_sub', names))}</span></div>
+      <button class="tm4-btn tm4-btn--quiet" type="button" id="action-banner-btn">${escapeHtml(t('tdetail.banner_view'))}</button>
+    </div>`;
+  document.getElementById('action-banner-btn').addEventListener('click', () => scrollToPairing(action.pairing.pairingId, true));
 }
 
-function scrollToPairing(pairingId) {
-  activateSubTab('pairings');
-  requestAnimationFrame(() => {
-    const el = document.querySelector(`[data-pairing-id="${CSS.escape(pairingId)}"]`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+// ── The state's primary (diagram/state-primary-action.md) ───────────────────────────────────
+
+/** Why registering is not possible right now (mirrors TournamentManager._registrationBlock), or ''. */
+function registrationBlock() {
+  const rs = tournament.ruleSet || {};
+  if (rs.maxPlayers && tournament.entries.length >= rs.maxPlayers) return 'tournaments.status_full';
+  const lastDay = [rs.registrationClosesAt, rs.endsAt].filter(Boolean).sort()[0];
+  if (lastDay && new Date().toISOString().slice(0, 10) > lastDay) return 'tournaments.status_reg_closed';
+  return '';
+}
+
+function seatsHtml() {
+  const rs = tournament.ruleSet || {};
+  const n = tournament.entries.length;
+  if (!rs.maxPlayers) return `<span class="tm4-sub tm4-num">${escapeHtml(t('tdetail.n_registered', { n }))}</span>`;
+  return `<span class="tm4-seats tm4-num"><b>${escapeHtml(t('tdetail.seats_left', { n: Math.max(0, rs.maxPlayers - n) }))}</b> <span class="tm4-sub">${escapeHtml(t('tdetail.seats_of', { max: rs.maxPlayers }))}</span></span>`;
+}
+
+function regClosesDay() {
+  const rs = tournament.ruleSet || {};
+  return Labels.dayParts([rs.registrationClosesAt, rs.endsAt].filter(Boolean).sort()[0]);
+}
+
+// Register / unregister settle on the server's own entry list, never optimistically (like the list's toast).
+let regAction = null;   // 'register' | 'unregister' while the server has not answered with the new list
+// The "Đã đăng ký" status pops in once after my own registration.
+let regPop = false;
+function settleRegistration() {
+  if (regAction === 'register' && myEntry()) { regAction = null; regPending = false; regPop = true; }
+  if (regAction === 'unregister' && !myEntry()) { regAction = null; regPending = false; }
+}
+
+function bracketLabel() {
+  return tournament.format === 'double_elim' ? t('tdetail.btn_view_bracket') : t('tdetail.btn_view_standings');
+}
+
+function renderPrimary() {
+  primarySlot.innerHTML = '';
+  if (!tournament || tournament.status === 'cancelled' || tournament.format === 'team' && tournament.status === 'draft') return;
+  const busy = regPending ? ' aria-disabled="true" aria-busy="true"' : '';
+  if (tournament.status === 'draft') {
+    const me = myEntry();
+    const closes = regClosesDay();
+    const closesHtml = closes && !me ? `<p class="tm4-sub tm4-primary__note">${escapeHtml(t('tdetail.reg_closes', { date: closes.date }))}</p>` : '';
+    if (me) {
+      primarySlot.innerHTML = `<div class="tm4-cta"><span class="tm4-btn tm4-btn--tonal tm4-btn--lg tm4-status-btn${regPop ? ' is-pop' : ''}" role="status">${icon('check-circle')}${escapeHtml(t('tournaments.status_registered'))}</span><button class="tm4-quiet" type="button" id="btn-unregister"${busy}>${escapeHtml(t('tournaments.btn_unregister'))}</button></div><p class="tm4-primary__note">${seatsHtml()}</p>`;
+      regPop = false;
+    } else {
+      const blocked = registrationBlock();
+      if (blocked) primarySlot.innerHTML = `<p class="tm4-sub">${escapeHtml(t(blocked))}</p>`;
+      else if (userInfo.signedIn) primarySlot.innerHTML = `<div class="tm4-cta"><button class="tm4-btn tm4-btn--primary tm4-btn--lg" type="button" id="btn-register"${busy}>${escapeHtml(t('tournaments.btn_register'))}</button>${seatsHtml()}</div>${closesHtml}`;
+    }
+  } else if (!myEntry() || tournament.status === 'completed') {
+    // Spectators, and everyone once it is over: the bracket / standings is the job (table row "spectator", "completed").
+    primarySlot.innerHTML = `<div class="tm4-cta"><button class="tm4-btn tm4-btn--primary tm4-btn--lg" type="button" id="btn-view-bracket">${escapeHtml(bracketLabel())}</button></div>`;
+  }
+  const regBtn = document.getElementById('btn-register');
+  if (regBtn) regBtn.addEventListener('click', () => { regAction = 'register'; register(); });
+  const unregBtn = document.getElementById('btn-unregister');
+  if (unregBtn) unregBtn.addEventListener('click', () => { regAction = 'unregister'; unregister(); });
+  const viewBtn = document.getElementById('btn-view-bracket');
+  if (viewBtn) viewBtn.addEventListener('click', () => { bracketMore.open = true; reveal(bracketSec); });
+}
+
+// ── My path (timeline) ───────────────────────────────────────────────────
+
+const FINISHED = new Set(['Completed', 'Walkover', 'DoubleNoShow', 'OrganizerAdjusted', 'Cancelled']);
+
+// "Vòng 2", "Vòng 2 nhánh thắng", "Chung kết tổng" for a pairing.
+function roundLabelOf(p) {
+  if (tournament.format === 'double_elim') {
+    const id = p.bracketMatchId;
+    const b = tournament.bracket;
+    if (id === 'GF') return t('tdetail.bracket_grand_final');
+    if (id === 'GF_RESET') return t('tdetail.bracket_reset');
+    if (b) {
+      const wi = b.winners.findIndex((r) => r.some((m) => m.id === id));
+      if (wi >= 0) return t('tdetail.de_winners_round', { n: wi + 1 });
+      const li = b.losers.findIndex((r) => r.some((m) => m.id === id));
+      if (li >= 0) return t('tdetail.de_losers_round', { n: li + 1 });
+    }
+    return '';
+  }
+  if (p.roundIndex == null) return '';
+  return `${t('tdetail.round_word')} ${tournament.format === 'round_robin' ? p.roundIndex + 1 : p.roundIndex}`;
+}
+
+function myPairings() {
+  const me = myEntry();
+  if (!me) return [];
+  const mine = Array.from(pairingsById.values()).filter((p) => p.player1EntryId === me.entryId || p.player2EntryId === me.entryId);
+  return mine.sort((a, b) => (tournament.format !== 'double_elim' && (a.roundIndex ?? 0) !== (b.roundIndex ?? 0))
+    ? (a.roundIndex ?? 0) - (b.roundIndex ?? 0)
+    : (a.pairedAt < b.pairedAt ? -1 : a.pairedAt > b.pairedAt ? 1 : 0));
+}
+
+/** { text, won } for a finished pairing of mine. */
+function myResult(p, me) {
+  if (p.player2EntryId == null) return { text: t('tdetail.res_bye'), won: true };
+  if (!p.result || p.state === 'DoubleNoShow' || p.state === 'Cancelled') return { text: stateLabel(p).label, won: false };
+  const { winnerEntryId, reason } = p.result;
+  if (winnerEntryId === null) return { text: reason === 'organizer_adjusted' ? t('tdetail.result_adjusted') : t('tdetail.result_draw'), won: false };
+  const won = winnerEntryId === me.entryId;
+  const walk = isWalkoverReason(reason);
+  let text = t(won ? (walk ? 'tdetail.res_walkover_win' : 'tdetail.res_win') : (walk ? 'tdetail.res_walkover_loss' : 'tdetail.res_loss'));
+  if (!walk && p.seriesScore && p.games && p.games.length > 1) {
+    const oppId = p.player1EntryId === me.entryId ? p.player2EntryId : p.player1EntryId;
+    text += ` ${fmtScore(p.seriesScore[me.entryId] || 0)}–${fmtScore(p.seriesScore[oppId] || 0)}`;
+  }
+  return { text, won };
+}
+
+const btn = (cls, action, pairingId, label) => `<button class="tm4-btn ${cls}" type="button" data-action="${action}" data-pairing-id="${escapeAttr(pairingId)}">${escapeHtml(label)}</button>`;
+const quiet = (action, pairingId, label) => `<button class="tm4-quiet" type="button" data-action="${action}" data-pairing-id="${escapeAttr(pairingId)}">${escapeHtml(label)}</button>`;
+
+/** The body of an unfinished pairing of mine: when, what is going on, and what I can do. */
+function nowStepBody(p, me, filled) {
+  const facts = [];
+  let sub = '';
+  let primary = null;
+  const quiets = [];
+  const deadline = () => (p.deadline ? `<span>${escapeHtml(t('tournaments.next_deadline', { left: Labels.leftLabel(p.deadline) || t('tdetail.deadline_overdue') }))}</span>` : '');
+  switch (p.state) {
+    case 'Paired':
+    case 'Negotiating':
+      facts.push(`<span><b>${escapeHtml(t('tournaments.next_unscheduled'))}</b></span>`, deadline());
+      primary = ['report', t('tdetail.btn_report')];
+      break;
+    case 'Reported':
+      facts.push(`<span class="tm4-num"><b>${escapeHtml(Labels.whenLabel(p.proposedTime))}</b></span>`, deadline());
+      if (p.disputed) sub = t('tdetail.now_disputed');
+      else if (p.reportedBy === me.entryId) sub = t('tdetail.now_reported_me');
+      else { sub = t('tdetail.now_reported_opp'); primary = ['confirm', t('tdetail.btn_confirm')]; quiets.push(['dispute', t('tdetail.btn_dispute')]); }
+      break;
+    case 'Ready': {
+      facts.push(`<span class="tm4-num"><b>${escapeHtml(Labels.whenLabel(p.agreedTime) || t('tournaments.next_ready'))}</b></span>`,
+        `<span>${escapeHtml(Labels.leftLabel(p.agreedTime) || t('tournaments.next_due'))}</span>`);
+      const checkedIn = (p.readyPlayers || []).includes(me.entryId);
+      if (p.rescheduleRequest) sub = t('tdetail.reschedule_pending', { name: entryName(p.rescheduleRequest.requestedBy), time: formatDateTime(p.rescheduleRequest.newTime) });
+      else if (checkedIn) sub = t('tdetail.checked_in_waiting');
+      if (!checkedIn) primary = ['ready', t('tdetail.btn_ready')];
+      if (!p.rescheduleRequest) quiets.push(['reschedule', t('tdetail.btn_request_reschedule')]);
+      break;
+    }
+    case 'InProgress':
+      facts.push(`<span><b>${escapeHtml(t('tournaments.next_live'))}</b></span>`);
+      primary = ['enter', t('tdetail.btn_enter_match')];
+      break;
+    default:
+      facts.push(`<span>${escapeHtml(stateLabel(p).label)}</span>`);
+  }
+  const cta = (primary || quiets.length)
+    ? `<div class="tm4-cta">${primary ? btn(filled ? 'tm4-btn--primary tm4-btn--lg' : 'tm4-btn--tonal tm4-btn--lg', primary[0], p.pairingId, primary[1]) : ''}${quiets.map(([a, l]) => quiet(a, p.pairingId, l)).join('')}</div>`
+    : '';
+  return { html: `<div class="tm4-facts">${facts.join('')}</div>${sub ? `<p class="tm4-step__note">${escapeHtml(sub)}</p>` : ''}${cta}`, usedFilled: !!primary && filled };
+}
+
+/** Where a Double Elimination run goes next: the match my last result feeds into, if not created yet. */
+function deNextStep(last, me) {
+  const b = tournament.bracket;
+  if (!b || !last || !last.bracketMatchId) return null;
+  const ifWin = !FINISHED.has(last.state);   // still to play: show where a win leads
+  const won = ifWin || !!(last.result && last.result.winnerEntryId === me.entryId) || last.player2EntryId == null;
+  const type = won ? 'winner' : 'loser';
+  const defs = [...b.winners.flat(), ...b.losers.flat(), ...(b.grandFinal ? [b.grandFinal] : [])];
+  const next = defs.find((d) => [d.slotA, d.slotB].some((s) => s && s.type === type && s.matchId === last.bracketMatchId));
+  if (!next) return null;
+  const byMatch = pairingsByMatchId();
+  if (byMatch.has(next.id)) return null; // already a pairing: it is in the list above
+  const resolved = resolveBracketView(b, byMatch);
+  numberBracketMatches(b, resolved);
+  const r = resolved.get(next.id);
+  const mineA = [next.slotA].some((s) => s.type === type && s.matchId === last.bracketMatchId);
+  const otherSlot = mineA ? next.slotB : next.slotA;
+  const otherId = mineA ? r.b : r.a;
+  const who = otherId ? t('tournaments.next_vs', { name: entryName(otherId) }) : t('tournaments.next_vs', { name: slotPlaceholder(otherSlot) });
+  return { label: next.id === 'GF' ? t('tdetail.bracket_grand_final') : roundLabelOf({ bracketMatchId: next.id }), who, ifWin };
+}
+
+function stepHtml(cls, node, small, main, body = '', pairingId = '') {
+  return `<li class="${cls}"${pairingId ? ` data-pairing-id="${escapeAttr(pairingId)}"` : ''}><span class="tm4-node">${node}</span><div class="tm4-step">${small ? `<small>${small}</small>` : ''}<b class="tm4-step__main">${main}</b>${body}</div></li>`;
+}
+
+function draftSteps() {
+  const rs = tournament.ruleSet || {};
+  const me = myEntry();
+  const closes = regClosesDay();
+  const starts = Labels.dayParts(rs.startsAt);
+  const ends = Labels.dayParts(rs.endsAt);
+  const hours = rs.schedulingWindowMs ? Math.round(rs.schedulingWindowMs / 3_600_000) : 0;
+  const steps = [];
+  steps.push([me ? 'is-done' : 'is-now', me ? icon('check') : '1', '', escapeHtml(t('tdetail.step_register')),
+    escapeHtml(closes ? t('tdetail.step_register_until', { date: closes.date }) : t('tdetail.step_register_open'))]);
+  steps.push(['', '2', '', escapeHtml(`${t('tdetail.round_word')} 1`),
+    escapeHtml(starts ? t('tdetail.step_start_on', { weekday: starts.weekday, date: starts.date }) : t('tdetail.step_start_manual'))
+      + (hours ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
+  const rest = tournament.format === 'double_elim'
+    ? [t('tdetail.step_rounds_de_t'), t('tdetail.step_rounds_de')]
+    : tournament.format === 'round_robin'
+      ? [t('tdetail.step_rounds_next'), t('tdetail.step_rounds_rr')]
+      : [tournament.totalRounds > 1 ? t('tdetail.step_rounds_range', { n: tournament.totalRounds }) : t('tdetail.step_rounds_next'), t('tdetail.step_rounds_swiss')];
+  steps.push(['', '3', '', escapeHtml(rest[0]), escapeHtml(rest[1])]);
+  steps.push(['', icon('trophy'), '', escapeHtml(t('tdetail.step_end')),
+    escapeHtml(tournament.format === 'double_elim' ? t('tdetail.step_end_de') : t('tdetail.step_end_rank')) + (ends ? ` ${escapeHtml(t('tdetail.step_end_on', { date: ends.date }))}` : '')]);
+  return steps.map(([cls, node, small, main, sub]) => stepHtml(cls, node, small, main, `<span class="tm4-step__sub">${sub}</span>`)).join('');
+}
+
+function renderPath() {
+  const me = myEntry();
+  const isDraft = tournament.status === 'draft';
+  const show = isDraft ? tournament.format !== 'team' : !!me && myPairings().length > 0;
+  pathSec.hidden = !show;
+  if (!show) { pathList.innerHTML = ''; pathSum.innerHTML = ''; return; }
+  if (isDraft) {
+    pathTitle.textContent = t(me ? 'tdetail.sec_path' : 'tdetail.sec_path_draft');
+    pathSum.innerHTML = '';
+    pathList.innerHTML = draftSteps();
+    return;
+  }
+  pathTitle.textContent = t('tdetail.sec_path');
+  const mine = myPairings();
+  const action = findMyActionablePairing();
+  let filledUsed = false;
+  let w = 0, d = 0, l = 0;
+  // Past rounds stay collapsed (DESIGN.md › Forbidden, audit U7): only my latest result shows, the rest
+  // behind one quiet toggle, so the step that needs me stays in the first screen.
+  const doneIdx = mine.map((p, i) => (FINISHED.has(p.state) ? i : -1)).filter((i) => i >= 0);
+  // With a match to play and two or more results, the latest result folds away too.
+  const hasOpen = mine.some((p) => !FINISHED.has(p.state));
+  const older = new Set(hasOpen && doneIdx.length > 1 ? doneIdx : doneIdx.slice(0, -1));
+  const steps = mine.map((p, i) => {
+    const small = [roundLabelOf(p), tournament.format === 'team' && p.boardNumber ? t('tdetail.team_board', { n: p.boardNumber }) : '']
+      .filter(Boolean).map((x) => `<span>${escapeHtml(x)}</span>`).join('');
+    const oppId = p.player1EntryId === me.entryId ? p.player2EntryId : p.player1EntryId;
+    const main = escapeHtml(oppId == null ? t('tdetail.bye_opponent') : t('tournaments.next_vs', { name: entryName(oppId) }));
+    if (FINISHED.has(p.state)) {
+      const r = myResult(p, me);
+      if (p.result && p.result.winnerEntryId === null && p.result.reason !== 'organizer_adjusted') d++;
+      else if (r.won) w++;
+      else if (p.result && p.result.winnerEntryId) l++;
+      return stepHtml(older.has(i) ? 'is-done is-older' : 'is-done', icon('check'), small, main, `<span class="tm4-step__res${r.won ? ' is-won' : ''}">${escapeHtml(r.text)}</span>`, p.pairingId);
+    }
+    const filled = !filledUsed && !!action && action.pairing.pairingId === p.pairingId;
+    const body = nowStepBody(p, me, filled);
+    if (body.usedFilled) filledUsed = true;
+    return stepHtml('is-now', icon('sword'), small, main, `<div class="tm4-step__card">${body.html}</div>`, p.pairingId);
   });
+
+  if (older.size) {
+    steps.splice(0, 0, `<li class="is-more"><span class="tm4-node"></span><div class="tm4-step"><button class="tm4-quiet" type="button" data-path-more>${escapeHtml(t('tdetail.path_more', { n: older.size }))}</button></div></li>`);
+  }
+
+  // What comes after the last result.
+  const open = mine.some((p) => !FINISHED.has(p.state));
+  const last = mine[mine.length - 1];
+  if (tournament.status === 'active' && !me.withdrawn && tournament.format === 'double_elim' && l < 2) {
+    const nx = deNextStep(last, me);
+    if (nx) steps.push(stepHtml('is-next', '', escapeHtml(nx.label), escapeHtml(nx.who), `<span class="tm4-step__sub">${escapeHtml(t(nx.ifWin ? 'tdetail.step_if_win' : 'tdetail.step_wait'))}</span>`));
+  } else if (tournament.status === 'active' && !open && !me.withdrawn) {
+    if (tournament.totalRounds) {
+      const cur = tournament.format === 'round_robin' ? (tournament.currentRoundIndex || 0) + 1 : (tournament.currentRoundIndex || 1);
+      if (cur < tournament.totalRounds) {
+        steps.push(stepHtml('is-next', '', escapeHtml(`${t('tdetail.round_word')} ${cur + 1}`), escapeHtml(t('tdetail.next_round_wait', { n: cur })), ''));
+      }
+    }
+  }
+  // The end of the road.
+  let end = '';
+  if (me.withdrawn) end = t('tdetail.withdrawn_self');
+  else if (tournament.status === 'completed' && me.finalRank) end = me.finalRank === 1 ? t('tdetail.cross_table_champion') : t('tdetail.final_rank', { n: me.finalRank });
+  else if (tournament.format === 'double_elim' && l >= 2) end = t('tdetail.eliminated');
+  else if (tournament.status === 'active') {
+    end = tournament.format === 'double_elim' ? (mine.some((p) => /^GF/.test(p.bracketMatchId || '')) ? '' : t('tdetail.bracket_grand_final'))
+      : tournament.totalRounds ? t('tdetail.step_last_round', { n: tournament.totalRounds }) : '';
+  }
+  if (end) steps.push(stepHtml(tournament.status === 'completed' ? 'is-end is-done' : 'is-end', icon('trophy'), '', escapeHtml(end)));
+
+  const sum = [`<span class="tm4-num"><b>${w}</b> ${escapeHtml(t('tdetail.n_wins'))}</span>`];
+  if (tournament.format !== 'double_elim') sum.push(`<span class="tm4-num"><b>${d}</b> ${escapeHtml(t('tdetail.n_draws'))}</span>`);
+  sum.push(`<span class="tm4-num"><b>${l}</b> ${escapeHtml(t('tdetail.n_losses'))}</span>`);
+  if (tournament.format === 'swiss' || tournament.format === 'round_robin') {
+    const row = computeStandings().find((r) => r.id === me.entryId);
+    // Once it is over the server's finalRank is the answer; while it runs, the provisional rank.
+    if (row && tournament.status === 'completed' && me.finalRank) row.rank = me.finalRank;
+    if (row) sum.unshift(`<span class="tm4-num"><b>${escapeHtml(t('tdetail.rank_now', { n: row.rank }))}</b></span>`, `<span class="tm4-num"><b>${fmtScore(row.score)}</b> ${escapeHtml(t('tdetail.points'))}</span>`);
+  }
+  pathSum.innerHTML = sum.join('');
+  pathList.innerHTML = steps.join('');
+  pathList.classList.toggle('is-expanded', pathExpanded);
+}
+
+let pathExpanded = false;   // kept across live re-renders
+pathList.addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-path-more]')) { pathExpanded = true; pathList.classList.add('is-expanded'); return; }
+  const b = ev.target.closest('[data-action][data-pairing-id]');
+  if (b) handlePairingAction(b.dataset.action, b.dataset.pairingId);
+});
+
+// ── "Quanh bạn" (Swiss / Round Robin, DESIGN.md › hierarchy, M4): my row with two above and two below ──
+// A window of five, clamped at the ends (the leader sees self + four below). The full table stays in #bracket-more.
+const AROUND_SIZE = 5;
+function aroundWindow(ranked, myId) {
+  const i = ranked.findIndex((r) => r.id === myId);
+  if (i < 0) return null;
+  const start = Math.max(0, Math.min(i - 2, ranked.length - AROUND_SIZE));
+  return { rows: ranked.slice(start, start + AROUND_SIZE), rank: ranked[i].rank };
+}
+
+function renderAround() {
+  const me = myEntry();
+  const fits = me && (tournament.format === 'swiss' || tournament.format === 'round_robin') && tournament.status !== 'draft';
+  const win = fits ? aroundWindow(computeStandings(), me.entryId) : null;
+  aroundSec.hidden = !win;
+  if (!win) return;
+  aroundSub.textContent = t('tdetail.around_sub', { rank: win.rank, n: tournament.entries.length });
+  aroundList.innerHTML = win.rows.map((r) => {
+    const withdrawn = tournament.entries.find((e) => e.entryId === r.id)?.withdrawn;
+    return `<li class="${r.id === me.entryId ? 'is-me' : ''}"><span class="tm4-around__rank tm4-num">${r.rank}</span>`
+      + `<span class="tm4-name">${escapeHtml(entryName(r.id))}${withdrawn ? ` <span class="tm4-sub">${t('tdetail.withdrawn_tag')}</span>` : ''}</span>`
+      + `<span class="tm4-around__pts tm4-num">${t('tdetail.around_points', { n: fmtScore(r.score) })}</span></li>`;
+  }).join('');
+}
+document.getElementById('around-full').addEventListener('click', () => { bracketMore.open = true; reveal(bracketSec); });
+
+// ── Section visibility, anchors, rules, entrants ─────────────────────────
+
+let bracketOpenSet = false;
+function renderSections() {
+  const isDraft = tournament.status === 'draft';
+  const hasPairings = pairingsById.size > 0;
+  bracketSec.hidden = isDraft;
+  bracketTitle.textContent = tournament.format === 'double_elim' ? t('tdetail.sec_bracket') : t('tdetail.tab_standings');
+  // Spectators get the bracket first and open; a playing participant reads their path first (DESIGN.md › hierarchy).
+  if (!isDraft && !bracketOpenSet) {
+    bracketOpenSet = true;
+    bracketMore.open = !(myEntry() && tournament.status === 'active');
+  }
+  pairingsMore.hidden = isDraft && !hasPairings;
+  gamesMore.hidden = isDraft;
+  entrantsMore.hidden = !(isDraft && tournament.format !== 'team');
+
+  const links = [];
+  if (!pathSec.hidden && !isDraft) links.push(['path', t('tdetail.sec_path')]);
+  if (!aroundSec.hidden) links.push(['around', t('tdetail.sec_around')]);
+  if (!bracketSec.hidden) links.push(['bracket-more', bracketTitle.textContent]);
+  if (!pairingsMore.hidden) links.push(['pairings-more', t('tdetail.sec_pairings')]);
+  links.push(['rules-more', t('tdetail.sec_rules')]);
+  anchorsEl.hidden = links.length < 3;
+  anchorsEl.innerHTML = links.map(([id, label]) => `<a class="tm4-chip" href="#${id}">${escapeHtml(label)}</a>`).join('');
+}
+
+function ruleValueRows() {
+  const rs = tournament.ruleSet || {};
+  const rows = [[t('tournaments.format_label'), formatLabel(tournament.format)]];
+  if (tournament.totalRounds && tournament.format !== 'double_elim') rows.push([t('tdetail.rule_rounds'), String(tournament.totalRounds)]);
+  if (rs.winningRule) rows.push([t('modal.win_rule'), t('rule.' + rs.winningRule)]);
+  const tc = Labels.timeControlLabel(rs);
+  if (tc) rows.push([t('tdetail.rule_time'), tc]);
+  if (rs.boardSize) rows.push([t('tdetail.rule_board'), `${rs.boardSize} \u00d7 ${rs.boardSize}`]);
+  if (rs.schedulingWindowMs) rows.push([t('tdetail.rule_window'), t('tdetail.window_hours', { n: Math.round(rs.schedulingWindowMs / 3_600_000) })]);
+  if (tournament.format !== 'team') {
+    const series = rs.seriesMode === 'fixedCount' ? t('tdetail.series_fixed', { n: rs.seriesGameCount })
+      : rs.seriesMode === 'raceToMargin' ? t('tdetail.series_race', { target: rs.seriesTargetScore, margin: rs.seriesMargin })
+        : t('tdetail.series_single');
+    rows.push([t('tdetail.rule_series'), series]);
+  }
+  if (tournament.format === 'swiss' || tournament.format === 'round_robin') rows.push([t('tdetail.rule_tiebreak'), t('tdetail.tiebreak_bh_sb')]);
+  const from = Labels.dayParts(rs.startsAt), to = Labels.dayParts(rs.endsAt);
+  if (from || to) rows.push([t('tdetail.rule_period'), from && to ? t('tdetail.period_range', { from: from.date, to: to.date }) : (from || to).date]);
+  const closes = Labels.dayParts(rs.registrationClosesAt);
+  if (closes) rows.push([t('tdetail.rule_reg_closes'), closes.date]);
+  if (rs.maxPlayers && tournament.format !== 'team') rows.push([t('tournaments.max_players_label'), String(rs.maxPlayers)]);
+  rows.push([t('tdetail.rule_organizer'), tournament.organizerName || '—']);
+  return rows;
+}
+
+function renderRules() {
+  rulesList.innerHTML = ruleValueRows().map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('');
+}
+
+function renderEntrants() {
+  if (entrantsMore.hidden) { entrantsList.innerHTML = ''; return; }
+  const me = myEntry();
+  entrantsN.textContent = String(tournament.entries.length);
+  entrantsList.innerHTML = tournament.entries.map((e) => `<li class="${me && e.entryId === me.entryId ? 'is-me' : ''}"><span class="tm4-name">${escapeHtml(e.displayName)}</span>${me && e.entryId === me.entryId ? `<span class="tm4-sub">${escapeHtml(t('tdetail.you'))}</span>` : ''}</li>`).join('');
+}
+
+function scrollToPairing(pairingId, inList = false) {
+  const sel = `[data-pairing-id="${String(pairingId).replace(/["\\]/g, '\\$&')}"]`;
+  reveal((inList ? null : pathList.querySelector(`li${sel}`)) || pairingsContainer.querySelector(`.pairing-card${sel}`));
 }
 function goToMatch(pairingId) {
   window.location.href = `tournament-match.html?tournamentId=${encodeURIComponent(tournamentId)}&pairingId=${encodeURIComponent(pairingId)}`;
@@ -607,57 +1036,41 @@ function renderPairingCard(pairing) {
     ? `<span class="pairing-card__board">${t('tdetail.team_board', { n: pairing.boardNumber })}</span>`
     : '';
 
-  let metaLine = '';
+  // #539: one fact per span (no "·" joins); my own actions live in "Lộ trình của bạn", so this list only
+  // keeps the spectator's Xem trận and the organizer's tools, never filled (DESIGN.md › Tournaments).
+  const facts = [];
   let actions = '';
   const organizerActions = [];
+  const ico = (id) => `<svg class="icon" aria-hidden="true"><use href="${SPRITE}#ph-regular-${id}"></use></svg>`;
+  const act = (cls, action, label) => `<button class="tm4-btn ${cls}" type="button" data-action="${action}" data-pairing-id="${escapeAttr(pairing.pairingId)}">${label}</button>`;
+  const adjustBtn = () => act('tm4-btn--quiet tm4-btn--danger', 'adjust', t('tdetail.btn_adjust'));
 
   if (pairing.state === 'Negotiating' || pairing.state === 'Paired') {
-    metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-hourglass"></use></svg>${formatHoursRemaining(pairing.deadline)}`;
-    if (isMine) actions += `<button class="btn btn-confirm" type="button" data-action="report" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_report')}</button>`;
-    if (isOrganizer()) organizerActions.push(`<button class="btn-secondary btn-secondary--danger" type="button" data-action="adjust" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_adjust')}</button>`);
+    facts.push(`${ico('hourglass')}${formatHoursRemaining(pairing.deadline)}`);
+    if (isOrganizer()) organizerActions.push(adjustBtn());
   } else if (pairing.state === 'Reported') {
     if (pairing.disputed) {
-      metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-hourglass"></use></svg>${formatHoursRemaining(pairing.deadline)}`;
-      if (isOrganizer()) {
-        organizerActions.push(`<button class="btn btn-confirm" type="button" style="padding:6px 12px; font-size:12px;" data-action="resolve" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_resolve')}</button>`);
-        organizerActions.push(`<button class="btn-secondary btn-secondary--danger" type="button" data-action="adjust" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_adjust')}</button>`);
-      }
-    } else if (isMine && pairing.reportedBy === me.entryId) {
-      metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-calendar"></use></svg>${t('tdetail.proposed_label')}: ${formatDateTime(pairing.proposedTime)} &nbsp;·&nbsp; ${formatHoursRemaining(pairing.deadline)}`;
-    } else if (isMine) {
-      metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-calendar"></use></svg>${t('tdetail.proposed_label')}: ${formatDateTime(pairing.proposedTime)} &nbsp;·&nbsp; ${formatHoursRemaining(pairing.deadline)}`;
-      actions += `<button class="btn btn-confirm" type="button" data-action="confirm" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_confirm')}</button>`;
-      actions += `<button class="btn-secondary" type="button" data-action="dispute" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_dispute')}</button>`;
+      facts.push(`${ico('hourglass')}${formatHoursRemaining(pairing.deadline)}`);
+      if (isOrganizer()) organizerActions.push(act('tm4-btn--tonal', 'resolve', t('tdetail.btn_resolve')), adjustBtn());
     } else {
-      metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-calendar"></use></svg>${t('tdetail.proposed_label')}: ${formatDateTime(pairing.proposedTime)}`;
+      facts.push(`${ico('calendar')}${t('tdetail.proposed_label')}: ${formatDateTime(pairing.proposedTime)}`);
+      if (isMine) facts.push(formatHoursRemaining(pairing.deadline));
+      if (isOrganizer()) organizerActions.push(adjustBtn());
     }
-    if (isOrganizer() && !pairing.disputed) organizerActions.push(`<button class="btn-secondary btn-secondary--danger" type="button" data-action="adjust" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_adjust')}</button>`);
   } else if (pairing.state === 'Ready') {
-    metaLine = `<svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-calendar"></use></svg>${formatDateTime(pairing.agreedTime)}`;
+    facts.push(`${ico('calendar')}${formatDateTime(pairing.agreedTime)}`);
     if (pairing.rescheduleRequest) {
-      metaLine += ` &nbsp;·&nbsp; <svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-arrows-clockwise"></use></svg>${t('tdetail.reschedule_pending', { name: entryName(pairing.rescheduleRequest.requestedBy), time: formatDateTime(pairing.rescheduleRequest.newTime) })}`;
-      if (isOrganizer()) {
-        organizerActions.push(`<button class="btn btn-confirm" type="button" style="padding:6px 12px; font-size:12px;" data-action="approve_reschedule" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_approve')}</button>`);
-        organizerActions.push(`<button class="btn-secondary" type="button" data-action="deny_reschedule" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_deny')}</button>`);
-      }
-    } else if (isMine) {
-      actions += `<button class="btn-secondary" type="button" data-action="reschedule" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_request_reschedule')}</button>`;
+      facts.push(`${ico('arrows-clockwise')}${t('tdetail.reschedule_pending', { name: escapeHtml(entryName(pairing.rescheduleRequest.requestedBy)), time: formatDateTime(pairing.rescheduleRequest.newTime) })}`);
+      if (isOrganizer()) organizerActions.push(act('tm4-btn--tonal', 'approve_reschedule', t('tdetail.btn_approve')), act('tm4-btn--quiet', 'deny_reschedule', t('tdetail.btn_deny')));
     }
-    if (isMine) {
-      const checkedIn = pairing.readyPlayers.includes(me.entryId);
-      if (!checkedIn) {
-        actions += `<button class="btn btn-confirm" type="button" data-action="ready" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_ready')}</button>`;
-      } else {
-        metaLine += ` &nbsp;·&nbsp; ${t('tdetail.checked_in_waiting')}`;
-      }
-    }
+    if (isMine && pairing.readyPlayers.includes(me.entryId)) facts.push(t('tdetail.checked_in_waiting'));
   } else if (pairing.state === 'InProgress') {
-    if (isMine) actions += `<button class="btn btn-confirm" type="button" data-action="enter" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_enter_match')}</button>`;
-    else actions += `<button class="btn-secondary" type="button" data-action="enter" data-pairing-id="${escapeAttr(pairing.pairingId)}">${t('tdetail.btn_watch_match')}</button>`;
+    if (!isMine) actions += act('tm4-btn--quiet', 'enter', t('tdetail.btn_watch_match'));
   }
+  const metaLine = facts.map((f) => `<span class="pairing-card__fact">${f}</span>`).join('');
 
   const organizerToolsHtml = organizerActions.length
-    ? `<div class="organizer-tools"><span class="organizer-tools__label"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-crown-simple"></use></svg>${t('tdetail.organizer_tools')}</span>${organizerActions.join('')}</div>`
+    ? `<div class="organizer-tools"><span class="organizer-tools__label">${ico('crown-simple')}${t('tdetail.organizer_tools')}</span>${organizerActions.join('')}</div>`
     : '';
 
   return `
@@ -970,6 +1383,32 @@ function crossTableCell(lookup, rowEntryId, colEntryId) {
   return `<span class="${won ? 'cross-table__win' : 'cross-table__loss'}">${won ? '1–0' : '0–1'}</span>`;
 }
 
+/**
+ * #541: Vô địch / Á quân once the tournament is over (rank is provisional while `active`, TODO.md #75):
+ * a trophy icon + label, never a row colour. Ties at rank 1 all count as champions; runner-up is rank 2.
+ */
+function placeMarks(ranked) {
+  const marks = new Map();
+  if (tournament.status !== 'completed') return marks;
+  // The server's finalRank is the official result (the podium reads it too); computed rank only when it is absent.
+  const official = tournament.entries.filter((e) => e.finalRank === 1 || e.finalRank === 2);
+  if (official.length) {
+    for (const e of official) marks.set(e.entryId, e.finalRank === 1 ? 'champion' : 'runner-up');
+    return marks;
+  }
+  for (const r of ranked) {
+    if (r.rank === 1) marks.set(r.id, 'champion');
+    else if (r.rank === 2) marks.set(r.id, 'runner-up');
+  }
+  return marks;
+}
+
+function placeMarkHtml(kind) {
+  if (!kind) return '';
+  const key = kind === 'champion' ? 'tdetail.cross_table_champion' : 'tdetail.cross_table_runner_up';
+  return `<span class="tm4-place tm4-place--${kind}"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-trophy"></use></svg>${t(key)}</span>`;
+}
+
 function renderCrossTable() {
   const me = myEntry();
   const ranked = computeStandings(); // rank/match-points/Buchholz/SB — unchanged, only its ORDER is now consumed for row/col layout
@@ -983,12 +1422,7 @@ function renderCrossTable() {
     ? `<div class="dispute-notice"><svg class="icon" style="font-size:18px;"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-warning"></use></svg><span>${t('tdetail.standings_partial_notice')}</span></div>`
     : '';
 
-  // Highlight Vô địch/Á quân only once the tournament is over (rank is still
-  // provisional while `active`) — see TODO.md #75. Ties at rank 1 all count
-  // as champions; runner-up is the first rank-2 row after any rank-1 ties.
-  const isCompleted = tournament.status === 'completed';
-  const championIds = isCompleted ? new Set(ranked.filter((r) => r.rank === 1).map((r) => r.id)) : new Set();
-  const runnerUpIds = isCompleted ? new Set(ranked.filter((r) => r.rank === 2).map((r) => r.id)) : new Set();
+  const marks = placeMarks(ranked);
 
   standingsContainer.innerHTML = `
     ${partialNotice}
@@ -1005,22 +1439,17 @@ function renderCrossTable() {
         <tbody>
           ${entries.map((rowEntry) => {
             const r = rankById.get(rowEntry.entryId);
-            const isChampion = championIds.has(rowEntry.entryId);
-            const isRunnerUp = !isChampion && runnerUpIds.has(rowEntry.entryId);
+            const mark = marks.get(rowEntry.entryId);
             const rowCls = [
               me && rowEntry.entryId === me.entryId ? 'is-me' : '',
-              isChampion ? 'is-champion' : '',
-              isRunnerUp ? 'is-runner-up' : '',
+              mark ? `is-${mark}` : '',
             ].filter(Boolean).join(' ');
-            const trophyIcon = isChampion
-              ? `<svg class="icon cross-table__trophy cross-table__trophy--champion" title="${t('tdetail.cross_table_champion')}"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-trophy"></use></svg>`
-              : (isRunnerUp ? `<svg class="icon cross-table__trophy cross-table__trophy--runner-up" title="${t('tdetail.cross_table_runner_up')}"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-trophy"></use></svg>` : '');
             return `
               <tr class="${rowCls}">
-                <th class="cross-table__name-col">${trophyIcon}${escapeHtml(entryName(rowEntry.entryId))}</th>
+                <th class="cross-table__name-col" scope="row"><span class="tm4-name">${escapeHtml(entryName(rowEntry.entryId))}</span>${placeMarkHtml(mark)}</th>
                 ${entries.map((colEntry) => `<td>${crossTableCell(lookup, rowEntry.entryId, colEntry.entryId)}</td>`).join('')}
-                <td class="cross-table__total">${r ? fmtScore(r.score) : '0'}</td>
-                <td class="cross-table__total">${r ? r.rank : '—'}</td>
+                <td class="cross-table__total tm4-num">${r ? fmtScore(r.score) : '0'}</td>
+                <td class="cross-table__total tm4-num">${r ? r.rank : '—'}</td>
               </tr>
             `;
           }).join('')}
@@ -1106,7 +1535,7 @@ function bracketCard(label, a, b, winner, pairing, ph = {}) {
   const cls = ['bm', live ? 'is-live' : '', pairing && isMinePairing(pairing) ? 'is-mine' : ''].filter(Boolean).join(' ');
   const done = winner != null;
   const link = pairing && pairing.player2EntryId != null ? ` data-pairing="${escapeHtml(pairing.pairingId)}" role="link" tabindex="0"` : '';
-  return `<div class="${cls}"${link}><div class="bm__id">${escapeHtml(label)}${live ? ` · ${t('tdetail.cross_table_live')}` : ''}</div>`
+  return `<div class="${cls}"${link}><div class="bm__id"><span>${escapeHtml(label)}</span>${live ? `<span class="bm__live">${t('tdetail.cross_table_live')}</span>` : ''}</div>`
     + bracketRow(a, ph.a || '—', pairing, done && winner === a, done && winner !== a && a != null)
     + bracketRow(b, ph.b || '—', pairing, done && winner === b, done && winner !== b && b != null)
     + '</div>';
@@ -1131,17 +1560,69 @@ function slotPlaceholder(s) {
   return t(s.type === 'winner' ? 'tdetail.bracket_winner_of' : 'tdetail.bracket_loser_of', { id: bracketNumbers.get(s.matchId) ?? '?' });
 }
 
-function bracketSection(title, rounds, resolved, byMatch) {
-  if (!rounds.length) return '';
-  return `<div class="bracket__section"><div class="round-group__title">${title}</div><div class="bracket__cols">`
-    + rounds.map((round, i) => `<div class="bracket__col${i < rounds.length - 1 && rounds[i + 1].length < round.length ? ' bracket__col--merge' : ''}"><div class="bracket__col-title">${t('tdetail.round_word')} ${i + 1}</div>`
-      + round.map((def, j) => {
-        const r = resolved.get(def.id);
-        if (r.a === null && r.b === null) return `<div class="bracket__slot is-empty${j % 2 ? ' is-bottom' : ' is-top'}"></div>`; // empty slot keeps the column geometry
-        return `<div class="bracket__slot${j % 2 ? ' is-bottom' : ' is-top'}">${bracketCard(matchLabel(def, r), r.a, r.b, r.winner, byMatch.get(def.id), { a: slotPlaceholder(def.slotA), b: slotPlaceholder(def.slotB) })}</div>`;
-      }).join('')
-      + '</div>').join('')
-    + '</div></div>';
+// #539 slice 3: one markup for both widths. Desktop (> 860px) = M5 canvas: every round side by side, SVG wires
+// from each match to the match its winner goes to, zoom when the tree is wider than the canvas. Phone = one round
+// at a time behind a round pager (DESIGN.md › Forbidden: no horizontal bracket scroller on phones without one).
+// Tab, round and zoom survive re-renders (pairings_patch re-renders the whole container).
+const bracketView = { tab: null, round: {}, zoom: 1, scroll: {} };
+const ZOOMS = [0.5, 0.67, 0.8, 1];
+
+/** Unfinished = both players known and no winner yet. */
+const isOpen = (r) => r && r.a != null && r.b != null && r.winner === undefined;
+
+/** Default round of a section: my unfinished match, else the first round with an unfinished match, else the last. */
+function defaultRound(cols) {
+  const mine = cols.findIndex((c) => c.some((m) => m.open && m.mine));
+  if (mine >= 0) return mine;
+  const open = cols.findIndex((c) => c.some((m) => m.open));
+  return open >= 0 ? open : Math.max(0, cols.length - 1);
+}
+
+function pagerHtml(key, titles, on) {
+  return `<div class="tm4-pager" data-pager="${key}"><button type="button" class="tm4-pager__btn" data-pg="-1" aria-label="${escapeHtml(t('tdetail.pager_prev'))}"${on === 0 ? ' disabled' : ''}>${icon('caret-left')}</button>`
+    + `<div class="tm4-pager__mid"><b class="tm4-pager__label" aria-live="polite">${escapeHtml(titles[on] || '')}</b><span class="tm4-pager__dots" aria-hidden="true">${titles.map((_, i) => `<i${i === on ? ' class="on"' : ''}></i>`).join('')}</span></div>`
+    + `<button type="button" class="tm4-pager__btn" data-pg="1" aria-label="${escapeHtml(t('tdetail.pager_next'))}"${on === titles.length - 1 ? ' disabled' : ''}>${icon('caret-right')}</button></div>`;
+}
+
+/**
+ * A paged canvas: `cols` = [{ title, html, merge }] (html = the column's slots). The pager only shows on phones;
+ * the zoom tools only on desktop when the tree overflows (toggled by drawWires).
+ */
+function canvasHtml(key, cols, on, { tree = true } = {}) {
+  const titles = cols.map((c) => c.title);
+  return pagerHtml(key, titles, on)
+    + `<div class="tm4-canvas__tools" data-zoom-tools hidden><button type="button" class="tm4-pager__btn" data-zoom="-1" aria-label="${escapeHtml(t('tdetail.zoom_out'))}"><span aria-hidden="true">&minus;</span></button>`
+    + `<button type="button" class="tm4-pager__btn" data-zoom="1" aria-label="${escapeHtml(t('tdetail.zoom_in'))}"><span aria-hidden="true">+</span></button></div>`
+    + `<div class="tm4-canvas" data-canvas="${key}"><div class="tm4-canvas__sizer"><div class="bracket__cols${tree ? ' tm4-canvas__tree' : ''}">`
+    + cols.map((c, i) => `<div class="bracket__col${c.merge ? ' bracket__col--merge' : ''}${i === on ? ' is-on' : ''}"><div class="bracket__col-title">${escapeHtml(c.title)}</div>${c.html}</div>`).join('')
+    + `<svg class="tm4-wires" aria-hidden="true"></svg></div></div></div>`;
+}
+
+function roundOf(key, cols) {
+  const saved = bracketView.round[key];
+  const on = saved == null ? defaultRound(cols.map((c) => c.matches)) : saved;
+  return Math.max(0, Math.min(cols.length - 1, on));
+}
+
+/** Columns of one DE section: each slot carries data-mid and data-from (the same-section matches whose winner feeds it). */
+function sectionCols(rounds, resolved, byMatch) {
+  const me = myEntry();
+  const inSection = new Set(rounds.flat().map((d) => d.id));
+  return rounds.map((round, i) => {
+    const matches = round.map((def) => {
+      const r = resolved.get(def.id);
+      const p = byMatch.get(def.id);
+      return { open: isOpen(r), mine: !!(me && (r.a === me.entryId || r.b === me.entryId)) || !!(p && isMinePairing(p)) };
+    });
+    const html = round.map((def, j) => {
+      const r = resolved.get(def.id);
+      const pos = j % 2 ? ' is-bottom' : ' is-top';
+      if (r.a === null && r.b === null) return `<div class="bracket__slot is-empty${pos}"></div>`; // empty slot keeps the column geometry
+      const from = [def.slotA, def.slotB].filter((s) => s.type === 'winner' && inSection.has(s.matchId)).map((s) => s.matchId).join(' ');
+      return `<div class="bracket__slot${pos}" data-mid="${escapeHtml(def.id)}"${from ? ` data-from="${escapeHtml(from)}"` : ''}>${bracketCard(matchLabel(def, r), r.a, r.b, r.winner, byMatch.get(def.id), { a: slotPlaceholder(def.slotA), b: slotPlaceholder(def.slotB) })}</div>`;
+    }).join('');
+    return { title: `${t('tdetail.round_word')} ${i + 1}`, html, matches, merge: i < rounds.length - 1 && rounds[i + 1].length < round.length };
+  });
 }
 
 /** Champion / runner-up strip once the tournament is over (from the server's finalRank). */
@@ -1162,19 +1643,34 @@ function renderBracketTree() {
   const byMatch = pairingsByMatchId();
   const resolved = resolveBracketView(bracket, byMatch);
   numberBracketMatches(bracket, resolved);
-  let gf = '';
+  const panes = [];
+  const w = sectionCols(bracket.winners, resolved, byMatch);
+  if (w.length) panes.push(['w', t('tdetail.bracket_winners'), w]);
+  const l = sectionCols(bracket.losers, resolved, byMatch);
+  if (l.length) panes.push(['l', t('tdetail.bracket_losers'), l]);
   if (bracket.grandFinal) {
     const g = resolved.get('GF');
     const reset = byMatch.get('GF_RESET');
-    gf = `<div class="bracket__section"><div class="round-group__title">${t('tdetail.bracket_grand_final')}</div><div class="bracket__cols">`
-      + `<div class="bracket__col"><div class="bracket__slot">${bracketCard(matchLabel(bracket.grandFinal, g), g.a, g.b, g.winner, byMatch.get('GF'), { a: slotPlaceholder(bracket.grandFinal.slotA), b: slotPlaceholder(bracket.grandFinal.slotB) })}</div></div>`
-      + (reset ? `<div class="bracket__col"><div class="bracket__slot">${bracketCard(t('tdetail.bracket_reset'), reset.player1EntryId, reset.player2EntryId, pairingWinner(reset), reset)}</div></div>` : '')
-      + '</div></div>';
+    const me = myEntry();
+    const cols = [{ title: t('tdetail.bracket_grand_final'), matches: [{ open: isOpen(g), mine: !!(me && (g.a === me.entryId || g.b === me.entryId)) }],
+      html: `<div class="bracket__slot" data-mid="GF">${bracketCard(matchLabel(bracket.grandFinal, g), g.a, g.b, g.winner, byMatch.get('GF'), { a: slotPlaceholder(bracket.grandFinal.slotA), b: slotPlaceholder(bracket.grandFinal.slotB) })}</div>` }];
+    if (reset) cols.push({ title: t('tdetail.bracket_reset'), matches: [{ open: !pairingWinner(reset), mine: isMinePairing(reset) }], html: `<div class="bracket__slot">${bracketCard(t('tdetail.bracket_reset'), reset.player1EntryId, reset.player2EntryId, pairingWinner(reset), reset)}</div>` });
+    panes.push(['f', t('tdetail.bracket_final_tab'), cols]);
   }
-  standingsContainer.innerHTML = podiumHtml() + `<div class="bracket">`
-    + bracketSection(t('tdetail.bracket_winners'), bracket.winners, resolved, byMatch)
-    + bracketSection(t('tdetail.bracket_losers'), bracket.losers, resolved, byMatch)
-    + gf + '</div>';
+  // Default tab: where my unfinished match is, else where a match is still open, else the final.
+  const keys = panes.map((p) => p[0]);
+  let tab = keys.includes(bracketView.tab) ? bracketView.tab : null;
+  if (!tab) {
+    const has = (pred) => panes.find((p) => p[2].some((c) => c.matches.some(pred)));
+    tab = (has((m) => m.open && m.mine) || has((m) => m.open) || panes[panes.length - 1])[0];
+  }
+  const tabs = panes.length > 1
+    ? `<div class="tm4-seg" role="tablist" aria-label="${escapeHtml(t('tdetail.sec_bracket'))}">${panes.map(([k, label]) => `<button type="button" role="tab" data-br-tab="${k}" aria-selected="${k === tab}"${k === tab ? '' : ' tabindex="-1"'}>${escapeHtml(label)}</button>`).join('')}</div>`
+    : '';
+  standingsContainer.innerHTML = podiumHtml() + `<div class="bracket tm4-br">${tabs}`
+    + panes.map(([k, , cols]) => `<div class="tm4-br__pane" data-br-pane="${k}" role="tabpanel"${k === tab ? '' : ' hidden'}>${canvasHtml(k, cols, roundOf(k, cols))}</div>`).join('')
+    + '</div>';
+  scheduleWires();
 }
 
 function swissRoundsHtml() {
@@ -1185,17 +1681,178 @@ function swissRoundsHtml() {
     byRound.get(idx).push(p);
   }
   if (!byRound.size) return '';
-  const cols = Array.from(byRound.keys()).sort((a, b) => b - a).map((idx) => {
-    const cards = byRound.get(idx).sort((a, b) => (a.pairedAt < b.pairedAt ? -1 : 1)).map((p, i) => {
+  // Oldest round first, so "Vòng trước / Vòng sau" read left to right; the pager opens on the latest round.
+  const cols = Array.from(byRound.keys()).sort((a, b) => a - b).map((idx) => {
+    const html = byRound.get(idx).sort((a, b) => (a.pairedAt < b.pairedAt ? -1 : 1)).map((p, i) => {
       if (p.player2EntryId == null) {
         return `<div class="bracket__slot">${bracketCard(t('tdetail.bracket_bye'), p.player1EntryId, null, p.player1EntryId, p, { b: t('tdetail.bracket_bye') })}</div>`;
       }
       return `<div class="bracket__slot">${bracketCard(t('tdetail.bracket_board', { n: i + 1 }), p.player1EntryId, p.player2EntryId, pairingWinner(p), p)}</div>`;
     }).join('');
-    return `<div class="bracket__col"><div class="bracket__col-title">${t('tdetail.round_word')} ${idx}</div>${cards}</div>`;
-  }).join('');
-  return `<div class="bracket bracket--swiss"><div class="round-group__title">${t('tdetail.bracket_swiss_title')}</div><div class="bracket__cols">${cols}</div></div>`;
+    return { title: `${t('tdetail.round_word')} ${idx}`, html, matches: [] };
+  });
+  const saved = bracketView.round.s;
+  const on = Math.max(0, Math.min(cols.length - 1, saved == null ? cols.length - 1 : saved));
+  return `<div class="bracket bracket--swiss tm4-br"><div class="round-group__title">${t('tdetail.bracket_swiss_title')}</div>${canvasHtml('s', cols, on, { tree: false })}</div>`;
 }
+
+// ── Canvas behaviour: pager, tabs, zoom, wires ──────────────────────────
+const raf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 0));
+const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+let wiresQueued = false;
+function scheduleWires() {
+  if (wiresQueued) return;
+  wiresQueued = true;
+  raf(() => { wiresQueued = false; drawWires(); });
+}
+
+/** Position of `el` inside `box` from offset* (layout px, unaffected by the zoom transform). */
+function offsetIn(el, box) {
+  let x = 0, y = 0;
+  for (let n = el; n && n !== box; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+  return { x, y };
+}
+
+function drawWires() {
+  standingsContainer.querySelectorAll('[data-canvas]').forEach((cv) => {
+    const sizer = cv.querySelector('.tm4-canvas__sizer');
+    const cols = cv.querySelector('.bracket__cols');
+    const svg = cv.querySelector('.tm4-wires');
+    const tools = cv.parentElement.querySelector('[data-zoom-tools]');
+    if (!cols || !svg) return;
+    const br = cv.closest('.tm4-br');
+    if (isPhone()) { // one round at a time, no wires, no zoom
+      cols.style.transform = ''; sizer.style.width = ''; sizer.style.height = ''; br.style.width = ''; br.style.marginLeft = '';
+      if (tools) tools.hidden = true;
+      return;
+    }
+    if (!cols.offsetWidth) return; // hidden tab or closed <details>: redrawn on tab switch / toggle
+    // Desktop: the canvas is as wide as the tree (CSS clamps it between the reading column and the wide canvas).
+    const colEls = cols.querySelectorAll(':scope > .bracket__col');
+    const last = colEls[colEls.length - 1];
+    const treeW = last ? last.offsetLeft + last.offsetWidth : 0;
+    const colW = br.parentElement.clientWidth;
+    const maxW = innerWidth >= 1100 ? Math.min(1240, innerWidth - 120) : colW; // 861-1099px: stay in the column, scroll inside
+    br.style.width = `${Math.max(colW, Math.min(maxW, Math.ceil(treeW * bracketView.zoom)))}px`;
+    br.style.marginLeft = br.offsetWidth > colW ? `${Math.floor((colW - br.offsetWidth) / 2)}px` : ''; // centred on the reading column
+    let d = '', dMe = '';
+    if (cols.classList.contains('tm4-canvas__tree')) {
+      const card = (id) => { const s = cols.querySelector(`.bracket__slot[data-mid="${id}"]`); return s && s.querySelector('.bm'); };
+      cols.querySelectorAll('.bracket__slot[data-from]').forEach((slot) => {
+        const to = slot.querySelector('.bm');
+        if (!to) return;
+        const p2 = offsetIn(to, cols);
+        const x2 = p2.x, y2 = p2.y + to.offsetHeight / 2;
+        for (const id of slot.dataset.from.split(' ')) {
+          const from = card(id);
+          if (!from) continue;
+          const p1 = offsetIn(from, cols);
+          const x1 = p1.x + from.offsetWidth, y1 = p1.y + from.offsetHeight / 2, xm = Math.round((x1 + x2) / 2);
+          const seg = `M${x1} ${y1}H${xm}V${y2}H${x2}`;
+          if (from.querySelector('.bm__row.is-me') && to.querySelector('.bm__row.is-me')) dMe += seg; else d += seg;
+        }
+      });
+    }
+    svg.setAttribute('width', cols.scrollWidth);
+    svg.setAttribute('height', cols.scrollHeight);
+    svg.innerHTML = (d ? `<path d="${d}"/>` : '') + (dMe ? `<path class="is-me" d="${dMe}"/>` : '');
+    // Zoom only matters when the tree is wider than the canvas; the sizer keeps the scroll box at the scaled size.
+    const overflow = cols.scrollWidth > cv.clientWidth + 1;
+    if (tools) tools.hidden = !overflow && bracketView.zoom === 1;
+    const z = bracketView.zoom;
+    cols.style.transform = z === 1 ? '' : `scale(${z})`;
+    sizer.style.width = z === 1 ? '' : `${Math.ceil(cols.scrollWidth * z)}px`;
+    sizer.style.height = z === 1 ? '' : `${Math.ceil(cols.scrollHeight * z)}px`;
+    // Keep where the user panned to across re-renders; the first time, bring the current round into view.
+    const key = cv.dataset.canvas;
+    const on = cols.querySelector(':scope > .bracket__col.is-on');
+    if (bracketView.scroll[key] != null) cv.scrollLeft = bracketView.scroll[key];
+    else if (on && overflow) cv.scrollLeft = Math.max(0, on.offsetLeft * z - 24);
+    if (tools) {
+      tools.querySelector('[data-zoom="-1"]').disabled = z === ZOOMS[0];
+      tools.querySelector('[data-zoom="1"]').disabled = z === ZOOMS[ZOOMS.length - 1];
+    }
+  });
+}
+
+function pageTo(pager, step) {
+  const key = pager.dataset.pager;
+  const cv = standingsContainer.querySelector(`[data-canvas="${key}"]`);
+  const cols = [...cv.querySelectorAll('.bracket__col')];
+  let i = cols.findIndex((c) => c.classList.contains('is-on'));
+  i = Math.max(0, Math.min(cols.length - 1, i + step));
+  bracketView.round[key] = i;
+  cols.forEach((c, k) => { c.classList.toggle('is-on', k === i); c.classList.toggle('is-fresh', k === i); });
+  pager.querySelector('.tm4-pager__label').textContent = cols[i].querySelector('.bracket__col-title').textContent;
+  pager.querySelectorAll('.tm4-pager__dots i').forEach((x, k) => x.classList.toggle('on', k === i));
+  pager.querySelector('[data-pg="-1"]').disabled = i === 0;
+  pager.querySelector('[data-pg="1"]').disabled = i === cols.length - 1;
+}
+
+function selectBracketTab(key, focus) {
+  bracketView.tab = key;
+  standingsContainer.querySelectorAll('[data-br-tab]').forEach((b) => {
+    const on = b.dataset.brTab === key;
+    b.setAttribute('aria-selected', String(on));
+    if (on) { b.removeAttribute('tabindex'); if (focus) b.focus(); } else b.setAttribute('tabindex', '-1');
+  });
+  standingsContainer.querySelectorAll('[data-br-pane]').forEach((p) => { p.hidden = p.dataset.brPane !== key; p.classList.toggle('is-fresh', !p.hidden); });
+  scheduleWires();
+}
+
+standingsContainer.addEventListener('click', (ev) => {
+  const pg = ev.target.closest('[data-pg]');
+  if (pg) { pageTo(pg.closest('[data-pager]'), Number(pg.dataset.pg)); return; }
+  const tab = ev.target.closest('[data-br-tab]');
+  if (tab) { selectBracketTab(tab.dataset.brTab); return; }
+  const zm = ev.target.closest('[data-zoom]');
+  if (zm) {
+    const i = ZOOMS.indexOf(bracketView.zoom) + Number(zm.dataset.zoom);
+    bracketView.zoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))];
+    drawWires();
+  }
+});
+// Arrow keys move between the bracket tabs (WAI-ARIA tabs pattern).
+standingsContainer.addEventListener('keydown', (ev) => {
+  const tab = ev.target.closest('[data-br-tab]');
+  if (!tab || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+  const all = [...standingsContainer.querySelectorAll('[data-br-tab]')];
+  const i = (all.indexOf(tab) + (ev.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
+  ev.preventDefault();
+  selectBracketTab(all[i].dataset.brTab, true);
+});
+// Drag to pan a canvas wider than the column (mouse only; touch scrolls natively). A drag never opens a match.
+let pan = null;
+standingsContainer.addEventListener('pointerdown', (ev) => {
+  const cv = ev.target.closest('[data-canvas]');
+  if (!cv || ev.pointerType !== 'mouse' || ev.button !== 0 || cv.scrollWidth <= cv.clientWidth) return;
+  pan = { cv, x: ev.clientX, left: cv.scrollLeft, moved: false };
+});
+window.addEventListener('pointermove', (ev) => {
+  if (!pan) return;
+  const dx = ev.clientX - pan.x;
+  if (Math.abs(dx) > 4) { pan.moved = true; pan.cv.classList.add('is-panning'); }
+  if (pan.moved) pan.cv.scrollLeft = pan.left - dx;
+});
+window.addEventListener('pointerup', () => {
+  if (!pan) return;
+  const { cv, moved } = pan;
+  pan = null;
+  cv.classList.remove('is-panning');
+  if (!moved) return;
+  // Swallow the click that ends this drag (if any) but never a later one: drop the guard after this event turn.
+  const guard = (e) => { e.stopPropagation(); e.preventDefault(); };
+  cv.addEventListener('click', guard, { capture: true, once: true });
+  setTimeout(() => cv.removeEventListener('click', guard, { capture: true }), 0);
+});
+// scroll does not bubble: listen in the capture phase to remember each canvas's pan position.
+standingsContainer.addEventListener('scroll', (ev) => {
+  const cv = ev.target;
+  if (cv && cv.dataset && cv.dataset.canvas && !isPhone()) bracketView.scroll[cv.dataset.canvas] = cv.scrollLeft;
+}, true);
+bracketMore.addEventListener('toggle', scheduleWires);
+window.addEventListener('resize', scheduleWires);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleWires);
 
 // Hover a player anywhere → light up that player's rows in every round/column.
 standingsContainer.addEventListener('mouseover', (ev) => {
@@ -1585,25 +2242,27 @@ function renderStandings() {
 
   const me = myEntry();
   const ranked = computeStandings();
+  const marks = placeMarks(ranked);
   const partialNotice = tournament.status === 'cancelled'
     ? `<div class="dispute-notice"><svg class="icon" style="font-size:18px;"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-warning"></use></svg><span>${t('tdetail.standings_partial_notice')}</span></div>`
     : '';
   standingsContainer.innerHTML = `
     ${partialNotice}
+    <div class="cross-table-wrap">
     <table class="standings-table">
       <thead>
         <tr>
           <th>#</th><th>${t('tdetail.th_player')}</th>
           <th style="text-align:right;">${t('tdetail.th_score')}</th>
           <th style="text-align:right;">${t('tdetail.th_buchholz')}</th>
-          <th style="text-align:right;">${t('tdetail.th_sb')}</th>
+          <th style="text-align:right;"><span class="tm4-th-full">${t('tdetail.th_sb')}</span><abbr class="tm4-th-short" title="${escapeAttr(t('tdetail.th_sb'))}">SB</abbr></th>
         </tr>
       </thead>
       <tbody>
         ${ranked.map((row) => `
-          <tr class="${me && row.id === me.entryId ? 'is-me' : ''}">
-            <td class="rank-cell">${row.rank}</td>
-            <td class="name-cell">${escapeHtml(entryName(row.id))}${tournament.entries.find((e) => e.entryId === row.id)?.withdrawn ? ` <span class="badge badge--withdrawn">${t('tdetail.withdrawn_tag')}</span>` : ''}</td>
+          <tr class="${[me && row.id === me.entryId ? 'is-me' : '', marks.has(row.id) ? `is-${marks.get(row.id)}` : ''].filter(Boolean).join(' ')}">
+            <td class="rank-cell tm4-num">${row.rank}</td>
+            <td class="name-cell">${escapeHtml(entryName(row.id))}${placeMarkHtml(marks.get(row.id))}${tournament.entries.find((e) => e.entryId === row.id)?.withdrawn ? ` <span class="badge badge--withdrawn">${t('tdetail.withdrawn_tag')}</span>` : ''}</td>
             <td class="num-cell">${row.score.toFixed(1)}</td>
             <td class="num-cell">${row.buchholz.toFixed(1)}</td>
             <td class="num-cell">${row.sonnebornBerger.toFixed(1)}</td>
@@ -1611,6 +2270,7 @@ function renderStandings() {
         `).join('')}
       </tbody>
     </table>
+    </div>
     ${tournament.format === 'swiss' ? podiumHtml() + swissRoundsHtml() : ''}
   `;
 }
@@ -1632,13 +2292,17 @@ const GAME_REASON_KEY = {
   board_full: 'history.reason_board_full',
 };
 
-function gameResultText(g) {
+/** #541: outcome and reason apart, so the row shows them on two deliberate lines (not a wrapped "A — B" string). */
+function gameResultParts(g) {
   const reason = GAME_REASON_KEY[g.reason] ? t(GAME_REASON_KEY[g.reason]) : (g.reason || '');
-  if (!g.winner || g.winner === 'draw') {
-    return reason ? `${t('history.result_draw')} — ${reason}` : t('history.result_draw');
-  }
+  if (!g.winner || g.winner === 'draw') return { main: t('history.result_draw'), reason };
   const name = g.winner === 'BLACK' ? g.black_player_name : g.white_player_name;
-  return reason ? `${t('history.x_won', { name })} — ${reason}` : t('history.x_won', { name });
+  return { main: t('history.x_won', { name }), reason };
+}
+
+function gameResultHtml(g) {
+  const { main, reason } = gameResultParts(g);
+  return `<span class="tm4-games__out">${escapeHtml(main)}</span>${reason ? `<span class="tm4-games__why">${escapeHtml(reason)}</span>` : ''}`;
 }
 
 function gameMatchLabel(g) {
@@ -1675,30 +2339,31 @@ function renderGamesHistory() {
     return;
   }
 
+  // #541: one table; at <= 860px CSS lays each <tr> out as a list row (label + time, players, result + Xem lại).
   gamesContainer.innerHTML = `
-    <table class="standings-table">
+    <table class="tm4-games">
       <thead>
         <tr>
-          <th>${t('tdetail.games_th_match')}</th>
-          <th>${t('tdetail.games_th_players')}</th>
-          <th>${t('tdetail.games_th_result')}</th>
-          <th>${t('tdetail.games_th_ended')}</th>
-          <th></th>
+          <th scope="col">${t('tdetail.games_th_match')}</th>
+          <th scope="col">${t('tdetail.games_th_players')}</th>
+          <th scope="col">${t('tdetail.games_th_result')}</th>
+          <th scope="col">${t('tdetail.games_th_ended')}</th>
+          <th scope="col"><span class="sr-only">${t('tdetail.games_btn_replay')}</span></th>
         </tr>
       </thead>
       <tbody>
         ${gamesHistory.map((g) => `
-          <tr>
-            <td>${escapeHtml(gameMatchLabel(g))}</td>
-            <td class="name-cell">${escapeHtml(g.black_player_name)} vs ${escapeHtml(g.white_player_name)}</td>
-            <td>${escapeHtml(gameResultText(g))}</td>
-            <td>${escapeHtml(formatDateTime(g.ended_at))}</td>
-            <td><a class="btn-replay" href="/replay/${encodeURIComponent(g.id)}?source=tournament">${t('tdetail.games_btn_replay')}</a></td>
+          <tr class="tm4-games__row">
+            <td class="tm4-games__match">${escapeHtml(gameMatchLabel(g))}</td>
+            <td class="tm4-games__players"><span class="tm4-name">${escapeHtml(g.black_player_name)}</span> <span class="tm4-games__vs">vs</span> <span class="tm4-name">${escapeHtml(g.white_player_name)}</span></td>
+            <td class="tm4-games__result">${gameResultHtml(g)}</td>
+            <td class="tm4-games__time tm4-num">${escapeHtml(formatDateTime(g.ended_at))}</td>
+            <td class="tm4-games__act"><a class="tm4-games__replay" href="/replay/${encodeURIComponent(g.id)}?source=tournament">${t('tdetail.games_btn_replay')}</a></td>
           </tr>
         `).join('')}
       </tbody>
     </table>
-    <div class="pagination" id="games-pagination"></div>
+    <nav class="tm4-pages" id="games-pagination" aria-label="${escapeAttr(t('tdetail.games_pages_aria'))}"></nav>
   `;
   renderGamesPagination();
 }
@@ -1709,18 +2374,21 @@ function renderGamesPagination() {
   const p = gamesPagination;
   if (p.totalPages <= 1) { el.innerHTML = ''; return; }
 
-  let html = `<button type="button" data-page="${p.page - 1}" ${p.page <= 1 ? 'disabled' : ''}>‹</button>`;
+  // #541: current page = ink outline + aria-current (not a filled button); the gap is text, not a dead button.
+  let html = `<button type="button" class="tm4-pages__step" data-page="${p.page - 1}" aria-label="${escapeAttr(t('tdetail.games_prev'))}" ${p.page <= 1 ? 'disabled' : ''}>‹</button>`;
   for (let i = 1; i <= p.totalPages; i++) {
     if (p.totalPages > 7 && Math.abs(i - p.page) > 2 && i !== 1 && i !== p.totalPages) {
-      if (i === 2 || i === p.totalPages - 1) html += '<button type="button" disabled>…</button>';
+      if (i === 2 || i === p.totalPages - 1) html += '<span class="tm4-pages__gap" aria-hidden="true">…</span>';
       continue;
     }
-    html += `<button type="button" class="${i === p.page ? 'active' : ''}" data-page="${i}">${i}</button>`;
+    html += i === p.page
+      ? `<button type="button" class="tm4-num" data-page="${i}" aria-current="page">${i}</button>`
+      : `<button type="button" class="tm4-num" data-page="${i}">${i}</button>`;
   }
-  html += `<button type="button" data-page="${p.page + 1}" ${p.page >= p.totalPages ? 'disabled' : ''}>›</button>`;
+  html += `<button type="button" class="tm4-pages__step" data-page="${p.page + 1}" aria-label="${escapeAttr(t('tdetail.games_next'))}" ${p.page >= p.totalPages ? 'disabled' : ''}>›</button>`;
   el.innerHTML = html;
 
-  el.querySelectorAll('button[data-page]:not([disabled])').forEach((btn) => {
+  el.querySelectorAll('button[data-page]:not([disabled]):not([aria-current])').forEach((btn) => {
     btn.addEventListener('click', () => loadGamesHistory(parseInt(btn.dataset.page, 10)));
   });
 }
@@ -1729,11 +2397,18 @@ function renderGamesPagination() {
 
 function renderAll() {
   if (!tournament) return;
+  settleRegistration();
   renderHeader();
   renderActionBanner();
+  renderPrimary();
   renderTeamOverview();
+  renderPath();
+  renderAround();
+  renderSections();
   renderPairings();
   renderStandings();
+  renderRules();
+  renderEntrants();
 }
 
 window.addEventListener('langchange', () => {
