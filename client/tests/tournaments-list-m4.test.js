@@ -167,6 +167,13 @@ describe('next-match hero (/api/home myMatches)', () => {
     expect(document.getElementById('t-next').hidden).toBe(false);
     expect(primary().textContent).toBe('tdetail.btn_ready');
     expect(primary().getAttribute('href')).toBe('tournament.html?id=t9&ready=p9');
+    // #542: the click (not the URL) carries the check-in intent the detail page requires.
+    sessionStorage.clear();
+    primary().addEventListener('click', (e) => e.preventDefault());
+    primary().click();
+    const it = JSON.parse(sessionStorage.getItem('gvn_tournament_ready_intent'));
+    expect(it).toMatchObject({ tournamentId: 't9', pairingId: 'p9' });
+    expect(Date.now() - it.ts).toBeLessThan(1000);
     expect(document.getElementById('t-next').textContent).toContain('tournaments.left_minutes{"n":25}');
     expect(document.getElementById('t-next').textContent).toContain('tournaments.when_');
     expect(document.querySelector('#t-next i')).toBeNull(); // tournament name is text

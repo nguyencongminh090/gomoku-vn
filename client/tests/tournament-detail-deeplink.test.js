@@ -44,10 +44,16 @@ const detail = (pairings, extra = {}) => sock.trigger('tournament:detail', {
 });
 const readyEmits = () => emitted.filter(([ev]) => ev === 'tournament:ready');
 
+const INTENT = 'gvn_tournament_ready_intent';
+const intent = (o = {}) => sessionStorage.setItem(INTENT, JSON.stringify({ tournamentId: 't1', pairingId: 'p1', ts: Date.now(), ...o }));
+beforeEach(() => sessionStorage.clear());
+
 describe('?ready= from the lobby hero', () => {
-  test('checks in once for my Ready pairing, then drops the param', () => {
+  test('with the hero-click intent: checks in once for my Ready pairing, then drops the param + intent', () => {
+    intent();
     setup('?id=t1&ready=p1');
     detail([P()]);
+    expect(sessionStorage.getItem(INTENT)).toBeNull();
     expect(readyEmits()).toEqual([['tournament:ready', { tournamentId: 't1', pairingId: 'p1' }]]);
     expect(location.search).toBe('?id=t1');
     detail([P({ readyPlayers: ['e2'] })]); // the next snapshot never re-sends it
@@ -59,9 +65,34 @@ describe('?ready= from the lobby hero', () => {
     ['not Ready any more', P({ state: 'Completed' }), 'u2'],
     ['not my pairing', P(), 'u3'],
   ])('no check-in when %s', (_, pairing, user) => {
+    intent();
     setup('?id=t1&ready=p1', user);
     detail([pairing]);
     expect(readyEmits()).toHaveLength(0);
+  });
+});
+
+// #542: anyone can post a ?ready= link; without a user gesture it must not check the viewer in.
+describe('#542 bare ?ready= link (no hero click)', () => {
+  test('emits nothing, focuses my Sẵn sàng button instead', () => {
+    setup('?id=t1&ready=p1');
+    detail([P()]);
+    expect(readyEmits()).toHaveLength(0);
+    expect(location.search).toBe('?id=t1');
+    expect(document.activeElement.matches('[data-action="ready"][data-pairing-id="p1"]')).toBe(true);
+  });
+
+  test.each([
+    ['stale (> 30 s)', { ts: Date.now() - 31_000 }],
+    ['for another pairing', { pairingId: 'p2' }],
+    ['for another tournament', { tournamentId: 't2' }],
+    ['malformed', null],
+  ])('intent %s: emits nothing and is cleared', (_, o) => {
+    if (o) intent(o); else sessionStorage.setItem(INTENT, '{bad');
+    setup('?id=t1&ready=p1');
+    detail([P()]);
+    expect(readyEmits()).toHaveLength(0);
+    expect(sessionStorage.getItem(INTENT)).toBeNull();
   });
 });
 
