@@ -1,3 +1,4 @@
+- ✅ **#544.** Create modals in sync: create room + create tournament (selects, no Advanced, board → time → rules) `[Model: Sonnet]` — [detail](F544-create-modals-sync.md)
 - ✅ **#543.** Modal redesign: one shared modal/sheet style (M4) `[Model: Opus]` — [detail](F543-modal-redesign.md)
 - ✅ **#537.** DB backup every 12 h + PC pull twice a day (replaces #524) `[Model: Sonnet]` — [detail](F537-backup-every-12h.md)
 - ✅ **#542.** `?ready=` deep link checks a player in without a click `[Model: Sonnet]` — [detail](B542-tournament-ready-deeplink-auto-checkin.md)

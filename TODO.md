@@ -14,4 +14,5 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#544.** Create modals in sync: create room + create tournament (selects, no Advanced, board → time → rules) `[Model: Sonnet]` — [detail](docs/todo/F544-create-modals-sync.md)
+- **#545.** SEO baseline: robots.txt, sitemap.xml, OG/canonical meta, noindex private pages `[Model: Sonnet]` — [detail](docs/todo/F545-seo-baseline.md)
+- **#546.** SEO public pages: server-rendered meta + per-page OG image (replay, profile, puzzle, tournament) `[Model: Opus]` — [detail](docs/todo/F546-seo-public-pages-server-meta.md)
