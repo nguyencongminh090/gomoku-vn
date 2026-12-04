@@ -1,5 +1,5 @@
 # F546 — Server-rendered meta + per-page OG image for public pages (replay, profile, puzzle, tournament)
-**Status:** OPEN — built on `feature/seo-public-pages` 2026-12-05; left: prod deploy + FB/Zalo preview check
+**Status:** OPEN — on prod 2026-12-05 (d6fb7a1a); left: FB/Zalo preview check
 **Area:** `server/index.js` routes `/replay/:id`, `/u/:username`, `/puzzle*`, `/tournament*`; new OG image renderer; `client/*.html` heads
 **From:** user "Open TODO for SEO", 2026-12-04   **Depends:** F545
 
@@ -33,7 +33,7 @@ Preview bots don't run JS; Lichess-style server OG per page. Notes: `docs/knowle
 ## Built (2026-12-05)
 `server/seo/{page-meta,og-image,sitemap-entities}.js`; `<!--seo:head-->` block in 4 templates; tests
 `server/tests/seo-public-pages.test.js`. Curl + Chromium pass on an isolated server (dev DB copy).
-Tournaments noindex (page needs login) → #547. Unverified: VPS fonts, real FB/Zalo scrape.
+Tournaments noindex (page needs login) → #547. VPS renders cards in DejaVu (no Inter). Unverified: FB/Zalo scrape.
 ## Reasoning (2026-12-05, deep-reasoning)
 Design: `features/seo-public-pages/` (planning.md has options A/B/C, pre-mortem, Q1–Q4).
 Rec.: B+C in slices (server meta → `sharp` OG PNG + disk cache → sitemap + JSON-LD): bots never run
