@@ -432,17 +432,6 @@ body.zen-lobby .btn-secondary { box-shadow: none !important; }
 body.zen-lobby .btn-confirm:hover,
 body.zen-lobby .btn-secondary:hover { transform: none; box-shadow: none; }
 
-body.zen-lobby .modal {
-  border: 1px solid var(--c-border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-lg);
-}
-body.zen-lobby .modal__close { box-shadow: none; }
-body.zen-lobby .pill-group input:checked + label {
-  box-shadow: none;
-  border: 1px solid var(--c-border);
-}
-body.zen-lobby .timer-input input:focus { box-shadow: 0 0 0 3px var(--c-brand-light); }
 
 /* ══ Responsive ═══════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
@@ -491,8 +480,6 @@ body.zen-lobby .timer-input input:focus { box-shadow: 0 0 0 3px var(--c-brand-li
 .online-line__names .online-line__more { color: var(--c-ink-2); }
 
 /* ── Online-users modal (Zen Minimal) ── */
-#modal-online-users .modal { max-width: 400px; }
-#modal-online-users .modal__header { align-items: center; }
 .online-users-modal__title-wrap {
   display: flex;
   align-items: center;
@@ -500,7 +487,7 @@ body.zen-lobby .timer-input input:focus { box-shadow: 0 0 0 3px var(--c-brand-li
   min-width: 0;
 }
 .online-users-modal__title-wrap .icon { font-size: calc(20px * var(--fs-scale, 1)); color: var(--c-ink-2); flex-shrink: 0; }
-.online-users-modal__title-wrap .modal__title { margin: 0; font-size: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-users-modal__title-wrap .modal__title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .online-users-modal__count {
   flex-shrink: 0;
   font-size: var(--text-xs);
@@ -831,9 +818,9 @@ body.zen-lobby .zen-hero__sub[hidden] { display: none; }
 .ucard__hint { font-size: var(--text-xs); color: var(--c-ink-2); }
 .ucard__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ucard__friend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ucard__btn { min-height: 38px; padding: 8px 14px; border: 0; border-radius: 8px; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; background: var(--c-surface-2); color: var(--c-ink); }
-.ucard__btn:hover { opacity: .8; }
+.ucard__btn { min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--ctl-r-pill); font: inherit; font-size: var(--text-sm); font-weight: 800; cursor: pointer; background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink); transition: background-color var(--dur-fast) var(--ease-out); }   /* = modal buttons (#543) */
+.ucard__btn:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
 .ucard__btn:disabled { opacity: .45; cursor: default; }
-.ucard__btn--primary { background: var(--c-ink); color: var(--c-surface); }
-.ucard__btn--ghost { background: var(--c-surface-2); border: 1px solid var(--c-border-light); }
+.ucard__btn--primary, .ucard__btn--primary:hover { background-color: var(--c-brand); color: var(--c-on-brand); }
+.ucard__btn--primary:hover { background-color: var(--c-brand-dark); }
 @media (max-width: 860px) { .online-users-list__chat-btn, .pm-send-btn { width: 44px; height: 44px; } .ucard__btn { min-height: 44px; } }   /* B306: touch targets */

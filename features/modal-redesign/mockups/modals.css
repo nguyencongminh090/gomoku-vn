@@ -1,0 +1,145 @@
+/* #543 shared modal shell (mockup). Real class names (.modal-overlay/.modal/.modal__*) so it ports 1:1.
+   Colours/radii only from client/css/tokens.css; M4 rules: one filled button per dialog, sentence case,
+   no tracking, status never by colour alone, 44px targets at ≤860px. Phone = bottom sheet. */
+:root {
+  --soft: color-mix(in srgb, var(--c-ink) 6%, var(--c-surface));
+  --soft-2: color-mix(in srgb, var(--c-ink) 10%, var(--c-surface));
+  --brand-soft: color-mix(in srgb, var(--c-brand) 16%, var(--c-surface));
+  --dur-fast: 140ms; --dur-base: 240ms; --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --modal-r: 24px;
+  --ctl: 44px;
+  --mock-board: #e8cf98; --mock-line: rgba(0,0,0,.35);   /* mockup stand-in for the locked board */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100dvh; background: var(--c-bg); color: var(--c-ink); font: 16px/1.5 Nunito, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+.ic { width: 20px; height: 20px; flex: none; fill: currentColor; }
+.ic.sm { width: 16px; height: 16px; }
+
+/* ── Page behind (only context) ── */
+.bg { max-width: 760px; margin: 0 auto; padding: 32px 24px; }
+.bg h1 { font-size: clamp(26px, 1.1rem + 1.6vw, 40px); font-weight: 900; margin: 0 0 12px; }
+.bg p { color: var(--c-ink-2); margin: 0 0 24px; }
+.bg .row { height: 72px; border-top: 1px solid var(--c-border-light); }
+
+/* ── Overlay + dialog ── */
+.modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--c-scrim); }
+.modal { width: min(480px, 100%); max-height: min(880px, calc(100dvh - 48px)); display: flex; flex-direction: column;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--modal-r); box-shadow: var(--shadow-lg); overflow: hidden;
+  animation: m-rise var(--dur-base) var(--ease-out); }
+.modal--sm { width: min(400px, 100%); }
+.modal--wide { width: min(560px, 100%); }
+@keyframes m-rise { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes m-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .modal { animation: m-fade var(--dur-fast) linear; } @keyframes m-fade { from { opacity: 0; } } }
+
+.modal__grip { display: none; }
+.modal__header { display: flex; align-items: flex-start; gap: 12px; padding: 22px 24px 4px; }
+.modal__heading { flex: 1; min-width: 0; }
+.modal__title { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.25; }
+.modal__sub { margin: 4px 0 0; color: var(--c-ink-2); font-size: 15px; }
+.modal__close { flex: none; width: 40px; height: 40px; margin: -6px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--soft); color: var(--c-ink-2); cursor: pointer; }
+.modal__close:hover { background: var(--soft-2); color: var(--c-ink); }
+.modal__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 24px 0; }
+/* Sticky footer: lives inside the scrolling body (real markup), so long forms keep Tạo in view. */
+.modal__actions { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; gap: 10px;
+  margin: 24px -24px 0; padding: 14px 24px 20px; background: var(--c-surface); border-top: 1px solid var(--c-border-light); }
+.modal__actions--plain { border-top: 0; padding-top: 4px; }
+
+/* ── Buttons (one filled per dialog) ── */
+.btn { min-height: var(--ctl); padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 999px; font-weight: 800; font-size: 16px; cursor: pointer; white-space: nowrap; }
+.btn-confirm { background: var(--c-brand); color: var(--c-on-brand); }
+.btn-confirm:hover { background: var(--c-brand-dark, var(--c-brand)); }
+.btn-cancel { background: transparent; color: var(--c-ink); box-shadow: inset 0 0 0 1.5px var(--c-border-strong); }
+.btn-cancel:hover { background: var(--soft); }
+.btn-danger { background: transparent; color: var(--c-error); box-shadow: inset 0 0 0 1.5px currentColor; }
+.btn-danger:hover { background: var(--c-error-bg); }
+.btn:focus-visible, .modal__close:focus-visible, .chip input:focus-visible + label, .field input:focus-visible, .field select:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+
+/* ── Fields ── */
+.field + .field, .field + .pair, .pair + .field, .pair + .pair, .toggles + .field, .field + .toggles { margin-top: 20px; }
+.field__label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--c-ink-2); }
+.field__hint { margin: 8px 0 0; font-size: 14px; color: var(--c-ink-2); }
+.field input[type=text], .field input[type=number], .field input[type=date], .field input[type=search], .field select, .field textarea {
+  width: 100%; min-height: var(--ctl); padding: 0 14px; border: 0; border-radius: 12px; background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--c-border-strong); color: var(--c-ink); }
+.field textarea { padding: 10px 14px; min-height: 88px; resize: vertical; }
+.field input::placeholder { color: var(--c-ink-3, var(--c-ink-2)); }
+.unit { position: relative; }
+.unit input { padding-right: 56px; }
+.unit span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--c-ink-2); font-size: 14px; pointer-events: none; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair .field + .field { margin-top: 0; }
+
+/* Choice chips: wrap, never a two-line label; selected = soft brand + edge + check (not colour alone). */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip label { min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--c-border-strong); color: var(--c-ink-2); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.chip label:hover { background: var(--soft); color: var(--c-ink); }
+.chip label .ic { display: none; width: 16px; height: 16px; }
+.chip input:checked + label { background: var(--brand-soft); color: var(--c-ink); font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--c-brand-text); padding-left: 12px; }
+.chip input:checked + label .ic { display: block; color: var(--c-brand-text); }
+
+/* Toggle rows */
+.toggles { display: flex; flex-direction: column; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: 700; }
+.toggle + .toggle { border-top: 1px solid var(--c-border-light); }
+.switch { position: relative; width: 44px; height: 26px; flex: none; border-radius: 999px; background: var(--soft-2); box-shadow: inset 0 0 0 1px var(--c-border-strong); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: var(--c-ink-2); transition: transform var(--dur-fast) var(--ease-out); }
+.switch.on { background: var(--c-brand); box-shadow: none; }
+.switch.on::after { transform: translateX(18px); background: var(--c-on-brand); }
+
+/* Confirm body text + quote */
+.modal__text { margin: 0; color: var(--c-ink-2); }
+.modal__text b { color: var(--c-ink); }
+.quote { margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--soft); }
+.quote b { display: block; }
+.quote span { color: var(--c-ink-2); font-size: 14px; }
+
+/* List modal (online users) */
+.list { list-style: none; margin: 12px -12px 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 12px; border-radius: 14px; }
+.list li:hover { background: var(--soft); }
+.av { width: 36px; height: 36px; flex: none; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 900; background: var(--soft-2); }
+.who { flex: 1; min-width: 0; }
+.who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who span { color: var(--c-ink-2); font-size: 14px; }
+.list .btn { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.count { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; margin-left: 8px; border-radius: 999px; background: var(--soft-2); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; vertical-align: 3px; }
+
+/* ── Start card over the board: same look, NON-blocking (no scrim over the board) ── */
+.board-stage { position: relative; width: min(560px, calc(100vw - 32px)); aspect-ratio: 1; margin: 40px auto; border-radius: 12px;
+  background-color: var(--mock-board); background-image: repeating-linear-gradient(0deg, transparent 0 calc(100% / 15 - 1px), var(--mock-line) 0 calc(100% / 15)),
+  repeating-linear-gradient(90deg, transparent 0 calc(100% / 15 - 1px), var(--mock-line) 0 calc(100% / 15)); }
+.start-modal { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.start-modal__card { pointer-events: auto; width: min(320px, calc(100% - 32px)); padding: 24px; display: grid; justify-items: center; gap: 6px; text-align: center;
+  background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-border); border-radius: var(--modal-r); box-shadow: var(--shadow-lg); animation: m-rise var(--dur-base) var(--ease-out); }
+.start-modal__icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 999px; background: var(--brand-soft); color: var(--c-brand-text); margin-bottom: 4px; }
+.start-modal__icon .ic { width: 24px; height: 24px; }
+.start-modal__title { font-size: 20px; font-weight: 800; }
+.start-modal__countdown { color: var(--c-ink-2); font-size: 15px; }
+.start-modal__countdown b { color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.start-modal__card .btn { width: 100%; margin-top: 12px; }
+.start-modal__card .btn + .btn { margin-top: 4px; }
+
+/* ── Phone: bottom sheet ── */
+@media (max-width: 860px) {
+  :root { --ctl: 44px; }
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal, .modal--sm, .modal--wide { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-width: 1px 0 0; animation: m-up var(--dur-base) var(--ease-out); }
+  .modal__grip { display: block; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--c-border-strong); }
+  .modal__header { padding: 10px 16px 4px; }
+  .modal__close { width: 44px; height: 44px; margin: -6px -6px 0 0; }
+  .modal__body { padding: 12px 16px 0; }
+  .modal__actions { margin: 20px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .modal__actions .btn { min-height: 48px; }
+  .modal__actions .btn:last-child { flex: 1; }   /* primary fills the thumb row; secondary keeps its width */
+  .chip label { min-height: 44px; }
+  .list li { min-height: 60px; }
+  .list .btn { min-height: 44px; }
+}

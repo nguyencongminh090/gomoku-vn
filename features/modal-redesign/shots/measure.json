@@ -1,0 +1,350 @@
+{
+ "a-tournament-dark-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-tournament-dark-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-tournament-light-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-tournament-light-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-dark-375": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 6.59,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-dark-1440": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 6.59,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-light-375": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 5.62,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-light-1440": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 5.62,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-online-dark-375": {
+  "primary": null,
+  "hScroll": false,
+  "minContrast": 6.71,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-online-dark-1440": {
+  "primary": null,
+  "hScroll": false,
+  "minContrast": 6.71,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-online-light-375": {
+  "primary": null,
+  "hScroll": false,
+  "minContrast": 6.76,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-online-light-1440": {
+  "primary": null,
+  "hScroll": false,
+  "minContrast": 6.76,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-start-dark-375": {
+  "primary": {
+   "text": "Bắt đầu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-start-dark-1440": {
+  "primary": {
+   "text": "Bắt đầu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-start-light-375": {
+  "primary": {
+   "text": "Bắt đầu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-start-light-1440": {
+  "primary": {
+   "text": "Bắt đầu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-dark-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-dark-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.9,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-light-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-light-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 4.98,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-tournament-dark-zen-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 7.24,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-tournament-dark-zen-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 7.24,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-light-zen-375": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 6.52,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-tournament-light-zen-1440": {
+  "primary": {
+   "text": "Tạo giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 6.52,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-dark-zen-375": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 5.69,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "a-cancel-dark-zen-1440": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 5.69,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-cancel-light-zen-375": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 48
+  },
+  "hScroll": false,
+  "minContrast": 5.62,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ },
+ "b-cancel-light-zen-1440": {
+  "primary": {
+   "text": "Xác nhận huỷ giải đấu",
+   "inView": true,
+   "h": 44
+  },
+  "hScroll": false,
+  "minContrast": 5.62,
+  "contrastFails": [],
+  "smallTargets": [],
+  "tracked": 0,
+  "chipWraps": 0
+ }
+}
