@@ -31,11 +31,10 @@ async function makeGuest(browser: any, actor: string) {
 async function createRoomAsHost(host: { page: Page }) {
   await host.page.goto('/index.html#rooms');
   await host.page.click('#btn-create');
-  await host.page.click('#modal-advanced-toggle');
   await host.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
     if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
   });
-  await host.page.click('#btn-quick-match');
+  await host.page.click('#modal-confirm');
   await host.page.waitForURL(/room\.html/, { timeout: 15000 });
   await expect(host.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
   const roomId = new URL(host.page.url()).searchParams.get('id');

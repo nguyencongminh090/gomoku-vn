@@ -682,8 +682,6 @@ const TRANSLATIONS = {
     // ── UI mode (lite / default) ──────────────────────────────
 
     // ── Create room modal (mode-dependent) ────────────────────
-    'modal.quick_match': 'Tạo nhanh',
-    'modal.advanced': 'Tuỳ chọn nâng cao',
 
     // ── Guest settings summary (Lite) ─────────────────────────
     'settings.summary': '{board}, luật {rules}, {timer}',
@@ -3045,8 +3043,6 @@ const TRANSLATIONS = {
     // ── UI mode (lite / default) ──────────────────────────────
 
     // ── Create room modal (mode-dependent) ────────────────────
-    'modal.quick_match': 'Quick match',
-    'modal.advanced': 'Advanced options',
 
     // ── Guest settings summary (Lite) ─────────────────────────
     'settings.summary': '{board}, {rules} rules, {timer}',

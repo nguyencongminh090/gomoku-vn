@@ -51,9 +51,8 @@ test.describe('Swap2 opening', () => {
     const A = await makeGuest(browser, 'PlayerA');
     await A.page.goto('/index.html#rooms');
     await A.page.click('#btn-create');
-    await A.page.click('#modal-advanced-toggle');
     await A.page.selectOption('#or-select', 'swap2');
-    await A.page.click('#btn-quick-match');
+    await A.page.click('#modal-confirm');
     await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id');
 

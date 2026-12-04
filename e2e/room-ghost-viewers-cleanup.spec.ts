@@ -14,7 +14,7 @@ test('room of two unseated users, both crashed, disappears after the empty-room 
   test.setTimeout(120_000);
   const hostCtx = await browser.newContext(); const host = await hostCtx.newPage();
   await authAsGuest(hostCtx, host);
-  await host.goto('/index.html#rooms'); await host.click('#btn-create'); await host.click('#btn-quick-match');
+  await host.goto('/index.html#rooms'); await host.click('#btn-create'); await host.click('#modal-confirm');
   await host.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
   const roomId = new URL(host.url()).searchParams.get('id')!;
   const jCtx = await browser.newContext(); const joiner = await jCtx.newPage();

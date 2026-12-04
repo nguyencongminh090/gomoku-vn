@@ -62,11 +62,10 @@ test.describe('Concurrent same-tick moves', () => {
     const A = await makeGuest(browser, 'PlayerA');
     await A.page.goto('/index.html#rooms');
     await A.page.click('#btn-create');
-    await A.page.click('#modal-advanced-toggle');
     await A.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    await A.page.click('#btn-quick-match');
+    await A.page.click('#modal-confirm');
     await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id');
 

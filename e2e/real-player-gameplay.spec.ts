@@ -119,7 +119,6 @@ test.describe('real-player gameplay simulation', () => {
     // no board/toast feedback) — this test drives a deterministic win line,
     // so it explicitly turns Wall off rather than special-casing every
     // possible wall layout.
-    await A.page.click('#modal-advanced-toggle');
     // #rule-wall is a visually-hidden native input behind a custom
     // toggle-switch slider (zero-size and out of the viewport per the
     // toggle-switch CSS pattern), so Playwright can't click it directly —
@@ -133,7 +132,7 @@ test.describe('real-player gameplay simulation', () => {
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     });
-    await A.page.click('#btn-quick-match');
+    await A.page.click('#modal-confirm');
     await A.page.waitForURL(/room\.html/, { timeout: 15000 });
     await expect(A.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id');

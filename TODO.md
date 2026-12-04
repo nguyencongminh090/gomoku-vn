@@ -14,3 +14,4 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#544.** Create modals in sync: create room + create tournament (selects, no Advanced, board → time → rules) `[Model: Sonnet]` — [detail](docs/todo/F544-create-modals-sync.md)
