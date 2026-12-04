@@ -17,7 +17,7 @@
 const SITE_ORIGIN = 'https://play3cr.win';
 const DEFAULT_NOINDEX_HOSTS = 'dev.play3cr.win';
 
-/** Fixed public URLs only; per-entity pages (replay, profile, puzzle…) are #546. */
+/** Fixed public URLs; per-entity pages come from `entities` (server/seo/sitemap-entities.js, #546). */
 const SITEMAP_PATHS = ['/', '/login.html', '/rankings.html', '/puzzles', '/clubs.html'];
 
 const FILE_EXT_RE = /\.(txt|xml|json|webmanifest|png|jpe?g|gif|webp|avif|svg|ico|js|mjs|css|map|woff2?|ttf|otf|wasm|mp3|ogg|wav|zip|gz|php|env|bak|sql|db)$/i;
@@ -41,8 +41,16 @@ function buildRobotsTxt(origin = SITE_ORIGIN) {
   ].join('\n');
 }
 
-function buildSitemapXml(origin = SITE_ORIGIN, paths = SITEMAP_PATHS) {
-  const urls = paths.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join('\n');
+function xmlEscape(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
+/** @param {{path:string, lastmod?:string|null}[]} [entities] */
+function buildSitemapXml(origin = SITE_ORIGIN, paths = SITEMAP_PATHS, entities = []) {
+  const urls = [
+    ...paths.map((p) => `  <url><loc>${xmlEscape(origin + p)}</loc></url>`),
+    ...entities.map((e) => `  <url><loc>${xmlEscape(origin + e.path)}</loc>${e.lastmod ? `<lastmod>${xmlEscape(e.lastmod)}</lastmod>` : ''}</url>`),
+  ].join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n`
     + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
@@ -60,14 +68,27 @@ function noindexHosts({ hosts = process.env.NOINDEX_HOSTS ?? DEFAULT_NOINDEX_HOS
   };
 }
 
-function seoRouter() {
+/**
+ * @param {{entities?: () => {path:string, lastmod?:string|null}[], ttlMs?: number}} [opts]
+ *   `entities` is read at most once per `ttlMs`; if it throws, the fixed paths are still served.
+ */
+function seoRouter({ entities = null, ttlMs = 60 * 60 * 1000 } = {}) {
   const robots = buildRobotsTxt();
-  const sitemap = buildSitemapXml();
+  let cached = null; let cachedAt = 0;
+  const sitemap = () => {
+    if (!entities) return buildSitemapXml();
+    if (cached && Date.now() - cachedAt < ttlMs) return cached;
+    let list = [];
+    try { list = entities(); } catch (_) { list = []; }
+    cached = buildSitemapXml(SITE_ORIGIN, SITEMAP_PATHS, list);
+    cachedAt = Date.now();
+    return cached;
+  };
   return (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     let body; let type;
     if (req.path === '/robots.txt') { body = robots; type = 'text/plain; charset=utf-8'; }
-    else if (req.path === '/sitemap.xml') { body = sitemap; type = 'application/xml; charset=utf-8'; }
+    else if (req.path === '/sitemap.xml') { body = sitemap(); type = 'application/xml; charset=utf-8'; }
     else return next();
     res.setHeader('Content-Type', type);
     res.setHeader('Cache-Control', 'public, max-age=3600');
