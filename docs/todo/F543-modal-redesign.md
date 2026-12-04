@@ -1,5 +1,5 @@
 # F543 — Modal redesign: one shared modal/sheet style (M4)
-**Status:** OPEN (implemented on ui/modal-flat, uncommitted, awaiting user review)
+**Status:** ✅ DONE 2026-12-04 — closed by owner; committed 209d9fed, merged to dev 9841908d (pushed to origin/dev); not on main/prod. Full 375/1440 dark/light/Zen browser pass not recorded.
 **Area:** client/css (lobby.css modal block, components.css §10, club.css cb-sheet, game.css start-modal, room.css), client/*.html modal markup (classes only)
 **From:** user 2026-12-04 "Redesign modal in tournament create. Redesign all modals." + "Đồng bộ style modals"   **Depends:** —
 

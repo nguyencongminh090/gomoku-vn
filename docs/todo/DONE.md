@@ -1,3 +1,5 @@
+- ✅ **#543.** Modal redesign: one shared modal/sheet style (M4) `[Model: Opus]` — [detail](F543-modal-redesign.md)
+- ✅ **#537.** DB backup every 12 h + PC pull twice a day (replaces #524) `[Model: Sonnet]` — [detail](F537-backup-every-12h.md)
 - ✅ **#542.** `?ready=` deep link checks a player in without a click `[Model: Sonnet]` — [detail](B542-tournament-ready-deeplink-auto-checkin.md)
 - ✅ **#541.** Standings, cross table, games history in the M4 style `[Model: Sonnet]` — [detail](F541-tournament-tables-m4-style.md)
 - ✅ **#539.** Tournaments list + detail redesign (M4 Hành trình) `[Model: Opus]` — [detail](F539-tournaments-redesign-m4.md)

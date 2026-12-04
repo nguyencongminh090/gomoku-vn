@@ -14,5 +14,3 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#543.** Modal redesign: one shared modal/sheet style (M4) `[Model: Opus]` — [detail](docs/todo/F543-modal-redesign.md)
-- **#537.** DB backup every 12 h + PC pull twice a day (replaces #524) `[Model: Sonnet]` — [detail](docs/todo/F537-backup-every-12h.md)
