@@ -35,7 +35,7 @@ test.describe('Wall rule — first-move zone enforcement', () => {
     await expect(A.page.locator('#btn-create')).toBeVisible();
     await A.page.click('#btn-create');
     // Leave Wall ON (lite default) — do NOT toggle it off here, unlike other specs.
-    await A.page.click('#btn-quick-match');
+    await A.page.click('#modal-confirm');
     await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id');
     expect(roomId).toBeTruthy();

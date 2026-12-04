@@ -17,7 +17,7 @@
  * Reuses the SAME SocketClient instance as lobby.js (imported, not a second connection).
  */
 
-import { client, setHeroTournamentCount } from './lobby.js?v=eca1bf58';
+import { client, setHeroTournamentCount } from './lobby.js?v=5ff4cee6';
 
 // ---------------------------------------------------------------------------
 // Element refs
@@ -519,19 +519,22 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modalOverlay.classList.contains('visible')) closeCreateModal();
 });
 
+// #544: every choice in the create form is a <select>, read by name (same as the create-room modal).
+const tPick = (name) => (document.querySelector(`select[name="${name}"]`) || {}).value;
+
 function readTournamentFormat() {
-  return document.querySelector('input[name="tFormat"]:checked').value;
+  return tPick('tFormat') || 'swiss';
 }
 
 function readTournamentRuleSet() {
-  const boardSize = parseInt(document.querySelector('input[name="tBoardSize"]:checked').value, 10);
-  const timerMode = document.querySelector('input[name="tTimerMode"]:checked').value;
+  const boardSize = parseInt(tPick('tBoardSize'), 10);
+  const timerMode = tPick('tTimerMode') || 'per_move';
   const timerSeconds = parseInt(document.getElementById('t-timer-seconds').value, 10) || 60;
   const timerIncrementSeconds = timerMode === 'blitz'
     ? (parseInt(document.getElementById('t-timer-increment').value, 10) || 0)
     : 0;
-  const winningRule = (document.querySelector('input[name="tWinRule"]:checked') || {}).value || 'freestyle';
-  const openRule    = (document.querySelector('input[name="tOpenRule"]:checked') || {}).value;
+  const winningRule = tPick('tWinRule') || 'freestyle';
+  const openRule    = tPick('tOpenRule');
   const ruleSwap2   = openRule === 'swap2';
   // Renju Taraguchi-10 / Yamaguchi (#427): Renju on 15x15 only (the server drops it otherwise).
   const openingRule = (openRule === 'taraguchi10' || openRule === 'yamaguchi') && winningRule === 'renju' && boardSize === 15 ? openRule : null;
@@ -540,7 +543,7 @@ function readTournamentRuleSet() {
   if (ruleSwap2 || openingRule) { ruleWall = false; rulePortal = false; }
   const hours = parseInt(document.getElementById('t-scheduling-hours').value, 10) || 48;
 
-  const seriesMode = (document.querySelector('input[name="tSeriesMode"]:checked') || {}).value || 'fixedCount';
+  const seriesMode = tPick('tSeriesMode') || 'fixedCount';
   let seriesGameCount = null;
   let seriesTargetScore = null;
   let seriesMargin = null;
@@ -632,19 +635,16 @@ modalConfirm.addEventListener('click', () => {
 (function () {
   const sync = () => {
     // Taraguchi-10 / Yamaguchi need Renju on 15x15 (#427): disable them otherwise, falling back to "none".
-    const win = (document.querySelector('input[name="tWinRule"]:checked') || {}).value;
-    const b15 = document.getElementById('tbs-15');
-    const renju15 = win === 'renju' && !!(b15 && b15.checked);
-    for (const id of ['tor-taraguchi10', 'tor-yamaguchi']) {
-      const r = document.getElementById(id);
-      if (!r) continue;
-      r.disabled = !renju15;
-      if (!renju15 && r.checked) { r.checked = false; const none = document.getElementById('tor-none'); if (none) none.checked = true; }
+    const win = tPick('tWinRule');
+    const renju15 = win === 'renju' && tPick('tBoardSize') === '15';
+    const open = document.getElementById('tor-select');
+    if (open) {
+      [...open.options].forEach((o) => { if (o.value === 'taraguchi10' || o.value === 'yamaguchi') o.disabled = !renju15; });
+      if (!renju15 && (open.value === 'taraguchi10' || open.value === 'yamaguchi')) open.value = 'none';
     }
     const hint = document.getElementById('tor-renju-hint');
     if (hint) hint.hidden = renju15 || win !== 'renju';
-    const checked = (id) => { const r = document.getElementById(id); return !!(r && r.checked); };
-    const disabled = checked('tor-swap2') || checked('tor-taraguchi10') || checked('tor-yamaguchi');
+    const disabled = ['swap2', 'taraguchi10', 'yamaguchi'].includes(tPick('tOpenRule'));
     ['t-rule-wall', 't-rule-portal'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -655,19 +655,18 @@ modalConfirm.addEventListener('click', () => {
     });
   };
   // Renju's standard board is 15x15: picking it selects 15, still editable afterwards (#425).
-  document.querySelectorAll('input[name="tWinRule"]').forEach((r) => r.addEventListener('change', () => {
-    const b = document.getElementById('tbs-15');
-    if (r.checked && r.value === 'renju' && b) b.checked = true;
+  document.querySelectorAll('select[name="tWinRule"]').forEach((r) => r.addEventListener('change', () => {
+    const b = document.getElementById('tbs-select');
+    if (r.value === 'renju' && b) b.value = '15';
   }));
-  document.querySelectorAll('input[name="tOpenRule"], input[name="tWinRule"], input[name="tBoardSize"]').forEach((r) => r.addEventListener('change', sync));
+  document.querySelectorAll('select[name="tOpenRule"], select[name="tWinRule"], select[name="tBoardSize"]').forEach((r) => r.addEventListener('change', sync));
   sync();
 })();
 
 // Timer increment only takes effect in Blitz mode — disable & gray it out otherwise.
 (function () {
   const sync = () => {
-    const blitz = document.getElementById('ttm-blitz');
-    const active = !!(blitz && blitz.checked);
+    const active = tPick('tTimerMode') === 'blitz';
     const el = document.getElementById('t-timer-increment');
     if (!el) return;
     if (!active) el.value = 0;
@@ -675,7 +674,7 @@ modalConfirm.addEventListener('click', () => {
     const row = document.getElementById('t-timer-increment-row');
     if (row) row.style.opacity = active ? '' : '0.45';
   };
-  document.querySelectorAll('input[name="tTimerMode"]').forEach((r) => r.addEventListener('change', sync));
+  document.querySelectorAll('select[name="tTimerMode"]').forEach((r) => r.addEventListener('change', sync));
   sync();
 })();
 
@@ -688,17 +687,17 @@ modalConfirm.addEventListener('click', () => {
   const teamOpts  = document.getElementById('t-team-options');
   const maxInput  = document.getElementById('t-max-players');
   const maxWrap   = maxInput ? maxInput.parentElement : null;
-  const seriesRow = document.querySelector('input[name="tSeriesMode"]')?.closest('.setting-row');
+  const seriesRow = document.querySelector('select[name="tSeriesMode"]')?.closest('.setting-row');
   const sync = () => {
     const isTeam = readTournamentFormat() === 'team';
     if (teamOpts) teamOpts.hidden = !isTeam;
     if (maxWrap) maxWrap.hidden = isTeam;
     if (seriesRow) seriesRow.hidden = isTeam;
-    const mode = isTeam ? 'single' : ((document.querySelector('input[name="tSeriesMode"]:checked') || {}).value || 'single');
+    const mode = isTeam ? 'single' : (tPick('tSeriesMode') || 'single');
     rowCount.style.display = mode === 'fixedCount' ? '' : 'none';
     rowRace.style.display = mode === 'raceToMargin' ? '' : 'none';
     rowMargin.style.display = mode === 'raceToMargin' ? '' : 'none';
   };
-  document.querySelectorAll('input[name="tSeriesMode"], input[name="tFormat"]').forEach((r) => r.addEventListener('change', sync));
+  document.querySelectorAll('select[name="tSeriesMode"], select[name="tFormat"]').forEach((r) => r.addEventListener('change', sync));
   sync();
 })();

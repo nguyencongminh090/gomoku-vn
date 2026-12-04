@@ -31,7 +31,7 @@ test.describe('Lobby patch incremental render (B117)', () => {
       const { ctx, page } = await makeGuest(browser, `Seeder${i}`);
       await page.goto('/index.html#rooms');
       await page.click('#btn-create');
-      await page.click('#btn-quick-match');
+      await page.click('#modal-confirm');
       await page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
       seeders.push({ ctx, page });
     }

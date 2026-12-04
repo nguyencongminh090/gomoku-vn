@@ -117,11 +117,10 @@ async function setUpGame(browser: any, guestFactory: typeof makeGuest): Promise<
   const A = await guestFactory(browser, 'PlayerA');
   await A.page.goto('/index.html#rooms');
   await A.page.click('#btn-create');
-  await A.page.click('#modal-advanced-toggle');
   await A.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
     if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
   });
-  await A.page.click('#btn-quick-match');
+  await A.page.click('#modal-confirm');
   await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
   const roomId = new URL(A.page.url()).searchParams.get('id')!;
 
@@ -260,11 +259,10 @@ test.describe('optimistic render for the mover\'s own stone (TODO.md #153)', () 
     const C = await makeGuest(browser, 'PlayerC');
     await C.page.goto('/index.html#rooms');
     await C.page.click('#btn-create');
-    await C.page.click('#modal-advanced-toggle');
     await C.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (!el.checked) { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    await C.page.click('#btn-quick-match');
+    await C.page.click('#modal-confirm');
     await C.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(C.page.url()).searchParams.get('id')!;
 
