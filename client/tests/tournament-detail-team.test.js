@@ -22,6 +22,7 @@ function setup({ user = { userId: 'u_cap', displayName: 'Captain', isGuest: fals
   window.GvnSession = { requireAuth: jest.fn(), getUser: jest.fn(() => user) };
   // Real dictionary: the team UI strings live in i18n.js (no hardcoded copy), so assert on the Vietnamese text.
   window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'));
+  window.TournamentLabels = require('../js/tournament-labels.js');
   window.EscapeUtils = require('../js/escape-utils.js');
   require('../js/platform-shell.js');
   window.fetch = fetchImpl || jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ clubs: [] }) }));
@@ -160,7 +161,9 @@ describe('B460 — tournament-detail team tournament UI', () => {
     expect(document.getElementById('team-boards-breakdown').textContent).not.toMatch(/\dT \/|\d đ(?!i)/);
   });
 
-  it('switching sub-tabs on a team tournament highlights the tab whose panel is visible', async () => {
+  // #539 M4 replaced the three sub-tabs with sections; the #… invariant (a live re-render keeps what the user
+  // opened) now applies to the sections.
+  it('team standings sit in the standings section, and a live re-render keeps it as the user left it', async () => {
     setup();
     const entries = [
       { entryId: 'a1', userId: 'ua1', displayName: 'A1', teamId: 'tm1', boardNumber: 1, withdrawn: false },
@@ -182,25 +185,19 @@ describe('B460 — tournament-detail team tournament UI', () => {
     });
     await flush();
 
-    const state = () => ({
-      tabs: [...document.querySelectorAll('.sub-tabs__btn.is-active')].map((b) => b.id),
-      selected: [...document.querySelectorAll('.sub-tabs__btn[aria-selected="true"]')].map((b) => b.id),
-      panels: [...document.querySelectorAll('.sub-tab-panel.is-active')].map((p) => p.id),
-    });
-    expect(state()).toEqual({ tabs: ['sub-tab-pairings'], selected: ['sub-tab-pairings'], panels: ['subtab-pairings'] });
+    const box = document.getElementById('bracket-more');
+    expect(document.getElementById('bracket').hidden).toBe(false);
+    expect(box.contains(document.getElementById('team-standings-table'))).toBe(true);
+    expect(box.contains(document.getElementById('team-boards-breakdown'))).toBe(true);
+    const was = box.open;
+    box.open = !was;                                     // the user toggles it
 
-    document.getElementById('sub-tab-standings').click();
-    expect(state()).toEqual({ tabs: ['sub-tab-standings'], selected: ['sub-tab-standings'], panels: ['subtab-standings'] });
-    expect(document.getElementById('subtab-standings').contains(document.getElementById('team-standings-table'))).toBe(true);
-
-    // A live update (re-render) must not move the highlight back to "Cặp đấu".
+    // A live update (re-render) must not flip it back.
     sock.trigger('tournament:pairings_patch', { tournamentId: 'team-t1', pairings: [pairing] });
     sock.trigger('tournament:updated', { tournamentId: 'team-t1', status: 'active' });
     await flush();
-    expect(state()).toEqual({ tabs: ['sub-tab-standings'], selected: ['sub-tab-standings'], panels: ['subtab-standings'] });
-
-    document.getElementById('sub-tab-pairings').click();
-    expect(state()).toEqual({ tabs: ['sub-tab-pairings'], selected: ['sub-tab-pairings'], panels: ['subtab-pairings'] });
+    expect(box.open).toBe(!was);
+    expect(document.querySelector('.sub-tabs, [role="tablist"]')).toBeNull();
   });
 
   it('keeps every team-UI string in i18n.js with both vi and en entries', () => {

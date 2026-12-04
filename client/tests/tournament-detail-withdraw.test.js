@@ -26,6 +26,7 @@ function setup(sessionUserId) {
     getUser: jest.fn(() => ({ userId: sessionUserId, displayName: 'X', isGuest: false })),
   };
   window.t = jest.fn((key) => key);
+  window.TournamentLabels = require('../js/tournament-labels.js');
   window.EscapeUtils = {
     escapeAttr: (s) => String(s).replace(/"/g, '&quot;'),
   };

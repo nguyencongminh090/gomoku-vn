@@ -1,37 +1,20 @@
 'use strict';
 
 /**
- * tournaments.js — "Giải đấu" (Tournaments) tab controller.
+ * tournaments.js — "Giải đấu" (Tournaments) screen of index.html.
  *
- * Responsibilities:
- *   - Section tab switching (Bàn chơi / Giải đấu), reusing lobby.js's markup
- *   - Render the live tournament list (tournament:list / tournament:list_patch)
- *   - Create-tournament modal → tournament:create
- *   - Register / Unregister → tournament:register / tournament:unregister
- *   - Organizer "Start" button → tournament:start
+ * #539 M4 "Hành trình" (DESIGN.md › Tournaments, features/tournaments-redesign/mockups/m4-hanh-trinh.html):
+ * one reading column, me first.
+ *   1. #t-next   — my most urgent tournament match (GET /api/home → myMatches) with its one primary action.
+ *                  Sẵn sàng / Báo giờ hand over to tournament.html (?ready= / ?report=), which owns the
+ *                  check-in + auto-enter flow (checkAutoEnterMatch); this page is not in the tournament room.
+ *   2. #t-mine   — tournaments I entered or organize, not finished.
+ *   3. #t-open   — open for registration, grouped by start day (#538 fields), one-tap Đăng ký + undo toast.
+ *   4. #t-running / #t-done — collapsed: running (live match count from live_matches:list), finished (champion).
+ * Organizer Start / Cancel live in the detail page's Quản lý menu.
+ * Plus the create-tournament modal → tournament:create.
  *
- * Reuses the SAME SocketClient instance as lobby.js (imported, not a second
- * connection — see lobby.js's `client` export comment).
- *
- * Scope decision (Phase 5, TODO.md #48 / instruction.md B48): this wires up
- * exactly what the approved mockup (client/tables-tournaments-mockup.html)
- * shows — the lobby-level tab + card list + create/register flow. It does
- * NOT include a tournament detail/bracket/standings page, or the pairing-
- * scheduling UI (report/confirm/dispute match time, ready check-in) or a
- * match-play board for `tmatch:*` events — none of that was ever mocked, so
- * building it now would be un-reviewed UI design, not "wiring the mockup
- * in". That's tracked as follow-up work rather than half-built here.
- *
- * Manual test checklist:
- *   [ ] Tab switch shows/hides the right panel, updates aria-selected
- *   [ ] Tournament list renders from tournament:list, updates on tournament:list_patch
- *   [ ] Status/format filters narrow the visible cards
- *   [ ] Create-tournament modal opens/closes; tournament:create emits the right payload
- *   [ ] Register/Unregister buttons emit the right events and reflect entryUserIds
- *   [ ] Organizer sees a Start button once playerCount >= 2, while status is draft
- *   [ ] tournament:error shows an alert
- *   [ ] Live matches panel (TODO.md #60) shows/hides with the live-matches
- *       list, updates on live_matches:list, row click navigates to the match
+ * Reuses the SAME SocketClient instance as lobby.js (imported, not a second connection).
  */
 
 import { client, setHeroTournamentCount } from './lobby.js?v=eca1bf58';
@@ -39,70 +22,49 @@ import { client, setHeroTournamentCount } from './lobby.js?v=eca1bf58';
 // ---------------------------------------------------------------------------
 // Element refs
 // ---------------------------------------------------------------------------
-const tournamentListEl  = document.getElementById('tournament-list');
+const panelEl       = document.getElementById('panel-tournaments');
+const emptyEl       = document.getElementById('tournament-list');
+const nextEl        = document.getElementById('t-next');
+const noMatchEl     = document.getElementById('t-nomatch');
+const mineSec       = document.getElementById('t-mine');
+const mineList      = document.getElementById('t-mine-list');
+const openSec       = document.getElementById('t-open');
+const openList      = document.getElementById('t-open-list');
+const runningEl     = document.getElementById('t-running');
+const runningList   = document.getElementById('t-running-list');
+const runningN      = document.getElementById('t-running-n');
+const doneEl        = document.getElementById('t-done');
+const doneList      = document.getElementById('t-done-list');
+const doneN         = document.getElementById('t-done-n');
+const toastEl       = document.getElementById('t-toast');
+const toastText     = document.getElementById('t-toast-text');
+const toastUndo     = document.getElementById('t-toast-undo');
 const btnCreateTournament = document.getElementById('btn-create-tournament');
 const modalOverlay  = document.getElementById('modal-create-tournament');
 const modalClose    = document.getElementById('modal-tournament-close');
 const modalCancel   = document.getElementById('modal-tournament-cancel');
 const modalConfirm  = document.getElementById('modal-tournament-confirm');
-const formatFilterSelect = document.getElementById('tournament-format-filter');
-const liveMatchesPanelEl = document.getElementById('live-matches-panel');
-const liveMatchesListEl  = document.getElementById('live-matches-list');
 
 const escapeAttr = (str) => globalThis.EscapeUtils.escapeAttr(str);
+const SPRITE = 'assets/icons/phosphor-sprite.svg?v=1d6d0a18';
+const icon = (id, cls = '') => `<svg class="icon${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="${SPRITE}#ph-regular-${id}"></use></svg>`;
 
-// Live view of the session identity (TODO.md #68).
-//
-// Deliberately an object of getters rather than a snapshot: identity now
-// arrives from the server as `session:me` shortly AFTER this module runs, so
-// a value captured here would be null on the first load following the
-// migration and would never update. Every `currentUser.userId` / `.displayName`
-// read below therefore stays live, with no re-assignment plumbing. Use
-// `currentUser.signedIn` where the old code tested the snapshot for truthiness —
-// this object itself is always truthy.
+// Live view of the session identity (TODO.md #68): getters, because `session:me` lands after this module runs.
 const currentUser = {
   get signedIn()    { return !!window.GvnSession.getUser(); },
   get userId()      { const u = window.GvnSession.getUser(); return u ? u.userId : null; },
-  get displayName() { const u = window.GvnSession.getUser(); return u ? u.displayName : ''; },
   get isGuest()     { const u = window.GvnSession.getUser(); return !!(u && u.isGuest); },
 };
 
-let tournamentMap = new Map(); // tournamentId → summary (see TournamentManager.listTournaments)
-let activeStatusFilter = 'draft'; // 'draft' (Sắp tới, default) | 'active' | 'completed' | 'all' | 'mine_clubs'
-let activeFormatFilter = '';    // '' | 'swiss' | 'round_robin' | 'double_elim'
-
-// Screen switching (Chơi / Phòng / Giải đấu) lives in lobby-home.js (B195).
+let tournamentMap = new Map(); // tournamentId → summary (TournamentManager.listTournaments)
+let liveByTournament = new Map(); // tournamentId → live match count (live_matches:list)
+let myMatches = null;            // GET /api/home → myMatches; null = not loaded
+let firstPaint = true;           // list-enter animation runs on the first render only (DESIGN.md › Motion)
 
 // ---------------------------------------------------------------------------
-// Subscribe to the tournament list (unconditionally on load, same as
-// lobby.js's own lobby:subscribe — the list is a lightweight summary array,
-// not worth gating behind first tab click).
+// Socket subscriptions
 // ---------------------------------------------------------------------------
 client.emit('tournament:subscribe');
-
-client.on('tournament:list', (data) => {
-  tournamentMap = new Map((data.tournaments || []).map((t) => [t.tournamentId, t]));
-  renderTournamentList();
-});
-
-client.on('tournament:list_patch', (data) => {
-  for (const tournamentId of data.removed || []) tournamentMap.delete(tournamentId);
-  for (const t of data.upserts || []) tournamentMap.set(t.tournamentId, t);
-  renderTournamentList();
-});
-
-client.on('tournament:error', (data) => {
-  const key = data.code ? 'err.' + data.code.toLowerCase() : '';
-  const msg = key && t(key) !== key ? t(key) : (data.message || key);
-  alert(msg);
-});
-
-// ---------------------------------------------------------------------------
-// Live matches browser (TODO.md #60) — cross-tournament "what's live right
-// now" discovery list, so a visitor doesn't have to already be on one
-// specific tournament's detail page to find a match to watch. Subscribed
-// unconditionally on load, same rationale as tournament:subscribe above.
-// ---------------------------------------------------------------------------
 client.emit('live_matches:subscribe');
 
 // B228: re-subscribe both lists after a reconnect (new server socket, no rooms). The disconnect gate
@@ -116,85 +78,243 @@ client.on('connect', () => {
   client.emit('live_matches:subscribe');
 });
 
-client.on('live_matches:list', (data) => {
-  renderLiveMatches(data.matches || []);
+client.on('tournament:list', (data) => {
+  tournamentMap = new Map((data.tournaments || []).map((x) => [x.tournamentId, x]));
+  settlePending();
+  renderTournamentList();
 });
 
-function renderLiveMatches(matches) {
-  if (matches.length === 0) {
-    liveMatchesPanelEl.style.display = 'none';
-    liveMatchesListEl.innerHTML = '';
+client.on('tournament:list_patch', (data) => {
+  let touchesMe = false;
+  for (const tournamentId of data.removed || []) tournamentMap.delete(tournamentId);
+  for (const x of data.upserts || []) {
+    const prev = tournamentMap.get(x.tournamentId);
+    if (prev && prev.status !== x.status && isEntered(x)) touchesMe = true; // started / finished: my matches changed
+    tournamentMap.set(x.tournamentId, x);
+  }
+  settlePending();
+  renderTournamentList();
+  if (touchesMe) scheduleMatchesReload();
+});
+
+client.on('tournament:error', (data) => {
+  const key = data.code ? 'err.' + data.code.toLowerCase() : '';
+  const msg = key && t(key) !== key ? t(key) : (data.message || key);
+  // A pending one-tap register / undo failed: the toast says why and the button comes back.
+  pending.clear();
+  showToast(msg, null);
+  renderTournamentList();
+});
+
+client.on('live_matches:list', (data) => {
+  liveByTournament = new Map();
+  for (const m of data.matches || []) liveByTournament.set(m.tournamentId, (liveByTournament.get(m.tournamentId) || 0) + 1);
+  renderTournamentList();
+});
+
+// ---------------------------------------------------------------------------
+// My next match (GET /api/home → myMatches). Loaded when the screen is shown, refreshed when one of my
+// tournaments changes status; the countdown line re-renders every 30 s while it is on screen.
+// ---------------------------------------------------------------------------
+const ACTIONABLE = ['InProgress', 'Ready', 'Reported', 'Negotiating', 'Paired'];
+
+/** The one match the hero shows: in progress first, then the earliest agreed time, then reported, then the nearest deadline. */
+function pickNextMatch(matches) {
+  const rank = { InProgress: 0, Ready: 1, Reported: 2, Negotiating: 3, Paired: 3 };
+  const when = (m) => Date.parse(m.state === 'Ready' ? m.agreedTime : m.deadline) || Infinity;
+  return (matches || [])
+    .filter((m) => ACTIONABLE.includes(m.state))
+    .sort((a, b) => rank[a.state] - rank[b.state] || when(a) - when(b))[0] || null;
+}
+
+let matchesLoading = false;
+function loadMyMatches() {
+  if (!currentUser.signedIn || currentUser.isGuest || matchesLoading) {
+    if (!currentUser.signedIn || currentUser.isGuest) { myMatches = []; renderNext(); }
     return;
   }
-  liveMatchesPanelEl.style.display = '';
-  liveMatchesListEl.innerHTML = matches.map(renderLiveMatchRow).join('');
-  liveMatchesListEl.querySelectorAll('[data-live-match]').forEach((row) => {
-    row.addEventListener('click', () => {
-      const { tournamentId, pairingId } = row.dataset;
-      // Same navigation as tournament-detail.js's goToMatch(pairingId) — not
-      // imported directly, since that module is scoped to tournament.html's
-      // single-tournament page (reads its own module-level `tournamentId`,
-      // nothing exported), and importing it here would run page-specific
-      // code expecting tournament.html's DOM (docs/instruction/B60-*.md).
-      window.location.href = `tournament-match.html?tournamentId=${encodeURIComponent(tournamentId)}&pairingId=${encodeURIComponent(pairingId)}`;
-    });
-  });
-}
-
-function renderLiveMatchRow(match) {
-  const p1 = match.player1 ? escapeHtml(match.player1.displayName) : '—';
-  const p2 = match.player2 ? escapeHtml(match.player2.displayName) : '—';
-  const gameIndexLabel = (match.series && match.series.seriesMode !== 'single')
-    ? `<span><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-repeat"></use></svg>${t('live_matches.game_index', { n: match.series.gameIndex + 1 })}</span>`
-    : '';
-  return `
-    <div class="live-match-row" data-live-match data-tournament-id="${escapeAttr(match.tournamentId)}" data-pairing-id="${escapeAttr(match.pairingId)}">
-      <div class="live-match-row__tournament">${escapeHtml(match.tournamentName)}</div>
-      <div class="live-match-row__players">${p1} <span class="live-match-row__vs">vs</span> ${p2}</div>
-      <div class="live-match-row__meta">
-        ${gameIndexLabel}
-        <span><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-eye"></use></svg>${t('live_matches.spectators', { n: match.spectatorCount })}</span>
-      </div>
-    </div>
-  `;
-}
-
-// ---------------------------------------------------------------------------
-// Filters
-// ---------------------------------------------------------------------------
-
-// "Của CLB" (mockup): tournaments hosted by a club the viewer belongs to. Members only; the club
-// list is one REST call (the lobby socket carries the tournaments, not memberships).
-const myClubSlugs = new Set();
-const myClubsPill = document.getElementById('filter-my-clubs');
-if (myClubsPill && currentUser.signedIn) {
-  // api-early.js may already have this in flight (#263); take it instead of a second request.
+  matchesLoading = true;
   const init = { credentials: 'same-origin' };
-  (window.GvnEarly ? window.GvnEarly.fetch('/api/clubs/mine', init) : fetch('/api/clubs/mine', init))
+  // api-early.js may already have /api/home in flight when the page opens on this screen (#263).
+  (window.GvnEarly ? window.GvnEarly.fetch('/api/home', init) : fetch('/api/home', init))
     .then((r) => (r.ok ? r.json() : null))
-    .then((d) => {
-      if (!d || !d.clubs || !d.clubs.length) return;
-      d.clubs.forEach((c) => myClubSlugs.add(c.slug));
-      myClubsPill.hidden = false;
-      renderTournamentList();
-    })
-    .catch(() => { /* tab stays hidden */ });
+    .then((d) => { if (d) myMatches = d.myMatches || []; })
+    .catch(() => { /* keep the last known matches */ })
+    .finally(() => { matchesLoading = false; renderNext(); renderTournamentList(); });
 }
 
-document.querySelectorAll('#panel-tournaments .filter-pill').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#panel-tournaments .filter-pill').forEach((b) => b.classList.remove('is-active'));
-    btn.classList.add('is-active');
-    activeStatusFilter = btn.dataset.filter;
-    renderTournamentList();
-  });
-});
+let reloadTimer = null;
+function scheduleMatchesReload() {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(loadMyMatches, 800);
+}
 
-if (formatFilterSelect) {
-  formatFilterSelect.addEventListener('change', () => {
-    activeFormatFilter = formatFilterSelect.value;
-    renderTournamentList();
-  });
+const screenOn = () => !!panelEl && panelEl.classList.contains('is-active') && !document.hidden;
+if (panelEl && typeof MutationObserver === 'function') {
+  let wasOn = false;
+  const sync = () => { const on = screenOn(); if (on && !wasOn) loadMyMatches(); wasOn = on; };
+  new MutationObserver(sync).observe(panelEl, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', sync);
+  sync();
+}
+setInterval(() => { if (screenOn() && nextEl && !nextEl.hidden) renderNext(); }, 30_000);
+
+// Shared with the detail page (one source, #539): js/tournament-labels.js, a classic script before this module.
+const { whenLabel, leftLabel, timeControlLabel, dayParts } = globalThis.TournamentLabels;
+
+function avatarHtml(name) {
+  if (window.PlatformShell && typeof window.PlatformShell.avatar === 'function') {
+    return window.PlatformShell.avatar(null, name || '—', 'pav--md').outerHTML;
+  }
+  return `<span class="pav pav--md" aria-hidden="true">${escapeHtml(String(name || '?').slice(0, 2).toUpperCase())}</span>`;
+}
+
+function renderNext() {
+  if (!nextEl) return;
+  const member = currentUser.signedIn && !currentUser.isGuest;
+  const m = member && myMatches ? pickNextMatch(myMatches) : null;
+  if (!m) {
+    nextEl.hidden = true;
+    nextEl.innerHTML = '';
+    if (noMatchEl) noMatchEl.hidden = !(member && myMatches);
+    return;
+  }
+  if (noMatchEl) noMatchEl.hidden = true;
+  const detail = `tournament.html?id=${encodeURIComponent(m.tournamentId)}`;
+  let head, sub, primary, href;
+  if (m.state === 'InProgress') {
+    head = t('tournaments.next_live'); sub = '';
+    primary = t('tdetail.btn_enter_match');
+    href = `tournament-match.html?tournamentId=${encodeURIComponent(m.tournamentId)}&pairingId=${encodeURIComponent(m.pairingId)}`;
+  } else if (m.state === 'Ready') {
+    head = whenLabel(m.agreedTime) || t('tournaments.next_ready');
+    sub = leftLabel(m.agreedTime) || t('tournaments.next_due');
+    primary = t('tdetail.btn_ready');
+    href = `${detail}&ready=${encodeURIComponent(m.pairingId)}`;
+  } else if (m.state === 'Reported') {
+    head = t('tournaments.next_reported');
+    sub = m.deadline ? t('tournaments.next_deadline', { left: leftLabel(m.deadline) || t('tdetail.deadline_overdue') }) : '';
+    primary = t('tournaments.next_view_time');
+    href = `${detail}&pairing=${encodeURIComponent(m.pairingId)}`;
+  } else {
+    head = t('tournaments.next_unscheduled');
+    sub = m.deadline ? t('tournaments.next_deadline', { left: leftLabel(m.deadline) || t('tdetail.deadline_overdue') }) : '';
+    primary = t('tdetail.btn_report');
+    href = `${detail}&report=${encodeURIComponent(m.pairingId)}`;
+  }
+  nextEl.innerHTML = `
+    <div class="tm4-now">
+      <div class="tm4-now__when"><span class="tm4-mine">${icon('sword')}${escapeHtml(head)}</span>${sub ? `<span class="tm4-sub">${escapeHtml(sub)}</span>` : ''}</div>
+      <div class="tm4-now__vs">${avatarHtml(m.opponent)}<div class="tm4-now__who"><b class="tm4-name">${escapeHtml(t('tournaments.next_vs', { name: m.opponent }))}</b><span class="tm4-sub tm4-name">${escapeHtml(m.tournamentName)}</span></div></div>
+      <div class="tm4-cta"><a class="tm4-btn tm4-btn--primary tm4-btn--lg" href="${escapeAttr(href)}" data-next-primary>${escapeHtml(primary)}</a><a class="tm4-quiet" href="${escapeAttr(detail)}">${escapeHtml(t('tournaments.next_path'))}</a></div>
+    </div>`;
+  nextEl.hidden = false;
+}
+
+// ---------------------------------------------------------------------------
+// One-tap register + undo toast (planning.md decision 3: no confirm, ~5 s undo).
+// The toast confirms only once the list shows me entered (the server's own answer), never optimistically.
+// ---------------------------------------------------------------------------
+const pending = new Map(); // tournamentId → 'register' | 'unregister'
+let pendingTimer = null;
+
+// Keyboard users keep their place (WCAG 2.4.3 / 2.2.1): a re-render puts focus back on the same control,
+// and a keyboard-made registration moves focus onto Hoàn tác so the undo window is reachable in time.
+let keyboardMode = false;
+document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') keyboardMode = true; }, true);
+document.addEventListener('pointerdown', () => { keyboardMode = false; }, true);
+let focusAfterRender = null; // 'undo' | { id, action } — set by settlePending for the next render
+
+function focusKey() {
+  const a = document.activeElement;
+  if (!a || !panelEl || !panelEl.contains(a)) return null;
+  const item = a.closest('.tm4-item[data-tournament-id]');
+  return item ? { id: item.dataset.tournamentId, action: a.dataset.action || null } : null;
+}
+
+function restoreFocus(k) {
+  if (!k) return;
+  const item = Array.from(panelEl.querySelectorAll('.tm4-item')).find((n) => n.dataset.tournamentId === k.id);
+  if (!item) return;
+  const el = (k.action && item.querySelector(`[data-action="${k.action}"]`)) || item.querySelector('.tm4-item__link');
+  if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+}
+
+function isEntered(x) { return !!currentUser.userId && (x.entryUserIds || []).includes(currentUser.userId); }
+function isOrganizerOf(x) { return !!currentUser.userId && x.organizerId === currentUser.userId; }
+
+function register(tournamentId) {
+  pending.set(tournamentId, 'register');
+  client.emit('tournament:register', { tournamentId });
+  armPendingTimeout();
+  renderTournamentList();
+}
+
+function undoRegister(tournamentId) {
+  hideToast();
+  pending.set(tournamentId, 'unregister');
+  client.emit('tournament:unregister', { tournamentId });
+  armPendingTimeout();
+}
+
+// No answer within 10 s (dropped socket): give the button back rather than spin forever.
+function armPendingTimeout() {
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(() => { if (pending.size) { pending.clear(); renderTournamentList(); } }, 10_000);
+}
+
+/** Resolve pending register/unregister calls against the list the server just sent. */
+function settlePending() {
+  for (const [id, action] of pending) {
+    const x = tournamentMap.get(id);
+    if (!x) { pending.delete(id); continue; }
+    if (action === 'register' && isEntered(x)) {
+      pending.delete(id);
+      showToast(t('tournaments.toast_registered', { name: x.name }), id);
+      if (keyboardMode) focusAfterRender = 'undo';
+    } else if (action === 'unregister' && !isEntered(x)) {
+      pending.delete(id);
+      showToast(t('tournaments.toast_unregistered', { name: x.name }), null);
+      if (keyboardMode) focusAfterRender = { id, action: 'register' };
+    }
+  }
+}
+
+const TOAST_MS = 5000;
+let toastTimer = null;
+let toastLeft = 0;
+let toastStarted = 0;
+let toastUndoId = null;
+
+function showToast(text, undoTournamentId) {
+  if (!toastEl) return;
+  toastText.textContent = text;
+  toastUndoId = undoTournamentId;
+  toastUndo.hidden = !undoTournamentId;
+  toastEl.hidden = false;
+  toastEl.classList.remove('is-in'); void toastEl.offsetWidth; toastEl.classList.add('is-in');
+  toastLeft = TOAST_MS;
+  runToastTimer();
+}
+function runToastTimer() {
+  clearTimeout(toastTimer);
+  toastStarted = Date.now();
+  toastTimer = setTimeout(hideToast, toastLeft);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  if (toastEl) toastEl.hidden = true;
+  toastUndoId = null;
+}
+if (toastEl) {
+  // WCAG 2.2.1: the undo window pauses while the pointer or focus is on the toast.
+  const pause = () => { if (toastEl.hidden) return; clearTimeout(toastTimer); toastLeft = Math.max(1000, toastLeft - (Date.now() - toastStarted)); };
+  const resume = () => { if (!toastEl.hidden && !toastEl.matches(':hover') && !toastEl.contains(document.activeElement)) runToastTimer(); };
+  toastEl.addEventListener('pointerenter', pause);
+  toastEl.addEventListener('pointerleave', resume);
+  toastEl.addEventListener('focusin', pause);
+  toastEl.addEventListener('focusout', () => setTimeout(resume, 0));
+  toastUndo.addEventListener('click', () => { if (toastUndoId) undoRegister(toastUndoId); });
 }
 
 // ---------------------------------------------------------------------------
@@ -209,164 +329,139 @@ function formatLabel(format) {
   return format;
 }
 
-function statusBadge(status) {
-  if (status === 'active') return { cls: 'badge--live', label: t('tournaments.filter_active') };
-  if (status === 'completed') return { cls: 'badge--done', label: t('tournaments.filter_done') };
-  if (status === 'cancelled') return { cls: 'badge--done', label: t('tournaments.status_cancelled') };
-  return { cls: 'badge--upcoming', label: t('tournaments.filter_upcoming') };
+/** Group summaries by start day, earliest first; undated ones last. */
+function groupByDay(list) {
+  const days = new Map();
+  for (const x of list) {
+    const key = /^\d{4}-\d{2}-\d{2}/.test(x.startsAt || '') ? x.startsAt.slice(0, 10) : '';
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(x);
+  }
+  return Array.from(days.entries())
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
+    .map(([day, items]) => ({ day, items: items.sort((a, b) => a.name.localeCompare(b.name)) }));
+}
+
+/** Split the list into the M4 sections. */
+function sectionize(list, userId) {
+  const mine = [], open = [], running = [], done = [];
+  for (const x of list) {
+    const me = !!userId && ((x.entryUserIds || []).includes(userId) || x.organizerId === userId);
+    if (x.status === 'completed' || x.status === 'cancelled') done.push(x);
+    else if (me) mine.push(x);
+    else if (x.status === 'draft') open.push(x);
+    else if (x.status === 'active') running.push(x);
+  }
+  done.sort((a, b) => String(b.endsAt || b.startsAt || '').localeCompare(String(a.endsAt || a.startsAt || '')));
+  running.sort((a, b) => (liveByTournament.get(b.tournamentId) || 0) - (liveByTournament.get(a.tournamentId) || 0) || a.name.localeCompare(b.name));
+  return { mine, open, running, done };
+}
+
+function playersFact(x) {
+  if (x.format === 'team') return `<span>${escapeHtml(t('tournaments.teams_count', { n: x.teamCount || 0 }))}</span>`;
+  const n = x.maxPlayers ? `${x.playerCount}/${x.maxPlayers}` : String(x.playerCount);
+  return `<span class="tm4-num"><b>${n}</b> ${escapeHtml(t('tournaments.players_suffix'))}</span>`;
+}
+
+function factsHtml(x, extra = '') {
+  const tc = timeControlLabel(x);
+  return `<div class="tm4-facts"><span><b>${escapeHtml(formatLabel(x.format))}</b></span>${tc ? `<span class="tm4-num"><b>${escapeHtml(tc)}</b></span>` : ''}${playersFact(x)}${extra}</div>`;
+}
+
+function liveFact(x) {
+  const n = liveByTournament.get(x.tournamentId) || 0;
+  return n ? `<span class="tm4-live">${icon('broadcast')}${escapeHtml(t('tournaments.live_count', { n }))}</span>` : '';
+}
+
+const detailHref = (x) => `tournament.html?id=${encodeURIComponent(x.tournamentId)}`;
+
+/** Right-hand side of an open (not mine) row: one-tap Đăng ký, team roster link, or why it is closed. */
+function openAction(x, isFirstPrimary) {
+  if (x.format === 'team') {
+    return x.registrationOpen !== false
+      ? `<a class="tm4-btn tm4-btn--tonal" href="${escapeAttr(detailHref(x))}">${escapeHtml(t('tournaments.btn_choose_roster'))}</a>`
+      : `<span class="tm4-sub">${escapeHtml(t('tournaments.status_full'))}</span>`;
+  }
+  if (x.registrationOpen === false) {
+    const full = x.maxPlayers && x.playerCount >= x.maxPlayers;
+    return `<span class="tm4-sub">${escapeHtml(t(full ? 'tournaments.status_full' : 'tournaments.status_reg_closed'))}</span>`;
+  }
+  if (!currentUser.signedIn) return '';
+  const busy = pending.get(x.tournamentId) === 'register';
+  return `<button class="tm4-btn ${isFirstPrimary ? 'tm4-btn--primary' : 'tm4-btn--tonal'}" type="button" data-action="register" data-tournament-id="${escapeAttr(x.tournamentId)}"${busy ? ' aria-disabled="true" aria-busy="true"' : ''}>${escapeHtml(t('tournaments.btn_register'))}</button>`;
+}
+
+function mineStatus(x) {
+  if (x.status === 'active') return `<span class="tm4-mine">${icon('sword')}${escapeHtml(t('tournaments.filter_active'))}</span>`;
+  if (isOrganizerOf(x)) return `<span class="tm4-mine">${icon('crown-simple')}${escapeHtml(t('tournaments.status_organizer_short'))}</span>`;
+  return `<span class="tm4-mine">${icon('check-circle')}${escapeHtml(t('tournaments.status_registered'))}</span>`;
+}
+
+function itemHtml(x, right, extraFacts = '') {
+  return `<div class="tm4-item" data-tournament-id="${escapeAttr(x.tournamentId)}">
+      <div class="tm4-item__t"><h3><a class="tm4-item__link" href="${escapeAttr(detailHref(x))}">${escapeHtml(x.name)}</a></h3>${right}</div>
+      ${factsHtml(x, extraFacts)}
+    </div>`;
+}
+
+function daysHtml(list, rightOf, extraOf = () => '') {
+  return groupByDay(list).map(({ day, items }, i) => {
+    const p = dayParts(day);
+    const label = p
+      ? `<div class="tm4-day__d tm4-num">${p.date}<span>${escapeHtml(p.weekday)}</span></div>`
+      : `<div class="tm4-day__d">${escapeHtml(t('tournaments.no_date'))}</div>`;
+    return `<div class="tm4-day" style="--i:${Math.min(i, 7)}">${label}<div class="tm4-day__items">${items.map((x) => itemHtml(x, rightOf(x), extraOf(x))).join('')}</div></div>`;
+  }).join('');
 }
 
 function renderTournamentList() {
-  let tournaments = Array.from(tournamentMap.values());
-  if (activeStatusFilter === 'mine_clubs') {
-    tournaments = tournaments.filter((t) => (t.clubSlug && myClubSlugs.has(t.clubSlug))
-      || (t.clubSlugs || []).some((s) => myClubSlugs.has(s)));
-  } else if (activeStatusFilter !== 'all') tournaments = tournaments.filter((t) => t.status === activeStatusFilter);
-  if (activeFormatFilter) tournaments = tournaments.filter((t) => t.format === activeFormatFilter);
-
-  // The old #tournament-count pill is gone with the Zen header — the total
-  // now reads in the shared hero sentence instead. Counted before the
-  // filters are applied, so the sentence describes the tab, not the filter.
+  if (!panelEl) return;
+  const keep = focusKey();
   setHeroTournamentCount(tournamentMap.size);
+  const { mine, open, running, done } = sectionize(Array.from(tournamentMap.values()), currentUser.userId);
 
-  if (tournaments.length === 0) {
-    tournamentListEl.innerHTML = `
-      <div class="empty-tournaments">
-        <span class="room-list__empty-text">${t('tournaments.no_tournaments')}</span>
-        <span class="room-list__empty-sub">${t('tournaments.no_tournaments_sub')}</span>
-      </div>
-    `;
-    return;
-  }
+  emptyEl.hidden = tournamentMap.size > 0;
 
-  let html = '';
-  let i = 0;
-  for (const tournament of tournaments) {
-    html += renderCard(tournament, i);
-    i++;
-  }
-  tournamentListEl.innerHTML = html;
+  mineSec.hidden = mine.length === 0;
+  mineList.innerHTML = daysHtml(mine, mineStatus, liveFact);
 
-  tournamentListEl.querySelectorAll('[data-action="register"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      client.emit('tournament:register', { tournamentId: btn.dataset.tournamentId });
-    });
+  // One filled button per view: the first Đăng ký is primary only when no next match owns the screen.
+  const heroOwnsPrimary = !!(nextEl && !nextEl.hidden);
+  let primaryLeft = heroOwnsPrimary ? 0 : 1;
+  openSec.hidden = open.length === 0;
+  openList.innerHTML = daysHtml(open, (x) => {
+    const canPrimary = primaryLeft > 0 && x.format !== 'team' && x.registrationOpen !== false && currentUser.signedIn;
+    if (canPrimary) primaryLeft--;
+    return openAction(x, canPrimary);
   });
-  tournamentListEl.querySelectorAll('[data-action="unregister"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      client.emit('tournament:unregister', { tournamentId: btn.dataset.tournamentId });
-    });
-  });
-  tournamentListEl.querySelectorAll('[data-action="start"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      client.emit('tournament:start', { tournamentId: btn.dataset.tournamentId });
-    });
-  });
-  tournamentListEl.querySelectorAll('[data-action="open_team"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      window.location.href = `tournament.html?id=${encodeURIComponent(btn.dataset.tournamentId)}`;
-    });
-  });
-  tournamentListEl.querySelectorAll('[data-action="cancel_tournament"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!confirm(t('tournaments.confirm_cancel'))) return;
-      client.emit('tournament:cancel', { tournamentId: btn.dataset.tournamentId });
-    });
-  });
+  openList.classList.toggle('tm4-enter', firstPaint && open.length > 0);
+  if (tournamentMap.size) firstPaint = false;
 
-  // Whole-card click/Enter opens the detail page (Phase 6) — action buttons
-  // above already stopPropagation() so this never double-fires on them.
-  tournamentListEl.querySelectorAll('[data-open-detail]').forEach((card) => {
-    const open = () => { window.location.href = `tournament.html?id=${encodeURIComponent(card.dataset.openDetail)}`; };
-    card.addEventListener('click', open);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-    });
-  });
+  runningEl.hidden = running.length === 0;
+  runningN.textContent = t('tournaments.n_tournaments', { n: running.length });
+  runningList.innerHTML = running.map((x) => itemHtml(x, '', liveFact(x))).join('');
+
+  doneEl.hidden = done.length === 0;
+  doneN.textContent = t('tournaments.n_tournaments', { n: done.length });
+  doneList.innerHTML = done.map((x) => {
+    const right = x.status === 'cancelled'
+      ? `<span class="tm4-sub">${escapeHtml(t('tournaments.status_cancelled'))}</span>`
+      : (x.champion ? `<span class="tm4-champ">${icon('trophy')}<span class="tm4-name">${escapeHtml(x.champion.name)}</span></span>` : '');
+    return itemHtml(x, right);
+  }).join('');
+
+  const want = focusAfterRender;
+  focusAfterRender = null;
+  if (want === 'undo' && toastUndo && !toastUndo.hidden) toastUndo.focus();
+  else restoreFocus(want && want !== 'undo' ? want : keep);
 }
 
-function renderCard(tournament, index) {
-  const isOrganizer = currentUser.signedIn && tournament.organizerId === currentUser.userId;
-  const isRegistered = currentUser.signedIn && (tournament.entryUserIds || []).includes(currentUser.userId);
-  const badge = statusBadge(tournament.status);
-  const animDelay = (index * 0.05).toFixed(2);
-
-  // Your own relationship to this tournament — the one segment worth setting
-  // apart from the rest of the meta line, so it keeps its own span.
-  let statusLine;
-  if (isOrganizer) {
-    statusLine = `<span class="tournament-card__status tournament-card__status--registered"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-crown-simple"></use></svg>${t('tournaments.status_organizer')}</span>`;
-  } else if (isRegistered) {
-    statusLine = `<span class="tournament-card__status tournament-card__status--registered"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-check-circle"></use></svg>${t('tournaments.status_registered')}</span>`;
-  } else if (tournament.status === 'draft') {
-    statusLine = `<span class="tournament-card__status tournament-card__status--waiting"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-user-plus"></use></svg>${t('tournaments.status_open')}</span>`;
-  } else {
-    statusLine = '';
-  }
-
-  let actionButtons = '';
-  const isTeam = tournament.format === 'team';
-  if (tournament.status === 'draft') {
-    if (isTeam) {
-      if (isOrganizer && (tournament.teamCount || 0) === 2) {
-        actionButtons += `<button class="btn btn-confirm" type="button" data-action="start" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_start')}</button>`;
-      }
-      if (tournament.registrationOpen !== false) {
-        actionButtons += `<button class="btn-secondary" type="button" data-action="open_team" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_choose_roster')}</button>`;
-      } else if ((tournament.teamCount || 0) >= 2 && !isOrganizer) {
-        statusLine = `<span class="tournament-card__status">${t('tournaments.status_full')}</span>`;
-      }
-    } else if (isOrganizer) {
-      if (tournament.playerCount >= 2) {
-        actionButtons += `<button class="btn btn-confirm" type="button" data-action="start" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_start')}</button>`;
-      }
-    } else if (isRegistered) {
-      actionButtons += `<button class="btn-secondary" type="button" data-action="unregister" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_unregister')}</button>`;
-    } else if (tournament.registrationOpen === false) {
-      statusLine = `<span class="tournament-card__status">${t(tournament.maxPlayers && tournament.playerCount >= tournament.maxPlayers ? 'tournaments.status_full' : 'tournaments.status_reg_closed')}</span>`;
-    } else {
-      actionButtons += `<button class="btn btn-confirm" type="button" data-action="register" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_register')}</button>`;
-    }
-  }
-  // Cancel is its own, broader gate than Start's ('draft' only) — an
-  // organizer can cancel at any point before natural completion, i.e. also
-  // while 'active' (TODO.md #59).
-  if (isOrganizer && (tournament.status === 'draft' || tournament.status === 'active')) {
-    actionButtons += `<button class="btn-secondary btn-secondary--danger" type="button" data-action="cancel_tournament" data-tournament-id="${escapeAttr(tournament.tournamentId)}">${t('tournaments.btn_cancel')}</button>`;
-  }
-  const actions = actionButtons ? `<div class="tournament-card__actions">${actionButtons}</div>` : '';
-
-  // One row, one meta line — the same shape the room list uses, so the two
-  // tabs read as one screen. Every field the stacked card carried is still
-  // here, each as its own .rtag chip (ticket-rows rule: no joined `a · b · c`).
-  const meta = [
-    formatLabel(tournament.format),
-    badge.label,
-    ...(isTeam
-      ? [
-          t('tournaments.teams_count', { n: tournament.teamCount || 0 }),
-          t('tournaments.boards_per_team', { n: tournament.boardCount || 3 }),
-        ]
-      : [`${tournament.playerCount}${tournament.maxPlayers ? '/' + tournament.maxPlayers : ''} ${t('tournaments.players_suffix')}`]),
-    t('tournaments.organized_by', { name: escapeHtml(tournament.organizerName || '—') }),
-    tournament.clubName ? t('tournaments.club_suffix', { name: escapeHtml(tournament.clubName) }) : '',
-  ].filter(Boolean).map((x) => `<span class="rtag">${x}</span>`).join('');
-
-  return `
-    <div class="tournament-card animate-fade-up" style="animation-delay: ${animDelay}s" data-tournament-id="${escapeAttr(tournament.tournamentId)}" data-open-detail="${escapeAttr(tournament.tournamentId)}" tabindex="0" role="link" aria-label="${escapeAttr(tournament.name)}">
-      <div class="tournament-card__top">
-        <span class="tournament-card__name">${escapeHtml(tournament.name)}</span>
-        ${actions}
-      </div>
-      <div class="tournament-card__meta">${meta}${statusLine}</div>
-    </div>
-  `;
-}
+panelEl && panelEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action="register"]');
+  if (!btn || btn.getAttribute('aria-disabled') === 'true') return; // aria-disabled, not disabled: focus stays on it
+  e.preventDefault();
+  register(btn.dataset.tournamentId);
+});
 
 function escapeHtml(str) {
   const div = document.createElement('div');
@@ -374,7 +469,7 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-window.addEventListener('langchange', renderTournamentList);
+window.addEventListener('langchange', () => { renderNext(); renderTournamentList(); });
 
 // ---------------------------------------------------------------------------
 // Create Tournament Modal

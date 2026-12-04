@@ -21,9 +21,8 @@
  *    (pre-#68 migration still in flight) also gets nothing; its modules fetch as
  *    before, after migration had its chance.
  *  - Each URL starts only under the condition its consumer checks:
- *      /api/home          lobby-home.js loadHome() — home screen (no #rooms /
- *                         #tournaments / ?tab=tournaments)
- *      /api/clubs/mine    tournaments.js — any cached user (guests included)
+ *      /api/home          lobby-home.js loadHome() — home screen; tournaments.js
+ *                         loadMyMatches() — #tournaments / ?tab=tournaments (#539, members)
  *      /api/shell         platform-shell.js loadShell() — members (B269: one call replacing
  *                         /api/notifications + /api/rankings/me + /api/admin/me)
  *
@@ -56,9 +55,12 @@
     return take(url) || global.fetch(url, init);
   }
 
+  function tournamentsScreen(loc) {
+    return new URLSearchParams(loc.search).get('tab') === 'tournaments' || loc.hash === '#tournaments';
+  }
+
   function homeScreen(loc) {
-    if (new URLSearchParams(loc.search).get('tab') === 'tournaments') return false;
-    return loc.hash !== '#tournaments' && loc.hash !== '#rooms';
+    return !tournamentsScreen(loc) && loc.hash !== '#rooms';
   }
 
   function run() {
@@ -66,8 +68,9 @@
     const user = session && session.getUser && session.getUser();
     if (!user) return;
     if (homeScreen(global.location)) start('/api/home');
-    start('/api/clubs/mine');
     if (user.isGuest) return;
+    // #539: the tournaments screen's "next match" hero reads myMatches (members only).
+    if (tournamentsScreen(global.location)) start('/api/home');
     start('/api/shell');
   }
 
