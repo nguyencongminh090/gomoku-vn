@@ -289,26 +289,48 @@ client.on('tournament:detail', (data) => {
 });
 
 // #539: the lobby's "next match" hero hands its primary action over to this page, which owns the
-// check-in + auto-enter flow: ?ready=<pairingId> checks in (Sẵn sàng), ?report=<pairingId> opens Báo giờ,
+// check-in + auto-enter flow: ?ready=<pairingId> focuses Sẵn sàng, ?report=<pairingId> opens Báo giờ,
 // ?pairing=<pairingId> scrolls to the pairing. Runs once, then drops the param so a reload never re-sends it.
+// #542: a URL param alone never checks in (anyone can post the link). Check-in needs the same-origin intent
+// the hero click stores (tournaments.js); it is consumed here, matched to this pairing and ≤ 30 s old.
+const READY_INTENT_KEY = 'gvn_tournament_ready_intent';
+const READY_INTENT_MAX_AGE_MS = 30_000;
+function takeReadyIntent(pairingId) {
+  let raw = null;
+  try { raw = sessionStorage.getItem(READY_INTENT_KEY); sessionStorage.removeItem(READY_INTENT_KEY); } catch (_) { return false; }
+  if (!raw || !pairingId) return false;
+  try {
+    const it = JSON.parse(raw);
+    const age = Date.now() - Number(it.ts);
+    return it.tournamentId === tournamentId && it.pairingId === pairingId && age >= 0 && age <= READY_INTENT_MAX_AGE_MS;
+  } catch (_) { return false; }
+}
 let deepLinkDone = false;
 function handleDeepLink() {
   if (deepLinkDone) return;
   deepLinkDone = true;
   const readyId = params.get('ready');
+  const readyIntent = takeReadyIntent(readyId);
   const reportId = params.get('report');
   const focusId = params.get('pairing') || readyId || reportId;
   if (!focusId) return;
   const me = myEntry();
   const p = pairingsById.get(focusId);
+  let focusReady = false;
   if (p && me && isMinePairing(p)) {
     if (readyId && p.state === 'Ready' && !(p.readyPlayers || []).includes(me.entryId)) {
-      client.emit('tournament:ready', { tournamentId, pairingId: p.pairingId });
+      if (readyIntent) client.emit('tournament:ready', { tournamentId, pairingId: p.pairingId });
+      else focusReady = true;
     } else if (reportId && (p.state === 'Negotiating' || p.state === 'Paired')) {
       openReportModal(p.pairingId);
     }
   }
   if (p) scrollToPairing(p.pairingId);
+  if (focusReady) {
+    const sel = `[data-action="ready"][data-pairing-id="${String(p.pairingId).replace(/["\\]/g, '\\$&')}"]`;
+    const b = pathList.querySelector(sel) || pairingsContainer.querySelector(sel);
+    if (b) b.focus({ preventScroll: true });
+  }
   try { history.replaceState(null, '', `${location.pathname}?id=${encodeURIComponent(tournamentId)}${location.hash}`); } catch (_) { /* keep URL */ }
 }
 
