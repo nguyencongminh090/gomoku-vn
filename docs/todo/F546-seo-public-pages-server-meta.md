@@ -1,5 +1,5 @@
 # F546 — Server-rendered meta + per-page OG image for public pages (replay, profile, puzzle, tournament)
-**Status:** OPEN — size L: design in `features/seo-public-pages/` before build
+**Status:** OPEN — built on `feature/seo-public-pages` 2026-12-05; left: prod deploy + FB/Zalo preview check
 **Area:** `server/index.js` routes `/replay/:id`, `/u/:username`, `/puzzle*`, `/tournament*`; new OG image renderer; `client/*.html` heads
 **From:** user "Open TODO for SEO", 2026-12-04   **Depends:** F545
 
@@ -9,14 +9,10 @@ fetch; crawlers and link-preview bots see an empty shell with a generic title. S
 game/player show nothing specific.
 
 ## Scope
-1. Design decision first (`deep-reasoning`): which pages are public+indexable, privacy (profile opt-out,
-   hidden/private replays → `noindex`), and cost on the VPS.
-2. Server injects `<title>`, description, `og:*`, canonical into the HTML template per route
-   (template string replace on the built file; no framework migration).
-3. Per-page OG image (1200×630): board snapshot for replay/puzzle, card for profile/tournament;
-   rendered server-side (canvas/SVG→PNG), cached on disk keyed by id + `?v=`.
-4. Dynamic `sitemap.xml` for public tournaments/puzzles/profiles (respect privacy flags).
-5. JSON-LD where it fits (`WebSite`, `Event` for tournaments, `ProfilePage`/`Person` only if opted-in).
+1. Decide indexable pages + privacy (deep-reasoning) — decided, see planning.md Decisions.
+2. Server injects title/description/og:*/canonical/robots per route (template replace, no framework).
+3. Per-page 1200×630 OG image (server-side SVG→PNG, disk cache keyed by id + `?v=`).
+4. Dynamic `sitemap.xml` (privacy flags respected) + JSON-LD where content is visible.
 
 ## Don't
 - No Next.js/SSR framework switch; no headless-Chromium prerender (RAM on VPS).
@@ -28,13 +24,17 @@ game/player show nothing specific.
 - Cache-bust: injected HTML must keep the `?v=` asset hashes from the build.
 
 ## Why this way
-Google recommends SSR/static rendering over dynamic rendering. Lichess pattern: server OG per
-page with generated board image (`/training/export/gif/thumbnail/<id>.gif`). Vercel/@vercel/og
-pattern = one image route keyed by id. SKILLS_TREE `knowledge/web-development/items/`: `seo-js-rendering.md`
-(SEO only for logged-out pages), `seo-structured-data-sharing.md` (JSON-LD only for visible content),
-`perf-core-web-vitals.md` (LCP in first HTML); `knowledge/software-architecture/items/apptype-web-frontend.md`
-(hybrid: server/static public pages + CSR app). Add a `docs/knowledge/` note when designing.
+Preview bots don't run JS; Lichess-style server OG per page. Notes: `docs/knowledge/seo-public-pages.md`.
 
 ## Done when
 - `curl` of `/replay/<id>` and `/u/<name>` shows specific title/OG without JS; escaped output tested.
 - OG image route tested (status, content-type, cache); FB/Zalo preview checked on prod.
+
+## Built (2026-12-05)
+`server/seo/{page-meta,og-image,sitemap-entities}.js`; `<!--seo:head-->` block in 4 templates; tests
+`server/tests/seo-public-pages.test.js`. Curl + Chromium pass on an isolated server (dev DB copy).
+Tournaments noindex (page needs login) → #547. Unverified: VPS fonts, real FB/Zalo scrape.
+## Reasoning (2026-12-05, deep-reasoning)
+Design: `features/seo-public-pages/` (planning.md has options A/B/C, pre-mortem, Q1–Q4).
+Rec.: B+C in slices (server meta → `sharp` OG PNG + disk cache → sitemap + JSON-LD): bots never run
+JS; `sharp` is already installed. Notes: the knowledge note + its 4 SKILLS_TREE sources.
