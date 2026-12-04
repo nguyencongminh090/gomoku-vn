@@ -879,12 +879,12 @@
 .score-history__list b { font-variant-numeric: tabular-nums; }
 
 /* Host invite picker (F443, room-invite.js). Base .modal-overlay/.modal from lobby.css. */
-.rinv { max-width: 420px; padding: 16px; gap: 10px; }
+.rinv { max-width: 420px; padding: 22px 24px 24px; gap: 12px; }   /* surface + phone sheet: components.css §10 (#543) */
 .rinv__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rinv__title { margin: 0; font-size: calc(17px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); }
-.rinv__x { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; font-size: 22px; line-height: 1; color: var(--c-ink-2); cursor: pointer; }
-.rinv__x:hover, .rinv__x:focus-visible { background: var(--c-fill); }
-.rinv__search { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface-2, var(--c-fill)); color: var(--c-ink); font: inherit; }
+.rinv__title { margin: 0; font-size: calc(20px * var(--fs-scale, 1)); font-weight: 800; line-height: 1.25; color: var(--c-ink); }
+.rinv__x { flex: none; width: 40px; height: 40px; margin: -6px -8px 0 0; border: 0; border-radius: var(--ctl-r-pill); background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); font-size: 22px; line-height: 1; color: var(--c-ink-2); cursor: pointer; }   /* = .modal__close */
+.rinv__x:hover, .rinv__x:focus-visible { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-ink); }
+.rinv__search { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 14px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background: var(--c-field); color: var(--c-ink); font: inherit; }
 .rinv__status { min-height: 1.25em; margin: 0; font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-3); }
 .rinv__err { margin: 0; font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-error); }
 .rinv__err:empty { display: none; }
@@ -897,4 +897,4 @@
 .rinv__btn { flex: none; min-height: 40px; padding: 6px 16px; }
 .rinv__btn:disabled { opacity: .6; cursor: default; }
 .rinv__hint { margin: 0; font-size: calc(12px * var(--fs-scale, 1)); color: var(--c-ink-3); }
-@media (max-width: 860px) { .rinv { max-width: calc(100vw - 24px); } }
+@media (max-width: 860px) { .rinv { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); } .rinv__x { width: 44px; height: 44px; } }
