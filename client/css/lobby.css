@@ -517,58 +517,6 @@
 }
 .timer-input .unit { font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-3); font-weight: 600; }
 
-/* Modal actions */
-/* ── Create-room modal: UI-mode affordances ───────────────────────────────── */
-/* Quick match and the Advanced disclosure are hidden unless Lite is on. */
-.modal .modal__quick,
-.modal .modal__advanced-toggle { display: none; }   /* (0,2,0): must beat components.css `.modal .btn` (#543) */
-
-.modal--lite .modal__quick { display: flex; width: 100%; margin-bottom: 8px; }
-.modal--lite .modal__advanced-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
-  margin-bottom: 16px;
-  font-family: var(--font);
-  font-size: calc(15px * var(--fs-scale, 1));
-  font-weight: 700;
-  color: var(--c-ink-2);
-  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
-  border: 0;
-  border-radius: var(--ctl-r-pill);
-  cursor: pointer;
-}
-.modal--lite .modal__advanced-toggle:hover { color: var(--c-ink); }
-
-.modal__advanced-arrow {
-  display: inline-flex;
-  transition: transform var(--duration-normal) var(--ease-out);
-}
-.modal__advanced-toggle[aria-expanded="true"] .modal__advanced-arrow { transform: rotate(180deg); }
-
-/* Collapsed only in Lite — Default keeps the form flat and always open. */
-.modal--lite .modal__advanced {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height var(--duration-normal) var(--ease-out);
-}
-.modal--lite .modal__advanced.open {
-  max-height: 1200px;
-  overflow: visible;
-}
-
-/* Lite collapsed: Quick match is the only create action. Once Advanced is
-   expanded the user is customising, so the explicit "Create room" confirm —
-   which submits the edited form rather than the remembered preset — returns. */
-.modal--lite .modal__actions .btn-confirm { display: none; }
-.modal--lite .modal__advanced.open ~ .modal__actions .btn-confirm { display: inline-flex; }
-/* One filled button per dialog (#543): once Advanced is open, "Tạo phòng" submits the edited form and owns the fill. */
-.modal--lite:has(.modal__advanced.open) .modal__quick { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink); }
-
 /* ── Online Users Sidebar Panel ──────────────────────────────────────────── */
 .online-panel {
   background: var(--c-surface);
@@ -946,8 +894,4 @@
 .live-match-row__meta .icon { font-size: calc(16px * var(--fs-scale, 1)); }
 .live-match-row__tournament { font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-2); width: 100%; }
 
-/* What "Tạo nhanh" will create, right above the button */
-.modal__summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.modal__chip { padding: 3px 10px; font-size: calc(13px * var(--fs-scale, 1)); line-height: 1.4; color: var(--c-ink-2); background: var(--c-fill); border: 1px solid var(--c-border); border-radius: 999px; }
-.modal__summary:empty { display: none; }
 

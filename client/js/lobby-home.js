@@ -15,7 +15,7 @@
  * which lobby.js already follows into room.html. All text goes in via textContent.
  */
 
-import { client, setHeroTab, roomsRule } from './lobby.js?v=eca1bf58';
+import { client, setHeroTab, roomsRule } from './lobby.js?v=5ff4cee6';
 
 const t = (k, v) => window.t(k, v);
 const SCREENS = { home: 'screen-home', rooms: 'panel-tables', tournaments: 'panel-tournaments' };

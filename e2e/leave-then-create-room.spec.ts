@@ -60,14 +60,13 @@ test.describe('leave then create room — per-IP room quota', () => {
       await host.page.goto('/index.html#rooms');
       await expect(host.page.locator('#btn-create')).toBeVisible();
       await host.page.click('#btn-create');
-      await host.page.click('#modal-advanced-toggle');
       await host.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
         if (el.checked) {
           el.checked = false;
           el.dispatchEvent(new Event('change', { bubbles: true }));
         }
       });
-      await host.page.click('#btn-quick-match');
+      await host.page.click('#modal-confirm');
       await host.page.waitForURL(/room\.html/, { timeout: 15000 });
       await expect(host.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
       const roomId = new URL(host.page.url()).searchParams.get('id');
@@ -107,7 +106,7 @@ test.describe('leave then create room — per-IP room quota', () => {
     const preCreateCards = await host.page.locator('.room-row').allTextContents();
     console.log(`[before cycle 4 create] lobby shows ${preCreateCards.length} room card(s): ${JSON.stringify(preCreateCards)}`);
     await host.page.click('#btn-create');
-    await host.page.click('#btn-quick-match');
+    await host.page.click('#modal-confirm');
 
     // Still navigates to room.html optimistically (the ack-before-navigate
     // rewrite was reverted — see the file header comment for why). What's

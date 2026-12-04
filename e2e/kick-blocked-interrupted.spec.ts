@@ -37,11 +37,10 @@ test.describe('Kick blocked during interrupted state', () => {
     const B = await makeGuest(browser, 'PlayerB (host)');
     await B.page.goto('/index.html#rooms');
     await B.page.click('#btn-create');
-    await B.page.click('#modal-advanced-toggle');
     await B.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    await B.page.click('#btn-quick-match');
+    await B.page.click('#modal-confirm');
     await B.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(B.page.url()).searchParams.get('id');
 

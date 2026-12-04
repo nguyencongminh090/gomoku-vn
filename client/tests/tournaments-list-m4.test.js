@@ -320,11 +320,30 @@ describe('create form (kept from B210/#246/B460)', () => {
     expect(call[1].ruleSet.registrationClosesAt).toBe('2026-12-31');
   });
 
+  it('#544 selects: Renju → 15×15, Taraguchi only there, Blitz unlocks increment, ruleSet read from selects', async () => {
+    await boot();
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('change')); };
+    const tar = () => [...document.getElementById('tor-select').options].find((o) => o.value === 'taraguchi10');
+    expect(tar().disabled).toBe(true);
+    set('twr-select', 'renju');
+    expect(document.getElementById('tbs-select').value).toBe('15');
+    expect(tar().disabled).toBe(false);
+    set('tor-select', 'taraguchi10');
+    expect(document.getElementById('t-rule-wall').disabled).toBe(true);
+    expect(document.getElementById('t-timer-increment').disabled).toBe(true);
+    set('ttm-select', 'blitz');
+    expect(document.getElementById('t-timer-increment').disabled).toBe(false);
+    document.getElementById('t-timer-increment').value = '2';
+    document.getElementById('modal-tournament-confirm').click();
+    const call = emit.mock.calls.find((c) => c[0] === 'tournament:create');
+    expect(call[1]).toMatchObject({ format: 'swiss', ruleSet: { boardSize: 15, winningRule: 'renju', openingRule: 'taraguchi10', ruleWall: false, timerMode: 'blitz', timerIncrementSeconds: 2, seriesMode: 'fixedCount' } });
+  });
+
   it('team format creation', async () => {
     await boot();
-    const tfTeam = document.getElementById('tf-team');
-    tfTeam.checked = true;
-    tfTeam.dispatchEvent(new Event('change'));
+    const tf = document.getElementById('tf-select');
+    tf.value = 'team';
+    tf.dispatchEvent(new Event('change'));
     expect(document.getElementById('t-team-options').hidden).toBe(false);
     document.getElementById('t-board-count').value = '4';
     document.getElementById('t-team-rounds').value = '3';

@@ -7,7 +7,7 @@ import { Page, expect } from '@playwright/test';
 export const ROOM_URL_WITH_ID = /room\.html\?(?:[^#]*&)?id=[^&#]+/;
 
 /**
- * Create a room through the lobby UI ("Tạo phòng" → Tạo nhanh) and wait for
+ * Create a room through the lobby UI ("Tạo phòng" → confirm "Tạo phòng" in the modal) and wait for
  * room.html?id=… — `?id=` lands a tick after the navigation, and a second
  * player needs the full URL or bounces back to the lobby (TODO.md #141).
  * `page` must already be signed in on a fresh load (authAsGuest/authAsMember),
@@ -17,12 +17,11 @@ export async function createRoom(page: Page, opts: { wall?: boolean } = {}): Pro
   await page.goto('/index.html#rooms');
   await page.click('#btn-create');
   if (opts.wall === false) {
-    await page.click('#modal-advanced-toggle');
     await page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
   }
-  await page.click('#btn-quick-match');
+  await page.click('#modal-confirm');
   await page.waitForURL(ROOM_URL_WITH_ID, { timeout: 20000 });
   return page.url();
 }

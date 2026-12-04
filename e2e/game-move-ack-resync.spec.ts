@@ -108,13 +108,12 @@ test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
     const A = await makeGuest('PlayerA');
     await A.page.goto('/index.html#rooms');
     await A.page.click('#btn-create');
-    await A.page.click('#modal-advanced-toggle');
     // Wall on would confine the first move to a random zone; this test needs
     // to place stones at chosen coordinates.
     await A.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
       if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    await A.page.click('#btn-quick-match');
+    await A.page.click('#modal-confirm');
     await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id')!;
 

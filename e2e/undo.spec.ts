@@ -21,7 +21,6 @@ async function startGame(browser: any, opts: { swap2?: boolean } = {}) {
   const A = await makeGuest(browser, 'PlayerA');
   await A.page.goto('/index.html#rooms');
   await A.page.click('#btn-create');
-  await A.page.click('#modal-advanced-toggle');
   await A.page.locator('#rule-wall').evaluate((el: HTMLInputElement) => {
     if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
   });
@@ -29,7 +28,7 @@ async function startGame(browser: any, opts: { swap2?: boolean } = {}) {
     // The opening rule is a <select name="openRule"> (F402).
     await A.page.selectOption('#or-select', 'swap2');
   }
-  await A.page.click('#btn-quick-match');
+  await A.page.click('#modal-confirm');
   await A.page.waitForURL(/room\.html/, { timeout: 15000 });
   // room.html is reached first (session intent stored, server assigns the
   // room after arrival); the `?id=` param is only attached later, via

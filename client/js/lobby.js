@@ -61,8 +61,6 @@ const modalOverlay  = document.getElementById('modal-create');
 const modalClose    = document.getElementById('modal-close');
 const modalCancel   = document.getElementById('modal-cancel');
 const modalConfirm  = document.getElementById('modal-confirm');
-const btnQuickMatch = document.getElementById('btn-quick-match');
-const modalAdvancedToggle = document.getElementById('modal-advanced-toggle');
 
 // ---------------------------------------------------------------------------
 // Display user info in nav
@@ -257,12 +255,10 @@ window.joinRoom = function(roomId) {
 function openModal({ rule = null } = {}) {
   modalRule = rule; // #440: "Mở bàn <luật>" on an empty rule tab preselects that rule
   // F402: start from what the player used for their previous room (members: stored server-side,
-  // guests: this browser), else the fixed preset. Advanced stays collapsed; the summary line
-  // above "Tạo nhanh" says what a one-tap create will use.
+  // guests: this browser), else the fixed preset. Every setting is visible (#544: no Advanced disclosure).
   // Guests can only play friendly, so it is forced for them (re-evaluated on every open).
   modalTouched = false;
   applySettingsToForm(rememberedSettings());
-  applyModalMode();
   modalOverlay.classList.add('visible');
   refreshRoomDefaults();
 }
@@ -397,7 +393,6 @@ function applySettingsToForm(s) {
     .forEach(r => r.dispatchEvent(new Event('change')));
   updateModeHint(); // the synthetic change above does not bubble to the modal's listener
   syncScopeOption(); // after choose(): a remembered "clubs" must not stay selected on a disabled option
-  updateModalSummary();
 }
 
 // F453: "Club members" only for a member in a club; otherwise disabled, with the reason as the hint.
@@ -414,32 +409,6 @@ function syncScopeOption() {
     : sel.value === 'clubs' ? 'modal.scope_clubs_desc' : 'modal.scope_all_desc';
   hint.setAttribute('data-i18n', key);
   hint.textContent = t(key);
-}
-
-// One line saying what "Tạo nhanh" will create with the current form (selected option texts —
-// no extra i18n keys, and it follows a language change on the next open/edit).
-function updateModalSummary() {
-  const out = document.getElementById('modal-summary');
-  if (!out) return;
-  const text = (name) => {
-    const el = document.querySelector(`select[name="${name}"]`);
-    return el && el.selectedOptions[0] ? el.selectedOptions[0].textContent.trim() : '';
-  };
-  const s = readFormSettings();
-  const parts = [text('roomMode'), text('boardSize'), text('winRule')];
-  if (s.playerScope === 'clubs') parts.push(text('playerScope'));
-  if (s.ruleSwap2 || s.openingRule) parts.push(text('openRule'));
-  if (s.ruleWall) parts.push(t('modal.rule_wall').replace(/\s*\(.*\)/, ''));
-  if (s.rulePortal) parts.push(t('modal.rule_portal').replace(/\s*\(.*\)/, ''));
-  // The clock is one setting → one chip ("Blitz 180s +2s").
-  parts.push(`${text('timerMode')} ${s.timerSeconds}s${s.timerMode === 'blitz' && s.timerIncrementSeconds ? ' +' + s.timerIncrementSeconds + 's' : ''}`);
-  // One chip per setting (ticket-rows rule: meta as separate spans, never "a · b · c").
-  out.replaceChildren(...parts.map((txt) => {
-    const chip = document.createElement('span');
-    chip.className = 'modal__chip';
-    chip.textContent = txt;
-    return chip;
-  }));
 }
 
 // Rated / friendly: the description under the select follows the choice.
@@ -467,33 +436,6 @@ function submitCreate(settings) {
 
 // Confirm → create room
 modalConfirm.addEventListener('click', () => submitCreate(readFormSettings()));
-
-// Lite: "Quick match" — the form, which is already pre-filled with last-used
-// settings (or defaults) on open, plus whatever the user tweaked in Advanced.
-btnQuickMatch.addEventListener('click', () => {
-  submitCreate(readFormSettings());
-});
-
-// ── Modal mode gating ───────────────────────────────────────────────────────
-
-// Quick match primary, everything else behind a closed "Advanced".
-function applyModalMode() {
-  const advanced = document.getElementById('modal-advanced');
-  const toggle   = document.getElementById('modal-advanced-toggle');
-  if (!advanced || !toggle) return;
-
-  modalOverlay.classList.add('modal--lite');
-  advanced.classList.remove('open');
-  toggle.setAttribute('aria-expanded', 'false');
-}
-
-modalAdvancedToggle.addEventListener('click', () => {
-  const advanced = document.getElementById('modal-advanced');
-  const open = advanced.classList.toggle('open');
-  modalAdvancedToggle.setAttribute('aria-expanded', String(open));
-});
-
-applyModalMode();
 
 // Renju's standard board is 15x15: picking Renju moves the size select to 15 (#425). A user change only — the size stays free to edit after.
 document.querySelectorAll('select[name="winRule"]').forEach((sel) => sel.addEventListener('change', () => {
@@ -545,9 +487,9 @@ document.querySelectorAll('select[name="winRule"]').forEach((sel) => sel.addEven
 })();
 
 // Any edit inside the form: stop a late server copy overwriting it; refresh hint + summary.
-modalOverlay.addEventListener('change', () => { modalTouched = true; updateModeHint(); syncScopeOption(); updateModalSummary(); });
-modalOverlay.addEventListener('input', () => { modalTouched = true; updateModalSummary(); });
-window.addEventListener('langchange', () => { updateModeHint(); syncScopeOption(); updateModalSummary(); });
+modalOverlay.addEventListener('change', () => { modalTouched = true; updateModeHint(); syncScopeOption(); });
+modalOverlay.addEventListener('input', () => { modalTouched = true; });
+window.addEventListener('langchange', () => { updateModeHint(); syncScopeOption(); });
 
 // ---------------------------------------------------------------------------
 // Phòng screen (#440)
