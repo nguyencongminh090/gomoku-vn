@@ -1,5 +1,5 @@
 # F544 — Create modals in sync: create room + create tournament
-**Status:** IN PROGRESS — merged to dev 6b0ec877, pushed, on prod 2026-12-04 (9841908d → 6b0ec877); e2e not re-run
+**Status:** ✅ CLOSED 2026-12-04 — merged to dev 6b0ec877, pushed, on prod (9841908d → 6b0ec877); e2e not re-run
 **Area:** client/index.html (#modal-create, #modal-create-tournament), client/js/lobby.js, client/js/tournaments.js, client/css/lobby.css, client/js/i18n.js, e2e/** (create-room clicks)
 **From:** user 2026-12-04 "Redesign modals for create (all): sync style, create room remove advance, reorder (bàn cờ, thời gian, luật)"   **Depends:** F543
 
