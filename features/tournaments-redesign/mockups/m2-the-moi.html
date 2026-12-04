@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="vi" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M2 Thẻ mời</title>
+<link rel="stylesheet" href="../../../client/vendor/fonts/nunito/style.css"><link rel="stylesheet" href="../../../client/css/tokens.css"><link rel="stylesheet" href="common.css">
+<style>
+/* M2 "Thẻ mời": vstyle-flat-material. Invitation cards with a date block, low density, sticky action bar. */
+.m2-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 16px calc(var(--sp) * -1) 0; padding: 0 var(--sp) 4px; }
+.m2-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.m2-icon { width: 44px; height: 44px; border-radius: 999px; border: 0; background: var(--soft); display: grid; place-items: center; }
+.m2-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; padding: 18px; border-radius: 20px; background: var(--c-surface); align-content: start; }
+.m2-card h3 a { text-decoration: none; }
+.m2-card h3 a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }  /* whole card opens detail */
+.m2-card .btn, .m2-card .m2-state { position: relative; z-index: 1; }
+.m2-date { width: 60px; border-radius: 14px; background: var(--soft); text-align: center; padding: 8px 0; line-height: 1.1; }
+.m2-date b { display: block; font-size: 24px; font-weight: 900; }
+.m2-date span { font-size: 13px; font-weight: 700; color: var(--c-ink-2); }
+.m2-date.is-live { background: var(--brand-soft); color: var(--c-brand-text); }
+.m2-date.is-live span { color: inherit; }
+.m2-card__body { display: grid; gap: 6px; min-width: 0; }
+.m2-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.m2-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; }
+.m2-foot .meter { flex: 1; }
+.m2-state { display: inline-flex; gap: 6px; align-items: center; font-weight: 800; color: var(--c-brand-text); min-height: 44px; }
+.m2-feat { margin-top: 20px; display: grid; gap: 0; border-radius: 24px; overflow: hidden; background: var(--c-surface); }
+.m2-feat__top { padding: clamp(20px, 3vw, 36px); display: grid; gap: 14px; background: linear-gradient(135deg, var(--brand-soft), var(--c-surface) 40%); }
+.m2-feat__row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.m2-feat h2 { font-size: clamp(22px, 1rem + 1.4vw, 32px); }
+.m2-eyebrow { font-weight: 800; color: var(--c-brand-text); }
+.m2-sec { margin-top: calc(var(--sp) * 1.2); }
+.m2-sec h2 { margin-bottom: 12px; }
+.m2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--gap); }
+@media (max-width: 860px) { .m2-feat .btn--lg { width: 100%; } }
+
+/* Detail */
+.m2-hero { border-radius: 24px; padding: clamp(20px, 3vw, 40px); background: linear-gradient(135deg, var(--brand-soft), var(--c-surface) 75%); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 20px; align-items: center; }
+.m2-hero .m2-date { width: 72px; background: var(--c-surface); }
+.m2-hero h1 { font-size: clamp(24px, 1rem + 1.8vw, 40px); }
+.m2-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 8px; font-weight: 700; color: var(--c-ink-2); text-decoration: none; }
+.m2-layout { display: grid; gap: var(--gap); margin-top: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .m2-layout { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } }
+.m2-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.m2-tile { padding: 14px; border-radius: 16px; background: var(--c-surface); display: grid; gap: 4px; }
+.m2-tile .ic { color: var(--c-ink-2); }
+.m2-tile b { font-weight: 800; }
+.m2-panel { padding: 20px; border-radius: 20px; background: var(--c-surface); }
+.m2-aside { position: sticky; top: calc(var(--nav-h) + 16px); display: grid; gap: 14px; padding: 20px; border-radius: 20px; background: var(--c-surface); }
+.m2-avs { display: flex; flex-wrap: wrap; row-gap: 8px; align-items: center; }
+.m2-layout > * { min-width: 0; }
+.m2-avs .av { margin-left: -8px; box-shadow: 0 0 0 3px var(--c-surface); }
+.m2-avs .av:first-child { margin-left: 0; }
+/* Phone: the action panel becomes a bar fixed above the tab bar */
+@media (max-width: 999px) {
+  .m2-aside { position: fixed; z-index: 15; left: 0; right: 0; bottom: var(--tab-h); top: auto; padding: 12px var(--sp); border-radius: 0; background: var(--c-bg); border-top: 1px solid var(--c-border-light); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  .m2-aside .m2-aside__more { display: none; }
+  .m2-aside .meter { display: none; }
+  .m2-page-pad { height: 96px; }
+}
+@media (min-width: 861px) and (max-width: 999px) { .m2-aside { bottom: 0; } }
+/* Tabs (underline) */
+.m2-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); margin: var(--gap) 0 16px; overflow-x: auto; scrollbar-width: none; }
+.m2-tabs button { min-height: 48px; padding: 0 14px; border: 0; background: none; font-weight: 800; color: var(--c-ink-2); border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.m2-tabs button[aria-selected="true"] { color: var(--c-ink); border-bottom-color: var(--c-brand); }
+/* My match card */
+.m2-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; text-align: center; }
+.m2-vs .av { width: 64px; height: 64px; font-size: 20px; margin: 0 auto 8px; }
+.m2-vs b { display: block; }
+/* Bracket: horizontal snap columns with connectors */
+.m2-br { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+.m2-br__col { scroll-snap-align: start; display: flex; flex-direction: column; padding-right: 28px; }
+.m2-br__col h3 { font-size: 14px; color: var(--c-ink-2); margin-bottom: 8px; }
+.m2-br__list { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
+.m2-bm { position: relative; border-radius: 14px; background: var(--c-surface); padding: 6px 0; }
+.m2-bm.is-me { box-shadow: inset 0 0 0 2px var(--c-brand); }
+.m2-br__col:not(:last-child) .m2-bm::after { content: ''; position: absolute; left: 100%; top: 50%; width: 28px; border-top: 2px solid var(--c-border-strong); }
+.m2-bm__p { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-width: 0; }
+.m2-bm__p.w { font-weight: 900; }
+.m2-bm__p.l, .m2-bm__p.ph { color: var(--c-ink-2); }
+.m2-bm small { display: flex; gap: 10px; padding: 0 12px 4px; font-size: 13px; font-weight: 800; color: var(--c-ink-2); }
+.m2-br-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.m2-br-nav .m2-icon { flex: none; }
+@media (max-width: 860px) { .m2-br { grid-auto-columns: 82%; } }
+</style></head>
+<body class="m2"><div id="app"></div>
+<script src="icons.js"></script><script src="data.js"></script><script src="common.js"></script>
+<script>
+const { icon, esc, list, reg, live, FORMAT, RULE, initials } = TD;
+const dateBlock = (t) => {
+  if (t.status === 'active') return `<div class="m2-date is-live">${icon('broadcast', 'lg')}<span class="sr">Đang đấu</span></div>`;
+  const [d, m] = t.startsAt.split('/'); return `<div class="m2-date"><b class="num">${d}</b><span>Th ${+m}</span></div>`;
+};
+function card(t, i) {
+  let act = '';
+  if (t.status === 'draft' && t.mine) act = `<span class="m2-state">${icon('check-circle', 'sm')}Đã đăng ký</span>`;
+  else if (t.status === 'draft' && t.open) act = `<button class="btn btn--tonal" type="button" data-register>Đăng ký</button>`;
+  else if (t.status === 'draft') act = `<span class="muted">Đã đủ chỗ</span>`;
+  else if (t.status === 'active') act = `<span class="m2-state">${icon('eye', 'sm')}${t.live || 1} trận đang đấu</span>`;
+  else act = `<span class="muted">${icon('trophy', 'sm')} ${esc(t.champion)}</span>`;
+  const href = Mock.url(t.status === 'draft' ? 'reg' : 'live');
+  return `<article class="m2-card" style="--i:${i}">${dateBlock(t)}<div class="m2-card__body"><h3><a href="${href}" data-stretched>${esc(t.name)}</a></h3>
+    <div class="m2-pills"><span class="pill">${FORMAT[t.format]}</span><span class="pill num">${icon('timer', 'sm')}${t.time}</span></div></div>
+    <div class="m2-foot"><span class="num muted">${t.players}/${t.max}</span><div class="meter"><i style="transform:scaleX(${t.players / t.max})"></i></div>${act}</div></article>`;
+}
+function listView() {
+  const f = reg; // featured = most relevant open tournament
+  const rest = list.filter((t) => t.id !== 't1');
+  return `<main class="page">
+    <div class="m2-head"><h1>Giải đấu</h1><span style="display:flex;gap:8px"><button class="m2-icon" type="button" aria-label="Tìm giải">${icon('magnifying-glass')}</button><button class="m2-icon" type="button" aria-label="Tạo giải">${icon('plus-circle')}</button></span></div>
+    <div class="m2-chips" role="toolbar" aria-label="Lọc">${['Tất cả', 'Mở đăng ký', 'Đang đấu', 'Của tôi', 'Đã kết thúc'].map((c, i) => `<button class="chip" type="button" aria-pressed="${i === 0}">${c}</button>`).join('')}</div>
+    <section class="m2-feat" aria-label="Nổi bật"><div class="m2-feat__top">
+      <span class="m2-eyebrow">${icon('calendar', 'sm')} ${f.startsDay}</span>
+      <h2>${esc(f.name)}</h2>
+      <div class="m2-pills"><span class="pill">${FORMAT[f.format]}</span><span class="pill">${f.rounds} vòng</span><span class="pill num">${icon('timer', 'sm')}${f.time}</span></div>
+      <div class="m2-feat__row"><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><span><b class="num">${f.players}/${f.max}</b> kỳ thủ<br><span class="muted">Đóng đăng ký ${f.regCloses}</span></span></div>
+    </div></section>
+    <section class="m2-sec"><h2>Tất cả giải</h2><div class="m2-grid enter">${rest.map(card).join('')}</div></section>
+  </main>`;
+}
+function tiles(t) {
+  return `<div class="m2-tiles">${[['sword', 'Thể thức', FORMAT[t.format]], ['flag-checkered', 'Luật', RULE[t.rule]], ['timer', 'Thời gian', t.time], ['list', 'Số vòng', t.rounds ? t.rounds : 'Theo nhánh'], ['calendar', 'Hẹn giờ', t.window], ['grid-four', 'Bàn cờ', t.board]].map(([i, l, v]) => `<div class="m2-tile">${icon(i)}<span class="label">${l}</span><b class="num">${v}</b></div>`).join('')}</div>`;
+}
+function hero(t, status) {
+  return `<a class="m2-back" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a>
+  <header class="m2-hero">${dateBlock(t)}<div><span class="${t.status === 'active' ? 'pill pill--live' : 'pill'}">${t.status === 'active' ? '<i class="dot"></i>' : ''}${status}</span><h1 style="margin-top:8px">${esc(t.name)}</h1><span class="muted">Tổ chức bởi ${esc(t.org)}</span></div></header>`;
+}
+function regView(done) {
+  const n = reg.players + (done ? 1 : 0);
+  const aside = done
+    ? `<aside class="m2-aside done-pop" aria-label="Đăng ký"><div><b>${icon('check-circle', 'sm')} Bạn đã đăng ký</b><br><span class="muted">Vòng 1 bắt đầu ${reg.startsAt}</span></div><a class="btn btn--quiet" href="#">Huỷ</a><div class="meter m2-aside__more"><i style="--from:${reg.players / reg.max};transform:scaleX(${n / reg.max})"></i></div></aside>`
+    : `<aside class="m2-aside" aria-label="Đăng ký"><div><b class="num">Còn ${reg.max - n} chỗ</b><br><span class="muted">Đóng ${reg.regCloses}</span></div><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><div class="meter m2-aside__more"><i style="transform:scaleX(${n / reg.max})"></i></div></aside>`;
+  return `<main class="page">${hero(reg, 'Sắp diễn ra')}
+    <div class="m2-layout"><div style="display:grid;gap:var(--gap)">${tiles(reg)}
+      <section class="m2-panel"><h2>Giới thiệu</h2><p style="margin:8px 0 0;max-width:62ch">${esc(reg.about)}</p></section>
+      <section class="m2-panel"><h2>Kỳ thủ <span class="muted num">${n}</span></h2><div class="m2-avs" style="margin-top:12px">${(done ? ['Minh Anh', ...reg.entrants] : reg.entrants).slice(0, 9).map((p, i) => `<span class="av ${done && i === 0 ? 'av--me' : ''}" title="${esc(p)}">${initials(p)}</span>`).join('')}<span style="margin-left:12px" class="muted">và ${n - 9} người khác</span></div></section>
+    </div>${aside}</div><div class="m2-page-pad"></div></main>`;
+}
+function bm(m) {
+  const P = live.players;
+  const side = (i, ph) => i == null ? `<div class="m2-bm__p ph">${esc(ph)}</div>`
+    : `<div class="m2-bm__p ${m.w == null ? '' : m.w === i ? 'w' : 'l'}"><span class="name">${esc(P[i])}</span>${m.w == null ? '' : `<span class="num">${m.w === i ? 1 : 0}</span>`}</div>`;
+  const note = m.st === 'live' ? `<small><span style="color:var(--c-brand-text)">Đang đấu</span><span>${icon('eye', 'sm')} ${m.watchers}</span></small>` : m.st === 'ready' ? `<small>${m.when}</small>` : '';
+  return `<div class="m2-bm ${m.mine ? 'is-me' : ''}">${side(m.a, m.pa)}${side(m.b, m.pb)}${note}</div>`;
+}
+const bracket = (rounds) => `<div class="m2-br-nav"><button class="m2-icon" type="button" aria-label="Cuộn trái">${icon('caret-left')}</button><span class="muted">Vuốt để xem các vòng</span><button class="m2-icon" type="button" aria-label="Cuộn phải">${icon('caret-right')}</button></div>
+  <div class="m2-br" tabindex="0" aria-label="Nhánh đấu">${rounds.map((r) => `<div class="m2-br__col"><h3>${r.title}</h3><div class="m2-br__list">${r.matches.map(bm).join('')}</div></div>`).join('')}</div>`;
+function liveView() {
+  const nx = list[1].next;
+  const aside = `<aside class="m2-aside" aria-label="Trận của bạn"><div><b>Gặp ${esc(nx.opp)}</b><br><span class="muted num">${nx.when}</span></div><button class="btn btn--primary btn--lg" type="button" data-primary>Sẵn sàng</button><a class="m2-aside__more muted" href="#" style="min-height:44px;display:inline-flex;align-items:center">Xin đổi lịch</a></aside>`;
+  return `<main class="page">${hero(live, 'Đang đấu')}
+    <div class="m2-layout"><div>
+      <section class="m2-panel" aria-label="Trận kế tiếp"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="label">Trận kế tiếp của bạn</span><b>${nx.round}</b></div>
+        <div class="m2-vs" style="margin-top:14px"><div><span class="av av--me">MA</span><b>Minh Anh</b><span class="muted">Bạn</span></div><b class="muted">gặp</b><div><span class="av">LT</span><b class="name">${esc(nx.opp)}</b><span class="muted">Hạt giống 4</span></div></div></section>
+      <nav class="m2-tabs" role="tablist" data-tabs="m2"><button role="tab" aria-selected="true" data-panel="br">Nhánh đấu</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="mt">Trận đấu</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="in">Thể lệ</button></nav>
+      <div data-pane-of="m2" data-pane="br"><h2 style="margin-bottom:10px">Nhánh thắng</h2>${bracket(live.winners)}<h2 style="margin:24px 0 10px">Nhánh thua</h2>${bracket(live.losers)}</div>
+      <div data-pane-of="m2" data-pane="mt" hidden>${live.winners[1].matches.map(bm).join('')}</div>
+      <div data-pane-of="m2" data-pane="in" hidden>${tiles(live)}</div>
+    </div>${aside}</div><div class="m2-page-pad"></div></main>`;
+}
+Mock.mount({ id: 'M2', title: 'Thẻ mời', list: listView, reg: regView, live: liveView, after() {
+  document.querySelectorAll('.m2-br-nav').forEach((nav) => {
+    const br = nav.nextElementSibling; const [prev, next] = nav.querySelectorAll('button');
+    const step = () => (br.querySelector('.m2-br__col') || br).getBoundingClientRect().width;
+    prev.addEventListener('click', () => br.scrollBy({ left: -step(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+    next.addEventListener('click', () => br.scrollBy({ left: step(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  });
+} });
+</script></body></html>

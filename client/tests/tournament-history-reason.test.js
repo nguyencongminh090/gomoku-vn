@@ -40,6 +40,7 @@ async function historyTexts(lang) {
   window.GvnSession = { requireAuth: jest.fn(), getUser: jest.fn(() => ({ userId: 'u1', displayName: 'X', isGuest: false })) };
   window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'));
   window.setLanguage(lang);
+  window.TournamentLabels = require('../js/tournament-labels.js');
   window.EscapeUtils = require('../js/escape-utils.js');
   window.fetch = jest.fn(() => Promise.resolve({ ok: true,
     json: () => Promise.resolve({ games: CASES.map(([r, w], i) => game(r, w, i)), pagination: { page: 1, totalPages: 1 } }) }));
@@ -56,9 +57,13 @@ async function historyTexts(lang) {
     tournament: { tournamentId: 't1', name: 'T', format: 'swiss', organizerId: 'u1', organizerName: 'X', ruleSet: {}, status: 'completed', entries: [], currentRoundIndex: 1, totalRounds: 1 },
     pairings: [],
   });
-  document.getElementById('sub-tab-games').click();
+  const games = document.getElementById('games-more');   // #539: a section, loaded on first open
+  games.open = true;
+  games.dispatchEvent(new window.Event('toggle'));
   await flush(); await flush();
-  return [...document.querySelectorAll('#games-container tbody tr td:nth-child(3)')].map((td) => td.textContent.trim());
+  // #541: outcome and reason are two spans (two lines); join them back to "outcome — reason" for the assertions.
+  return [...document.querySelectorAll('#games-container tbody tr td:nth-child(3)')]
+    .map((td) => [...td.children].map((s) => s.textContent.trim()).join(' — '));
 }
 
 describe('tournament games history renders every stored reason as text (#471)', () => {

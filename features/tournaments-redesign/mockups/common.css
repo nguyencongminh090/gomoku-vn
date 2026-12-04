@@ -1,0 +1,106 @@
+/* Shared shell + base for the tournament mockups. Colours come ONLY from client/css/tokens.css (Arena,
+   dark default, [data-mode=light]). One accent per view = --c-brand / --c-brand-text. Sentence case,
+   no letter-spaced labels (docs/knowledge/ui-ux/letter-case.md). */
+:root {
+  --sp: clamp(16px, 1.2rem + 1.2vw, 40px);        /* page gutter, 16 at 360px → 40 at 1440px */
+  --gap: clamp(12px, .6rem + .8vw, 24px);
+  --h1: clamp(26px, 1.1rem + 1.6vw, 40px);
+  --h2: clamp(18px, 1rem + .4vw, 22px);
+  --nav-h: 56px; --tab-h: 64px;
+  --dur-fast: 140ms; --dur-base: 240ms; --dur-step: 320ms;  /* --dur-step: NEW, bracket advance only */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --soft: color-mix(in srgb, var(--c-ink) 6%, var(--c-surface));   /* flat soft separation, opaque */
+  --soft-2: color-mix(in srgb, var(--c-ink) 10%, var(--c-surface));
+  --brand-soft: color-mix(in srgb, var(--c-brand) 16%, var(--c-surface));
+  --lift: 0 1px 2px rgba(0,0,0,.18);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--c-bg); color: var(--c-ink); font: 16px/1.5 Nunito, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+button, input, select { font: inherit; color: inherit; }
+a { color: inherit; }
+.ic { width: 20px; height: 20px; flex: none; fill: currentColor; vertical-align: -4px; }
+.ic.sm { width: 16px; height: 16px; vertical-align: -3px; }
+.ic.lg { width: 24px; height: 24px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--c-ink-2); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+h1, h2, h3 { line-height: 1.22; margin: 0; }
+h1 { font-size: var(--h1); font-weight: 900; }
+h2 { font-size: var(--h2); font-weight: 800; }
+h3 { font-size: 16px; font-weight: 800; }
+
+/* ── Shell: top nav (56px) + phone tab bar (64px), the real app's chrome ── */
+.nav { position: sticky; top: 0; z-index: 20; height: var(--nav-h); display: flex; align-items: center; gap: 28px; padding: 0 var(--sp); background: var(--c-bg); border-bottom: 1px solid var(--c-border-light); }
+.nav__logo { font-weight: 900; font-size: 22px; letter-spacing: -.01em; }
+.nav__logo b { color: var(--c-brand-text); font-weight: 900; }
+.nav__links { display: flex; gap: 4px; }
+.nav__links a { text-decoration: none; padding: 8px 12px; border-radius: 10px; color: var(--c-ink-2); font-weight: 700; }
+.nav__links a[aria-current] { color: var(--c-ink); background: var(--soft); }
+.nav__right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.nav__icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--c-ink-2); }
+.nav__me { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; font-weight: 900; background: var(--soft-2); }
+.tabbar { display: none; }
+@media (max-width: 860px) {
+  .nav__links { display: none; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; height: var(--tab-h); z-index: 20; background: var(--c-bg); border-top: 1px solid var(--c-border-light); }
+  .tabbar a { display: grid; place-items: center; align-content: center; gap: 2px; text-decoration: none; font-size: 12px; font-weight: 700; color: var(--c-ink-2); }
+  .tabbar a[aria-current] { color: var(--c-brand-text); }
+  body { padding-bottom: var(--tab-h); }
+}
+
+/* ── Mockup switcher (hidden in screenshots: ?shot) ── */
+.mockbar { position: fixed; z-index: 50; right: 12px; bottom: calc(var(--tab-h) + 12px); display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--c-ink); color: var(--c-on-ink); font-size: 13px; font-weight: 800; box-shadow: var(--shadow-lg); }
+.mockbar a { text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+.mockbar a[aria-current] { background: var(--c-on-ink); color: var(--c-ink); }
+@media (min-width: 861px) { .mockbar { bottom: 16px; } }
+.is-shot .mockbar { display: none; }
+
+/* ── Page frame ── */
+.page { width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--sp) var(--sp) calc(var(--sp) * 2); }
+
+/* ── Controls (widget-system heights: 40 desktop, 44 on ≤860) ── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; font-weight: 800; font-size: 16px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.btn:active { transform: scale(.97); }
+.btn--primary { background: var(--c-brand); color: var(--c-on-brand); }
+.btn--lg { min-height: 52px; padding: 0 28px; font-size: 17px; }
+.btn--tonal { background: var(--soft-2); color: var(--c-ink); }
+.btn--quiet { background: transparent; color: var(--c-ink); box-shadow: inset 0 0 0 1.5px var(--c-border-strong); }
+.btn--block { width: 100%; }
+.btn:focus-visible, a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pill--live { background: var(--brand-soft); color: var(--c-brand-text); }
+.dot { width: 8px; height: 8px; border-radius: 99px; background: currentColor; flex: none; }
+.chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--soft); font-weight: 800; cursor: pointer; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--c-ink); color: var(--c-on-ink); }
+@media (max-width: 860px) { .chip { min-height: 44px; } }
+.seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--soft); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font-weight: 800; color: var(--c-ink-2); cursor: pointer; white-space: nowrap; }
+.seg button[aria-selected="true"] { background: var(--c-surface); color: var(--c-ink); box-shadow: var(--lift); }
+@media (max-width: 860px) { .seg button { min-height: 44px; } }
+.meter { height: 6px; border-radius: 99px; background: var(--soft-2); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: inherit; background: var(--c-brand); transform-origin: left; }
+.av { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 900; background: var(--soft-2); }
+.av--me { background: var(--c-brand); color: var(--c-on-brand); }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label { font-size: 13px; font-weight: 700; color: var(--c-ink-2); }
+.fact { display: grid; gap: 2px; min-width: 0; }
+.fact b { font-weight: 800; }
+
+/* ── Motion (DESIGN.md › Tournaments › Motion). Reduced motion: end state, no movement. ── */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(.95); } }
+@keyframes grow { from { transform: scaleX(var(--from, 0)); } }
+@keyframes advance { from { opacity: 0; transform: translateX(-12px); } }
+.enter > * { animation: rise var(--dur-base) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.view-in { animation: fade var(--dur-fast) var(--ease-out) both; }
+.is-done .done-pop { animation: pop var(--dur-base) var(--ease-out) both; }
+.is-done .meter > i { animation: grow 480ms var(--ease-out) both; }
+.advance { animation: advance var(--dur-step) var(--ease-in-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}
+.m1-rp button:disabled, .m5-pager button:disabled { opacity: .4; cursor: default; }
+input::placeholder { color: var(--c-ink-2); opacity: 1; }  /* placeholder is the visible label of the search fields: 4.5:1 */

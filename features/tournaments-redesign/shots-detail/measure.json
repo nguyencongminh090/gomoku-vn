@@ -1,0 +1,306 @@
+[
+ {
+  "name": "tables-swiss-done-dark-375",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 44,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -701,
+    "h": 44
+   }
+  ],
+  "firstScreen": 812,
+  "docH": 2687,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    19,
+    171,
+    44,
+    68,
+    26
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(139, 195, 74)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-dark-390",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 44,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -701,
+    "h": 44
+   }
+  ],
+  "firstScreen": 844,
+  "docH": 2657,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    21,
+    184,
+    44,
+    68,
+    26
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(139, 195, 74)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-dark-1024",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -726,
+    "h": 52
+   }
+  ],
+  "firstScreen": 768,
+  "docH": 2584,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    36,
+    311,
+    88,
+    126,
+    199
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(139, 195, 74)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-dark-1440",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -750,
+    "h": 52
+   }
+  ],
+  "firstScreen": 900,
+  "docH": 2595,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    36,
+    320,
+    91,
+    129,
+    204
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(139, 195, 74)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-light-375",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 44,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -701,
+    "h": 44
+   }
+  ],
+  "firstScreen": 812,
+  "docH": 2687,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    19,
+    171,
+    44,
+    68,
+    26
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(61, 100, 24)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-light-390",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 44,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -701,
+    "h": 44
+   }
+  ],
+  "firstScreen": 844,
+  "docH": 2657,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    21,
+    184,
+    44,
+    68,
+    26
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(61, 100, 24)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-light-1024",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -726,
+    "h": 52
+   }
+  ],
+  "firstScreen": 768,
+  "docH": 2584,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    36,
+    311,
+    88,
+    126,
+    199
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(61, 100, 24)"
+  },
+  "errs": []
+ },
+ {
+  "name": "tables-swiss-done-light-1440",
+  "hscroll": 0,
+  "wide": 0,
+  "standingsFits": true,
+  "minBtnH": 40,
+  "primary": [
+   {
+    "t": "Xem bảng xếp hạng",
+    "y": -750,
+    "h": 52
+   }
+  ],
+  "firstScreen": 900,
+  "docH": 2595,
+  "acted": {
+   "pageBtnMin": null,
+   "current": null,
+   "rowDisplay": null,
+   "rowH": null,
+   "replayH": null,
+   "colW": [
+    36,
+    320,
+    91,
+    129,
+    204
+   ],
+   "rowFills": 0,
+   "wrapOver": 0,
+   "places": [
+    "Vô địch",
+    "Á quân"
+   ],
+   "meColor": "rgb(61, 100, 24)"
+  },
+  "errs": []
+ }
+]

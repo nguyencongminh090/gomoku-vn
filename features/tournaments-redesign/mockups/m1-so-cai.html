@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1 Sổ cái</title>
+<link rel="stylesheet" href="../../../client/vendor/fonts/nunito/style.css"><link rel="stylesheet" href="../../../client/css/tokens.css"><link rel="stylesheet" href="common.css">
+<style>
+/* M1 "Sổ cái": vstyle-minimalism-swiss, Ledger structure. Type and hairlines carry hierarchy; no cards. */
+.m1 .hair { border: 0; border-top: 1px solid var(--c-border); margin: 0; }
+.m1-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: calc(var(--sp) * .8); }
+.m1-head p { margin: 4px 0 0; }
+.m1-tools { display: flex; gap: 8px; align-items: center; }
+.m1-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--soft); color: var(--c-ink-2); min-width: 0; }
+.m1-search:focus-within { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.m1-note { display: flex; gap: 12px; }
+.m1-search input { border: 0; background: none; outline: none; width: 12ch; min-width: 0; height: 44px; }
+.m1-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.m1-next { display: flex; align-items: center; gap: 12px; padding: 14px 0; text-decoration: none; }
+.m1-next .ic { color: var(--c-brand-text); }
+.m1-next__txt { min-width: 0; flex: 1; }
+.m1-next__txt b { display: block; }
+.m1-sec { margin-top: calc(var(--sp) * 1.1); }
+.m1-sec__h { display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px; border-bottom: 2px solid var(--c-ink); }
+.m1-sec__h span { color: var(--c-ink-2); font-weight: 700; }
+/* Ledger table (desktop) → stacked rows (phone) */
+.m1-led { width: 100%; border-collapse: collapse; }
+.m1-led th { text-align: left; font-size: 13px; font-weight: 700; color: var(--c-ink-2); padding: 10px 12px 8px 0; }
+.m1-led td { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--c-border-light); vertical-align: middle; }
+.m1-led tr:hover td { background: var(--c-hover); }
+.m1-led .t-name a { display: inline-block; padding: 11px 0; margin: -11px 0; font-weight: 800; font-size: 17px; text-decoration: none; }
+.m1-led .t-name small { display: block; color: var(--c-ink-2); font-size: 14px; }
+.m1-led .t-act { text-align: right; padding-right: 0; width: 1%; white-space: nowrap; }
+.m1-cap { display: grid; gap: 6px; min-width: 96px; }
+.m1-cap .meter { width: 96px; }
+.m1-reg { background: var(--brand-soft); color: var(--c-brand-text); }
+.m1-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--c-brand-text); }
+@media (max-width: 860px) {
+  .m1-led thead { display: none; }
+  .m1-led, .m1-led tbody, .m1-led tr { display: block; }
+  .m1-led tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--c-border-light); align-items: end; }
+  .m1-led td { display: block; padding: 0; border: 0; white-space: nowrap; }
+  .m1-led td.t-name { white-space: normal; }
+  .m1-led td.t-name { grid-column: 1 / -1; }
+  .m1-led td[data-l]::before { content: attr(data-l); display: block; font-size: 13px; font-weight: 700; color: var(--c-ink-2); }
+  .m1-led td.t-act { grid-column: 4; grid-row: 2; }
+  .m1-led .hide-sm { display: none; }
+  .m1-cap { min-width: 0; } .m1-cap .meter { width: 100%; }
+  .m1-search input { width: 8ch; }
+}
+.m1-more { display: block; padding: 14px 0; font-weight: 800; color: var(--c-ink-2); text-decoration: none; }
+
+/* Detail */
+.m1-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: var(--c-ink-2); text-decoration: none; }
+.m1-title { display: grid; gap: 10px; margin: 4px 0 calc(var(--sp) * .8); }
+.m1-status { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.m1-act { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 18px 0; border-top: 2px solid var(--c-ink); border-bottom: 1px solid var(--c-border); }
+.m1-act__row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.m1-act p { margin: 0; }
+@media (max-width: 860px) { .m1-act .btn--lg { width: 100%; } }
+.m1-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--sp) * 1.2); margin-top: calc(var(--sp) * 1.1); }
+@media (min-width: 1000px) { .m1-grid { grid-template-columns: minmax(0, 1fr) 340px; } }
+.m1-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; }
+.m1-dl dt, .m1-dl dd { padding: 10px 0; border-bottom: 1px solid var(--c-border-light); margin: 0; }
+.m1-dl dt { color: var(--c-ink-2); font-weight: 700; padding-right: 24px; }
+.m1-dl dd { font-weight: 800; }
+.m1-names { columns: 2 150px; column-gap: 24px; padding: 0; margin: 8px 0 0; list-style: none; }
+.m1-names li { padding: 6px 0; border-bottom: 1px solid var(--c-border-light); break-inside: avoid; }
+.m1-h { margin: 0 0 6px; }
+/* Next match ledger */
+.m1-vs { max-width: 640px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.m1-vs .r { text-align: right; }
+.m1-vs strong { font-size: 20px; font-weight: 900; display: block; }
+.m1-kv { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.m1-tabs { margin: calc(var(--sp) * 1.1) 0 calc(var(--sp) * .6); }
+/* Bracket as ledger columns (desktop) / one round at a time (phone) */
+.m1-br { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 0 24px; }
+.m1-br__col h3 { font-size: 14px; color: var(--c-ink-2); font-weight: 800; padding: 8px 0; border-bottom: 2px solid var(--c-ink); }
+.m1-m { padding: 10px 0; border-bottom: 1px solid var(--c-border-light); display: grid; gap: 2px; }
+.m1-m__p { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.m1-m__p.w { font-weight: 900; }
+.m1-m__p.l { color: var(--c-ink-2); }
+.m1-m__p.me { color: var(--c-brand-text); }
+.m1-m small { color: var(--c-ink-2); font-weight: 700; font-size: 13px; }
+.m1-rp { display: none; }
+@media (max-width: 860px) {
+  .m1-br { grid-template-columns: minmax(0, 1fr); }
+  .m1-br__col:not(.is-on) { display: none; }
+  .m1-rp { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .m1-rp button { width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--soft); display: grid; place-items: center; }
+}
+</style></head>
+<body class="m1"><div id="app"></div>
+<script src="icons.js"></script><script src="data.js"></script><script src="common.js"></script>
+<script>
+const { icon, esc, list, reg, live, FORMAT, statusLabel } = TD;
+const capCell = (t) => `<div class="m1-cap"><span class="num"><b>${t.players}</b>/${t.max}</span><div class="meter"><i style="transform:scaleX(${t.players / t.max})"></i></div></div>`;
+function row(t) {
+  let act = '';
+  if (t.status === 'draft' && t.mine) act = `<span class="m1-state">${icon('check-circle', 'sm')}Đã đăng ký</span>`;
+  else if (t.status === 'draft' && t.open) act = `<button class="btn m1-reg" type="button" data-register data-primary>Đăng ký</button>`;
+  else if (t.status === 'draft') act = `<span class="muted">Đã đủ chỗ</span>`;
+  else if (t.status === 'active') act = `<a class="btn btn--tonal" href="${Mock.url('live')}">Xem nhánh</a>`;
+  else act = `<span class="muted">Vô địch: ${esc(t.champion)}</span>`;
+  const when = t.status === 'active' ? (t.round ? `Vòng ${t.round}/${t.rounds}` : 'Nhánh đấu') : t.startsAt;
+  return `<tr><td class="t-name"><a href="${Mock.url(t.status === 'draft' ? 'reg' : 'live')}">${esc(t.name)}</a><small>${esc(t.org)}</small></td>
+    <td data-l="Thể thức">${FORMAT[t.format]}</td>
+    <td data-l="${t.status === 'active' ? 'Tiến độ' : 'Bắt đầu'}" class="num">${when}</td>
+    <td data-l="Thời gian" class="hide-sm num">${t.time}</td>
+    <td data-l="Kỳ thủ">${capCell(t)}</td>
+    <td class="t-act">${act}</td></tr>`;
+}
+const table = (rows) => `<table class="m1-led"><thead><tr><th>Giải</th><th>Thể thức</th><th>Bắt đầu</th><th class="hide-sm">Thời gian</th><th>Kỳ thủ</th><th class="sr">Thao tác</th></tr></thead><tbody class="enter">${rows.map((t, i) => row(t).replace('<tr>', `<tr style="--i:${i}">`)).join('')}</tbody></table>`;
+
+function listView() {
+  const open = list.filter((t) => t.status === 'draft');
+  const act = list.filter((t) => t.status === 'active');
+  const nx = list[1].next;
+  return `<main class="page">
+    <div class="m1-head"><div><h1>Giải đấu</h1><p class="muted">3 giải đang mở đăng ký, 3 giải đang đấu</p></div>
+      <div class="m1-tools"><label class="m1-search">${icon('magnifying-glass', 'sm')}<span class="sr">Tìm giải</span><input placeholder="Tìm giải"></label><button class="btn btn--quiet" type="button">${icon('plus-circle', 'sm')}Tạo giải</button></div></div>
+    <hr class="hair"><a class="m1-next" href="${Mock.url('live')}">${icon('sword')}<span class="m1-next__txt"><b>Trận kế tiếp: gặp ${esc(nx.opp)}</b><span class="muted">${nx.when} trong ${esc(list[1].name)}</span></span>${icon('caret-right')}</a><hr class="hair">
+    <section class="m1-sec"><h2 class="m1-sec__h">Sắp diễn ra <span class="num">${open.length}</span></h2>${table(open)}</section>
+    <section class="m1-sec"><h2 class="m1-sec__h">Đang đấu <span class="num">${act.length}</span></h2>${table(act)}</section>
+    <a class="m1-more" href="#">Xem 1 giải đã kết thúc ${icon('caret-down', 'sm')}</a>
+  </main>`;
+}
+
+function regView(done) {
+  const left = reg.max - reg.players - (done ? 1 : 0);
+  const act = done
+    ? `<div class="m1-act__row done-pop"><span class="btn btn--lg btn--tonal" role="status">${icon('check-circle')}Đã đăng ký</span><p>Bạn là người thứ ${reg.players + 1}. Cặp đấu vòng 1 có vào ${reg.startsDay}.</p></div><p><a href="#" class="muted m1-link">Huỷ đăng ký</a></p>`
+    : `<div class="m1-act__row"><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><p><b>Còn ${left} chỗ</b><br><span class="muted">Đóng đăng ký ngày ${reg.regCloses}</span></p></div>`;
+  return `<main class="page">
+    <a class="m1-back" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a>
+    <div class="m1-title"><h1>${esc(reg.name)}</h1><div class="m1-status"><span class="pill">${icon('calendar', 'sm')}Sắp diễn ra</span><span>Bắt đầu <b>${reg.startsDay}</b></span></div></div>
+    <section class="m1-act" aria-label="Đăng ký">${act}<div class="meter"><i style="--from:${reg.players / reg.max};transform:scaleX(${(reg.players + (done ? 1 : 0)) / reg.max})"></i></div></section>
+    <div class="m1-grid"><div>
+      <h2 class="m1-h">Thể lệ</h2>
+      <dl class="m1-dl"><dt>Thể thức</dt><dd>${FORMAT[reg.format]}</dd><dt>Số vòng</dt><dd class="num">${reg.rounds}</dd><dt>Luật</dt><dd>${TD.RULE[reg.rule]}</dd><dt>Thời gian</dt><dd class="num">${reg.time}</dd><dt>Bàn cờ</dt><dd>${reg.board}</dd><dt>Hẹn giờ</dt><dd>${reg.window}</dd><dt>Xếp hạng hoà</dt><dd>${reg.tiebreak}</dd><dt>Tổ chức</dt><dd>${esc(reg.org)}</dd></dl>
+      <h2 class="m1-h" style="margin-top:28px">Giới thiệu</h2><p style="max-width:62ch;margin:0">${esc(reg.about)}</p>
+    </div><aside>
+      <h2 class="m1-h">Kỳ thủ <span class="muted num">${reg.players + (done ? 1 : 0)}</span></h2>
+      <ul class="m1-names">${(done ? ['Minh Anh (bạn)', ...reg.entrants] : reg.entrants).slice(0, 10).map((n) => `<li class="name">${esc(n)}</li>`).join('')}</ul>
+      <a class="m1-more" href="#">Xem tất cả ${icon('caret-right', 'sm')}</a>
+    </aside></div></main>`;
+}
+
+function match(m) {
+  const P = live.players;
+  const side = (i, ph) => {
+    if (i == null) return `<div class="m1-m__p l"><span>${esc(ph)}</span></div>`;
+    const cls = m.w == null ? '' : m.w === i ? 'w' : 'l';
+    return `<div class="m1-m__p ${cls} ${i === 0 ? 'me' : ''}"><span class="name">${esc(P[i])}${i === 0 ? ' (bạn)' : ''}</span><span class="num">${m.w == null ? '' : m.w === i ? '1' : '0'}</span></div>`;
+  };
+  const note = m.st === 'live' ? `<span class="m1-note"><small class="m1-state">Đang đấu</small><small>${icon('eye','sm')} ${m.watchers} người xem</small></span>` : m.st === 'ready' ? `<small>${m.when}</small>` : '';
+  return `<div class="m1-m">${side(m.a, m.pa)}${side(m.b, m.pb)}${note}</div>`;
+}
+const bracket = (rounds, name, on) => `<div class="m1-rp" data-prefix="${name}: "><button type="button" aria-label="Vòng trước">${icon('caret-left')}</button><b aria-live="polite">${name}: ${rounds[on].title}</b><button type="button" aria-label="Vòng sau">${icon('caret-right')}</button></div>
+  <div class="m1-br" style="--cols:${rounds.length}">${rounds.map((r, i) => `<div class="m1-br__col ${i === on ? 'is-on' : ''}"><h3>${r.title}</h3>${r.matches.map(match).join('')}</div>`).join('')}</div>`;
+
+function liveView() {
+  const nx = live.next;
+  return `<main class="page">
+    <a class="m1-back" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a>
+    <div class="m1-title"><h1>${esc(live.name)}</h1><div class="m1-status"><span class="pill pill--live"><i class="dot"></i>Đang đấu</span><span>${FORMAT[live.format]}</span><span class="muted">${live.time}</span></div></div>
+    <section class="m1-act" aria-label="Trận kế tiếp của bạn">
+      <span class="label">Trận kế tiếp của bạn</span>
+      <div class="m1-vs"><div><strong>Minh Anh</strong><span class="muted">Bạn</span></div><span class="muted">gặp</span><div class="r"><strong class="name">${esc(nx.opp)}</strong><span class="muted">Hạt giống 4</span></div></div>
+      <div class="m1-kv"><span class="fact"><span class="label">Giờ hẹn</span><b class="num">${nx.when}</b></span><span class="fact"><span class="label">Còn</span><b class="num">25 phút</b></span><span class="fact"><span class="label">Vòng</span><b>${nx.round}</b></span></div>
+      <div class="m1-act__row"><button class="btn btn--primary btn--lg" type="button" data-primary>Sẵn sàng</button><a href="#" class="muted m1-link">Xin đổi lịch</a></div>
+    </section>
+    <div class="seg m1-tabs" role="tablist" data-tabs="m1"><button role="tab" aria-selected="true" data-panel="br">Nhánh đấu</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="pl">Kỳ thủ</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="rules">Thể lệ</button></div>
+    <div data-pane-of="m1" data-pane="br">
+      <section class="m1-sec" style="margin-top:8px"><h2 class="m1-sec__h">Nhánh thắng</h2>${bracket(live.winners, 'Nhánh thắng', 1)}</section>
+      <section class="m1-sec"><h2 class="m1-sec__h">Nhánh thua</h2>${bracket(live.losers, 'Nhánh thua', 1)}</section>
+      <section class="m1-sec"><h2 class="m1-sec__h">Chung kết tổng</h2><div style="max-width:320px">${match(live.final)}</div></section>
+    </div>
+    <div data-pane-of="m1" data-pane="pl" hidden><table class="m1-led"><tbody>${live.alive.map((a) => `<tr><td class="t-name"><b class="${a.me ? 'm1-state' : ''}">${esc(a.name)}</b></td><td>${a.where}</td><td class="num">Thua ${a.lost}</td></tr>`).join('')}</tbody></table></div>
+    <div data-pane-of="m1" data-pane="rules" hidden><dl class="m1-dl"><dt>Thời gian</dt><dd>${live.time}</dd><dt>Hẹn giờ</dt><dd>${live.window}</dd><dt>Tổ chức</dt><dd>${esc(live.org)}</dd></dl></div>
+  </main>`;
+}
+
+// Round pager (phone): prev/next move .is-on between round columns; the new column slides in (--dur-step).
+function bindPagers(colSel, pagerSel, labelSel) {
+  document.querySelectorAll(pagerSel).forEach((pg) => {
+    const box = pg.nextElementSibling; const cols = [...box.querySelectorAll(colSel)];
+    const [prev, next] = pg.querySelectorAll('button'); const label = pg.querySelector(labelSel);
+    const dots = [...pg.querySelectorAll('.m5-dots i')];
+    const go = (d) => {
+      let i = cols.findIndex((c) => c.classList.contains('is-on')); i = Math.max(0, Math.min(cols.length - 1, i + d));
+      cols.forEach((c, k) => { c.classList.toggle('is-on', k === i); c.classList.remove('advance'); });
+      if (d) { void cols[i].offsetWidth; cols[i].classList.add('advance'); }
+      label.textContent = (pg.dataset.prefix || '') + cols[i].querySelector('h3').textContent;
+      dots.forEach((x, k) => x.classList.toggle('on', k === i));
+      prev.disabled = i === 0; next.disabled = i === cols.length - 1;
+    };
+    prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1)); go(0);
+  });
+}
+live.next = list[1].next;
+Mock.mount({ id: 'M1', title: 'Sổ cái', list: listView, reg: regView, live: liveView, after() { bindPagers('.m1-br__col', '.m1-rp', 'b'); } });
+</script></body></html>

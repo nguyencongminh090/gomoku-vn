@@ -10,14 +10,15 @@
   <link rel="stylesheet" href="css/tokens.css?v=db2357cc" />
   <link rel="stylesheet" href="css/components.css?v=64e4be56" />
   <link rel="stylesheet" href="css/lobby.css?v=8ca5ec4f" />
-  <link rel="stylesheet" href="css/tournament.css?v=322d61e2" />
+  <link rel="stylesheet" href="css/tournament.css?v=9ceca41f" />
+  <link rel="stylesheet" href="css/tournaments-m4.css?v=600f7ce5" />
   <link rel="stylesheet" href="css/shell.css?v=4b10a56a" />
   <link rel="stylesheet" href="css/platform-shell.css?v=b1e7294c" />
   <link rel="stylesheet" href="css/settings-panel.css?v=bc6ff6cc" />
   <link rel="stylesheet" href="vendor/fonts/nunito/style.css">
   <script src="js/skin-preload.js?v=399486e6"></script>
 </head>
-<body>
+<body class="tm4-page">
 
 <div id="status-banner" class="status-banner" aria-live="polite"></div>
 
@@ -25,50 +26,66 @@
 <div id="pl-shell"></div>
 
 <div class="lobby-layout lobby-layout--single">
-<main class="lobby" role="main">
+<!-- #539 M4 "Hành trình" (DESIGN.md › Tournaments, features/tournaments-redesign/mockups/m4-hanh-trinh.html):
+     one reading column, me first, sections instead of tabs. Filled by js/tournament-detail.js; styles in
+     css/tournaments-m4.css. Order: header, the state's primary, my path, bracket or standings, then the rest
+     collapsed (all pairings with the organizer tools, games, rules, entrants). -->
+<main class="lobby tm4-detail" role="main">
 
-  <a href="index.html?tab=tournaments" class="detail-back"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-arrow-left"></use></svg><span data-i18n="tdetail.back">Danh sách giải</span></a>
+  <a href="index.html?tab=tournaments" class="tm4-back"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-arrow-left"></use></svg><span data-i18n="tdetail.back">Danh sách giải</span></a>
 
-  <div class="detail-header">
-    <div>
-      <div class="detail-header__name" id="detail-name">—</div>
-      <div class="detail-header__meta" id="detail-meta"></div>
+  <header class="tm4-head">
+    <div class="tm4-head__t">
+      <h1 id="detail-name">—</h1>
+      <div id="detail-cancel-slot" class="tm4-head__tools"></div>
     </div>
-    <div id="detail-cancel-slot" class="detail-actions"></div>
-  </div>
+    <svg class="tm4-stroke" viewBox="0 0 220 14" aria-hidden="true"><path d="M3 9 C 40 3, 70 12, 110 7 S 180 3, 217 8"/></svg>
+    <div class="tm4-facts tm4-head__facts" id="detail-meta"></div>
+  </header>
 
   <div id="action-banner-slot"></div>
+  <div id="detail-primary" class="tm4-primary"></div>
+  <nav class="tm4-anchors" id="detail-anchors" data-i18n-aria="tdetail.anchors_aria" aria-label="Trong trang" hidden></nav>
   <div id="team-panel-slot"></div>
 
-  <div class="sub-tabs ui-tabs--folder" role="tablist">
-    <button class="sub-tabs__btn is-active" id="sub-tab-pairings" role="tab" aria-selected="true"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-sword"></use></svg><span data-i18n="tdetail.tab_pairings">Cặp đấu</span></button>
-    <button class="sub-tabs__btn" id="sub-tab-standings" role="tab" aria-selected="false"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-ranking"></use></svg><span data-i18n="tdetail.tab_standings">Bảng xếp hạng</span></button>
-    <button class="sub-tabs__btn" id="sub-tab-games" role="tab" aria-selected="false"><svg class="icon"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-clock-counter-clockwise"></use></svg><span data-i18n="tdetail.tab_games">Lịch sử ván đấu</span></button>
-  </div>
+  <section class="tm4-sec" id="path" hidden>
+    <h2 id="path-title"></h2>
+    <div class="tm4-facts tm4-path__sum" id="path-sum"></div>
+    <ol class="tm4-tl" id="path-list"></ol>
+  </section>
 
-  <div class="sub-tab-panel is-active" id="subtab-pairings">
-    <div class="ui-shell" style="width:100%;">
-      <div class="ui-core">
-        <div id="pairings-container" style="padding-top:16px; padding-bottom:16px;"></div>
-      </div>
-    </div>
-  </div>
+  <section class="tm4-sec" id="around" hidden>
+    <h2 data-i18n="tdetail.sec_around">Quanh bạn</h2>
+    <p class="tm4-sub" id="around-sub"></p>
+    <ol class="tm4-around" id="around-list"></ol>
+    <button type="button" class="tm4-quiet" id="around-full" data-i18n="tdetail.around_full">Xem toàn bộ bảng xếp hạng</button>
+  </section>
 
-  <div class="sub-tab-panel" id="subtab-standings">
-    <div class="ui-shell" style="width:100%;">
-      <div class="ui-core">
-        <div id="standings-container"></div>
-      </div>
-    </div>
-  </div>
+  <section class="tm4-sec" id="bracket" hidden>
+    <details class="tm4-more tm4-more--main" id="bracket-more">
+      <summary><span id="bracket-title"></span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></summary>
+      <div id="standings-container"></div>
+    </details>
+  </section>
 
-  <div class="sub-tab-panel" id="subtab-games">
-    <div class="ui-shell" style="width:100%;">
-      <div class="ui-core">
-        <div id="games-container" style="padding-top:16px; padding-bottom:16px;"></div>
-      </div>
-    </div>
-  </div>
+  <section class="tm4-sec tm4-sec--more">
+    <details class="tm4-more" id="pairings-more" hidden>
+      <summary><span data-i18n="tdetail.sec_pairings">Tất cả cặp đấu</span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></summary>
+      <div id="pairings-container"></div>
+    </details>
+    <details class="tm4-more" id="games-more" hidden>
+      <summary><span data-i18n="tdetail.tab_games">Lịch sử ván đấu</span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></summary>
+      <div id="games-container"></div>
+    </details>
+    <details class="tm4-more" id="rules-more">
+      <summary><span data-i18n="tdetail.sec_rules">Thể lệ</span><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-caret-down"></use></svg></summary>
+      <dl class="tm4-dl" id="rules-list"></dl>
+    </details>
+    <details class="tm4-more" id="entrants-more" hidden>
+      <summary><span data-i18n="tdetail.sec_entrants">Kỳ thủ đã đăng ký</span><span class="tm4-more__n tm4-num" id="entrants-n"></span></summary>
+      <ul class="tm4-entrants" id="entrants-list"></ul>
+    </details>
+  </section>
 
 </main>
 </div>
@@ -196,6 +213,7 @@
 
 <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
 <script src="js/escape-utils.js?v=05dffe1e"></script>
-<script type="module" src="js/tournament-detail-entry.js?v=0f15fc31"></script>
+<script src="js/tournament-labels.js?v=7ea807a9"></script>
+<script type="module" src="js/tournament-detail-entry.js?v=b98ecee1"></script>
 </body>
 </html>

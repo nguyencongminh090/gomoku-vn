@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M5 Hai ngăn</title>
+<link rel="stylesheet" href="../../../client/vendor/fonts/nunito/style.css"><link rel="stylesheet" href="../../../client/css/tokens.css"><link rel="stylesheet" href="common.css">
+<style>
+/* M5 "Hai ngăn": vpick-page-structure "Sticky split" over vstyle-flat-material. Desktop: list pane + detail
+   pane on one screen (no page change). Live detail: the bracket is the canvas, side panel pinned. */
+.m5 .page { max-width: 1400px; }
+.m5-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@media (min-width: 1200px) { .m5-split { grid-template-columns: 380px minmax(0, 1fr); align-items: start; } }
+.m5-pane { min-width: 0; }
+.m5-side { position: sticky; top: calc(var(--nav-h) + 16px); max-height: calc(100vh - var(--nav-h) - 32px); overflow: auto; }
+@media (max-width: 1199px) { .m5-side { position: static; max-height: none; overflow: visible; } }
+.m5-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--soft); color: var(--c-ink-2); margin: 12px 0; }
+.m5-search input { flex: 1; border: 0; background: none; outline: none; height: 44px; min-width: 0; }
+.m5-search:focus-within { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.m5-grp { font-size: 14px; font-weight: 800; color: var(--c-ink-2); margin: 16px 0 6px; }
+.m5-item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 14px; }
+.m5-item:hover { background: var(--c-hover); }
+.m5-item.is-sel { background: var(--c-surface); box-shadow: inset 3px 0 0 var(--c-brand); }
+.m5-item a { font-weight: 800; text-decoration: none; }
+.m5-item a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.m5-item .sub { color: var(--c-ink-2); font-size: 14px; display: flex; gap: 12px; }
+.m5-item .ic { color: var(--c-ink-2); grid-row: span 2; }
+.m5-reg { position: relative; z-index: 1; grid-row: span 2; background: var(--brand-soft); color: var(--c-brand-text); }
+.m5-live { color: var(--c-brand-text); font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
+.m5-panel { border-radius: 24px; background: var(--c-surface); padding: clamp(18px, 2.4vw, 32px); display: grid; gap: 18px; }
+.m5-panel h1 { font-size: clamp(24px, 1rem + 1.4vw, 36px); }
+.m5-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 20px; }
+.m5-cta { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.m5-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; color: var(--c-ink-2); text-decoration: none; }
+@media (max-width: 1199px) { .m5-hide-sm { display: none; } .m5-cta .btn--lg { flex: 1 1 100%; } }
+@media (min-width: 1200px) { .m5-only-sm { display: none; } }
+/* Bracket canvas: columns positioned so each match sits between its two feeders; SVG connectors */
+.m5-canvas { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 0 40px; }
+.m5-col { display: flex; flex-direction: column; justify-content: space-around; gap: 14px; position: relative; z-index: 1; }
+.m5-col h3 { position: absolute; top: -30px; font-size: 14px; color: var(--c-ink-2); }
+.m5-m { border-radius: 14px; background: var(--c-surface); padding: 4px 0; }
+.m5-m.is-me { box-shadow: inset 0 0 0 2px var(--c-brand); }
+.m5-m.is-live { box-shadow: inset 0 0 0 2px var(--c-border-strong); }
+.m5-p { display: flex; justify-content: space-between; gap: 8px; padding: 7px 12px; min-width: 0; }
+.m5-p.w { font-weight: 900; } .m5-p.l, .m5-p.ph { color: var(--c-ink-2); } .m5-p.me { color: var(--c-brand-text); }
+.m5-m small { display: flex; gap: 10px; padding: 0 12px 6px; font-weight: 800; font-size: 13px; color: var(--c-ink-2); }
+.m5-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+.m5-wires path { fill: none; stroke: var(--c-border-strong); stroke-width: 2; }
+.m5-wires path.me { stroke: var(--c-brand-text); stroke-width: 3; }
+.m5-brtabs { margin-bottom: 44px; }
+/* Phone: one round at a time, pager */
+.m5-pager { display: none; }
+@media (max-width: 860px) {
+  .m5-canvas { grid-auto-columns: minmax(0, 1fr); }
+  .m5-col:not(.is-on) { display: none; }
+  .m5-col h3 { display: none; }
+  .m5-wires { display: none; }
+  .m5-brtabs { margin-bottom: 12px; }
+  .m5-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .m5-pager button { width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--soft); display: grid; place-items: center; }
+  .m5-pager b { text-align: center; }
+  .m5-dots { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+  .m5-dots i { width: 6px; height: 6px; border-radius: 9px; background: var(--soft-2); } .m5-dots i.on { background: var(--c-ink); }
+}
+.m5-mine { display: grid; gap: 12px; }
+.m5-mine__vs { display: flex; align-items: center; gap: 12px; }
+.m5-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.m5-kv dt { color: var(--c-ink-2); font-weight: 700; } .m5-kv dd { margin: 0; font-weight: 800; text-align: right; }
+details.m5-d summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; cursor: pointer; list-style: none; }
+details.m5-d summary::-webkit-details-marker { display: none; }
+</style></head>
+<body class="m5"><div id="app"></div>
+<script src="icons.js"></script><script src="data.js"></script><script src="common.js"></script>
+<script>
+const { icon, esc, list, reg, live, FORMAT, RULE, initials } = TD;
+let firstReg = 0;
+function master(sel) {
+  firstReg = 0;
+  const item = (t) => {
+    const sub = t.status === 'active' ? `<span class="m5-live"><i class="dot"></i>Đang đấu</span>${t.mine ? '<span>Bạn đang thi đấu</span>' : `<span>${t.live || 1} trận trực tiếp</span>`}`
+      : t.status === 'draft' ? `<span class="num">Bắt đầu ${t.startsAt}</span><span class="num">${t.players}/${t.max}</span>${t.mine ? '<span>Đã đăng ký</span>' : ''}`
+      : `<span>Vô địch ${esc(t.champion)}</span>`;
+    return `<div class="m5-item ${t.id === sel ? 'is-sel' : ''}"><a href="${Mock.url(t.status === 'draft' ? 'reg' : 'live')}" class="name" data-stretched${t.id === sel ? ' aria-current="true"' : ''}>${esc(t.name)}</a>${t.status === 'draft' && t.open && !t.mine ? `<span class="m5-hide-sm">${icon('caret-right', 'sm')}</span><button class="btn m5-reg m5-only-sm" type="button" data-register${firstReg++ ? '' : ' data-primary'}>Đăng ký</button>` : icon('caret-right', 'sm')}<span class="sub">${sub}</span></div>`;
+  };
+  const g = (title, f) => `<p class="m5-grp">${title}</p>${list.filter(f).map(item).join('')}`;
+  return `<div class="m5-pane m5-side"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h1 style="font-size:clamp(24px,1rem + 1vw,32px)">Giải đấu</h1><button class="btn btn--quiet" type="button">${icon('plus-circle', 'sm')}Tạo</button></div>
+    <label class="m5-search">${icon('magnifying-glass', 'sm')}<span class="sr">Tìm giải</span><input placeholder="Tìm giải hoặc ban tổ chức"></label>
+    <div class="enter">${g('Của bạn', (t) => t.mine)}${g('Mở đăng ký', (t) => t.status === 'draft' && !t.mine)}${g('Đang đấu', (t) => t.status === 'active' && !t.mine)}${g('Đã kết thúc', (t) => t.status === 'completed')}</div></div>`;
+}
+function regPanel(done, inList) {
+  const n = reg.players + (done ? 1 : 0);
+  const cta = done ? `<div class="m5-cta done-pop"><span class="btn btn--tonal btn--lg" role="status">${icon('check-circle')}Đã đăng ký</span><span class="muted">Bạn là người thứ ${n}</span></div>`
+    : `<div class="m5-cta"><button class="btn btn--primary btn--lg" type="button" data-register data-primary>Đăng ký</button><span><b class="num">Còn ${reg.max - n} chỗ</b><br><span class="muted">Đóng ${reg.regCloses}</span></span></div>`;
+  return `<section class="m5-panel" aria-label="Chi tiết giải">
+    ${inList ? '' : `<a class="m5-back m5-only-sm" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a>`}
+    <div><span class="pill">${icon('calendar', 'sm')}Sắp diễn ra</span><h1 style="margin-top:10px">${esc(reg.name)}</h1><span class="muted">Tổ chức bởi ${esc(reg.org)}</span></div>
+    ${cta}<div class="meter"><i style="--from:${reg.players / reg.max};transform:scaleX(${n / reg.max})"></i></div>
+    <div class="m5-facts">${[['Bắt đầu', reg.startsDay], ['Thể thức', FORMAT[reg.format]], ['Số vòng', reg.rounds], ['Thời gian', reg.time], ['Luật', RULE[reg.rule]], ['Hẹn giờ', reg.window]].map(([l, v]) => `<div class="fact"><span class="label">${l}</span><b class="num">${v}</b></div>`).join('')}</div>
+    <p style="margin:0;max-width:62ch">${esc(reg.about)}</p>
+    <details class="m5-d"><summary>Kỳ thủ đã đăng ký <span class="muted num">${n} ${icon('caret-down', 'sm')}</span></summary><p class="muted">${reg.entrants.slice(0, 6).map(esc).join('<br>')}</p></details>
+  </section>`;
+}
+function listView() {
+  return `<main class="page"><div class="m5-split">${master('t1')}<div class="m5-pane m5-hide-sm">${regPanel(false, true)}</div></div></main>`;
+}
+function regView(done) {
+  return `<main class="page"><div class="m5-split"><div class="m5-hide-sm">${master('t1')}</div><div class="m5-pane">${regPanel(done, false)}</div></div></main>`;
+}
+function bm(m) {
+  const P = live.players;
+  const side = (i, ph) => i == null ? `<div class="m5-p ph">${esc(ph)}</div>`
+    : `<div class="m5-p ${m.w == null ? '' : m.w === i ? 'w' : 'l'} ${i === 0 ? 'me' : ''}"><span class="name">${esc(P[i])}</span>${m.w == null ? '' : `<span class="num">${m.w === i ? 1 : 0}</span>`}</div>`;
+  const note = m.st === 'live' ? `<small><span class="m5-live">Đang đấu</span><span>${icon('eye', 'sm')} ${m.watchers}</span></small>` : m.st === 'ready' ? `<small>${m.when}</small>` : '';
+  return `<div class="m5-m ${m.mine ? 'is-me' : ''} ${m.st === 'live' ? 'is-live' : ''}" data-mid="${m.id}" data-me="${m.a === 0 || m.b === 0 || m.mine ? 1 : 0}">${side(m.a, m.pa)}${side(m.b, m.pb)}${note}</div>`;
+}
+const canvas = (rounds, on) => `<div class="m5-pager"><button type="button" aria-label="Vòng trước">${icon('caret-left')}</button><div><b aria-live="polite">${rounds[on].title}</b><div class="m5-dots">${rounds.map((_, i) => `<i class="${i === on ? 'on' : ''}"></i>`).join('')}</div></div><button type="button" aria-label="Vòng sau">${icon('caret-right')}</button></div>
+  <div class="m5-canvas" data-canvas>${rounds.map((r, i) => `<div class="m5-col ${i === on ? 'is-on' : ''}"><h3>${r.title}</h3>${r.matches.map(bm).join('')}</div>`).join('')}<svg class="m5-wires" aria-hidden="true"></svg></div>`;
+function liveView() {
+  const nx = list[1].next;
+  return `<main class="page"><div class="m5-split">
+    <div class="m5-pane m5-side"><a class="m5-back" href="${Mock.url('list')}">${icon('arrow-left', 'sm')}Giải đấu</a>
+      <section class="m5-panel m5-mine" aria-label="Trận của bạn"><div><span class="pill pill--live"><i class="dot"></i>Đang đấu</span><h1 style="margin-top:8px;font-size:clamp(22px,1rem + 1vw,28px)">${esc(live.name)}</h1></div>
+        <span class="label">Trận kế tiếp của bạn</span><div class="m5-mine__vs"><span class="av">LT</span><div><b>Gặp ${esc(nx.opp)}</b><br><span class="muted num">${nx.when}</span></div></div>
+        <button class="btn btn--primary btn--lg btn--block" type="button" data-primary>Sẵn sàng</button>
+        <details class="m5-d m5-hide-sm"><summary>Thể lệ ${icon('caret-down', 'sm')}</summary><dl class="m5-kv"><dt>Thể thức</dt><dd>${FORMAT[live.format]}</dd><dt>Thời gian</dt><dd class="num">${live.time}</dd><dt>Hẹn giờ</dt><dd>${live.window}</dd></dl></details>
+      </section></div>
+    <div class="m5-pane"><div class="seg m5-brtabs" role="tablist" data-tabs="m5"><button role="tab" aria-selected="true" data-panel="w">Nhánh thắng</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="l">Nhánh thua</button><button role="tab" aria-selected="false" tabindex="-1" data-panel="f">Chung kết</button></div>
+      <div data-pane-of="m5" data-pane="w">${canvas(live.winners, 1)}</div>
+      <div data-pane-of="m5" data-pane="l" hidden>${canvas(live.losers, 1)}</div>
+      <div data-pane-of="m5" data-pane="f" hidden><div style="max-width:280px">${bm(live.final)}</div></div>
+    </div></div></main>`;
+}
+
+// Round pager (phone): prev/next move .is-on between round columns; the new column slides in (--dur-step).
+function bindPagers(colSel, pagerSel, labelSel) {
+  document.querySelectorAll(pagerSel).forEach((pg) => {
+    const box = pg.nextElementSibling; const cols = [...box.querySelectorAll(colSel)];
+    const [prev, next] = pg.querySelectorAll('button'); const label = pg.querySelector(labelSel);
+    const dots = [...pg.querySelectorAll('.m5-dots i')];
+    const go = (d) => {
+      let i = cols.findIndex((c) => c.classList.contains('is-on')); i = Math.max(0, Math.min(cols.length - 1, i + d));
+      cols.forEach((c, k) => { c.classList.toggle('is-on', k === i); c.classList.remove('advance'); });
+      if (d) { void cols[i].offsetWidth; cols[i].classList.add('advance'); }
+      label.textContent = (pg.dataset.prefix || '') + cols[i].querySelector('h3').textContent;
+      dots.forEach((x, k) => x.classList.toggle('on', k === i));
+      prev.disabled = i === 0; next.disabled = i === cols.length - 1;
+    };
+    prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1)); go(0);
+  });
+}
+// Draw connectors: each match in column c+1 is fed by matches 2k and 2k+1 of column c.
+function wires() {
+  document.querySelectorAll('[data-canvas]').forEach((cv) => {
+    const svg = cv.querySelector('.m5-wires'); const box = cv.getBoundingClientRect(); if (!box.width) return;
+    const cols = [...cv.querySelectorAll('.m5-col')]; let d = '';
+    for (let c = 0; c < cols.length - 1; c++) {
+      const a = [...cols[c].querySelectorAll('.m5-m')], b = [...cols[c + 1].querySelectorAll('.m5-m')];
+      a.forEach((m, k) => {
+        const t = b[a.length === b.length ? k : Math.floor(k / 2)]; if (!t) return;
+        const r1 = m.getBoundingClientRect(), r2 = t.getBoundingClientRect();
+        const x1 = r1.right - box.left, y1 = r1.top + r1.height / 2 - box.top, x2 = r2.left - box.left, y2 = r2.top + r2.height / 2 - box.top, xm = (x1 + x2) / 2;
+        const me = m.dataset.me === '1' && t.dataset.me === '1';
+        d += `<path class="${me ? 'me' : ''}" d="M${x1} ${y1} H${xm} V${y2} H${x2}"/>`;
+      });
+    }
+    svg.innerHTML = d;
+  });
+}
+Mock.mount({ id: 'M5', title: 'Hai ngăn', list: listView, reg: regView, live: liveView, after() {
+  wires(); addEventListener('resize', wires); bindPagers('.m5-col', '.m5-pager', 'b');
+  document.querySelectorAll('[data-tabs] [role=tab]').forEach((t) => t.addEventListener('click', () => requestAnimationFrame(wires)));
+} });
+</script></body></html>
