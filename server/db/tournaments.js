@@ -73,6 +73,11 @@ function updateTournamentStatus(id, status, timestamps = {}) {
   }
 }
 
+/** Rewrite a tournament's rule_set JSON (#550: scheduleMode is fixed when a round robin starts). */
+function updateTournamentRuleSet(id, ruleSet) {
+  stmt('UPDATE tournaments SET rule_set = ? WHERE id = ?').run(JSON.stringify(ruleSet), id);
+}
+
 /**
  * Insert a tournament player entry (guest-tolerant — playerId may be null).
  * @param {{ entryId, tournamentId, playerId, guestId, displayName, registeredAt }} entry
@@ -406,4 +411,4 @@ function updateTournamentTeamRank(teamId, finalRank) {
   stmt('UPDATE tournament_teams SET final_rank = ? WHERE id = ?').run(finalRank, teamId);
 }
 
-module.exports = { createTournament, getTournamentById, getAllTournaments, updateTournamentStatus, saveTournamentPlayer, deleteTournamentPlayer, getTournamentPlayers, updateTournamentPlayerRank, setTournamentPlayerWithdrawn, updateTournamentPlayerSeed, createTournamentRound, getTournamentRounds, savePairing, getPairingsByTournament, saveTournamentGame, getTournamentGames, getTournamentGameCount, getTournamentGameById, getTournamentGameSeatUserIds, saveTournamentTeamRoster, deleteTournamentTeam, getTournamentTeams, getTournamentTeamRoster, updateTournamentTeamRank };
+module.exports = { createTournament, getTournamentById, getAllTournaments, updateTournamentStatus, updateTournamentRuleSet, saveTournamentPlayer, deleteTournamentPlayer, getTournamentPlayers, updateTournamentPlayerRank, setTournamentPlayerWithdrawn, updateTournamentPlayerSeed, createTournamentRound, getTournamentRounds, savePairing, getPairingsByTournament, saveTournamentGame, getTournamentGames, getTournamentGameCount, getTournamentGameById, getTournamentGameSeatUserIds, saveTournamentTeamRoster, deleteTournamentTeam, getTournamentTeams, getTournamentTeamRoster, updateTournamentTeamRank };

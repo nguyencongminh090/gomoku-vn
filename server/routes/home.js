@@ -118,7 +118,11 @@ function myMatchesOf(userId, tm) {
       deadline: p.deadline || null,
     });
   }
-  return out;
+  // #550: an open round robin gives N-1 matches at once — the one to play next comes first:
+  // live, then agreed (earliest time first), then pending, then unscheduled.
+  const rank = { InProgress: 0, Ready: 1, Reported: 2, Negotiating: 3, Paired: 3 };
+  return out.sort((x, y) => ((rank[x.state] ?? 4) - (rank[y.state] ?? 4))
+    || String(x.agreedTime || '\uffff').localeCompare(String(y.agreedTime || '\uffff')));
 }
 
 function tournamentsOf(userId, tm) {
