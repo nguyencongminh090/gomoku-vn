@@ -1,3 +1,3 @@
 import './session.js?v=7d763f30';
-import './i18n.js?v=7bf4b757';
+import './i18n.js?v=84e89bdf';
 import './login.js?v=c3b277be';

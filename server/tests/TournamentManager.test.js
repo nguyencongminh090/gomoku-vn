@@ -728,6 +728,7 @@ describe('TournamentManager — startTournament generates real round-1 pairings'
   test('round_robin, 3 players: 1 real pairing + 1 bye (already Completed)', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const players = [user(), user(), user()];
     for (const p of players) tournamentManager.registerPlayer(p, tournament.tournamentId);
     tournamentManager.startTournament(organizer.userId, tournament.tournamentId);
@@ -910,6 +911,7 @@ describe('TournamentManager — round advancement (Round robin, 3 players -> 3 r
   test('a full round-robin schedule plays out and completes with 2 real games total', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const p1 = user(); const p2 = user(); const p3 = user();
     const { entryId: e1 } = tournamentManager.registerPlayer(p1, tournament.tournamentId);
     tournamentManager.registerPlayer(p2, tournament.tournamentId);
@@ -1341,6 +1343,7 @@ describe('TournamentManager — cancelTournament', () => {
   test('cancel with pairings in every non-terminal state at once: all forced to Cancelled, only the InProgress one reported as live', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const players = Array.from({ length: 8 }, () => user());
     for (const p of players) tournamentManager.registerPlayer(p, tournament.tournamentId);
     tournamentManager.startTournament(organizer.userId, tournament.tournamentId);
@@ -1376,6 +1379,7 @@ describe('TournamentManager — cancelTournament', () => {
   test('does not touch pairings that are already terminal (e.g. Completed) — their result stands as history', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const players = [user(), user(), user(), user()];
     for (const p of players) tournamentManager.registerPlayer(p, tournament.tournamentId);
     tournamentManager.startTournament(organizer.userId, tournament.tournamentId);
@@ -1662,6 +1666,7 @@ describe('TournamentManager — loadTournamentsFromDb', () => {
   test('round robin: allRounds/currentRoundIndex regenerate correctly, and a post-reload result still advances the schedule', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const p1 = user(); const p2 = user(); const p3 = user();
     const { entryId: e1 } = tournamentManager.registerPlayer(p1, tournament.tournamentId);
     tournamentManager.registerPlayer(p2, tournament.tournamentId);
@@ -1748,6 +1753,7 @@ describe('TournamentManager — loadTournamentsFromDb', () => {
   test('a bye pairing reloads with entry.hadBye === true', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    tournament.ruleSet.scheduleMode = 'rounds'; // legacy round mode (pre-#550 tournament)
     const players = [user(), user(), user()];
     const entries = players.map((p) => tournamentManager.registerPlayer(p, tournament.tournamentId).entryId);
     tournamentManager.startTournament(organizer.userId, tournament.tournamentId);
