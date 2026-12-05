@@ -45,6 +45,22 @@ function extractEntryImports(entryFile) {
   return imports;
 }
 
+// #549: index-entry.js picks lobby-entry.js (signed in) or public-landing.js (signed out) with import().
+// The lobby side is preloaded — lobby-entry.js itself plus its static imports — so a signed-in visit
+// still fetches the whole lobby graph during parsing. public-landing.js is not preloaded (one small file).
+const PRELOADED_DYNAMIC = { 'index-entry.js': ['lobby-entry.js'] };
+
+function extractPreloadedImports(entryFile) {
+  const src = fs.readFileSync(path.join(CLIENT_DIR, 'js', entryFile), 'utf8');
+  const out = extractEntryImports(entryFile);
+  for (const dyn of PRELOADED_DYNAMIC[entryFile] || []) {
+    const m = src.match(new RegExp(`import\\(['"]\\./${dyn.replace('.', '\\.')}\\?v=([0-9a-f]+)['"]\\)`));
+    if (!m) throw new Error(`${entryFile} has no import('./${dyn}?v=…')`);
+    out.push({ file: dyn, version: m[1] }, ...extractEntryImports(dyn));
+  }
+  return out;
+}
+
 function asSortedKeys(entries) {
   return entries.map((e) => `${e.file}@${e.version}`).sort();
 }
@@ -61,23 +77,25 @@ function asSortedKeys(entries) {
 // B193 added platform-shell.js (site-wide Arena header) as the 7th; B195 lobby-home.js the 8th.
 describe.each([
   ['room.html', 'room-entry.js', 11], // F443 room-invite.js (host invite picker) is the 11th
-  ['index.html', 'index-entry.js', 10], // #424 home-lamp.js is the 9th, #432 room-rules-guide.js the 10th
+  // #424 home-lamp.js was the 9th, #432 room-rules-guide.js the 10th; #549 split them into
+  // index-entry.js (4) + import('lobby-entry.js') (1) + lobby-entry.js (6).
+  ['index.html', 'index-entry.js', 11],
 ])('%s modulepreload hints vs %s imports (TODO.md #126)', (htmlFile, entryFile, expectedCount) => {
   test(`entry file has exactly ${expectedCount} static imports (sanity check on the count itself)`, () => {
-    const imports = extractEntryImports(entryFile);
+    const imports = extractPreloadedImports(entryFile);
     expect(imports.length).toBe(expectedCount);
   });
 
   test('HTML declares exactly one modulepreload hint per entry import, no more, no fewer', () => {
     const hints = extractModulepreloadHints(htmlFile);
-    const imports = extractEntryImports(entryFile);
+    const imports = extractPreloadedImports(entryFile);
 
     expect(hints.length).toBe(imports.length);
   });
 
   test('hint list and import list name the exact same files at the exact same ?v= version', () => {
     const hints = extractModulepreloadHints(htmlFile);
-    const imports = extractEntryImports(entryFile);
+    const imports = extractPreloadedImports(entryFile);
 
     expect(asSortedKeys(hints)).toEqual(asSortedKeys(imports));
   });

@@ -7,14 +7,17 @@
 // room-entry.js for why they load as classic <script> tags in index.html
 // instead of an ES import here (a bare side-effect import of a CJS-shaped
 // file never runs in a production Vite build).
-import './i18n.js?v=72ff81b1';
+//
+// #549: static here = what both the lobby and the signed-out landing need, plus every module that
+// hooks DOMContentLoaded / load (i18n, ui-mode, settings-panel, pwa-install) — those events don't wait
+// for a dynamic import. The session-only graph (lobby.js asks requireAuth and opens the socket) loads
+// from lobby-entry.js, only when landing-gate.js found a believed session. No GvnLanding (gate script
+// missing) → lobby, i.e. the old behaviour.
+import './i18n.js?v=7e5a5078';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=7266c104';
-import './lobby.js?v=5ff4cee6';
-import './private-chat.js?v=c8feee3d';
-import './tournaments.js?v=e09ca487';
-import './room-rules-guide.js?v=69333b4f';
-import './lobby-home.js?v=25b277f9';
-import './home-lamp.js?v=bbe72945';
 import './pwa-install.js';
+
+if (window.GvnLanding && window.GvnLanding.isPublic) import('./public-landing.js?v=aee7e1ce');
+else import('./lobby-entry.js?v=19656aed');
