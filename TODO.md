@@ -14,5 +14,4 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#554.** Open RR: no-show at agreed time decided only at end date `[Model: Opus]` — [detail](docs/todo/F554-rr-open-agreed-time-no-show.md)
 - **#555.** Tournament check-in never expires; stale one starts a game `[Model: Opus]` — [detail](docs/todo/B555-checkin-never-expires.md)
