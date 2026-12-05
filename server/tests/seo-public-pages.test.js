@@ -24,8 +24,10 @@ const { db } = require('../db/connection');
 require('../db/database');
 const { encodeMoves } = require('../db/moves-codec');
 const {
-  escapeHtml, jsonLdText, injectHead, seoPage, metaFor, cardVersion, OPEN, CLOSE,
+  escapeHtml, jsonLdText, injectHead, seoPage, staticSeoPage, metaFor, cardVersion, OPEN, CLOSE, entityTitle, TITLE_MAX, DESC_MAX,
 } = require('../seo/page-meta');
+const { enPrefix } = require('../seo/lang');
+const { STATIC_EN, GENERIC_EN } = require('../seo/meta-en');
 const { ogImageRouter, cardSvg, cardLines, fitRows, measure } = require('../seo/og-image');
 const { sitemapEntities } = require('../seo/sitemap-entities');
 const { seoRouter, SITE_ORIGIN } = require('../middleware/seo');
@@ -102,9 +104,15 @@ function get(urlPath) {
 beforeAll(async () => {
   seed();
   const app = express();
+  app.use(enPrefix());
   app.use(seoRouter({ entities: sitemapEntities }));
   app.use('/og', ogImageRouter());
   const page = (file) => path.join(clientPath, file);
+  for (const [route, file, key] of [['/', 'index.html', 'home'], ['/login.html', 'login.html', 'login'],
+    ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs'],
+    ['/puzzles', 'puzzles.html', 'puzzles'], ['/c/:slug', 'club.html', 'club']]) {
+    app.get(route, staticSeoPage(page(file), key));
+  }
   app.get('/tournament.html', seoPage(page('tournament.html'), 'tournament', (r) => ({ id: String(r.query.id || '') })));
   app.get('/puzzle/:id', seoPage(page('puzzle.html'), 'puzzle', (r) => ({ id: r.params.id })));
   app.get('/replay/:id', seoPage(page('replay.html'), 'replay', (r) => ({ id: r.params.id, source: r.query.source === 'tournament' ? 'tournament' : undefined })));
@@ -156,7 +164,7 @@ describe('replay pages', () => {
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toMatch(/text\/html/);
     const h = head(r.body);
-    expect(h.querySelector('title').textContent).toBe('Play3CR — Ana Nguyễn vs Hidden One');
+    expect(h.querySelector('title').textContent).toBe('Ana Nguyễn vs Hidden One — Ván Cờ Caro — Play3CR');
     expect(meta(h, 'meta[name="description"]')).toMatch(/Ana Nguyễn thắng.*9 nước/);
     expect(robots(h)).toBe('noindex, follow');
     expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/replay/g1`);
@@ -174,26 +182,26 @@ describe('replay pages', () => {
   });
   test('tournament replay reads tournament_games and keeps ?source in canonical + image', async () => {
     const h = head((await get('/replay/tg1?source=tournament')).body);
-    expect(h.querySelector('title').textContent).toBe('Play3CR — Bình vs Chi');
+    expect(h.querySelector('title').textContent).toBe('Bình vs Chi — Ván Cờ Caro — Play3CR');
     expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/replay/tg1?source=tournament`);
     expect(meta(h, 'meta[property="og:image"]')).toMatch(/\/og\/replay\/tg1\.png\?v=[0-9a-f]{10}&src=t$/);
     // Same id without the source looks in `games`: not found → generic + noindex.
     const g = head((await get('/replay/tg1')).body);
-    expect(g.querySelector('title').textContent).toBe('Play3CR — Xem lại ván');
+    expect(g.querySelector('title').textContent).toBe('Xem lại ván Cờ Caro — Play3CR');
   });
   test('hostile player name is escaped in every tag', async () => {
     const r = await get('/replay/g-xss');
     expect(r.body).not.toContain('<script>alert(1)</script>');
     const h = head(r.body);
-    expect(h.querySelector('title').textContent).toBe(`Play3CR — ${XSS} vs Guest`);
-    expect(meta(h, 'meta[property="og:title"]')).toBe(`Play3CR — ${XSS} vs Guest`);
+    expect(h.querySelector('title').textContent).toBe(`${XSS} vs Guest — Ván Cờ Caro — Play3CR`);
+    expect(meta(h, 'meta[property="og:title"]')).toBe(`${XSS} vs Guest — Ván Cờ Caro — Play3CR`);
     expect(h.querySelectorAll('script').length).toBe(head(fs.readFileSync(path.join(clientPath, 'replay.html'), 'utf8')).querySelectorAll('script').length);
   });
   test('unknown id → generic block + noindex, still 200', async () => {
     const r = await get('/replay/nope');
     expect(r.status).toBe(200);
     const h = head(r.body);
-    expect(h.querySelector('title').textContent).toBe('Play3CR — Xem lại ván');
+    expect(h.querySelector('title').textContent).toBe('Xem lại ván Cờ Caro — Play3CR');
     expect(robots(h)).toBe('noindex, follow');
     expect(h.querySelector('link[rel="canonical"]')).toBeNull();
   });
@@ -204,11 +212,11 @@ describe('profile pages (Q2: index only with rated games and history shown)', ()
     ['ana', null, 'Ana Nguyễn', /Elo 1712 \(Tự do\), 32 ván xếp hạng/],
     ['ANA', null, 'Ana Nguyễn', /Elo 1712/], // username lookup is case-insensitive
     ['hidden', 'noindex, follow', 'Hidden One', /Elo 1600/],
-    ['newbie', 'noindex, follow', 'Newbie', /^Hồ sơ người chơi Caro Newbie trên Play3CR\.$/],
+    ['newbie', 'noindex, follow', 'Newbie', /^Hồ sơ kỳ thủ cờ caro Newbie trên Play3CR\.$/],
   ])('/u/%s → robots %s', async (name, rb, display, desc) => {
     const h = head((await get(`/u/${name}`)).body);
     expect(robots(h) ?? null).toBe(rb);
-    expect(h.querySelector('title').textContent).toBe(`Play3CR — ${display}`);
+    expect(h.querySelector('title').textContent).toBe(`${display} — Kỳ thủ Cờ Caro — Play3CR`);
     expect(meta(h, 'meta[name="description"]')).toMatch(desc);
     expect(meta(h, 'meta[property="og:type"]')).toBe('profile');
   });
@@ -223,7 +231,7 @@ describe('profile pages (Q2: index only with rated games and history shown)', ()
   });
   test('unknown user → generic + noindex', async () => {
     const h = head((await get('/u/ghost')).body);
-    expect(h.querySelector('title').textContent).toBe('Play3CR — Hồ sơ');
+    expect(h.querySelector('title').textContent).toBe('Hồ sơ kỳ thủ Cờ Caro — Play3CR');
     expect(robots(h)).toBe('noindex, follow');
   });
 });
@@ -232,7 +240,7 @@ describe('puzzle pages', () => {
   test('approved puzzle by id and by #number: same canonical, indexable', async () => {
     for (const key of ['pz-ok', '7']) {
       const h = head((await get(`/puzzle/${key}`)).body);
-      expect(h.querySelector('title').textContent).toBe('Play3CR — Mở đầu nhanh #7');
+      expect(h.querySelector('title').textContent).toBe('Mở đầu nhanh #7 — Puzzle Cờ Caro — Play3CR');
       expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/puzzle/pz-ok`);
       expect(robots(h)).toBeUndefined();
     }
@@ -247,7 +255,7 @@ describe('puzzle pages', () => {
 describe('tournament pages (#547: indexable, page renders logged-out)', () => {
   test('open tournament: specific preview, indexable, Event JSON-LD', async () => {
     const h = head((await get('/tournament.html?id=t-open')).body);
-    expect(h.querySelector('title').textContent).toBe('Play3CR — Cúp Mùa Đông');
+    expect(h.querySelector('title').textContent).toBe('Cúp Mùa Đông — Giải đấu Cờ Caro — Play3CR');
     expect(meta(h, 'meta[name="description"]')).toMatch(/Hệ Thụy Sĩ, 2 người chơi, đang diễn ra/); // withdrawn e3 not counted
     expect(robots(h)).toBeUndefined();
     expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/tournament.html?id=t-open`);
@@ -351,5 +359,159 @@ describe('dynamic sitemap', () => {
     }));
     await new Promise((r) => s.close(r));
     expect(body).toContain(`<loc>${SITE_ORIGIN}/</loc>`);
+  });
+});
+
+// #548: keyword first, brand last, within Google's display budget.
+describe('keyword titles and descriptions (#548)', () => {
+  const PUBLIC_TEMPLATES = ['index', 'login', 'rankings', 'puzzles', 'clubs', 'club', 'puzzle', 'replay', 'profile', 'tournament'];
+  test.each(PUBLIC_TEMPLATES)('client/%s.html: keyword-led vi title ≤ 60, description ≤ 160, og:title matches', (name) => {
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'client', `${name}.html`), 'utf8');
+    const h = new JSDOM(html).window.document;
+    const title = h.querySelector('title').textContent;
+    expect(title).toMatch(/Cờ Caro.* — Play3CR$/);
+    expect(title.length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(meta(h, 'meta[property="og:title"]')).toBe(title);
+    const desc = meta(h, 'meta[name="description"]');
+    expect(desc).toMatch(/cờ caro/);
+    expect(desc.length).toBeLessThanOrEqual(DESC_MAX);
+    expect(meta(h, 'meta[property="og:description"]')).toBe(desc);
+  });
+  test('entity title keeps the suffix and caps a long name to fit 60 chars', () => {
+    const long = 'Đ'.repeat(80);
+    for (const kind of ['replay', 'profile', 'puzzle', 'tournament']) {
+      const tt = entityTitle(kind, long);
+      expect(tt.length).toBe(TITLE_MAX);
+      expect(tt).toMatch(/…( — [^—]+)? — Play3CR$/);
+      expect(tt).toMatch(/Cờ Caro — Play3CR$/);
+    }
+    expect(entityTitle('puzzle', 'Mở đầu #7')).toBe('Mở đầu #7 — Puzzle Cờ Caro — Play3CR');
+  });
+  test('entity descriptions stay ≤ 160 chars with long names and prompts', () => {
+    for (const [kind, p] of [['replay', { id: 'g-legacy' }], ['profile', { username: 'ana' }], ['puzzle', { id: 'pz-ok' }], ['tournament', { id: 't-open' }]]) {
+      const m = metaFor(kind, p);
+      expect(m).not.toBeNull();
+      expect(m.description.length).toBeLessThanOrEqual(DESC_MAX);
+      expect(m.description).toMatch(/cờ caro/);
+      expect(m.title.length).toBeLessThanOrEqual(TITLE_MAX);
+    }
+  });
+});
+
+// #548 phase B (features/seo-i18n): every page also under /en/…, hreflang vi/en/x-default.
+describe('English URLs (/en/…)', () => {
+  const alts = (h) => [...h.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => [l.getAttribute('hreflang'), l.getAttribute('href')]);
+  const canon = (h) => h.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null;
+  const htmlLang = (body) => /<html[^>]*\slang="([^"]+)"/.exec(body)[1];
+  const set = (p) => [['vi', SITE_ORIGIN + p], ['en', SITE_ORIGIN + '/en' + p], ['x-default', SITE_ORIGIN + p]];
+
+  test('enPrefix strips only a whole /en segment and keeps the query', () => {
+    const run = (url) => { const req = { url }; enPrefix()(req, { locals: {} }, () => {}); return [req.url, req.lang]; };
+    expect(run('/en/u/ana?x=1')).toEqual(['/u/ana?x=1', 'en']);
+    expect(run('/en')).toEqual(['/', 'en']);
+    expect(run('/en?x=1')).toEqual(['/?x=1', 'en']);
+    expect(run('/en/')).toEqual(['/', 'en']);
+    expect(run('/english')).toEqual(['/english', 'vi']);
+    expect(run('/u/en')).toEqual(['/u/en', 'vi']);
+  });
+
+  test('indexable profile: en title, own canonical, full hreflang set on both versions, en_US locale', async () => {
+    const en = await get('/en/u/ana');
+    const h = head(en.body);
+    expect(htmlLang(en.body)).toBe('en');
+    expect(h.querySelector('title').textContent).toBe('Ana Nguyễn — Gomoku Player — Play3CR');
+    expect(meta(h, 'meta[name="description"]')).toMatch(/^Gomoku player profile of Ana Nguyễn on Play3CR: Elo 1712 \(Freestyle\), 32 rated games\.$/);
+    expect(canon(h)).toBe(`${SITE_ORIGIN}/en/u/ana`);
+    expect(meta(h, 'meta[property="og:url"]')).toBe(`${SITE_ORIGIN}/en/u/ana`);
+    expect(meta(h, 'meta[property="og:locale"]')).toBe('en_US');
+    expect(alts(h)).toEqual(set('/u/ana'));
+    const vi = await get('/u/ana');
+    expect(htmlLang(vi.body)).toBe('vi');
+    expect(canon(head(vi.body))).toBe(`${SITE_ORIGIN}/u/ana`);
+    expect(alts(head(vi.body))).toEqual(set('/u/ana'));
+    expect(meta(head(vi.body), 'meta[property="og:locale"]')).toBe('vi_VN');
+  });
+
+  test('noindex pages carry no hreflang; missing entity → generic English + noindex', async () => {
+    expect(alts(head((await get('/en/u/hidden')).body))).toEqual([]);
+    expect(alts(head((await get('/en/replay/g1')).body))).toEqual([]);
+    const g = await get('/en/u/ghost');
+    const h = head(g.body);
+    expect(g.status).toBe(200);
+    expect(htmlLang(g.body)).toBe('en');
+    expect(h.querySelector('title').textContent).toBe(GENERIC_EN.profile.title);
+    expect(robots(h)).toBe('noindex, follow');
+    expect(canon(h)).toBeNull();
+    expect(h.querySelectorAll('title').length).toBe(1);
+  });
+
+  test('replay / puzzle / tournament in English', async () => {
+    const r = head((await get('/en/replay/g-legacy')).body);
+    expect(r.querySelector('title').textContent).toBe('Ana Nguyễn vs Hidden One — Gomoku Game — Play3CR');
+    expect(meta(r, 'meta[name="description"]')).toMatch(/Hidden One won on time\. 4 moves\. Dec 5, 2026\.$/);
+    const p = head((await get('/en/puzzle/7')).body);
+    expect(p.querySelector('title').textContent).toBe('Mở đầu nhanh #7 — Gomoku Puzzle — Play3CR');
+    expect(meta(p, 'meta[name="description"]')).toBe('Gomoku puzzle Mở đầu nhanh #7 on Play3CR: Freestyle rules, 15×15 board. Find the winning move.');
+    expect(canon(p)).toBe(`${SITE_ORIGIN}/en/puzzle/pz-ok`);
+    const t = head((await get('/en/tournament.html?id=t-open')).body);
+    expect(t.querySelector('title').textContent).toBe('Cúp Mùa Đông — Gomoku Tournament — Play3CR');
+    expect(canon(t)).toBe(`${SITE_ORIGIN}/en/tournament.html?id=t-open`);
+    expect(alts(t)).toEqual(set('/tournament.html?id=t-open'));
+    expect(JSON.parse(t.querySelector('script[type="application/ld+json"]').textContent).url).toBe(`${SITE_ORIGIN}/en/tournament.html?id=t-open`);
+  });
+
+  test('hostile name stays escaped in English tags', async () => {
+    const body = (await get('/en/replay/g-xss')).body;
+    expect(body).not.toContain('<script>alert(1)');
+    expect(head(body).querySelector('title').textContent).toBe(`${XSS} vs Guest — Gomoku Game — Play3CR`);
+  });
+
+  test.each([['/', 'home'], ['/login.html', 'login'], ['/rankings.html', 'rankings'], ['/clubs.html', 'clubs'], ['/puzzles', 'puzzles']])(
+    'static %s: vi keeps its block + hreflang; /en rebuilds it in English', async (p, key) => {
+      const vi = await get(p);
+      const hv = head(vi.body);
+      expect(hv.querySelector('title').textContent).toMatch(/Cờ Caro/);
+      expect(canon(hv)).toBe(SITE_ORIGIN + p);
+      expect(alts(hv)).toEqual(set(p));
+      const en = await get('/en' + (p === '/' ? '/' : p));
+      const he = head(en.body);
+      expect(htmlLang(en.body)).toBe('en');
+      expect(he.querySelector('title').textContent).toBe(STATIC_EN[key].title);
+      expect(he.querySelectorAll('title').length).toBe(1);
+      expect(meta(he, 'meta[name="description"]')).toBe(STATIC_EN[key].description);
+      expect(canon(he)).toBe(SITE_ORIGIN + '/en' + p);
+      expect(alts(he)).toEqual(set(p));
+    });
+
+  test('club page (no canonical): English text, no canonical/hreflang', async () => {
+    const he = head((await get('/en/c/abc')).body);
+    expect(he.querySelector('title').textContent).toBe(STATIC_EN.club.title);
+    expect(canon(he)).toBeNull();
+    expect(alts(he)).toEqual([]);
+    expect(alts(head((await get('/c/abc')).body))).toEqual([]);
+  });
+
+  test('English page texts: ≤ 60 / ≤ 160, keyword "gomoku", brand last, equal to the client en i18n titles', () => {
+    const src = fs.readFileSync(path.join(clientPath, 'js', 'i18n.js'), 'utf8');
+    const enValue = (key) => { const all = [...src.matchAll(new RegExp(`'${key.replace('.', '\\.')}': '([^']*)'`, 'g'))]; return all[all.length - 1][1]; };
+    for (const d of [...Object.values(STATIC_EN), ...Object.values(GENERIC_EN)]) {
+      expect(d.title.length).toBeLessThanOrEqual(TITLE_MAX);
+      expect(d.title).toMatch(/Gomoku.* — Play3CR$/);
+      expect(d.description.length).toBeLessThanOrEqual(DESC_MAX);
+      expect(d.description.toLowerCase()).toContain('gomoku');
+      if (d.i18n) expect(d.title).toBe(enValue(d.i18n));
+    }
+  });
+
+  test('sitemap: vi + en for every page, each with the full alternate set', async () => {
+    const xml = (await get('/sitemap.xml')).body;
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    const urls = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
+    const locs = urls.map((u) => /<loc>([^<]+)<\/loc>/.exec(u)[1]);
+    expect(locs).toEqual(expect.arrayContaining([`${SITE_ORIGIN}/en/`, `${SITE_ORIGIN}/en/u/ana`, `${SITE_ORIGIN}/en/puzzle/pz-ok`,
+      `${SITE_ORIGIN}/en/tournament.html?id=t-open`.replace('&', '&amp;')]));
+    expect(locs.filter((l) => l.startsWith(SITE_ORIGIN + '/en')).length).toBe(locs.length / 2);
+    for (const u of urls) expect((u.match(/<xhtml:link rel="alternate" hreflang="(vi|en|x-default)"/g) || []).length).toBe(3);
+    expect(xml).not.toContain('/en/replay/');
   });
 });

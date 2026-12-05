@@ -779,7 +779,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Shell "Chơi" link while already on the lobby: switch, don't reload.
 document.querySelectorAll('#pl-shell a[data-tab="lobby"]').forEach((a) => a.addEventListener('click', (e) => {
-  if (location.pathname.endsWith('/index.html') || location.pathname === '/') { e.preventDefault(); showScreen('home'); }
+  if (location.pathname.endsWith('/index.html') || /^(?:\/en)?\/?$/.test(location.pathname)) { e.preventDefault(); showScreen('home'); }
 }));
 window.addEventListener('langchange', () => { const acts = document.getElementById('qm-actions'); if (acts) acts.replaceChildren(); if (lastData) renderHome(lastData); renderQuickMatch(); }); // acts: rebuild Huỷ tìm in the new language
 

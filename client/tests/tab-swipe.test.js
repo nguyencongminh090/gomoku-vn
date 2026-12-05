@@ -192,6 +192,15 @@ describe('#421 tab swipe', () => {
     delete HTMLElement.prototype.animate;
   });
 
+  it.each(['/index.html', '/en/index.html'])('#548: on %s a swipe to a lobby screen stays on the page (no cross-page slide)', (path) => {
+    window.history.replaceState(null, '', path);
+    boot('lobby');
+    swipe(document.querySelector('main'), 300, 100);
+    expect(clicked).toEqual(['rooms']);
+    expect(sessionStorage.getItem('pswipe')).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('reduced motion: navigates, but no slide', () => {
     const anim = jest.fn(() => ({}));
     HTMLElement.prototype.animate = anim;

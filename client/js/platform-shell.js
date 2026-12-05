@@ -442,7 +442,7 @@
       return n;
     };
     // Opened from a room → Settings shows a floating "back to room" button; elsewhere it adds nothing.
-    const settingsHref = () => (/^\/room(\.html)?$/.test(location.pathname)
+    const settingsHref = () => (/^(?:\/en)?\/room(\.html)?$/.test(location.pathname)
       ? '/settings.html?return=' + encodeURIComponent(location.pathname + location.search) : '/settings.html');
     const profile = member ? item('a', 'ph-regular-user-circle', t('shell.menu_profile'), '#') : null;
     const social = member ? item('a', 'ph-regular-chat-circle', t('shell.menu_social'), '/social.html') : null; // #233: the only text entry to Bạn bè
@@ -641,7 +641,8 @@
   function commitSwipe(to, dir, x) {
     const m = motion();
     const w = window.innerWidth;
-    const samePage = new URL(to.href, location.href).pathname === location.pathname;
+    const bare = (p) => p.replace(/^\/en(?=\/|$)/, '') || '/'; // #548: '/en/' and '/' are the same lobby
+    const samePage = bare(new URL(to.href, location.href).pathname) === bare(location.pathname);
     const rest = Math.max(0, 1 - Math.abs(x) / w); // remaining distance → shorter settle
     movePanes(panes(), x, -dir * w, Math.max(120, Math.round(m.dur * rest)), m.ease, () => {
       if (!samePage) {
