@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Per-file content-hash cache-busting (#265): every `path?v=X` in client/*.html, client/js/**, client/css/**
+// Per-file content-hash cache-busting (#265): every `path?v=X` in client/*.html, client/manifest.webmanifest, client/js/**, client/css/**
 // gets X = first 8 hex of sha256 of the referenced file's bytes, so a changed file gets a new URL and an
 // unchanged one keeps its cached copy.
 //   cache-bust.js            verify: rewriting would change nothing (exit 1 + list of stale files if not)
@@ -29,7 +29,7 @@ const hash = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0,
 
 function sourceFiles(root) {
   const out = [];
-  for (const f of fs.readdirSync(root)) if (f.endsWith('.html') && !f.includes('mockup')) out.push(f);
+  for (const f of fs.readdirSync(root)) if ((f.endsWith('.html') && !f.includes('mockup')) || f === 'manifest.webmanifest') out.push(f);
   for (const [dir, ext] of [['js', '.js'], ['css', '.css']]) {
     (function walk(rel) {
       const abs = path.join(root, rel);
@@ -50,10 +50,10 @@ function resolveRef(from, ref) {
 }
 
 /**
- * Pure core. `read(rel)` returns a file's content (string) or null if missing; `sources` are the files whose refs
- * are rewritten. Returns { out: Map<rel, newContent> (sources only), hashes: Map<rel, hash>, errors: string[] }.
+ * Pure core. `read(rel)` returns a file's content (string) or null if missing; `readRaw(rel)` its bytes (leaf hash;
+ * defaults to `read`); `sources` are the files whose refs are rewritten. Returns { out: Map<rel, newContent> (sources only), hashes: Map<rel, hash>, errors: string[] }.
  */
-function computeAll(sources, read) {
+function computeAll(sources, read, readRaw = read) {
   const content = new Map();
   const errors = [];
   const refsOf = new Map(); // source -> Set of resolved targets
@@ -74,7 +74,7 @@ function computeAll(sources, read) {
   const hashes = new Map();
   const out = new Map();
   const leafHash = (t) => {
-    if (!hashes.has(t)) hashes.set(t, hash(read(t)));
+    if (!hashes.has(t)) hashes.set(t, hash(readRaw(t))); // raw bytes: a utf8 read folds binary (png) differences
     return hashes.get(t);
   };
   const rewrite = (f, inScc, sccHash) => content.get(f).replace(RE, (all, ref) => {
@@ -118,11 +118,12 @@ function computeAll(sources, read) {
 
 // #468: a local <script src> / <link rel=stylesheet href> in a page with NO ?v= is never rewritten, so an edit to
 // it is served stale from cache (#429 renju.js, #463 club-policy.js). Verify fails on any such bare ref.
+// Icons (favicon, apple-touch-icon) too: /assets is immutable-cached, a bare icon never refreshes.
 // Exempt: absolute/external URLs and the self-hosted font CSS (vendor/fonts/*, versioned separately — B468 Don't).
 const BARE_EXEMPT = /^(?:[a-z]+:|\/\/|vendor\/fonts\/)/i;
-const TAG_RE = /<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>|<link\b(?=[^>]*\brel\s*=\s*["']?stylesheet)[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi;
+const TAG_RE = /<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>|<link\b(?=[^>]*\brel\s*=\s*["']?(?:stylesheet|icon|apple-touch-icon)\b)[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi;
 
-/** Pure: `html` page text → list of local script/stylesheet refs that carry no `?v=` (comments ignored). */
+/** Pure: `html` page text → list of local script/stylesheet/icon refs that carry no `?v=` (comments ignored). */
 function bareRefs(html) {
   const out = [];
   for (const m of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(TAG_RE)) {
@@ -144,7 +145,8 @@ function run(root, write, mounts = MOUNTS) {
     const p = filePathOf(root, rel, mounts);
     return fs.existsSync(p) && fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8') : null;
   };
-  const { out, errors } = computeAll(sources, read);
+  const readRaw = (rel) => fs.readFileSync(filePathOf(root, rel, mounts));
+  const { out, errors } = computeAll(sources, read, readRaw);
   for (const f of sources) if (f.endsWith('.html')) for (const ref of bareRefs(read(f))) errors.push(`${f}: bare local ref ${ref} (add ?v=0, then --write)`);
   if (errors.length) return { ok: false, errors, stale: [] };
   const stale = sources.filter((f) => out.get(f) !== read(f));
