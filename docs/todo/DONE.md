@@ -1,3 +1,4 @@
+- ✅ **#547.** Tournament detail viewable without login, then index it `[Model: Sonnet]` — [detail](F547-tournament-logged-out-view.md)
 - ✅ **#544.** Create modals in sync: create room + create tournament (selects, no Advanced, board → time → rules) `[Model: Sonnet]` — [detail](F544-create-modals-sync.md)
 - ✅ **#543.** Modal redesign: one shared modal/sheet style (M4) `[Model: Opus]` — [detail](F543-modal-redesign.md)
 - ✅ **#537.** DB backup every 12 h + PC pull twice a day (replaces #524) `[Model: Sonnet]` — [detail](F537-backup-every-12h.md)
