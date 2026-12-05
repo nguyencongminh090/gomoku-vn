@@ -99,6 +99,16 @@ describe('buildHome — myMatches', () => {
     expect(m[0]).toMatchObject({ tournamentId: 't1', tournamentName: 'T t1', roundIndex: 2, agreedTime: 'A', deadline: 'D' });
   });
 
+  it('#550: several open matches come next-to-play first: live, agreed by time, pending, unscheduled', () => {
+    const tm = tmOf([t], [
+      pair('neg', 'e1', 'e2', 'Negotiating'),
+      { ...pair('late', 'e1', 'e3'), agreedTime: '2030-01-05T10:00:00Z' },
+      { ...pair('soon', 'e2', 'e1'), agreedTime: '2030-01-03T10:00:00Z' },
+      pair('live', 'e3', 'e1', 'InProgress'),
+    ]);
+    expect(buildHome(ME, roomsOf([]), tm).myMatches.map((x) => x.pairingId)).toEqual(['live', 'soon', 'late', 'neg']);
+  });
+
   it('guests / signed-out get none; dangling tournament or entry is skipped', () => {
     const tm = tmOf([t], [pair('p1', 'e1', 'e2'), { ...pair('p9', 'e1', 'eX') }, { ...pair('p8', 'e1', 'e2'), tournamentId: 'gone' }]);
     expect(buildHome({ userId: 'u1', isGuest: true }, roomsOf([]), tm).myMatches).toEqual([]);

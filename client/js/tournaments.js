@@ -595,6 +595,11 @@ modalConfirm.addEventListener('click', () => {
     alert(t('tournaments.period_validation'));
     return;
   }
+  // #550: every open round robin pair is due by the end date.
+  if (format === 'round_robin' && !ruleSet.endsAt) {
+    alert(t('tournaments.rr_end_required'));
+    return;
+  }
   if (format === 'team') {
     if (!(Number.isInteger(ruleSet.boardCount) && ruleSet.boardCount >= 1 && ruleSet.boardCount <= 30)) {
       alert(t('tournaments.team_validation_boards'));

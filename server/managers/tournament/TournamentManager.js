@@ -245,7 +245,8 @@ class TournamentManager extends EventEmitter {
       startedAt: row.started_at,
       endedAt: row.ended_at,
       bracketMatchId: tournament.format === 'double_elim' ? this._bracketMatchIdFromPairingId(tournament, row.id) : null,
-      roundIndex: round ? round.roundIndex : null,
+      // Open round robin (#550) has one synthetic round row: no round number to show.
+      roundIndex: round && !this._isOpenRoundRobin(tournament) ? round.roundIndex : null,
     };
     pairing.seriesScore = seriesModule.computeSeriesScore(pairing.games, pairing.player1EntryId, pairing.player2EntryId);
 
@@ -293,6 +294,9 @@ class TournamentManager extends EventEmitter {
       tournament.currentRoundPairingIds = new Set(
         tournamentPairings().filter((p) => p.roundIndex === maxRoundIndex).map((p) => p.pairingId)
       );
+    } else if (this._isOpenRoundRobin(tournament)) {
+      // #550: every pair lives under one round row; "the round" = all of them.
+      tournament.currentRoundPairingIds = new Set(tournamentPairings().map((p) => p.pairingId));
     } else if (tournament.format === 'round_robin') {
       tournament.allRounds = roundRobinPairing.generateAllRounds(entryIds);
       tournament.currentRoundIndex = maxRoundIndex;
@@ -760,6 +764,13 @@ class TournamentManager extends EventEmitter {
       return { error: 'Cần ít nhất 2 người chơi để bắt đầu giải đấu.', code: 'NOT_ENOUGH_PLAYERS' };
     }
 
+    // #550: an open round robin's end day is every pair's deadline; a past day
+    // would expire them all at once (mass no-shows).
+    const endsAt = tournament.ruleSet?.endsAt;
+    if (tournament.format === 'round_robin' && endsAt && new Date().toISOString().slice(0, 10) > endsAt) {
+      return { error: `Ngày kết thúc giải (${endsAt}) đã qua.`, code: 'TOURNAMENT_END_PASSED' };
+    }
+
     tournament.status = 'active';
     tournament.startedAt = new Date().toISOString();
     database.updateTournamentStatus(tournamentId, 'active', { startedAt: tournament.startedAt });
@@ -800,6 +811,15 @@ class TournamentManager extends EventEmitter {
         const standings = entryIds.map((id) => ({ id, score: 0, opponents: new Set(), hadBye: false }));
         const pairingsSpec = swissPairing.generateNextRound(standings);
         this._materializeRound(tournament, pairingsSpec);
+      } else if (tournament.format === 'round_robin' && tournament.ruleSet.scheduleMode !== 'rounds') {
+        // #550: every round robin started from now on is an open schedule. The
+        // mode is persisted so a restart keeps it; a started ruleSet without it
+        // is a round-mode tournament from before #550. _validateRuleSet never
+        // passes scheduleMode through, so 'rounds' here is set only by tests
+        // exercising that legacy path.
+        tournament.ruleSet.scheduleMode = 'open';
+        database.updateTournamentRuleSet(tournamentId, tournament.ruleSet);
+        this._startOpenRoundRobin(tournament, entryIds);
       } else if (tournament.format === 'round_robin') {
         tournament.allRounds = roundRobinPairing.generateAllRounds(entryIds);
         tournament.currentRoundIndex = 0;
@@ -934,6 +954,10 @@ class TournamentManager extends EventEmitter {
     if (ctx.error) return ctx;
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
+    if (ctx.pairing.state === 'Negotiating') {
+      const clash = this._scheduleConflict(ctx.tournament, ctx.pairing, proposedTime);
+      if (clash) return clash;
+    }
     const result = PairingLifecycle.reportTime(ctx.pairing, entryId, proposedTime);
     if (!result.error) { this._persistPairing(ctx.pairing); this._emitPairingChanged(tournamentId, pairingId); }
     return result;
@@ -944,6 +968,10 @@ class TournamentManager extends EventEmitter {
     if (ctx.error) return ctx;
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
+    if (ctx.pairing.state === 'Reported' && !ctx.pairing.disputed && entryId !== ctx.pairing.reportedBy) {
+      const clash = this._scheduleConflict(ctx.tournament, ctx.pairing, ctx.pairing.proposedTime);
+      if (clash) return clash;
+    }
     const result = PairingLifecycle.confirmTime(ctx.pairing, entryId);
     if (!result.error) { this._persistPairing(ctx.pairing); this._emitPairingChanged(tournamentId, pairingId); }
     return result;
@@ -1029,6 +1057,9 @@ class TournamentManager extends EventEmitter {
     if (ctx.error) return ctx;
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
+
+    const liveClash = this._liveGameConflict(ctx.tournament, ctx.pairing, entryId);
+    if (liveClash) return liveClash;
 
     const result = PairingLifecycle.markReady(ctx.pairing, entryId, {
       timerMode: ctx.tournament.ruleSet.timerMode,
@@ -1289,6 +1320,10 @@ class TournamentManager extends EventEmitter {
     });
     if (!allTerminal) return;
 
+    if (this._isOpenRoundRobin(tournament)) {
+      this._completeTournament(tournament); // #550: no next round, every pair was there from the start
+      return;
+    }
     if (tournament.format === 'swiss') {
       if (tournament.currentRoundIndex >= tournament.totalRounds) {
         this._completeTournament(tournament);
@@ -1314,6 +1349,99 @@ class TournamentManager extends EventEmitter {
       tournament.currentRoundIndex += 1;
       this._materializeRound(tournament, tournament.allRounds[tournament.currentRoundIndex - 1] || []);
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Open round robin (#550) — every pair at start, no rounds
+  // ---------------------------------------------------------------------------
+
+  /** A round robin started under #550's open schedule (a ruleSet without scheduleMode = round mode). */
+  _isOpenRoundRobin(tournament) {
+    return tournament.format === 'round_robin' && tournament.ruleSet?.scheduleMode === 'open';
+  }
+
+  /** 'open' | 'rounds' for round robin, null otherwise. A draft will start open. */
+  _scheduleModeOf(tournament) {
+    if (tournament.format !== 'round_robin') return null;
+    return tournament.ruleSet?.scheduleMode || (tournament.status === 'draft' ? 'open' : 'rounds');
+  }
+
+  /**
+   * Every open pair's deadline: the end of the organizer's end day (UTC, same
+   * day convention as registration). No end day: start + window per opponent,
+   * so N-1 matches never share one short window.
+   */
+  _openRoundRobinDeadline(tournament) {
+    const endsAt = tournament.ruleSet?.endsAt;
+    if (endsAt) return `${endsAt}T23:59:59.999Z`;
+    const opponents = Math.max(1, tournament.entries.size - 1);
+    const start = Date.parse(tournament.startedAt) || Date.now();
+    return new Date(start + tournament.ruleSet.schedulingWindowMs * opponents).toISOString();
+  }
+
+  /**
+   * Create every pair at once under one synthetic round row (tournament_pairings.round_id
+   * is a NOT NULL FK, same reason as Double Elimination's). roundIndex stays null.
+   */
+  _startOpenRoundRobin(tournament, entryIds) {
+    const roundId = uuidv4();
+    database.createTournamentRound({ id: roundId, tournamentId: tournament.tournamentId, roundIndex: 1, bracketSide: null });
+    const deadline = this._openRoundRobinDeadline(tournament);
+    tournament.currentRoundPairingIds = new Set();
+    for (const spec of roundRobinPairing.generateAllPairs(entryIds)) {
+      const pairing = this._createAndRegisterPairing(tournament, spec, roundId, null, { deadline });
+      tournament.currentRoundPairingIds.add(pairing.pairingId);
+    }
+  }
+
+  /**
+   * Refuse a time that overlaps another Reported/Ready match of either player
+   * (#550, locked 2026-12-05): two matches clash when [t, t + estimated length]
+   * intervals overlap. Open round robin only.
+   * @returns {{ error, code, windowMinutes, conflictPairingId, conflictTime } | null}
+   */
+  _scheduleConflict(tournament, pairing, timeIso) {
+    if (!this._isOpenRoundRobin(tournament)) return null;
+    const t = Date.parse(timeIso);
+    const lengthMs = roundRobinPairing.estimateMatchMs(tournament.ruleSet);
+    if (Number.isNaN(t) || lengthMs <= 0) return null;
+    const sides = [pairing.player1EntryId, pairing.player2EntryId];
+    for (const other of this.listPairings(tournament.tournamentId)) {
+      if (other.pairingId === pairing.pairingId) continue;
+      if (!sides.includes(other.player1EntryId) && !sides.includes(other.player2EntryId)) continue;
+      const otherTime = other.state === 'Ready' ? other.agreedTime : (other.state === 'Reported' ? other.proposedTime : null);
+      const ot = Date.parse(otherTime);
+      if (Number.isNaN(ot) || Math.abs(ot - t) >= lengthMs) continue;
+      const windowMinutes = Math.ceil(lengthMs / 60000);
+      const name = (id) => tournament.entries.get(id)?.displayName || '?';
+      return {
+        error: `Giờ này trùng với trận ${name(other.player1EntryId)} – ${name(other.player2EntryId)} (mỗi trận ước tính ${windowMinutes} phút). Hãy hẹn giờ khác.`,
+        code: 'SCHEDULE_CONFLICT',
+        windowMinutes,
+        conflictPairingId: other.pairingId,
+        conflictTime: new Date(ot).toISOString(),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * A player is never in two live games (#550): refuse a check-in while the
+   * caller has another InProgress pairing, or when it would start this game
+   * while the already-checked-in opponent is playing elsewhere.
+   */
+  _liveGameConflict(tournament, pairing, entryId) {
+    if (!this._isOpenRoundRobin(tournament) || pairing.state !== 'Ready') return null;
+    const busy = (id) => this.listPairings(tournament.tournamentId).some((o) => o.pairingId !== pairing.pairingId
+      && o.state === 'InProgress' && (o.player1EntryId === id || o.player2EntryId === id));
+    if (busy(entryId)) {
+      return { error: 'Bạn đang có một trận khác đang diễn ra trong giải này.', code: 'LIVE_GAME_CONFLICT' };
+    }
+    const opponentId = entryId === pairing.player1EntryId ? pairing.player2EntryId : pairing.player1EntryId;
+    if (pairing.readyPlayers.has(opponentId) && busy(opponentId)) {
+      return { error: 'Đối thủ đang đánh một trận khác; hãy check-in lại khi trận đó kết thúc.', code: 'OPPONENT_IN_GAME' };
+    }
+    return null;
   }
 
   _computeSwissStandings(tournament) {
@@ -1360,10 +1488,10 @@ class TournamentManager extends EventEmitter {
    *   for the whole bracket) — left null; the client renders those as a
    *   flat, unsectioned list instead of grouping.
    */
-  _createAndRegisterPairing(tournament, spec, roundId, roundIndex = null) {
+  _createAndRegisterPairing(tournament, spec, roundId, roundIndex = null, { deadline: fixedDeadline = null } = {}) {
     const pairingId = spec.pairingId || uuidv4();
     const now = new Date();
-    const deadline = new Date(now.getTime() + tournament.ruleSet.schedulingWindowMs).toISOString();
+    const deadline = fixedDeadline || new Date(now.getTime() + tournament.ruleSet.schedulingWindowMs).toISOString();
 
     const pairing = PairingLifecycle.createPairing({
       pairingId,
@@ -1423,7 +1551,14 @@ class TournamentManager extends EventEmitter {
   _createReplayPairing(tournament, oldPairing) {
     const schedulingWindowMs = tournament.ruleSet.schedulingWindowMs;
     const now = new Date();
-    const deadline = new Date(now.getTime() + schedulingWindowMs).toISOString();
+    let deadline = new Date(now.getTime() + schedulingWindowMs).toISOString();
+    // #550: a replay before the open round robin's end keeps the end as its
+    // deadline. After the end the existing rule applies (now + window), so a
+    // double no-show at the end can run past it, up to NO_SHOW_REPLAY_CAP replays.
+    if (this._isOpenRoundRobin(tournament)) {
+      const end = this._openRoundRobinDeadline(tournament);
+      if (new Date(end).getTime() > now.getTime()) deadline = end;
+    }
 
     if (tournament.format === 'double_elim') {
       Object.assign(oldPairing, {
@@ -1807,6 +1942,8 @@ class TournamentManager extends EventEmitter {
       // pairings by round. Double Elimination has no analogous single number
       // (a bracket has depth, not a round count), left null/undefined.
       currentRoundIndex: tournament.currentRoundIndex ?? null,
+      // #550: 'open' | 'rounds' for round robin (draft = open, it will start open), null otherwise.
+      scheduleMode: this._scheduleModeOf(tournament),
       totalRounds: tournament.format === 'swiss'
         ? (tournament.totalRounds ?? null)
         : (tournament.format === 'round_robin'

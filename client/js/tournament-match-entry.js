@@ -1,5 +1,5 @@
 import './session.js?v=7d763f30';
-import './i18n.js?v=7e5a5078';
+import './i18n.js?v=452fb00e';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './socket-client.js?v=8aa51c7d';
