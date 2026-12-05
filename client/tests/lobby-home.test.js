@@ -159,6 +159,13 @@ describe('dashboard rendering', () => {
     expect(row.querySelector('.hbullet.on')).not.toBeNull();
   });
 
+  it('#552: every open pairing state has a home.match_ label in vi and en', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../js/i18n.js'), 'utf8');
+    for (const st of ['Paired', 'Negotiating', 'Reported', 'Ready', 'InProgress']) {
+      expect([st, src.split(`'home.match_${st}':`).length - 1]).toEqual([st, 2]);
+    }
+  });
+
   it('#366 scoreboard: online / searching / playing as digit plates (textContent = number), labels name the count, one live game (click watches); dashes without stats', async () => {
     const num = (id) => document.getElementById(id).textContent;
     const lbl = (id) => [...document.querySelectorAll('#' + id + ' > span')].map((s) => s.textContent);
