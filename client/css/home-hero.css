@@ -171,3 +171,51 @@
   body.zen-lobby #screen-home .hnews__go { color: var(--hh-card-ink-2); }
   body.zen-lobby .hnews__at { display: inline; flex: none; font-size: 13px; font-weight: 600; color: var(--hh-card-ink-2); }
 }
+
+/* ══ #549 Public landing (features/public-landing): index.html without a believed session ══════════
+   landing-gate.js sets html.gvn-session before first paint. Without it (signed out, or no JS) the
+   landing shows and the lobby chrome is hidden; with it the landing never paints. Look = lobby
+   hero (zen-hero type, .hq-play pill) on desktop, the #418 photo hero (hh-* tokens) on phones. */
+html.gvn-session #public-landing { display: none; }
+html:not(.gvn-session) body.zen-lobby > :is(.lobby-layout, .modal-overlay, #private-chat-container, #status-banner) { display: none !important; }
+
+.pland { display: block; max-width: var(--zen-col, 640px); margin: 0 auto; padding: 112px 24px 100px; box-sizing: border-box; }
+body.zen-lobby .pland__hero { margin-bottom: 40px; }
+body.zen-lobby .pland__title { font-weight: 800; text-wrap: balance; }
+.pland__pitch { margin: 14px 0 0; font-size: var(--text-base, 16px); line-height: 1.6; color: var(--c-ink-2); text-wrap: pretty; }
+.pland__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+.pland__guest { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--c-ink); color: var(--c-on-ink); font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; box-shadow: 0 18px 36px -16px rgba(0, 0, 0, .6); transition: transform var(--duration-fast, .15s) var(--ease-out, ease-out); }
+.pland__guest:hover { transform: translateX(4px); }
+.pland__guest:disabled { opacity: .6; cursor: default; transform: none; }
+.pland__signin { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 24px; border: 1.5px solid var(--c-border-strong); border-radius: 999px; color: var(--c-ink); font-size: 17px; font-weight: 700; text-decoration: none; }
+.pland__signin:hover { background: var(--c-hover); }
+:is(.pland__guest, .pland__signin):focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+.pland__err { margin: 12px 0 0; font-size: var(--text-sm, 14px); font-weight: 600; color: var(--c-error); }
+.pland__err[hidden] { display: none; }
+.pland__features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pland__features li { padding: 18px 20px; border: 1px solid var(--c-border); border-radius: var(--radius-xl, 12px); background: var(--c-surface); }
+.pland__features h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; line-height: 1.3; color: var(--c-ink); }
+.pland__features p { margin: 0; font-size: var(--text-sm, 14px); line-height: 1.5; color: var(--c-ink-2); }
+
+@media (max-width: 860px) {
+  html:not(.gvn-session) body.zen-lobby { background: var(--hh-night); }
+  .pland { max-width: none; padding: 0 0 calc(88px + env(safe-area-inset-bottom, 0px)); }
+  body.zen-lobby .pland__hero { position: relative; isolation: isolate; overflow: hidden; margin: 0 0 14px; padding: 112px 20px 30px; text-align: center; color: var(--hh-on-photo); }
+  .pland__hero::before { content: ""; position: absolute; inset: -8px; z-index: -2; filter: blur(2px) brightness(.9);
+    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.webp?v=bc1706b4") 1x, url("../assets/photos/home-hero-1280.webp?v=f4684cee") 2x) 30% 20% / cover no-repeat; }
+  .pland__hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgba(var(--hh-scrim), .6) 0%, rgba(var(--hh-scrim), .5) 30%, rgba(var(--hh-scrim), .72) 60%, var(--hh-night) 100%); }
+  body.zen-lobby .pland__eyebrow { display: block; margin-bottom: 10px; color: var(--hh-amber-1); text-shadow: 0 1px 10px var(--hh-shadow-sub); }
+  body.zen-lobby .pland__title { font-size: 32px; line-height: 1.15; color: var(--hh-on-photo); text-shadow: 0 2px 18px var(--hh-shadow-title); }
+  .pland__pitch { font-size: 16px; color: var(--hh-on-photo-2); text-shadow: 0 1px 10px var(--hh-shadow-sub); }
+  .pland__cta { flex-direction: column; align-items: stretch; gap: 10px; }
+  .pland__guest { min-height: 60px; background: linear-gradient(180deg, var(--hh-amber-1), var(--hh-amber-2)); color: var(--hh-amber-ink); box-shadow: 0 10px 28px var(--hh-play-glow), inset 0 1px 0 var(--hh-play-hi); }
+  .pland__guest:hover { transform: none; }
+  .pland__signin { min-height: 52px; border-color: var(--hh-on-photo-2); background: rgba(255, 255, 255, .12); color: var(--hh-on-photo); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  :is(.pland__guest, .pland__signin):focus-visible { outline-color: var(--hh-on-photo); }
+  .pland__err { color: var(--hh-amber-1); }
+  .pland__features { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 16px; }
+  .pland__features li { border-color: var(--hh-card-line); background: var(--hh-card); box-shadow: 0 6px 20px var(--hh-card-shadow); }
+  .pland__features h2 { color: var(--hh-card-ink); }
+  .pland__features p { color: var(--hh-card-ink-2); }
+}
