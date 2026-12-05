@@ -4920,8 +4920,12 @@ function keepEnPrefix(e) {
   const onEn = EN_PREFIX.test(window.location.pathname);
   const bare = appPath(u.pathname);
   if (/^\/(api|og|assets|vendor|engine|css|js)\//.test(bare) || /\.(?!html$)[a-z0-9]+$/i.test(bare)) return;
+  if (/^\/[/\\]/.test(bare)) return; // '/en//evil' → '//evil' would be protocol-relative (off-site)
   const want = (onEn ? '/en' + bare : bare) + u.search + u.hash;
-  if (want !== u.pathname + u.search + u.hash) a.href = want;
+  if (want === u.pathname + u.search + u.hash) return;
+  let to;
+  try { to = new URL(want, window.location.href); } catch (_) { return; }
+  if (to.origin === window.location.origin) a.href = want;
 }
 document.addEventListener('click', keepEnPrefix, true);
 document.addEventListener('auxclick', keepEnPrefix, true);
