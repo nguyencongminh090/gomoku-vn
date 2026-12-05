@@ -292,3 +292,38 @@ describe('cloudfront edge mode (#415 C1)', () => {
     expect(h).toEqual({ 'x-forwarded-for': '203.0.113.7' });
   });
 });
+
+// Switching account (guest → Google, A → B) leaves the old session row live and the old `gvn_dt` cookie
+// on the direct host. The page's fresh nonce names the session the page was served under, so it must
+// win over that stale cookie, or the socket comes up as the previous account.
+describe('engine middleware: fresh nonce beats a stale direct cookie', () => {
+  const OLD = 'sess-guest-old';
+  const cfg = { ...direct.readConfig({ DIRECT_SOCKET_URL: 'https://d' }), port: 4999 };
+  const reqWith = ({ nonce, ticket }) => ({
+    url: `/socket.io/?EIO=4${nonce ? `&gvn_n=${nonce}` : ''}`,
+    socket: { localPort: 4999 },
+    headers: { 'x-forwarded-for': '203.0.113.7', ...(ticket ? { cookie: `${direct.DIRECT_COOKIE}=${ticket}` } : {}) },
+  });
+  beforeEach(() => {
+    db.getSessionById.mockImplementation((id) => (
+      id === SID ? liveRow() : id === OLD ? { ...liveRow(), id: OLD, user_id: 'guest_x', is_guest: 1 } : undefined));
+  });
+  const run = (r) => { direct.engineMiddleware(cfg, sessionManager)(r, {}, () => {}); return r.gvnDirect; };
+
+  test('both valid, different sessions → nonce session wins', () => {
+    const r = reqWith({ nonce: direct.issueNonce(SID, 'VN'), ticket: direct.issueDirectTicket(OLD, 'VN', 3600e3) });
+    expect(run(r)).toEqual({ sessionId: SID, country: 'VN' });
+  });
+  test('reconnect re-sends the consumed nonce → cookie carries it', () => {
+    const n = direct.issueNonce(SID, 'VN');
+    run(reqWith({ nonce: n }));
+    expect(run(reqWith({ nonce: n, ticket: direct.issueDirectTicket(SID, 'VN', 3600e3) }))).toEqual({ sessionId: SID, country: 'VN' });
+  });
+  test('no nonce → cookie used', () => {
+    expect(run(reqWith({ ticket: direct.issueDirectTicket(OLD, 'VN', 3600e3) }))).toEqual({ sessionId: OLD, country: 'VN' });
+  });
+  test('nonce for a dead session → falls back to a live cookie', () => {
+    const r = reqWith({ nonce: direct.issueNonce('sess-dead', 'VN'), ticket: direct.issueDirectTicket(SID, 'VN', 3600e3) });
+    expect(run(r)).toEqual({ sessionId: SID, country: 'VN' });
+  });
+});
