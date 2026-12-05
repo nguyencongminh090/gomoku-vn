@@ -443,3 +443,4 @@
 | 2026-12-05 10:31 | #548 i18n.js updatePageTitle overwrote server titles (lobby title on /replay/<id>) → keep served title in its own language; regression test | [detail](fix-log/2026-12-05-548-client-title-overwrites-server.md) |
 | 2026-12-05 12:00 | #548 i18n.js keepEnPrefix rewrote /en//host to //host (protocol-relative, off-site) → skip // and /\ paths + same-origin check; regression test | [detail](fix-log/2026-12-05-548-en-prefix-open-redirect.md) |
 | 2026-12-05 15:10 | untracked Icons stale after swap (no ?v= on favicon/apple/manifest icons) → cache-bust versions them, raw-byte leaf hash, bare icon check; regression test | [detail](fix-log/2026-12-05-untracked-icon-cache-bust.md) |
+| 2026-12-05 14:59 | Google login showed guest: direct socket preferred a stale gvn_dt cookie over the fresh nonce; nonce first now; 4 tests | [detail](docs/fix-log/2026-12-05-direct-route-stale-ticket.md) |
