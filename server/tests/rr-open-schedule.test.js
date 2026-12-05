@@ -397,3 +397,108 @@ describe('#550 restore', () => {
     expect(tournamentManager.getTournament(t.tournamentId).ruleSet.scheduleMode).toBe('open');
   });
 });
+
+describe('#554 open round robin — no-show at the agreed time + 30 min grace', () => {
+  const tournamentState = require('../socket/tournamentState');
+  const GRACE = 30 * 60_000;
+  const tracked = (p) => tournamentState.pendingDeadlines.get(p.pairingId)?.deadline;
+  const fireAt = (ms) => { jest.setSystemTime(new Date(ms)); tournamentState._sweep(); };
+
+  test('confirming a time tracks agreed time + grace, not the end date', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    expect(tracked(p)).toBe(Date.parse(END_ISO));
+    toReady(ctx, p, at(0));
+    expect(tracked(p)).toBe(Date.parse(at(0)) + GRACE);
+  });
+
+  test('one checked in: nothing before grace ends, walkover right after', () => {
+    const ctx = started(3);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const ready = ctx.userOf(p.player1EntryId);
+    tournamentManager.markPairingReady(ready.userId, ctx.tid, p.pairingId);
+    fireAt(Date.parse(at(0)) + GRACE - 1);
+    expect(p.state).toBe('Ready');
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(p.state).toBe('Walkover');
+    expect(p.result).toEqual({ winnerEntryId: p.player1EntryId, reason: 'walkover' });
+    expect(ctx.tournament.completedPairings).toHaveLength(1);
+    expect(ctx.tournament.status).toBe('active');
+    expect(tracked(p)).toBeUndefined();
+  });
+
+  test('nobody checked in: void 0-0 at once, no replay, nobody scores', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(p.state).toBe('DoubleNoShow');
+    expect(p.result).toEqual({ winnerEntryId: null, reason: 'noshow_agreed_time' });
+    expect(tournamentManager.listPairings(ctx.tid).filter((x) => x.state === 'Negotiating')).toHaveLength(0);
+    expect(ctx.tournament.completedPairings).toHaveLength(0);
+    expect(ctx.tournament.status).toBe('completed');
+  });
+
+  test('approved reschedule re-tracks the new time; the old time does not fire', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const u1 = ctx.userOf(p.player1EntryId);
+    expect(tournamentManager.requestPairingReschedule(u1.userId, ctx.tid, p.pairingId, at(5)).error).toBeUndefined();
+    expect(tournamentManager.approvePairingReschedule(ctx.organizer.userId, ctx.tid, p.pairingId).error).toBeUndefined();
+    expect(tracked(p)).toBe(Date.parse(at(5)) + GRACE);
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(p.state).toBe('Ready');
+  });
+
+  test('organizer-resolved dispute tracks the resolved time', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    const u1 = ctx.userOf(p.player1EntryId);
+    const u2 = ctx.userOf(p.player2EntryId);
+    tournamentManager.reportPairingTime(u1.userId, ctx.tid, p.pairingId, at(0));
+    tournamentManager.disputePairingTime(u2.userId, ctx.tid, p.pairingId);
+    expect(tournamentManager.organizerResolvePairing(ctx.organizer.userId, ctx.tid, p.pairingId, at(3)).error).toBeUndefined();
+    expect(tracked(p)).toBe(Date.parse(at(3)) + GRACE);
+  });
+
+  test('mid-series Ready (old agreed time) is untouched by the rule', () => {
+    const ctx = started(2, { endsAt: END, seriesMode: 'fixedCount', seriesGameCount: 3 });
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    jest.setSystemTime(new Date(Date.parse(at(0))));
+    tournamentManager.markPairingReady(ctx.userOf(p.player1EntryId).userId, ctx.tid, p.pairingId);
+    tournamentManager.markPairingReady(ctx.userOf(p.player2EntryId).userId, ctx.tid, p.pairingId);
+    tournamentManager.recordPairingResult(ctx.tid, p.pairingId, p.player1EntryId);
+    expect(p.state).toBe('Ready');
+    expect(tracked(p)).toBe(Date.parse(p.deadline));
+    fireAt(Date.parse(at(0)) + GRACE + 1);
+    expect(p.state).toBe('Ready');
+  });
+
+  test('reload keeps the agreed-time trigger', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    tournamentState.pendingDeadlines.clear();
+    reload();
+    const r = tournamentManager.getPairing(p.pairingId);
+    expect(tracked(r)).toBe(Date.parse(at(0)) + GRACE);
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(r.state).toBe('DoubleNoShow');
+  });
+
+  test('legacy round-mode round robin keeps the plain deadline', () => {
+    const organizer = user();
+    const t = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    t.ruleSet.scheduleMode = 'rounds';
+    const ps = [user(), user()];
+    for (const pl of ps) tournamentManager.registerPlayer(pl, t.tournamentId);
+    tournamentManager.startTournament(organizer.userId, t.tournamentId);
+    const p = tournamentManager.listPairings(t.tournamentId)[0];
+    tournamentManager.reportPairingTime(ps[0].userId, t.tournamentId, p.pairingId, at(0));
+    tournamentManager.confirmPairingTime(ps[1].userId, t.tournamentId, p.pairingId);
+    expect(tracked(p)).toBe(Date.parse(p.deadline));
+  });
+});

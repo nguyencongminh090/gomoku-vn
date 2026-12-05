@@ -1,5 +1,5 @@
 # F554 — Open round robin: a no-show at the agreed time is decided only at the end date
-**Status:** OPEN (decision needed)
+**Status:** ✅ DONE 2026-12-05 — rule: grace 30 min; one ready -> walkover, none -> void 0-0 at once; fix-log 2026-12-05-554-rr-open-agreed-time-no-show
 **Area:** server/managers/tournament/{TournamentManager.js,PairingLifecycle.js,tournamentState.js}
 **From:** #550 review 2026-12-05   **Depends:** F550
 
