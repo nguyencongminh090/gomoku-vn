@@ -1189,7 +1189,7 @@ dialog.cb-sheet::backdrop {
 }
 .modal .setting-hint { margin: 8px 0 0; font-size: calc(14px * var(--fs-scale, 1)); color: var(--c-ink-2); }
 .modal .setting-select,
-.modal .timer-input input:is([type="text"], [type="number"], [type="date"], [type="datetime-local"], [type="search"]) {
+.modal .timer-input input:is([type="text"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="search"]) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -1250,6 +1250,64 @@ dialog.cb-sheet::backdrop {
 .modal .pill-group input:checked + label::before { content: "✓"; content: "✓" / ""; font-weight: 900; }
 .modal .pill-group input:focus-visible + label { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
 .modal .pill-group input:disabled + label { opacity: 0.45; cursor: not-allowed; }
+/* Schedule picker (#551, schedule-picker.js): quick chips = the pill recipe as buttons, split date + time, read-back line. */
+.modal .sched__quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }   /* 2×2: four chips never leave a lone orphan row */
+.modal .sched__chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: var(--ctl-h-md);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+  color: var(--c-ink);
+  font: inherit;
+  font-size: calc(15px * var(--fs-scale, 1));
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.modal .sched__chip[hidden] { display: none; }
+.modal .sched__chip .icon { font-size: 16px; color: var(--c-brand-text); }   /* "now" is marked by its icon only: a tint would read as "selected" */
+@media (hover: hover) {
+  .modal .sched__chip:hover { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); }
+}
+.modal .sched__chip[aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface));
+  color: var(--c-brand-text);
+  box-shadow: inset 0 0 0 var(--ctl-ring-w) var(--c-brand-text);
+  font-weight: 800;
+}
+.modal .sched__chip:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); }
+.modal .sched__chip:active { transform: scale(0.97); }
+.modal .sched__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.modal .sched__field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.modal .sched__field-label { font-size: calc(13px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-2); }
+.modal .sched__field input { font-variant-numeric: tabular-nums; }
+.modal .sched__preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--ctl-r);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+  font-variant-numeric: tabular-nums;
+}
+.modal .sched__main { font-size: calc(15px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); }
+.modal .sched__main--empty { font-weight: 600; color: var(--c-ink-2); }
+.modal .sched__sub { font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-2); }
+.modal .sched--past .sched__sub { color: var(--c-warning); }
+.modal .sched--error .sched__preview { background-color: var(--c-error-bg); }
+.modal .sched--error .sched__main--error { font-weight: 700; color: var(--c-error); }
+@media (max-width: 360px) { .modal .sched__fields { grid-template-columns: minmax(0, 1fr); } }
+
 .modal .toggle-row { min-height: 48px; padding: 4px 0; margin: 0; border-bottom: var(--ctl-bw) solid var(--c-border-light); }
 .modal .toggle-row:last-child { border-bottom: 0; }
 .modal .toggle-name { font-size: calc(15px * var(--fs-scale, 1)); font-weight: 700; }

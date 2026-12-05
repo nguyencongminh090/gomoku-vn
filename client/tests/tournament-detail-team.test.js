@@ -23,6 +23,7 @@ function setup({ user = { userId: 'u_cap', displayName: 'Captain', isGuest: fals
   // Real dictionary: the team UI strings live in i18n.js (no hardcoded copy), so assert on the Vietnamese text.
   window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'));
   window.TournamentLabels = require('../js/tournament-labels.js');
+  window.SchedulePicker = require('../js/schedule-picker.js');
   window.EscapeUtils = require('../js/escape-utils.js');
   require('../js/platform-shell.js');
   window.fetch = fetchImpl || jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ clubs: [] }) }));

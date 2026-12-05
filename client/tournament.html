@@ -21,7 +21,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg?v=0efa2b97" />
   <link rel="stylesheet" href="css/main.css?v=cd2e9357" />
   <link rel="stylesheet" href="css/tokens.css?v=4bfbdb8d" />
-  <link rel="stylesheet" href="css/components.css?v=17ff8a43" />
+  <link rel="stylesheet" href="css/components.css?v=66d17924" />
   <link rel="stylesheet" href="css/lobby.css?v=819d0ddf" />
   <link rel="stylesheet" href="css/tournament.css?v=f9e47638" />
   <link rel="stylesheet" href="css/tournaments-m4.css?v=600f7ce5" />
@@ -104,17 +104,28 @@
 </div>
 
 <!-- ── Modal: Báo giờ thi đấu ───────────────────────────────────────────── -->
-<div id="modal-report-time" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true">
+<div id="modal-report-time" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true" aria-labelledby="modal-report-time-title">
   <div class="modal">
     <div class="modal__header">
-      <h2 class="modal__title" data-i18n="tdetail.modal_report_title">Báo giờ thi đấu</h2>
+      <h2 class="modal__title" id="modal-report-time-title" data-i18n="tdetail.modal_report_title">Báo giờ thi đấu</h2>
       <button class="modal__close" type="button" data-modal-close="modal-report-time" data-i18n-aria="modal.close" aria-label="Đóng"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-bold-x"></use></svg></button>
     </div>
     <div class="modal__body">
       <p style="font-size:13px; color:var(--c-ink-2); margin:0 0 12px;" data-i18n="tdetail.modal_report_hint">Thời gian bạn và đối thủ đã thống nhất bên ngoài hệ thống — đối thủ sẽ cần xác nhận lại giờ này.</p>
-      <div class="setting-row">
-        <span class="setting-label" data-i18n="tdetail.time_label">Giờ thi đấu</span>
-        <div class="timer-input" style="width:100%;"><input type="datetime-local" id="report-time-input" style="width:100%; box-sizing:border-box;" /></div>
+      <div class="setting-row sched" data-sched id="report-time-sched">
+        <span class="setting-label" id="report-time-label" data-i18n="tdetail.time_label">Giờ thi đấu</span>
+        <div class="sched__quick" role="group" aria-labelledby="report-time-label">
+          <button type="button" class="sched__chip" data-sched-quick="now" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-timer"></use></svg><span data-i18n="sched.quick_now">Bây giờ</span></button>
+          <button type="button" class="sched__chip" data-sched-quick="plus1h" aria-pressed="false" data-i18n="sched.quick_plus1h">+1 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tonight" aria-pressed="false">Tối nay 20:00</button>
+          <button type="button" class="sched__chip" data-sched-quick="plus2h" aria-pressed="false" data-i18n="sched.quick_plus2h" hidden>+2 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tomorrow" aria-pressed="false">Mai 20:00</button>
+        </div>
+        <div class="sched__fields">
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.date">Ngày</span><span class="timer-input"><input type="date" id="report-time-date" data-sched-date aria-describedby="report-time-preview" /></span></label>
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.time">Giờ</span><span class="timer-input"><input type="time" id="report-time-time" data-sched-time aria-describedby="report-time-preview" /></span></label>
+        </div>
+        <p class="sched__preview" id="report-time-preview" data-sched-preview aria-live="polite"></p>
       </div>
       <div class="modal__actions">
         <button class="btn btn-cancel" type="button" data-modal-close="modal-report-time" data-i18n="modal.btn_cancel">Huỷ</button>
@@ -142,17 +153,28 @@
 </div>
 
 <!-- ── Modal: Xin đổi lịch ──────────────────────────────────────────────── -->
-<div id="modal-reschedule" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true">
+<div id="modal-reschedule" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true" aria-labelledby="modal-reschedule-title">
   <div class="modal">
     <div class="modal__header">
-      <h2 class="modal__title" data-i18n="tdetail.modal_reschedule_title">Xin đổi lịch thi đấu</h2>
+      <h2 class="modal__title" id="modal-reschedule-title" data-i18n="tdetail.modal_reschedule_title">Xin đổi lịch thi đấu</h2>
       <button class="modal__close" type="button" data-modal-close="modal-reschedule" data-i18n-aria="modal.close" aria-label="Đóng"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-bold-x"></use></svg></button>
     </div>
     <div class="modal__body">
       <p style="font-size:13px; color:var(--c-ink-2); margin:0 0 12px;" data-i18n="tdetail.modal_reschedule_hint">Yêu cầu này cần người tổ chức duyệt trước khi có hiệu lực.</p>
-      <div class="setting-row">
-        <span class="setting-label" data-i18n="tdetail.time_label">Giờ thi đấu</span>
-        <div class="timer-input" style="width:100%;"><input type="datetime-local" id="reschedule-time-input" style="width:100%; box-sizing:border-box;" /></div>
+      <div class="setting-row sched" data-sched id="reschedule-time-sched">
+        <span class="setting-label" id="reschedule-time-label" data-i18n="tdetail.time_label">Giờ thi đấu</span>
+        <div class="sched__quick" role="group" aria-labelledby="reschedule-time-label">
+          <button type="button" class="sched__chip" data-sched-quick="now" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-timer"></use></svg><span data-i18n="sched.quick_now">Bây giờ</span></button>
+          <button type="button" class="sched__chip" data-sched-quick="plus1h" aria-pressed="false" data-i18n="sched.quick_plus1h">+1 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tonight" aria-pressed="false">Tối nay 20:00</button>
+          <button type="button" class="sched__chip" data-sched-quick="plus2h" aria-pressed="false" data-i18n="sched.quick_plus2h" hidden>+2 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tomorrow" aria-pressed="false">Mai 20:00</button>
+        </div>
+        <div class="sched__fields">
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.date">Ngày</span><span class="timer-input"><input type="date" id="reschedule-time-date" data-sched-date aria-describedby="reschedule-time-preview" /></span></label>
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.time">Giờ</span><span class="timer-input"><input type="time" id="reschedule-time-time" data-sched-time aria-describedby="reschedule-time-preview" /></span></label>
+        </div>
+        <p class="sched__preview" id="reschedule-time-preview" data-sched-preview aria-live="polite"></p>
       </div>
       <div class="modal__actions">
         <button class="btn btn-cancel" type="button" data-modal-close="modal-reschedule" data-i18n="modal.btn_cancel">Huỷ</button>
@@ -163,16 +185,27 @@
 </div>
 
 <!-- ── Modal: Organizer — giải quyết tranh chấp ────────────────────────── -->
-<div id="modal-resolve" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true">
+<div id="modal-resolve" class="modal-overlay modal-overlay--form" role="dialog" aria-modal="true" aria-labelledby="modal-resolve-title">
   <div class="modal">
     <div class="modal__header">
-      <h2 class="modal__title" data-i18n="tdetail.modal_resolve_title">Giải quyết tranh chấp giờ</h2>
+      <h2 class="modal__title" id="modal-resolve-title" data-i18n="tdetail.modal_resolve_title">Giải quyết tranh chấp giờ</h2>
       <button class="modal__close" type="button" data-modal-close="modal-resolve" data-i18n-aria="modal.close" aria-label="Đóng"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-bold-x"></use></svg></button>
     </div>
     <div class="modal__body">
-      <div class="setting-row">
-        <span class="setting-label" data-i18n="tdetail.time_label_final">Giờ thi đấu cuối cùng</span>
-        <div class="timer-input" style="width:100%;"><input type="datetime-local" id="resolve-time-input" style="width:100%; box-sizing:border-box;" /></div>
+      <div class="setting-row sched" data-sched id="resolve-time-sched">
+        <span class="setting-label" id="resolve-time-label" data-i18n="tdetail.time_label_final">Giờ thi đấu cuối cùng</span>
+        <div class="sched__quick" role="group" aria-labelledby="resolve-time-label">
+          <button type="button" class="sched__chip" data-sched-quick="now" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-timer"></use></svg><span data-i18n="sched.quick_now">Bây giờ</span></button>
+          <button type="button" class="sched__chip" data-sched-quick="plus1h" aria-pressed="false" data-i18n="sched.quick_plus1h">+1 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tonight" aria-pressed="false">Tối nay 20:00</button>
+          <button type="button" class="sched__chip" data-sched-quick="plus2h" aria-pressed="false" data-i18n="sched.quick_plus2h" hidden>+2 giờ</button>
+          <button type="button" class="sched__chip" data-sched-quick="tomorrow" aria-pressed="false">Mai 20:00</button>
+        </div>
+        <div class="sched__fields">
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.date">Ngày</span><span class="timer-input"><input type="date" id="resolve-time-date" data-sched-date aria-describedby="resolve-time-preview" /></span></label>
+          <label class="sched__field"><span class="sched__field-label" data-i18n="sched.time">Giờ</span><span class="timer-input"><input type="time" id="resolve-time-time" data-sched-time aria-describedby="resolve-time-preview" /></span></label>
+        </div>
+        <p class="sched__preview" id="resolve-time-preview" data-sched-preview aria-live="polite"></p>
       </div>
       <div class="modal__actions">
         <button class="btn btn-cancel" type="button" data-modal-close="modal-resolve" data-i18n="modal.btn_cancel">Huỷ</button>
@@ -227,6 +260,7 @@
 <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
 <script src="js/escape-utils.js?v=05dffe1e"></script>
 <script src="js/tournament-labels.js?v=7ea807a9"></script>
-<script type="module" src="js/tournament-detail-entry.js?v=7efeabc7"></script>
+<script src="js/schedule-picker.js?v=83e2bcb7"></script>
+<script type="module" src="js/tournament-detail-entry.js?v=f9d20215"></script>
 </body>
 </html>
