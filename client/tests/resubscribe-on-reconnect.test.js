@@ -32,6 +32,7 @@ beforeEach(() => {
   window.t = (k) => k;
   window.EscapeUtils = require('../js/escape-utils.js');
   window.TournamentLabels = require('../js/tournament-labels.js');
+  window.SchedulePicker = require('../js/schedule-picker.js');
   window.GvnSession = { getUser: () => null, requireAuth: () => true };
   global.fetch = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
 });
