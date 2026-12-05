@@ -142,8 +142,8 @@ function queryParam(req, name) {
 
 /**
  * engine.io middleware (polling handshake AND websocket upgrade, before socket.io auth). On the
- * direct port: strip cf-*, then resolve the credential of a NEW engine connection — the HttpOnly
- * direct cookie first, else a one-time nonce from `?gvn_n=` — onto `req.gvnDirect`.
+ * direct port: strip cf-*, then resolve the credential of a NEW engine connection — a one-time
+ * nonce from `?gvn_n=` first, else the HttpOnly direct cookie — onto `req.gvnDirect`.
  */
 function engineMiddleware(cfg, sessionManager) {
   return (req, _res, next) => {
@@ -151,10 +151,14 @@ function engineMiddleware(cfg, sessionManager) {
     const edgeOk = normaliseEdgeHeaders(req.headers, cfg);
     if (!edgeOk) return next(); // no credential → AUTH_TICKET at the socket.io layer
     if (queryParam(req, 'sid')) return next(); // later request of an existing engine connection
+    // Fresh nonce first: it names the session this page was served under. The direct cookie may
+    // still hold a previous, still-live session (guest → Google login, account switch), and
+    // preferring it brought the socket up as the old account. A reconnect re-sends the consumed
+    // nonce, which then fails and the (by now reissued) cookie carries the handshake.
+    const live = (t) => (t && sessionManager.getValidSession(t.sessionId) ? t : null);
     const cookie = parseCookies(req.headers.cookie)[DIRECT_COOKIE];
-    let t = cookie && open(cookie, KIND_DIRECT);
-    if (!(t && sessionManager.getValidSession(t.sessionId))) t = consumeNonce(queryParam(req, 'gvn_n'));
-    if (t && sessionManager.getValidSession(t.sessionId)) req.gvnDirect = { sessionId: t.sessionId, country: t.country };
+    const t = live(consumeNonce(queryParam(req, 'gvn_n'))) || live(cookie && open(cookie, KIND_DIRECT));
+    if (t) req.gvnDirect = { sessionId: t.sessionId, country: t.country };
     next();
   };
 }
