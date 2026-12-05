@@ -196,7 +196,7 @@ class TournamentManager extends EventEmitter {
         });
       }
       if (!PairingLifecycle.TERMINAL_STATES.has(pairing.state)) {
-        tournamentState.trackDeadline(pairing.pairingId, tournament.tournamentId, new Date(pairing.deadline).getTime());
+        this._trackPairingDeadline(tournament, pairing);
       }
     }
 
@@ -973,7 +973,11 @@ class TournamentManager extends EventEmitter {
       if (clash) return clash;
     }
     const result = PairingLifecycle.confirmTime(ctx.pairing, entryId);
-    if (!result.error) { this._persistPairing(ctx.pairing); this._emitPairingChanged(tournamentId, pairingId); }
+    if (!result.error) {
+      this._persistPairing(ctx.pairing);
+      this._trackPairingDeadline(ctx.tournament, ctx.pairing); // #554: agreed time now set
+      this._emitPairingChanged(tournamentId, pairingId);
+    }
     return result;
   }
 
@@ -990,15 +994,13 @@ class TournamentManager extends EventEmitter {
   organizerResolvePairing(userId, tournamentId, pairingId, finalTime) {
     const ctx = this._resolvePairingContext(tournamentId, pairingId);
     if (ctx.error) return ctx;
-    const wasOverdue = ctx.pairing.overdue;
     const result = PairingLifecycle.organizerResolve(
       ctx.pairing, userId, ctx.tournament.organizerId, finalTime, ctx.tournament.ruleSet.schedulingWindowMs
     );
     if (result.error) return result;
     this._persistPairing(ctx.pairing);
-    if (wasOverdue) {
-      tournamentState.trackDeadline(pairingId, tournamentId, new Date(ctx.pairing.deadline).getTime());
-    }
+    // A fresh window if it was overdue; #554: the resolved agreed time either way.
+    this._trackPairingDeadline(ctx.tournament, ctx.pairing);
     this._emitPairingChanged(tournamentId, pairingId);
     return result;
   }
@@ -1036,7 +1038,11 @@ class TournamentManager extends EventEmitter {
     const ctx = this._resolvePairingContext(tournamentId, pairingId);
     if (ctx.error) return ctx;
     const result = PairingLifecycle.approveReschedule(ctx.pairing, userId, ctx.tournament.organizerId);
-    if (!result.error) { this._persistPairing(ctx.pairing); this._emitPairingChanged(tournamentId, pairingId); }
+    if (!result.error) {
+      this._persistPairing(ctx.pairing);
+      this._trackPairingDeadline(ctx.tournament, ctx.pairing); // #554: re-track the new agreed time
+      this._emitPairingChanged(tournamentId, pairingId);
+    }
     return result;
   }
 
@@ -1175,6 +1181,12 @@ class TournamentManager extends EventEmitter {
     const tournament = this.tournaments.get(tournamentId);
     const pairing = this.pairings.get(pairingId);
     if (!tournament || !pairing) return;
+
+    const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
+    if (noShowAt !== null && Date.now() >= noShowAt) {
+      this._resolveAgreedTimeNoShow(tournament, pairing);
+      return;
+    }
 
     const outcome = PairingLifecycle.resolveDeadline(pairing);
     tournamentState.untrackDeadline(pairingId);
@@ -1383,6 +1395,45 @@ class TournamentManager extends EventEmitter {
     const opponents = Math.max(1, tournament.entries.size - 1);
     const start = Date.parse(tournament.startedAt) || Date.now();
     return new Date(start + tournament.ruleSet.schedulingWindowMs * opponents).toISOString();
+  }
+
+  /**
+   * #554: epoch ms at which an open round robin pair that missed its agreed time is
+   * decided (agreedTime + RR_OPEN_AGREED_TIME_GRACE_MS), or null when the rule does not
+   * apply: other formats/modes, not Ready, no agreed time, or a started pairing (mid-series
+   * Ready keeps the old agreedTime; a game interrupted by a restart is Ready with startedAt).
+   */
+  _agreedTimeNoShowAt(tournament, pairing) {
+    if (!this._isOpenRoundRobin(tournament) || pairing.state !== 'Ready' || !pairing.agreedTime) return null;
+    if (pairing.startedAt || (pairing.games && pairing.games.length > 0)) return null;
+    const t = Date.parse(pairing.agreedTime);
+    return Number.isFinite(t) ? t + config.RR_OPEN_AGREED_TIME_GRACE_MS : null;
+  }
+
+  /** Watch the earlier of the pair deadline and the #554 agreed-time trigger. */
+  _trackPairingDeadline(tournament, pairing) {
+    const deadline = new Date(pairing.deadline).getTime();
+    const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
+    tournamentState.trackDeadline(pairing.pairingId, tournament.tournamentId,
+      noShowAt !== null ? Math.min(deadline, noShowAt) : deadline);
+  }
+
+  /**
+   * #554 (user 2026-12-05): at agreedTime + grace, one checked in -> walkover; nobody ->
+   * void 0-0 at once (no replay, nothing recorded, like #553's end-date void).
+   */
+  _resolveAgreedTimeNoShow(tournament, pairing) {
+    if (pairing.readyPlayers.size === 1) {
+      this._forfeitPairing(tournament, pairing, [...pairing.readyPlayers][0], 'walkover');
+      return;
+    }
+    tournamentState.untrackDeadline(pairing.pairingId);
+    pairing.state = 'DoubleNoShow';
+    pairing.result = { winnerEntryId: null, reason: 'noshow_agreed_time' };
+    pairing.endedAt = new Date().toISOString();
+    this._persistPairing(pairing);
+    this._advanceIfRoundComplete(tournament);
+    this._emitPairingChanged(tournament.tournamentId, pairing.pairingId);
   }
 
   /**

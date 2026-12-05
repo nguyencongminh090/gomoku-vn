@@ -212,6 +212,9 @@ const DEFAULT_TIEBREAK_RULE = 'buchholz_sonneborn_berger';
 // tight enough that a missed deadline resolves promptly, loose enough to be
 // cheap even with many concurrent tournaments.
 const TOURNAMENT_DEADLINE_SCAN_INTERVAL_MS = parseInt(process.env.TOURNAMENT_DEADLINE_SCAN_INTERVAL_MS, 10) || 10_000;
+// #554 (user 2026-12-05): open round robin decides a no-show at agreedTime + this grace
+// (one checked in -> walkover, none -> void 0-0), not at the end date weeks later.
+const RR_OPEN_AGREED_TIME_GRACE_MS = parseInt(process.env.RR_OPEN_AGREED_TIME_GRACE_MS, 10) || 30 * 60 * 1000;
 
 // --- Diagnostic latency page (/diag) — TODO.md #168 ---
 // An UNLISTED, UNAUTHENTICATED namespace a reporting player is sent directly,
@@ -324,6 +327,7 @@ module.exports = {
   DEFAULT_SCHEDULING_WINDOW_MS,
   DEFAULT_TIEBREAK_RULE,
   TOURNAMENT_DEADLINE_SCAN_INTERVAL_MS,
+  RR_OPEN_AGREED_TIME_GRACE_MS,
   DIAG_RUNS_PER_IP,
   DIAG_RUN_WINDOW_MS,
   DIAG_MAX_PAYLOAD_BYTES,
