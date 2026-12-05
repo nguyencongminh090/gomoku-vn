@@ -1,5 +1,5 @@
 # F545 — SEO baseline: robots.txt, sitemap.xml, OG/canonical meta, noindex private pages
-**Status:** 🔧 IMPLEMENTED 2026-12-04, merged to dev 2026-12-05 (not pushed); FB/Zalo preview needs prod deploy
+**Status:** ✅ DONE 2026-12-05 — on prod (1a5534da→9eb692a7); prod check: robots.txt, sitemap.xml = application/xml, OG/canonical on /, og-default.png 200. FB/Zalo preview not checked by agent (user-side)
 **Area:** `server/index.js` (catch-all `app.get('*')`, static), `client/*.html` head, new `client/robots.txt`, sitemap route, `client/img/og-*.png`
 **From:** user "Site hiện tại đã thiết kế SEO chưa?" + "Open TODO for SEO", 2026-12-04   **Depends:** —
 
