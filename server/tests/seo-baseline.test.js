@@ -46,7 +46,7 @@ describe('robots.txt / sitemap.xml content', () => {
   test('sitemap lists every fixed public URL, absolute, and nothing per-entity', () => {
     const xml = buildSitemapXml();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(SITEMAP_PATHS.map((p) => SITE_ORIGIN + p));
+    expect(locs).toEqual(SITEMAP_PATHS.flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
     expect(locs.every((l) => l.startsWith('https://play3cr.win/'))).toBe(true);
     expect(locs.some((l) => /\/(replay|u|c|puzzle)\//.test(l))).toBe(false);
   });

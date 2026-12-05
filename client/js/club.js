@@ -10,7 +10,7 @@
 (function () {
   const t = (key, vars) => (typeof window.t === 'function' ? window.t(key, vars) : key);
   const $ = (id) => document.getElementById(id);
-  const slug = decodeURIComponent(location.pathname.replace(/^\/c\//, '').replace(/\/$/, ''));
+  const slug = decodeURIComponent(location.pathname.replace(/^(?:\/en)?\/c\//, '').replace(/\/$/, ''));
   const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
   const COLORS = ['blue', 'green', 'red', 'orange', 'purple', 'teal', 'pink', 'gray'];
   const state = {
@@ -1820,7 +1820,7 @@
       state.latestOther = Math.max(state.latestOther, c.lastMessageId);
       state.peekId = Math.max(state.peekId, c.lastMessageId);
     }
-    document.title = 'Play3CR — ' + c.name;
+    document.title = t('seo.title_club', { name: c.name }); // #548: keyword-led, brand last
     $('cb-app').style.setProperty('--cc', 'var(--club-' + window.ClubKit.colorKey(c.color) + ')');
     renderBanner(c);
     renderGate(c);

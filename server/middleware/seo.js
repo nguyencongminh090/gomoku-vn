@@ -45,14 +45,25 @@ function xmlEscape(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
-/** @param {{path:string, lastmod?:string|null}[]} [entities] */
+/**
+ * Each page twice — vi (plain path) and en (`/en` + path, #548) — each listing the full hreflang set
+ * incl. itself, x-default → vi (Google "Localized versions": fully-qualified URLs, return links).
+ * @param {{path:string, lastmod?:string|null}[]} [entities]
+ */
 function buildSitemapXml(origin = SITE_ORIGIN, paths = SITEMAP_PATHS, entities = []) {
-  const urls = [
-    ...paths.map((p) => `  <url><loc>${xmlEscape(origin + p)}</loc></url>`),
-    ...entities.map((e) => `  <url><loc>${xmlEscape(origin + e.path)}</loc>${e.lastmod ? `<lastmod>${xmlEscape(e.lastmod)}</lastmod>` : ''}</url>`),
-  ].join('\n');
+  const pages = [...paths.map((p) => ({ path: p, lastmod: null })), ...entities];
+  const urls = [];
+  for (const e of pages) {
+    const vi = xmlEscape(origin + e.path);
+    const en = xmlEscape(origin + '/en' + e.path);
+    const links = `<xhtml:link rel="alternate" hreflang="vi" href="${vi}"/>`
+      + `<xhtml:link rel="alternate" hreflang="en" href="${en}"/>`
+      + `<xhtml:link rel="alternate" hreflang="x-default" href="${vi}"/>`;
+    const last = e.lastmod ? `<lastmod>${xmlEscape(e.lastmod)}</lastmod>` : '';
+    urls.push(`  <url><loc>${vi}</loc>${last}${links}</url>`, `  <url><loc>${en}</loc>${last}${links}</url>`);
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>\n`
-    + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+    + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`;
 }
 
 /** Unknown path that names a file (not a page): answer 404 instead of the login page. */

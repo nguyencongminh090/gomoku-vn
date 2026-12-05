@@ -264,7 +264,8 @@
       $('pz-next-link').href = '/puzzle/' + encodeURIComponent(pos.nextId);
       $('pz-next-link').textContent = t('puzzles.next');
     }
-    document.title = 'Play3CR — ' + window.PuzzleBoard.name(puzzle);
+    // #548: the server title (keyword-led, page language) stays unless the reader switched language.
+    if (!(window.keepsServerTitle && window.keepsServerTitle())) document.title = t('seo.title_puzzle', { name: window.PuzzleBoard.name(puzzle) });
     loginEl.textContent = t('puzzles.login_needed');
   }
 
@@ -276,7 +277,7 @@
 
   async function init() {
     window.PlatformShell.build('learn');
-    const id = decodeURIComponent((location.pathname.match(/^\/puzzle\/([^/]+)/) || [])[1] || '');
+    const id = decodeURIComponent((location.pathname.match(/^(?:\/en)?\/puzzle\/([^/]+)/) || [])[1] || '');
     if (!id) return showError(t('err.puzzle_not_found'));
     try {
       const res = await fetch('/api/puzzles/' + encodeURIComponent(id), { credentials: 'same-origin' });
