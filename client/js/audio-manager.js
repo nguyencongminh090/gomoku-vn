@@ -361,7 +361,7 @@ class AudioManager {
 
 AudioManager.CHANNELS = ['move', 'tick', 'message'];
 // Recorded wooden click (ElevenLabs SFX), the user-approved MP3 shipped as-is. Pages are all at the client root.
-AudioManager.MOVE_SAMPLE_URL = 'assets/sounds/move.mp3?v=f7742e30';
+AudioManager.MOVE_SAMPLE_URL = 'assets/sounds/move.mp3?v=f9f4c789';
 
 // Export singleton instance globally or for ES6 modules
 if (typeof window !== 'undefined') {
