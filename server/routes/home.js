@@ -25,6 +25,7 @@ const sessionManager = require('../managers/SessionManager');
 const roomManager = require('../managers/RoomManager');
 const presenceCore = require('../presence/presence-core');
 const tournamentManager = require('../managers/tournament/TournamentManager');
+const { TERMINAL_STATES } = require('../managers/tournament/PairingLifecycle');
 
 const LIVE_LIMIT = 3;
 const TOURNAMENT_LIMIT = 5;
@@ -99,7 +100,8 @@ function myGameOf(userId, rooms) {
 function myMatchesOf(userId, tm) {
   const out = [];
   for (const p of tm.pairings.values()) {
-    if (p.state === 'Completed' || !p.player2EntryId) continue;
+    // #552: every finished state (Walkover, DoubleNoShow, ...), not only Completed.
+    if (TERMINAL_STATES.has(p.state) || !p.player2EntryId) continue;
     const t = tm.getTournament(p.tournamentId);
     if (!t) continue;
     const a = t.entries.get(p.player1EntryId);

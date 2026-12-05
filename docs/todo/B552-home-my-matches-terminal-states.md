@@ -1,5 +1,5 @@
 # B552 — Home "my matches" lists finished pairings and lacks an InProgress label
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-05 — fix-log 2026-12-05-552-home-my-matches-terminal-states
 **Area:** server/routes/home.js (myMatchesOf), client/js/lobby-home.js, client/js/i18n.js
 **From:** found during #550 2026-12-05   **Depends:** —
 

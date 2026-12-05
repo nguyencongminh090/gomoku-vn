@@ -99,6 +99,13 @@ describe('buildHome — myMatches', () => {
     expect(m[0]).toMatchObject({ tournamentId: 't1', tournamentName: 'T t1', roundIndex: 2, agreedTime: 'A', deadline: 'D' });
   });
 
+  it('#552: skips every terminal state; keeps every open one incl. InProgress', () => {
+    const { TERMINAL_STATES } = require('../managers/tournament/PairingLifecycle');
+    const open = ['Paired', 'Negotiating', 'Reported', 'Ready', 'InProgress'];
+    const tm = tmOf([t], [...TERMINAL_STATES, ...open].map((st) => pair(st, 'e1', 'e2', st)));
+    expect(buildHome(ME, roomsOf([]), tm).myMatches.map((x) => x.state).sort()).toEqual([...open].sort());
+  });
+
   it('#550: several open matches come next-to-play first: live, agreed by time, pending, unscheduled', () => {
     const tm = tmOf([t], [
       pair('neg', 'e1', 'e2', 'Negotiating'),
