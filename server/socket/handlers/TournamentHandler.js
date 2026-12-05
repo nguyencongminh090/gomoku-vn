@@ -460,7 +460,10 @@ function register(io, socket) {
       }
       const result = fn(payload);
       if (result.error) {
-        socket.emit('tournament:error', { message: result.error, code: result.code });
+        const err = { message: result.error, code: result.code };
+        // #550: the client's SCHEDULE_CONFLICT message names the estimated match length.
+        if (result.windowMinutes) err.windowMinutes = result.windowMinutes;
+        socket.emit('tournament:error', err);
       }
       // Success broadcasts go through the 'pairing_changed' listener in init().
     });

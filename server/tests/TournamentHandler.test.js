@@ -414,6 +414,17 @@ describe('TournamentHandler — pairing-scheduling actions', () => {
 
     expect(sockEmit(socket, 'tournament:error').data.code).toBe('NOT_A_PARTICIPANT');
   });
+
+  test('#550: SCHEDULE_CONFLICT carries windowMinutes to the client', () => {
+    mockTournamentManager.reportPairingTime.mockReturnValue({ error: 'trùng', code: 'SCHEDULE_CONFLICT', windowMinutes: 60 });
+    const io = makeIo();
+    const socket = makeSocket('p1', 'P1');
+    TournamentHandler.register(io, socket);
+
+    fire(socket, 'tournament:report_time', { tournamentId: 't1', pairingId: 'p1', proposedTime: '2030-01-01T10:00:00Z' });
+
+    expect(sockEmit(socket, 'tournament:error').data).toEqual({ message: 'trùng', code: 'SCHEDULE_CONFLICT', windowMinutes: 60 });
+  });
 });
 
 // ---------------------------------------------------------------------------

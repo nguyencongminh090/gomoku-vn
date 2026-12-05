@@ -54,4 +54,45 @@ function generateAllRounds(players) {
   return allRounds;
 }
 
-module.exports = { generateAllRounds };
+/**
+ * Open schedule (#550): every unordered pair once, no byes. Order follows the
+ * circle method so the list reads in a balanced order; nothing depends on it.
+ *
+ * @param {string[]} players
+ * @returns {{player1: string, player2: string}[]}
+ */
+function generateAllPairs(players) {
+  return generateAllRounds(players).flat().filter((p) => p.player2 !== null);
+}
+
+/**
+ * Estimated moves per player in one game, for the open-schedule clash window
+ * (#550, locked 2026-12-05). 60 moves each = 120 moves a game.
+ */
+const EST_MOVES_PER_PLAYER = 60;
+
+/**
+ * Estimated wall-clock length (ms) of one pairing, used to refuse agreed
+ * times that overlap (#550). Per game:
+ *   - per_game / blitz: 2 x main time + increment x 120 moves.
+ *   - per_move: the clock is a per-move cap with no main time; assume each
+ *     of the 120 moves uses half its cap (60 s/move -> 60 min).
+ * Series: fixedCount x gameCount; raceToMargin estimated as target + margin games.
+ *
+ * @param {object} ruleSet — validated tournament ruleSet
+ * @returns {number}
+ */
+function estimateMatchMs(ruleSet) {
+  const moves = 2 * EST_MOVES_PER_PLAYER;
+  const t = ruleSet.timerSeconds || 0;
+  const inc = ruleSet.timerIncrementSeconds || 0;
+  const perGameSec = ruleSet.timerMode === 'per_move'
+    ? (moves * t) / 2
+    : 2 * t + (ruleSet.timerMode === 'blitz' ? inc * moves : 0);
+  let games = 1;
+  if (ruleSet.seriesMode === 'fixedCount') games = ruleSet.seriesGameCount || 1;
+  else if (ruleSet.seriesMode === 'raceToMargin') games = (ruleSet.seriesTargetScore || 1) + (ruleSet.seriesMargin || 0);
+  return Math.round(perGameSec * games * 1000);
+}
+
+module.exports = { generateAllRounds, generateAllPairs, estimateMatchMs, EST_MOVES_PER_PLAYER };

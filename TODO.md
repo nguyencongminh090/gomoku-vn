@@ -14,3 +14,8 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#550.** Round Robin: open schedule (no rounds, unlimited concurrent scheduling) `[Model: Opus]` — [detail](docs/todo/F550-round-robin-open-schedule.md)
+- **#553.** Open RR: end-date double no-show replays past the end `[Model: Sonnet]` — [detail](docs/todo/F553-rr-open-end-date-replay-overrun.md)
+- **#552.** Home my-matches shows finished pairings, no InProgress label `[Model: Sonnet]` — [detail](docs/todo/B552-home-my-matches-terminal-states.md)
+- **#554.** Open RR: no-show at agreed time decided only at end date `[Model: Opus]` — [detail](docs/todo/F554-rr-open-agreed-time-no-show.md)
+- **#555.** Tournament check-in never expires; stale one starts a game `[Model: Opus]` — [detail](docs/todo/B555-checkin-never-expires.md)

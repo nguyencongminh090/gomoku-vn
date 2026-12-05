@@ -372,7 +372,7 @@ client.on('tournament:pairings_patch', (data) => {
 client.on('tournament:error', (data) => {
   if (regPending) { regPending = false; regAction = null; renderPrimary(); }
   const key = data.code ? 'err.' + data.code.toLowerCase() : '';
-  const msg = key && t(key) !== key ? t(key) : (data.message || key);
+  const msg = key && t(key) !== key ? t(key, data) : (data.message || key);
   alert(msg);
 });
 
@@ -470,6 +470,12 @@ document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#mana
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeManageMenu(); });
 
 const STATUS_ICON = { draft: 'calendar', active: 'sword', completed: 'flag-checkered', cancelled: 'x' };
+
+// #550: a round robin without rounds — every pair open at once. A draft will start open;
+// only a round robin started before #550 reports 'rounds'.
+function isOpenRR() {
+  return tournament.format === 'round_robin' && tournament.scheduleMode !== 'rounds';
+}
 
 // "Vòng 2 / 5" for round-based formats once rounds exist; '' otherwise.
 function roundFact() {
@@ -576,6 +582,8 @@ function findMyActionablePairing() {
   const me = myEntry();
   if (!me) return null;
   const mine = Array.from(pairingsById.values()).filter((p) => p.player1EntryId === me.entryId || p.player2EntryId === me.entryId);
+  // #550: several matches can be open at once — the earliest agreed time is the one to act on.
+  if (isOpenRR()) mine.sort(byStateThenTime);
 
   const inProgress = mine.find((p) => p.state === 'InProgress');
   if (inProgress) return { type: 'in_progress', pairing: inProgress };
@@ -702,9 +710,25 @@ function myPairings() {
   const me = myEntry();
   if (!me) return [];
   const mine = Array.from(pairingsById.values()).filter((p) => p.player1EntryId === me.entryId || p.player2EntryId === me.entryId);
+  if (isOpenRR()) return mine.sort(byStateThenTime);
   return mine.sort((a, b) => (tournament.format !== 'double_elim' && (a.roundIndex ?? 0) !== (b.roundIndex ?? 0))
     ? (a.roundIndex ?? 0) - (b.roundIndex ?? 0)
     : (a.pairedAt < b.pairedAt ? -1 : a.pairedAt > b.pairedAt ? 1 : 0));
+}
+
+// #550 open round robin order: finished first (oldest result first, so the path reads top-down),
+// then the live game, then agreed, pending and unscheduled matches, each by their time.
+const OPEN_RANK = { InProgress: 1, Ready: 2, Reported: 3, Negotiating: 4, Paired: 4 };
+function stateRank(p) { return FINISHED.has(p.state) ? 0 : (OPEN_RANK[p.state] || 5); }
+function sortTime(p) {
+  if (FINISHED.has(p.state)) return p.endedAt || p.pairedAt || '';
+  return p.agreedTime || p.proposedTime || '\uffff' + (p.pairedAt || '');
+}
+function byStateThenTime(a, b) {
+  const r = stateRank(a) - stateRank(b);
+  if (r) return r;
+  const ta = sortTime(a), tb = sortTime(b);
+  return ta < tb ? -1 : ta > tb ? 1 : 0;
 }
 
 /** { text, won } for a finished pairing of mine. */
@@ -804,12 +828,15 @@ function draftSteps() {
   const steps = [];
   steps.push([me ? 'is-done' : 'is-now', me ? icon('check') : '1', '', escapeHtml(t('tdetail.step_register')),
     escapeHtml(closes ? t('tdetail.step_register_until', { date: closes.date }) : t('tdetail.step_register_open'))]);
-  steps.push(['', '2', '', escapeHtml(`${t('tdetail.round_word')} 1`),
+  const openRR = isOpenRR();
+  steps.push(['', '2', '', escapeHtml(openRR ? t('tdetail.step_rr_open_start') : `${t('tdetail.round_word')} 1`),
     escapeHtml(starts ? t('tdetail.step_start_on', { weekday: starts.weekday, date: starts.date }) : t('tdetail.step_start_manual'))
-      + (hours ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
+      + (hours && !openRR ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
   const rest = tournament.format === 'double_elim'
     ? [t('tdetail.step_rounds_de_t'), t('tdetail.step_rounds_de')]
-    : tournament.format === 'round_robin'
+    : openRR
+      ? [t('tdetail.step_rr_open_t'), t('tdetail.step_rr_open')]
+      : tournament.format === 'round_robin'
       ? [t('tdetail.step_rounds_next'), t('tdetail.step_rounds_rr')]
       : [tournament.totalRounds > 1 ? t('tdetail.step_rounds_range', { n: tournament.totalRounds }) : t('tdetail.step_rounds_next'), t('tdetail.step_rounds_swiss')];
   steps.push(['', '3', '', escapeHtml(rest[0]), escapeHtml(rest[1])]);
@@ -884,6 +911,7 @@ function renderPath() {
   else if (tournament.format === 'double_elim' && l >= 2) end = t('tdetail.eliminated');
   else if (tournament.status === 'active') {
     end = tournament.format === 'double_elim' ? (mine.some((p) => /^GF/.test(p.bracketMatchId || '')) ? '' : t('tdetail.bracket_grand_final'))
+      : isOpenRR() ? t('tdetail.step_rr_open_end')
       : tournament.totalRounds ? t('tdetail.step_last_round', { n: tournament.totalRounds }) : '';
   }
   if (end) steps.push(stepHtml(tournament.status === 'completed' ? 'is-end is-done' : 'is-end', icon('trophy'), '', escapeHtml(end)));
@@ -1144,6 +1172,20 @@ function renderPairings() {
     pairingsContainer.innerHTML = `
       <div class="round-group">
         <div class="round-group__title">${t('tdetail.bracket_matches')}</div>
+        <div class="pairing-list">${sorted.map(renderPairingCard).join('')}</div>
+      </div>
+    `;
+  } else if (isOpenRR()) {
+    // #550: no rounds — one flat list, live and agreed matches first, then unscheduled, finished last.
+    const sorted = [...pairings].sort((a, b) => {
+      const ra = FINISHED.has(a.state) ? 9 : stateRank(a), rb = FINISHED.has(b.state) ? 9 : stateRank(b);
+      if (ra !== rb) return ra - rb;
+      const ta = sortTime(a), tb = sortTime(b);
+      return ta < tb ? -1 : ta > tb ? 1 : 0;
+    });
+    // The section heading already says "Tất cả cặp đấu": no group title.
+    pairingsContainer.innerHTML = `
+      <div class="round-group">
         <div class="pairing-list">${sorted.map(renderPairingCard).join('')}</div>
       </div>
     `;
