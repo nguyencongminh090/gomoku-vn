@@ -27,6 +27,7 @@ function setup(sessionUserId) {
   };
   window.t = jest.fn((key) => key);
   window.TournamentLabels = require('../js/tournament-labels.js');
+  window.SchedulePicker = require('../js/schedule-picker.js');
   window.EscapeUtils = {
     escapeAttr: (s) => String(s).replace(/"/g, '&quot;'),
   };

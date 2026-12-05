@@ -1,3 +1,4 @@
+- ✅ **#551.** Redesign schedule-time picker (quick chips + "now", split date/time) `[Model: Sonnet]` — [detail](U551-schedule-time-picker.md)
 - ✅ **#548.** SEO keyword design, Vietnamese + English (title/description, per-language URLs, hreflang) `[Model: Opus]` — [detail](F548-seo-keywords-vi-en.md)
 - ✅ **#546.** SEO public pages: server-rendered meta + per-page OG image (replay, profile, puzzle, tournament) `[Model: Opus]` — [detail](F546-seo-public-pages-server-meta.md)
 - ✅ **#545.** SEO baseline: robots.txt, sitemap.xml, OG/canonical meta, noindex private pages `[Model: Sonnet]` — [detail](F545-seo-baseline.md)

@@ -445,11 +445,6 @@ function formatHoursRemaining(iso) {
   const hours = Math.max(1, Math.round(ms / 3_600_000));
   return t('tdetail.deadline_hours', { n: hours });
 }
-function toISOFromLocalInput(value) {
-  if (!value) return null;
-  const d = new Date(value);
-  return isNaN(d.getTime()) ? null : d.toISOString();
-}
 function formatLabel(format) {
   if (format === 'swiss') return t('tournaments.format_swiss');
   if (format === 'round_robin') return t('tournaments.format_round_robin');
@@ -1276,15 +1271,20 @@ document.addEventListener('keydown', (e) => {
   document.querySelectorAll('.modal-overlay.visible').forEach((ov) => ov.classList.remove('visible'));
 });
 
-function openReportModal(pairingId) { document.getElementById('report-time-input').value = ''; openModal('modal-report-time', pairingId); }
+// #551: the three time modals share one picker block ([data-sched], schedule-picker.js).
+const schedRoot = (modalId) => document.querySelector(`#${modalId} [data-sched]`);
+document.querySelectorAll('[data-sched]').forEach((root) => SchedulePicker.mount(root));
+function openTimeModal(modalId, pairingId) { SchedulePicker.reset(schedRoot(modalId)); openModal(modalId, pairingId); }
+function pickedTime(modalId) { return SchedulePicker.value(schedRoot(modalId)); }
+function openReportModal(pairingId) { openTimeModal('modal-report-time', pairingId); }
 function openDisputeModal(pairingId) { openModal('modal-dispute-time', pairingId); }
-function openRescheduleModal(pairingId) { document.getElementById('reschedule-time-input').value = ''; openModal('modal-reschedule', pairingId); }
-function openResolveModal(pairingId) { document.getElementById('resolve-time-input').value = ''; openModal('modal-resolve', pairingId); }
+function openRescheduleModal(pairingId) { openTimeModal('modal-reschedule', pairingId); }
+function openResolveModal(pairingId) { openTimeModal('modal-resolve', pairingId); }
 function openAdjustModal(pairingId) { document.getElementById('adjust-reason-input').value = ''; openModal('modal-adjust', pairingId); }
 
 document.getElementById('btn-submit-report-time').addEventListener('click', () => {
-  const iso = toISOFromLocalInput(document.getElementById('report-time-input').value);
-  if (!iso) { alert(t('tdetail.err_missing_time')); return; }
+  const iso = pickedTime('modal-report-time');
+  if (!iso) return; // the picker shows the error inline
   client.emit('tournament:report_time', { tournamentId, pairingId: activePairingId, proposedTime: iso });
   closeModal('modal-report-time');
 });
@@ -1293,14 +1293,14 @@ document.getElementById('btn-submit-dispute').addEventListener('click', () => {
   closeModal('modal-dispute-time');
 });
 document.getElementById('btn-submit-reschedule').addEventListener('click', () => {
-  const iso = toISOFromLocalInput(document.getElementById('reschedule-time-input').value);
-  if (!iso) { alert(t('tdetail.err_missing_time')); return; }
+  const iso = pickedTime('modal-reschedule');
+  if (!iso) return; // the picker shows the error inline
   client.emit('tournament:request_reschedule', { tournamentId, pairingId: activePairingId, newProposedTime: iso });
   closeModal('modal-reschedule');
 });
 document.getElementById('btn-submit-resolve').addEventListener('click', () => {
-  const iso = toISOFromLocalInput(document.getElementById('resolve-time-input').value);
-  if (!iso) { alert(t('tdetail.err_missing_time')); return; }
+  const iso = pickedTime('modal-resolve');
+  if (!iso) return; // the picker shows the error inline
   client.emit('tournament:organizer_resolve', { tournamentId, pairingId: activePairingId, finalTime: iso });
   closeModal('modal-resolve');
 });
