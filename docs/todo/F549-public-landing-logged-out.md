@@ -1,5 +1,5 @@
 # F549 — Public landing for logged-out visitors on `/` and `/en/`
-**Status:** OPEN — built 2026-12-05 on `feature/public-landing`, merged to dev, deployed to prod 2026-12-05; jsdom + real-browser pass done. Left: prod GSC live test `/` + `/en/`, Request indexing
+**Status:** ✅ DONE 2026-12-05 — merged to dev (75804560), on prod; real-browser logged-out pass on prod vi+en desktop+phone; GSC live test `/` + `/en/` canonical = own URL, indexing requested both
 **Area:** `client/js/lobby.js` (auth guard), `client/js/session.js` (`requireAuth`), `client/js/api-early.js`, `client/index.html`, `client/css/home-hero.css`, `client/js/i18n.js`; `server/seo/*` read only
 **From:** GSC URL Inspection 2026-12-05; `features/public-landing/` (decisions in planning.md)   **Depends:** F546, F548
 
