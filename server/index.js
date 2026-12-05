@@ -48,7 +48,8 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
 const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
-const { seoPage } = require('./seo/page-meta');
+const { seoPage, staticSeoPage } = require('./seo/page-meta');
+const { enPrefix } = require('./seo/lang');
 const { ogImageRouter } = require('./seo/og-image');
 const { sitemapEntities } = require('./seo/sitemap-entities');
 const socketHandler  = require('./socket/SocketHandler');
@@ -129,6 +130,8 @@ app.use(accessLog);
 app.use(legacyHostRedirect({ hosts: process.env.LEGACY_HOSTS, canonical: process.env.CANONICAL_ORIGIN }));
 // #545: test hosts never indexed; robots.txt/sitemap.xml before express.static (which would make them immutable).
 app.use(noindexHosts());
+// #548 (features/seo-i18n): every page also lives under /en/…; strip it here, routes see req.lang.
+app.use(enPrefix());
 app.use(seoRouter({ entities: sitemapEntities }));
 // #546: per-entity link-preview images (text cards, disk-cached).
 app.use('/og', ogImageRouter());
@@ -196,6 +199,11 @@ if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sess
 
 // Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
 app.use(indexLinkHints(clientPath));
+// #548: static pages get their <head> in the request language (+ hreflang), so they precede express.static.
+for (const [route, file, page] of [['/', 'index.html', 'home'], ['/index.html', 'index.html', 'home'],
+  ['/login.html', 'login.html', 'login'], ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs']]) {
+  app.get(route, staticSeoPage(path.join(clientPath, file), page, setHtmlHeaders));
+}
 // #546: tournament detail is a static file URL (?id=), so its meta route must precede express.static.
 app.get('/tournament.html', seoPage(path.join(clientPath, 'tournament.html'), 'tournament',
   (req) => ({ id: typeof req.query.id === 'string' ? req.query.id : '' }), setHtmlHeaders));
@@ -223,16 +231,10 @@ app.use('/api/dm', dmRouter);
 
 // Public profile page: /u/<username> — same HTML for every name; profile.js reads the path.
 // Club pages: /clubs.html (discover) and /c/<slug> (one club).
-app.get('/c/:slug', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'club.html'));
-});
+app.get('/c/:slug', staticSeoPage(path.join(clientPath, 'club.html'), 'club', setHtmlHeaders));
 
 // Puzzles (B203 7a-2): /puzzles (list) and /puzzle/<id> (solve); puzzle.js reads the path.
-app.get('/puzzles', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'puzzles.html'));
-});
+app.get('/puzzles', staticSeoPage(path.join(clientPath, 'puzzles.html'), 'puzzles', setHtmlHeaders));
 // Authoring pages (7a-3): static paths, so they never collide with /puzzle/:id.
 for (const [route, file] of [['/puzzles/new', 'puzzle-editor.html'], ['/puzzles/mine', 'puzzles-mine.html']]) {
   app.get(route, (req, res) => {

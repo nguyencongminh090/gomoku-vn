@@ -12,7 +12,7 @@
   const t = (key, vars) => (typeof window.t === 'function' ? window.t(key, vars) : key);
   const $ = (id) => document.getElementById(id);
 
-  const username = decodeURIComponent(location.pathname.replace(/^\/u\//, '').replace(/\/$/, ''));
+  const username = decodeURIComponent(location.pathname.replace(/^(?:\/en)?\/u\//, '').replace(/\/$/, ''));
   const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
 
   function el(tag, text, cls) {
@@ -197,7 +197,8 @@
   }
 
   function render(p) {
-    document.title = 'Play3CR — ' + p.displayName;
+    // #548: the server title (keyword-led, page language) stays unless the reader switched language.
+    if (!(window.keepsServerTitle && window.keepsServerTitle())) document.title = t('seo.title_profile', { name: p.displayName });
     $('pf-name').textContent = p.displayName;
     setAvatar(p.avatarUrl, p.displayName);
     const main = mainRating(p.ratings);
@@ -534,7 +535,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     // /profile.html has no /u/<name> segment: nothing to fetch (#272).
-    if (!/^\/u\/./.test(location.pathname)) { location.replace('/'); return; }
+    if (!/^(?:\/en)?\/u\/./.test(location.pathname)) { location.replace('/'); return; }
     SHELL().build(null);
     $('pf-more').onclick = loadMoreOpponents;
     $('pf-copy').onclick = copyLink;

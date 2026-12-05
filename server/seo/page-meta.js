@@ -23,6 +23,8 @@ const { stmt } = require('../db/connection');
 const { decodeMoves } = require('../db/moves-codec');
 const { resolveWinnerSeat } = require('../db/games');
 const { SITE_ORIGIN } = require('../middleware/seo');
+const { langUrl, alternates, setHtmlLang, OG_LOCALE } = require('./lang');
+const { META_EN, GENERIC_EN, STATIC_EN } = require('./meta-en');
 
 const OPEN = '<!--seo:head-->';
 const CLOSE = '<!--/seo:head-->';
@@ -68,6 +70,12 @@ function dateVi(iso) {
 
 // ── Entity loaders (DB) ─────────────────────────────────────────────────────
 
+/** Raw codes for the English meta (#548); non-enumerable so the OG card hash `v` is unchanged. */
+function withRaw(card, raw) {
+  Object.defineProperty(card, 'raw', { value: raw, enumerable: false });
+  return card;
+}
+
 function movesCount(moves) {
   if (Array.isArray(moves)) return moves.length;
   try { const a = JSON.parse(moves || '[]'); return Array.isArray(a) ? a.length : 0; } catch (_) { return 0; }
@@ -98,11 +106,11 @@ function loadReplay(id, source) {
   const draw = row.winner === 'draw' || row.winner_color === 'DRAW';
   const seat = tour ? (row.winner === 'BLACK' || row.winner === 'WHITE' ? row.winner : null) : resolveWinnerSeat(row);
   const winner = draw ? 'draw' : seat;
-  return {
+  return withRaw({
     kind: 'replay', id: row.id, tournament: tour, black, white, winner,
     reason: REASON_LABEL[row.reason] || '', moves, boardSize: row.board_size,
     date: dateVi(row.ended_at || row.started_at),
-  };
+  }, { reason: row.reason, at: row.ended_at || row.started_at, namedBlack: !!row.black_player_name, namedWhite: !!row.white_player_name });
 }
 
 function loadProfile(username) {
@@ -111,13 +119,13 @@ function loadProfile(username) {
   if (!u) return null;
   const ratings = stmt('SELECT category, rating, games FROM ratings WHERE user_id = ? AND games > 0 ORDER BY games DESC, rating DESC').all(u.id);
   const top = ratings[0] || null;
-  return {
+  return withRaw({
     kind: 'profile', username: u.username, name: clean(u.display_name, 40) || u.username,
     rating: top ? Math.round(top.rating) : null,
     category: top ? (CATEGORY_LABEL[top.category] || top.category) : null,
     ratedGames: ratings.reduce((s, r) => s + r.games, 0),
     indexable: ratings.length > 0 && !u.hide_history,
-  };
+  }, { category: top ? top.category : null });
 }
 
 function loadPuzzle(id) {
@@ -127,10 +135,10 @@ function loadPuzzle(id) {
     : stmt('SELECT id, number, title, prompt, rule, board_size, level, status FROM puzzles WHERE id = ?').get(key);
   if (!row || row.status !== 'approved') return null; // same gate as PuzzleService.getPuzzle for logged-out
   const title = clean(row.title, 60);
-  return {
+  return withRaw({
     kind: 'puzzle', id: row.id, number: row.number, name: row.number ? `${title} #${row.number}` : title,
     prompt: clean(row.prompt, 140), rule: CATEGORY_LABEL[row.rule] || row.rule, boardSize: row.board_size,
-  };
+  }, { rule: row.rule });
 }
 
 const TOUR_STATUS = { active: 'Đang diễn ra', completed: 'Đã kết thúc', cancelled: 'Đã hủy' };
@@ -142,17 +150,31 @@ function loadTournament(id) {
   // Club-hosted and draft tournaments stay generic (decision Q3).
   if (!row || row.club_id || row.status === 'draft') return null;
   const players = stmt('SELECT COUNT(*) AS n FROM tournament_players WHERE tournament_id = ? AND withdrawn = 0').get(row.id).n;
-  return {
+  return withRaw({
     kind: 'tournament', id: row.id, name: clean(row.name, 60) || 'Giải đấu',
     status: row.status, statusLabel: TOUR_STATUS[row.status] || row.status,
     format: TOUR_FORMAT[row.format] || row.format, players,
     organizer: clean(row.organizer_name, 40),
     startedAt: row.started_at || row.created_at, completedAt: row.completed_at,
     date: dateVi(row.started_at || row.created_at),
-  };
+  }, { format: row.format, named: !!clean(row.name, 60) });
 }
 
 // ── Meta per kind ───────────────────────────────────────────────────────────
+
+// #548: keyword first, brand last; title ≤ 60 and description ≤ 160 chars (the entity name gives way).
+const TITLE_MAX = 60;
+const DESC_MAX = 160;
+const TITLE_SUFFIX = {
+  replay: ' — Ván Cờ Caro — Play3CR',
+  profile: ' — Kỳ thủ Cờ Caro — Play3CR',
+  puzzle: ' — Puzzle Cờ Caro — Play3CR',
+  tournament: ' — Giải đấu Cờ Caro — Play3CR',
+};
+function entityTitle(kind, name) {
+  const suffix = TITLE_SUFFIX[kind];
+  return clean(name, TITLE_MAX - suffix.length) + suffix;
+}
 
 function ogImageUrl(card) {
   const key = card.kind === 'profile' ? card.username : card.id;
@@ -166,24 +188,22 @@ function resultSentence(c) {
   return `${c.winner === 'BLACK' ? c.black : c.white} thắng${c.reason ? ` (${c.reason})` : ''}`;
 }
 
-function replayMeta(c) {
-  const url = `${SITE_ORIGIN}/replay/${encodeURIComponent(c.id)}${c.tournament ? '?source=tournament' : ''}`;
-  const parts = [`Ván Caro ${c.black} (Đen) gặp ${c.white} (Trắng) trên ${SITE}.`, `${resultSentence(c)}.`];
+function replayMeta(c, url) {
+  const parts = [`Ván cờ caro online ${c.black} (Đen) gặp ${c.white} (Trắng) trên ${SITE}.`, `${resultSentence(c)}.`];
   if (c.moves) parts.push(`${c.moves} nước.`);
   if (c.date) parts.push(`Ngày ${c.date}.`);
   return {
-    title: `${SITE} — ${c.black} vs ${c.white}`, description: parts.join(' '), url,
+    title: entityTitle('replay', `${c.black} vs ${c.white}`), description: clean(parts.join(' '), DESC_MAX), url,
     robots: 'noindex, follow', ogType: 'website', imageAlt: `${c.black} vs ${c.white}: ${resultSentence(c)}`,
   };
 }
 
-function profileMeta(c) {
-  const url = `${SITE_ORIGIN}/u/${encodeURIComponent(c.username)}`;
+function profileMeta(c, url) {
   const desc = c.rating != null
-    ? `Hồ sơ người chơi Caro ${c.name} trên ${SITE}: Elo ${c.rating} (${c.category}), ${c.ratedGames} ván xếp hạng.`
-    : `Hồ sơ người chơi Caro ${c.name} trên ${SITE}.`;
+    ? `Hồ sơ kỳ thủ cờ caro ${c.name} trên ${SITE}: Elo ${c.rating} (${c.category}), ${c.ratedGames} ván xếp hạng.`
+    : `Hồ sơ kỳ thủ cờ caro ${c.name} trên ${SITE}.`;
   const meta = {
-    title: `${SITE} — ${c.name}`, description: desc, url, ogType: 'profile',
+    title: entityTitle('profile', c.name), description: clean(desc, DESC_MAX), url, ogType: 'profile',
     robots: c.indexable ? null : 'noindex, follow', imageAlt: `${c.name} trên ${SITE}`,
   };
   // JSON-LD only for what the page shows to everyone (name, handle); stats may be hidden.
@@ -196,17 +216,15 @@ function profileMeta(c) {
   return meta;
 }
 
-function puzzleMeta(c) {
-  const url = `${SITE_ORIGIN}/puzzle/${encodeURIComponent(c.id)}`;
-  const desc = `Puzzle Caro ${c.name} trên ${SITE}: luật ${c.rule}, bàn ${c.boardSize}×${c.boardSize}.${c.prompt ? ' ' + c.prompt : ''}`;
-  return { title: `${SITE} — ${c.name}`, description: clean(desc, 200), url, ogType: 'website', robots: null, imageAlt: c.name };
+function puzzleMeta(c, url) {
+  const desc = `Puzzle cờ caro ${c.name} trên ${SITE}: luật ${c.rule}, bàn ${c.boardSize}×${c.boardSize}.${c.prompt ? ' ' + c.prompt : ''}`;
+  return { title: entityTitle('puzzle', c.name), description: clean(desc, DESC_MAX), url, ogType: 'website', robots: null, imageAlt: c.name };
 }
 
 const EVENT_STATUS = { active: 'EventScheduled', completed: 'EventScheduled', cancelled: 'EventCancelled' };
 
-function tournamentMeta(c) {
-  const url = `${SITE_ORIGIN}/tournament.html?id=${encodeURIComponent(c.id)}`;
-  const desc = `Giải đấu Caro ${c.name} trên ${SITE}: ${c.format}, ${c.players} người chơi, ${c.statusLabel.toLowerCase()}`
+function tournamentMeta(c, url) {
+  const desc = `Giải đấu cờ caro ${c.name} trên ${SITE}: ${c.format}, ${c.players} người chơi, ${c.statusLabel.toLowerCase()}`
     + `${c.date ? `, bắt đầu ${c.date}` : ''}.`;
   // #547: the page renders logged-out from GET /api/tournaments/:id/public, so it is indexable.
   const event = {
@@ -218,7 +236,7 @@ function tournamentMeta(c) {
   if (c.startedAt) event.startDate = c.startedAt;
   if (c.completedAt) event.endDate = c.completedAt;
   if (c.organizer) event.organizer = { '@type': 'Person', name: c.organizer };
-  return { title: `${SITE} — ${c.name}`, description: desc, url, ogType: 'website', robots: null, imageAlt: c.name, jsonLd: event };
+  return { title: entityTitle('tournament', c.name), description: clean(desc, DESC_MAX), url, ogType: 'website', robots: null, imageAlt: c.name, jsonLd: event };
 }
 
 const LOADERS = {
@@ -229,17 +247,32 @@ const LOADERS = {
 };
 const META = { replay: replayMeta, profile: profileMeta, puzzle: puzzleMeta, tournament: tournamentMeta };
 
+/** App path (no origin, no /en) of an entity's page. */
+const PATH_OF = {
+  replay: (c) => `/replay/${encodeURIComponent(c.id)}${c.tournament ? '?source=tournament' : ''}`,
+  profile: (c) => `/u/${encodeURIComponent(c.username)}`,
+  puzzle: (c) => `/puzzle/${encodeURIComponent(c.id)}`,
+  tournament: (c) => `/tournament.html?id=${encodeURIComponent(c.id)}`,
+};
+
 /** Card data for one entity, or null when it doesn't exist / isn't public. */
 function loadCard(kind, params) {
   const fn = LOADERS[kind];
   return fn ? fn(params || {}) : null;
 }
 
-/** Full meta (incl. OG image URL) for one entity, or null. */
-function metaFor(kind, params) {
+/**
+ * Full meta (incl. OG image URL) for one entity in `lang` (vi|en), or null. Canonical = own-language
+ * URL; indexable pages also carry hreflang alternates (#548). The OG card image stays Vietnamese.
+ */
+function metaFor(kind, params, lang = 'vi') {
   const card = loadCard(kind, params);
   if (!card) return null;
-  return { ...META[kind](card), image: ogImageUrl(card) };
+  const p = PATH_OF[kind](card);
+  const build = lang === 'en' ? META_EN[kind] : META[kind];
+  const m = { ...build(card, langUrl(p, lang)), image: ogImageUrl(card), lang };
+  if (!m.robots) m.alternates = alternates(p);
+  return m;
 }
 
 // ── Head rendering + template injection ─────────────────────────────────────
@@ -251,19 +284,20 @@ function buildHead(m) {
     `<meta name="description" content="${e(m.description)}" />`,
   ];
   if (m.robots) lines.push(`<meta name="robots" content="${e(m.robots)}" />`);
+  if (m.url) lines.push(`<link rel="canonical" href="${e(m.url)}" />`);
+  for (const alt of m.alternates || []) lines.push(`<link rel="alternate" hreflang="${e(alt.hreflang)}" href="${e(alt.href)}" />`);
   lines.push(
-    `<link rel="canonical" href="${e(m.url)}" />`,
     `<meta property="og:site_name" content="${SITE}" />`,
     `<meta property="og:type" content="${e(m.ogType || 'website')}" />`,
     `<meta property="og:title" content="${e(m.title)}" />`,
     `<meta property="og:description" content="${e(m.description)}" />`,
-    `<meta property="og:url" content="${e(m.url)}" />`,
+    ...(m.url ? [`<meta property="og:url" content="${e(m.url)}" />`] : []),
     `<meta property="og:image" content="${e(m.image)}" />`,
     '<meta property="og:image:type" content="image/png" />',
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
     `<meta property="og:image:alt" content="${e(m.imageAlt || m.title)}" />`,
-    '<meta property="og:locale" content="vi_VN" />',
+    `<meta property="og:locale" content="${OG_LOCALE[m.lang] || OG_LOCALE.vi}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
   );
   if (m.jsonLd) lines.push(`<script type="application/ld+json">${jsonLdText(m.jsonLd)}</script>`);
@@ -303,15 +337,46 @@ function seoPage(file, kind, paramsOf, setHeaders) {
   return (req, res, next) => {
     let html;
     try { html = readTemplate(file); } catch (err) { return next(err); }
+    const lang = req.lang === 'en' ? 'en' : 'vi';
     let meta = null;
-    try { meta = metaFor(kind, paramsOf(req)); } catch (_) { meta = null; } // DB hiccup → generic page, never a 500
+    try { meta = metaFor(kind, paramsOf(req), lang); } catch (_) { meta = null; } // DB hiccup → generic page, never a 500
+    if (!meta && lang === 'en') meta = { ...GENERIC_EN[kind], image: DEFAULT_IMAGE, robots: 'noindex, follow', lang };
     if (setHeaders) setHeaders(res);
-    res.type('html').send(injectHead(html, meta ? buildHead(meta) : null));
+    const out = injectHead(html, meta ? buildHead(meta) : null);
+    res.type('html').send(lang === 'en' ? setHtmlLang(out, 'en') : out);
+  };
+}
+
+const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/brand/og-default.png`;
+
+/**
+ * Express handler for a static page (lobby, login, rankings, puzzles, clubs, club) in the request's
+ * language (#548). vi: the template's own block + hreflang; en: the block rebuilt from STATIC_EN.
+ */
+function staticSeoPage(file, page, setHeaders) {
+  const def = STATIC_EN[page];
+  return (req, res, next) => {
+    let html;
+    try { html = readTemplate(file); } catch (err) { return next(err); }
+    if (setHeaders) setHeaders(res);
+    if (req.lang === 'en') {
+      const m = {
+        title: def.title, description: def.description, url: def.path ? langUrl(def.path, 'en') : null,
+        alternates: def.path ? alternates(def.path) : null, ogType: 'website', image: DEFAULT_IMAGE,
+        imageAlt: 'Play3CR — Play gomoku online', lang: 'en',
+      };
+      return res.type('html').send(setHtmlLang(injectHead(html, buildHead(m)), 'en'));
+    }
+    if (!def.path) return res.type('html').send(html);
+    const links = alternates(def.path)
+      .map((a) => `<link rel="alternate" hreflang="${escapeHtml(a.hreflang)}" href="${escapeHtml(a.href)}" />`).join('\n  ');
+    const at = html.indexOf(CLOSE);
+    res.type('html').send(at < 0 ? html : `${html.slice(0, at)}${links}\n  ${html.slice(at)}`);
   };
 }
 
 module.exports = {
-  OPEN, CLOSE, escapeHtml, jsonLdText, clean, cardVersion, dateVi,
-  loadCard, metaFor, buildHead, injectHead, seoPage, resultSentence, ogImageUrl,
+  OPEN, CLOSE, TITLE_MAX, DESC_MAX, entityTitle, escapeHtml, jsonLdText, clean, cardVersion, dateVi,
+  loadCard, metaFor, buildHead, injectHead, seoPage, staticSeoPage, resultSentence, ogImageUrl, PATH_OF,
   _templates: templates,
 };

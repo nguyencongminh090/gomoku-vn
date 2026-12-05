@@ -1,6 +1,6 @@
 # F548 — SEO keyword design (Vietnamese + English)
-**Status:** OPEN
-**Area:** `server/seo/page-meta.js`, `client/*.html` static `<title>`/description, `server/seo/sitemap-entities.js`, `client/js/i18n.js` (read only)
+**Status:** OPEN — scope 1 (provisional table) + 2 + 3 + 4 built 2026-12-05 on `feature/seo-keywords`, merged to dev (not pushed). Left: deploy, GSC URL Inspection vi+en, re-rank keywords with GSC ≈ 2026-12-19
+**Area:** `server/seo/page-meta.js`, `client/*.html` static `<title>`/description, `server/seo/sitemap-entities.js`, `client/js/i18n.js`, `server/seo/lang.js`, `server/seo/meta-en.js`, client path parsers; design `features/seo-i18n/`
 **From:** user 2026-12-05 after GSC setup: "Open TODO for keywords design, not only Vietnamese, also English."   **Depends:** F546
 
 ## Problem
