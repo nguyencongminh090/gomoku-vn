@@ -25,13 +25,15 @@
  *   [ ] "Vào trận" navigates to tournament-match.html with the right ids
  */
 
-(function authGuard() {
-  // See lobby.js — optimistic only (TODO.md #68); the socket handshake is the
-  // real check, since an HttpOnly cookie is unreadable from here.
-  window.GvnSession.requireAuth();
-})();
-
-const client = new SocketClient();
+// #547: logged-out visitors get a read-only page from GET /api/tournaments/:id/public (non-club,
+// non-draft only) instead of a login redirect. The live socket opens only with a believed session —
+// SocketClient itself would send a logged-out page to login.html. The inert stand-in keeps every
+// `client.on/emit` below a no-op; no action control renders without a session.
+const publicView = typeof window.GvnSession.hasBelievedSession === 'function'
+  && !window.GvnSession.hasBelievedSession();
+const client = publicView
+  ? { on() {}, emit() {}, bindStatusBanner() {} }
+  : new SocketClient();
 
 const params = new URLSearchParams(window.location.search);
 const tournamentId = params.get('id');
@@ -240,7 +242,8 @@ async function ensureSelectedClubRosterLoaded() {
 }
 
 function myEntry() {
-  if (!userInfo || !tournament) return null;
+  // Signed-out: entries carry userId null (#547 public payload), which would equal userInfo.userId.
+  if (!userInfo.signedIn || !tournament) return null;
   for (const e of tournament.entries) if (e.userId === userInfo.userId) return e;
   return null;
 }
@@ -258,7 +261,19 @@ function entryName(entryId) {
 
 // ── Fetch + live updates ─────────────────────────────────────────────────
 
-client.emit('tournament:get', { tournamentId });
+if (publicView) loadPublicDetail();
+else client.emit('tournament:get', { tournamentId });
+
+// Same snapshot shape as `tournament:detail`; a 404 (club-hosted, draft, unknown) still needs login.
+async function loadPublicDetail() {
+  let res;
+  try {
+    res = await fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}/public`, { credentials: 'same-origin' });
+  } catch (_) { return; }
+  if (res.status === 404) { window.location.replace('login.html'); return; }
+  if (!res.ok) return;
+  applyDetail(await res.json());
+}
 
 // TODO.md #76 — the match clock starts server-side the instant both players
 // check in ready (TournamentManager.markPairingReady -> timer.start()), so
@@ -278,15 +293,16 @@ function checkAutoEnterMatch() {
   }
 }
 
-client.on('tournament:detail', (data) => {
-  if (!data.tournament || data.tournament.tournamentId !== tournamentId) return;
+client.on('tournament:detail', (data) => applyDetail(data));
+function applyDetail(data) {
+  if (!data || !data.tournament || data.tournament.tournamentId !== tournamentId) return;
   tournament = data.tournament;
   entriesById = new Map(tournament.entries.map((e) => [e.entryId, e]));
   pairingsById = new Map(data.pairings.map((p) => [p.pairingId, p]));
   checkAutoEnterMatch();
   renderAll();
   handleDeepLink();
-});
+}
 
 // #539: the lobby's "next match" hero hands its primary action over to this page, which owns the
 // check-in + auto-enter flow: ?ready=<pairingId> focuses Sẵn sàng, ?report=<pairingId> opens Báo giờ,

@@ -244,15 +244,21 @@ describe('puzzle pages', () => {
   });
 });
 
-describe('tournament pages (Q3, revised: noindex)', () => {
-  test('open tournament: specific preview, but noindex and no JSON-LD (page needs login)', async () => {
+describe('tournament pages (#547: indexable, page renders logged-out)', () => {
+  test('open tournament: specific preview, indexable, Event JSON-LD', async () => {
     const h = head((await get('/tournament.html?id=t-open')).body);
     expect(h.querySelector('title').textContent).toBe('Play3CR — Cúp Mùa Đông');
     expect(meta(h, 'meta[name="description"]')).toMatch(/Hệ Thụy Sĩ, 2 người chơi, đang diễn ra/); // withdrawn e3 not counted
-    expect(robots(h)).toBe('noindex, follow');
+    expect(robots(h)).toBeUndefined();
     expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/tournament.html?id=t-open`);
     expect(meta(h, 'meta[property="og:image"]')).toMatch(/\/og\/tournament\/t-open\.png\?v=/);
-    expect(h.querySelector('script[type="application/ld+json"]')).toBeNull();
+    const ld = JSON.parse(h.querySelector('script[type="application/ld+json"]').textContent);
+    expect(ld).toMatchObject({
+      '@type': 'Event', name: 'Cúp Mùa Đông', url: `${SITE_ORIGIN}/tournament.html?id=t-open`, startDate: NOW,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+      location: { '@type': 'VirtualLocation' }, organizer: { '@type': 'Person', name: 'Org' },
+    });
   });
   test.each(['t-draft', 't-club', 'nope', ''])('%s → generic + noindex, name not leaked', async (id) => {
     const r = await get(`/tournament.html?id=${id}`);
@@ -324,14 +330,14 @@ describe('/og/<kind>/<key>.png', () => {
 });
 
 describe('dynamic sitemap', () => {
-  test('lists approved puzzles and indexable profiles only; no replays, no tournaments', async () => {
+  test('lists approved puzzles, indexable profiles, public tournaments; no replays', async () => {
     const xml = (await get('/sitemap.xml')).body;
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual(expect.arrayContaining([
       `${SITE_ORIGIN}/`, `${SITE_ORIGIN}/puzzle/pz-ok`,
-      `${SITE_ORIGIN}/u/ana`, `${SITE_ORIGIN}/u/xss`,
+      `${SITE_ORIGIN}/u/ana`, `${SITE_ORIGIN}/u/xss`, `${SITE_ORIGIN}/tournament.html?id=t-open`,
     ]));
-    for (const bad of ['pz-pending', 'tournament.html?id=', '/u/hidden', '/u/newbie', '/replay/']) {
+    for (const bad of ['pz-pending', 't-draft', 't-club', '/u/hidden', '/u/newbie', '/replay/']) {
       expect(xml).not.toContain(bad);
     }
     expect(xml).toMatch(/<lastmod>2026-12-05<\/lastmod>/);

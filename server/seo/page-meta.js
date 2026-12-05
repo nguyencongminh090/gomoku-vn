@@ -12,7 +12,7 @@
  *   replay      public by id; always `noindex, follow` (decision Q1)
  *   profile     index only with ≥1 rated game and hide_history = 0 (Q2)
  *   puzzle      approved only, else generic page + noindex
- *   tournament  non-club, non-draft get a specific preview; always noindex (page needs login, Q3)
+ *   tournament  non-club, non-draft: indexable + Event JSON-LD (logged-out page reads the public API, #547)
  * Missing / hidden entity → the template's generic block plus `noindex`.
  */
 
@@ -202,13 +202,23 @@ function puzzleMeta(c) {
   return { title: `${SITE} — ${c.name}`, description: clean(desc, 200), url, ogType: 'website', robots: null, imageAlt: c.name };
 }
 
+const EVENT_STATUS = { active: 'EventScheduled', completed: 'EventScheduled', cancelled: 'EventCancelled' };
+
 function tournamentMeta(c) {
   const url = `${SITE_ORIGIN}/tournament.html?id=${encodeURIComponent(c.id)}`;
   const desc = `Giải đấu Caro ${c.name} trên ${SITE}: ${c.format}, ${c.players} người chơi, ${c.statusLabel.toLowerCase()}`
     + `${c.date ? `, bắt đầu ${c.date}` : ''}.`;
-  // noindex + no JSON-LD: the page sends logged-out visitors to login.html, so a crawler would index
-  // a login page (Q3 revised 2026-12-05). Link previews still get the specific card.
-  return { title: `${SITE} — ${c.name}`, description: desc, url, ogType: 'website', robots: 'noindex, follow', imageAlt: c.name };
+  // #547: the page renders logged-out from GET /api/tournaments/:id/public, so it is indexable.
+  const event = {
+    '@context': 'https://schema.org', '@type': 'Event', name: c.name, description: desc, url,
+    eventStatus: `https://schema.org/${EVENT_STATUS[c.status] || 'EventScheduled'}`,
+    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+    location: { '@type': 'VirtualLocation', url },
+  };
+  if (c.startedAt) event.startDate = c.startedAt;
+  if (c.completedAt) event.endDate = c.completedAt;
+  if (c.organizer) event.organizer = { '@type': 'Person', name: c.organizer };
+  return { title: `${SITE} — ${c.name}`, description: desc, url, ogType: 'website', robots: null, imageAlt: c.name, jsonLd: event };
 }
 
 const LOADERS = {
