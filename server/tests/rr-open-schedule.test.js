@@ -289,7 +289,7 @@ describe('#550 open round robin — withdrawal, deadline, replay', () => {
     expect(ctx.tournament.status).toBe('active');
   });
 
-  test('at the end, unstarted pairs go through deadline resolution and an InProgress game finishes', () => {
+  test('at the end, unstarted pairs go through deadline resolution; a double no-show is void 0-0 (#553)', () => {
     const ctx = started(3);
     const p01 = ctx.pairOf(0, 1);
     const p02 = ctx.pairOf(0, 2);
@@ -304,15 +304,40 @@ describe('#550 open round robin — withdrawal, deadline, replay', () => {
     expect(p01.state).toBe('InProgress');
     expect(p02.state).toBe('Walkover');
     expect(p02.result.winnerEntryId).toBe(ctx.entryIds[2]);
+    // #553: at/after the end a double no-show is terminal — no replay, nobody scores
     expect(p12.state).toBe('DoubleNoShow');
-    const replay = tournamentManager.listPairings(ctx.tid).find((p) => p.state === 'Negotiating');
-    expect(replay).toBeTruthy();
-    expect(replay.roundIndex).toBeNull();
-    expect(ctx.tournament.currentRoundPairingIds.has(replay.pairingId)).toBe(true);
-    // after the end the existing rule applies: now + window
-    expect(Date.parse(replay.deadline)).toBeGreaterThan(Date.parse(END_ISO));
+    expect(p12.result).toEqual({ winnerEntryId: null, reason: 'end_date' });
+    expect(tournamentManager.listPairings(ctx.tid).filter((p) => p.state === 'Negotiating')).toHaveLength(0);
+    expect(ctx.tournament.completedPairings.some((c) => [c.player1, c.player2].sort().join() === [ctx.entryIds[1], ctx.entryIds[2]].sort().join())).toBe(false);
     tournamentManager.recordPairingResult(ctx.tid, p01.pairingId, ctx.entryIds[1]);
-    expect(ctx.tournament.status).toBe('active'); // replay still open
+    expect(ctx.tournament.status).toBe('completed'); // finishes on time
+    // standings: 0 beat by 1, 2 won by walkover; the void pair gives nobody points
+    const rank = (k) => ctx.tournament.entries.get(ctx.entryIds[k]).finalRank;
+    expect(rank(0)).toBeGreaterThan(rank(1));
+    expect(rank(0)).toBeGreaterThan(rank(2));
+  });
+
+  test('a replay still open at the end is void 0-0 there too, not replayed again (#553)', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    tournamentManager._handlePairingDeadline(p.pairingId, ctx.tid); // early double no-show -> replay
+    const replay = tournamentManager.listPairings(ctx.tid).find((x) => x.state === 'Negotiating');
+    expect(replay.noShowCount).toBe(1);
+    jest.setSystemTime(new Date(Date.parse(END_ISO) + 1));
+    tournamentManager._handlePairingDeadline(replay.pairingId, ctx.tid);
+    expect(replay.state).toBe('DoubleNoShow');
+    expect(replay.result.reason).toBe('end_date');
+    expect(tournamentManager.listPairings(ctx.tid).filter((x) => x.state === 'Negotiating')).toHaveLength(0);
+    expect(ctx.tournament.status).toBe('completed');
+  });
+
+  test('no end day: the computed open deadline is the end for the #553 rule', () => {
+    const ctx = started(2, {});
+    const p = ctx.pairOf(0, 1);
+    jest.setSystemTime(new Date(Date.parse(p.deadline) + 1));
+    tournamentManager._handlePairingDeadline(p.pairingId, ctx.tid);
+    expect(p.result.reason).toBe('end_date');
+    expect(ctx.tournament.status).toBe('completed');
   });
 
   test('a replay before the end keeps the end day as its deadline', () => {
