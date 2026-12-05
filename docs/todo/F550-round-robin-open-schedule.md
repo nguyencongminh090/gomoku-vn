@@ -1,5 +1,5 @@
 # F550 — Round Robin: open schedule, no rounds, unlimited concurrent scheduling
-**Status:** IMPLEMENTED on feature/rr-open-schedule 2026-12-05, not committed (decisions locked 2026-12-05, see planning.md)
+**Status:** ✅ DONE 2026-12-05 — merged to dev b55b1059 (c8fdac60), on origin/dev + prod; not on main. Follow-ups: #552-#555
 **Area:** server/managers/tournament/{TournamentManager.js,pairing/roundRobin.js,PairingLifecycle.js}, client/js/tournament-detail.js, client/js/lobby-home.js, tests
 **From:** user 2026-12-05, features/round-robin-open-schedule   **Depends:** —
 
