@@ -58,6 +58,8 @@ dist/
 *.png
 # Link-preview image (#545): must ship; rebuild with tools/build-og-image.js.
 !client/assets/brand/og-default.png
+# PWA icons: must ship; rebuild with scripts/gen-pwa-icons.js (from brand/favicon.svg).
+!client/assets/pwa/*.png
 # Third-party wordlist with disputed/unclear license (GPL-2.0 vs MIT claims
 # on the same data) — used offline only for classifier training, never
 # committed or shipped. See tools/profanity-training/README.md.
