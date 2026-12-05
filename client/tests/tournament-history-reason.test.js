@@ -41,6 +41,7 @@ async function historyTexts(lang) {
   window.eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'));
   window.setLanguage(lang);
   window.TournamentLabels = require('../js/tournament-labels.js');
+  window.SchedulePicker = require('../js/schedule-picker.js');
   window.EscapeUtils = require('../js/escape-utils.js');
   window.fetch = jest.fn(() => Promise.resolve({ ok: true,
     json: () => Promise.resolve({ games: CASES.map(([r, w], i) => game(r, w, i)), pagination: { page: 1, totalPages: 1 } }) }));

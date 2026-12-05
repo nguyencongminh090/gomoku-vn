@@ -22,6 +22,7 @@ function setup(userId) {
   window.GvnSession = { requireAuth: jest.fn(), getUser: jest.fn(() => ({ userId, displayName: 'X', isGuest: false })) };
   window.t = jest.fn((key, p) => (p ? `${key}:${Object.values(p).join(',')}` : key));
   window.TournamentLabels = require('../js/tournament-labels.js');
+  window.SchedulePicker = require('../js/schedule-picker.js');
   window.EscapeUtils = { escapeAttr: (s) => String(s).replace(/"/g, '&quot;') };
   window.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ games: [], pagination: {} }) }));
   window.HTMLElement.prototype.scrollIntoView = jest.fn();
