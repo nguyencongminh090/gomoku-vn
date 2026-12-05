@@ -17,6 +17,8 @@ const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
 const { replaySeats } = require('../managers/replay-seats');
+const { stmt } = require('../db/connection');
+const tournamentManager = require('../managers/tournament/TournamentManager');
 
 const router = express.Router();
 
@@ -54,6 +56,44 @@ router.get('/tournaments/:tournamentId/games', (req, res, next) => {
         totalPages: Math.ceil(total / limit),
       },
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/tournaments/:tournamentId/public — read-only detail for logged-out viewers (#547)
+// ---------------------------------------------------------------------------
+
+/**
+ * The `tournament:detail` socket payload minus every user/guest id. Entries, pairings and
+ * reports reference each other by entryId, so the page renders the same without them.
+ */
+function publicDetail(tournament) {
+  const t = tournamentManager.serializeTournament(tournament);
+  t.organizerId = null;
+  t.entries = t.entries.map((e) => ({ ...e, userId: null }));
+  if (Array.isArray(t.teams)) {
+    t.teams = t.teams.map((team) => ({
+      ...team, captainId: null, roster: team.roster.map((r) => ({ ...r, userId: null })),
+    }));
+  }
+  const pairings = tournamentManager.listPairings(tournament.tournamentId)
+    .map((p) => tournamentManager.serializePairing(p));
+  return { tournament: t, pairings };
+}
+
+router.get('/tournaments/:tournamentId/public', (req, res, next) => {
+  try {
+    const id = String(req.params.tournamentId).slice(0, 64);
+    // Gate on the DB row, not the in-memory object: a reloaded tournament carries no clubId
+    // (_hydrateTournament), and `tournament:get` has no club gate at all (F547 trap).
+    const row = stmt('SELECT club_id, status FROM tournaments WHERE id = ?').get(id);
+    const tournament = row && !row.club_id && row.status !== 'draft' ? tournamentManager.getTournament(id) : null;
+    if (!tournament) {
+      return res.status(404).json({ error: 'Giải đấu không tồn tại.', code: 'TOURNAMENT_NOT_FOUND' });
+    }
+    res.json(publicDetail(tournament));
   } catch (err) {
     return next(err);
   }
