@@ -124,13 +124,15 @@ describe('#468 bare local script/stylesheet refs', () => {
       '<script src="js/ok.js?v=1a2b3c4d"></script>',
       '<link rel="stylesheet" href="css/ok.css?v=0">',
       '<link rel="stylesheet" href="vendor/fonts/nunito/style.css">', // exempt (B468 Don't)
-      '<link rel="icon" href="assets/logo-mark.svg">',           // not a stylesheet
+      '<link rel="icon" href="assets/logo-mark.svg">',           // icon, bare → flagged (B-icon)
+      '<link rel="apple-touch-icon" href="assets/t.png" />',     // bare → flagged
+      '<link rel="icon" href="assets/ok.svg?v=0">',
       '<link rel="manifest" href="manifest.json">',
       '<script src="https://cdn.example/x.js"></script>',
       '<script src="//cdn.example/y.js"></script>',
       '<!-- <script src="js/commented.js"></script> -->',
     ].join('\n');
-    expect(bareRefs(html)).toEqual(['js/a.js', '/js/b.js', 'css/p.css', 'css/q.css']);
+    expect(bareRefs(html)).toEqual(['js/a.js', '/js/b.js', 'css/p.css', 'css/q.css', 'assets/logo-mark.svg', 'assets/t.png']);
   });
 
   it('makes run() fail on a page with a bare ref (fixture tree)', () => {
@@ -145,6 +147,30 @@ describe('#468 bare local script/stylesheet refs', () => {
       fs.writeFileSync(path.join(client, 'p.html'), '<script src="js/a.js?v=0"></script>');
       expect(run(client, true, {}).errors).toEqual([]);
       expect(run(client, false, {}).ok).toBe(true);
+    } finally {
+      fs.rmSync(client, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('icons: favicon, apple-touch-icon, manifest icons (/assets is immutable-cached)', () => {
+  it('versions manifest.webmanifest icon srcs and hashes binary leaves by their raw bytes', () => {
+    const client = fs.mkdtempSync(path.join(os.tmpdir(), 'cbicon-'));
+    const png = path.join(client, 'assets', 'i.png');
+    const mf = path.join(client, 'manifest.webmanifest');
+    try {
+      fs.mkdirSync(path.join(client, 'assets'));
+      // two PNGs that differ only in invalid-UTF-8 bytes: a utf8 read would decode both to U+FFFD and hash alike
+      fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0xff, 0x01]));
+      fs.writeFileSync(mf, '{"icons":[{"src":"assets/i.png?v=0"}]}');
+      fs.writeFileSync(path.join(client, 'p.html'), '<link rel="icon" href="assets/i.png?v=0">');
+      expect(run(client, true, {}).errors).toEqual([]);
+      const v1 = /\?v=([0-9a-f]+)/.exec(fs.readFileSync(mf, 'utf8'))[1];
+      expect(v1).toMatch(/^[0-9a-f]{8}$/);
+      fs.writeFileSync(png, Buffer.from([0x89, 0x50, 0xfe, 0x01]));
+      const stale = run(client, false, {});
+      expect(stale.ok).toBe(false);
+      expect(stale.stale.sort()).toEqual(['manifest.webmanifest', 'p.html']);
     } finally {
       fs.rmSync(client, { recursive: true, force: true });
     }
