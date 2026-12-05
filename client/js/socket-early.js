@@ -50,6 +50,8 @@
  */
 
 (function () {
+  // #549: a signed-out visitor on index.html gets the public landing, not a bounce to login.
+  if (window.GvnLanding && window.GvnLanding.isPublic) return;
   // `shared()` is the idempotency guard, and it lives in socket-client.js so
   // that this file and lobby.js cannot disagree about how many connections a
   // page gets. See the comment on SocketClient.shared() for what a second
