@@ -1,5 +1,5 @@
 # F553 — Open round robin: a double no-show at the end date replays past the end
-**Status:** OPEN (decision needed)
+**Status:** ✅ FIXED 2026-12-05 — rule: void 0-0 at/after end; fix-log 2026-12-05-553-rr-open-end-date-void
 **Area:** server/managers/tournament/TournamentManager.js (_handlePairingDeadline, _createReplayPairing)
 **From:** #550 implementation 2026-12-05   **Depends:** F550
 

@@ -1182,7 +1182,13 @@ class TournamentManager extends EventEmitter {
     // B241: the replay loop is capped — past the cap the higher seed advances
     // (walkover) instead of voiding again, so absent players can't stall forever.
     if (outcome.action === 'void_replay') {
-      if ((pairing.noShowCount || 0) >= NO_SHOW_REPLAY_CAP) {
+      if (this._isOpenRoundRobin(tournament)
+        && Date.now() >= new Date(this._openRoundRobinDeadline(tournament)).getTime()) {
+        // #553: at/after the open round robin's end a double no-show is void
+        // 0-0 (no replay, no completedPairings entry), so it ends on time.
+        outcome.action = 'double_noshow_cap';
+        pairing.result = { winnerEntryId: null, reason: 'end_date' };
+      } else if ((pairing.noShowCount || 0) >= NO_SHOW_REPLAY_CAP) {
         if (tournament.format === 'team') {
           outcome.action = 'double_noshow_cap';
           pairing.state = 'DoubleNoShow';
@@ -1553,8 +1559,7 @@ class TournamentManager extends EventEmitter {
     const now = new Date();
     let deadline = new Date(now.getTime() + schedulingWindowMs).toISOString();
     // #550: a replay before the open round robin's end keeps the end as its
-    // deadline. After the end the existing rule applies (now + window), so a
-    // double no-show at the end can run past it, up to NO_SHOW_REPLAY_CAP replays.
+    // deadline (a double no-show at/after the end is void instead, #553).
     if (this._isOpenRoundRobin(tournament)) {
       const end = this._openRoundRobinDeadline(tournament);
       if (new Date(end).getTime() > now.getTime()) deadline = end;
