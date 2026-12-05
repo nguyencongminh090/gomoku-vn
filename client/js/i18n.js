@@ -134,7 +134,7 @@ const TRANSLATIONS = {
     'nav.lobby': 'Sảnh',
 
     // ── Login page ────────────────────────────────────────────
-    'login.title': 'Play3CR — Đăng nhập',
+    'login.title': 'Đăng nhập chơi Cờ Caro Online — Play3CR',
     'login.subtitle': 'Cờ Caro trực tuyến — Luật Wall & Portal',
     'login.tab_login': 'Đăng nhập',
     'login.tab_register': 'Đăng ký',
@@ -177,7 +177,7 @@ const TRANSLATIONS = {
     'login.show_password': 'Hiện mật khẩu',
 
     // ── Lobby page ────────────────────────────────────────────
-    'lobby.title': 'Play3CR — Sảnh',
+    'lobby.title': 'Chơi Cờ Caro Online miễn phí — Play3CR',
     'lobby.history': 'Lịch sử',
     'lobby.room_list': 'Danh sách phòng',
     'lobby.btn_create': 'Tạo phòng',
@@ -982,8 +982,8 @@ const TRANSLATIONS = {
     'sys.ready_miss_kicked': '{name} không bấm Bắt đầu kịp thời (lần 3/3) nên bị rời khỏi vị trí.',
     'sys.ready_miss_retry': 'Chưa đủ 2 người bấm Bắt đầu kịp thời (lần {count}/3). Hãy bấm lại.',
     // ── Rankings page (#176) ───────────────────────────────────
-    'rankings.title': 'Play3CR — Bảng xếp hạng',
-    'rankings.meta_description': 'Bảng xếp hạng Glicko-2 theo thể loại trên Play3CR.',
+    'rankings.title': 'Bảng xếp hạng Cờ Caro (Elo) — Play3CR',
+    'rankings.meta_description': 'Bảng xếp hạng Elo người chơi cờ caro online trên Play3CR theo từng luật, cập nhật sau mỗi ván đấu.',
     'rankings.h1': 'Bảng xếp hạng',
     'rankings.col_player': 'Người chơi',
     'rankings.col_rating': 'Rating',
@@ -1005,7 +1005,13 @@ const TRANSLATIONS = {
     'rankings.tick_down': 'XUỐNG',
     'lobby.rankings': 'Xếp hạng',
     // ── Profile page (#177) ────────────────────────────────────
-    'profile.title': 'Play3CR — Hồ sơ',
+    'profile.title': 'Hồ sơ kỳ thủ Cờ Caro — Play3CR',
+    'clubs.title': 'Hội nhóm Cờ Caro — Play3CR',
+    'puzzles.title': 'Puzzle Cờ Caro: Bài tập thế cờ — Play3CR',
+    'replay.title': 'Xem lại ván Cờ Caro — Play3CR',
+    'seo.title_puzzle': '{name} — Puzzle Cờ Caro — Play3CR',
+    'seo.title_profile': '{name} — Kỳ thủ Cờ Caro — Play3CR',
+    'seo.title_club': '{name} — Hội nhóm Cờ Caro — Play3CR',
     'profile.clubs': 'Hội nhóm',
     'profile.not_found': 'Không tìm thấy người chơi này.',
     'profile.error': 'Không tải được hồ sơ.',
@@ -2494,7 +2500,7 @@ const TRANSLATIONS = {
     'nav.lobby': 'Lobby',
 
     // ── Login page ────────────────────────────────────────────
-    'login.title': 'Play3CR — Login',
+    'login.title': 'Log in to Play Gomoku Online — Play3CR',
     'login.subtitle': 'Online Gomoku — Wall & Portal Rules',
     'login.tab_login': 'Login',
     'login.tab_register': 'Register',
@@ -2537,7 +2543,7 @@ const TRANSLATIONS = {
     'login.show_password': 'Show password',
 
     // ── Lobby page ────────────────────────────────────────────
-    'lobby.title': 'Play3CR — Lobby',
+    'lobby.title': 'Play Gomoku Online Free (Caro, Five in a Row) — Play3CR',
     'lobby.history': 'History',
     'lobby.room_list': 'Room List',
     'lobby.btn_create': 'Create room',
@@ -3343,8 +3349,8 @@ const TRANSLATIONS = {
     'sys.ready_miss_retry': 'Not enough players clicked Start in time (attempt {count}/3). Please click again.',
     // ── History page ────────────────────────────────────────────
     // ── Rankings page (#176) ───────────────────────────────────
-    'rankings.title': 'Play3CR — Rankings',
-    'rankings.meta_description': 'Glicko-2 leaderboards per variant on Play3CR.',
+    'rankings.title': 'Gomoku Rankings: Elo Leaderboard — Play3CR',
+    'rankings.meta_description': 'Elo leaderboard of online gomoku (caro) players on Play3CR, per rule set, updated after every game.',
     'rankings.h1': 'Rankings',
     'rankings.col_player': 'Player',
     'rankings.col_rating': 'Rating',
@@ -3366,7 +3372,13 @@ const TRANSLATIONS = {
     'rankings.tick_down': 'DOWN',
     'lobby.rankings': 'Rankings',
     // ── Profile page (#177) ────────────────────────────────────
-    'profile.title': 'Play3CR — Profile',
+    'profile.title': 'Gomoku Player Profile — Play3CR',
+    'clubs.title': 'Gomoku Clubs — Play3CR',
+    'puzzles.title': 'Gomoku Puzzles: Tactics Training — Play3CR',
+    'replay.title': 'Gomoku Game Replay — Play3CR',
+    'seo.title_puzzle': '{name} — Gomoku Puzzle — Play3CR',
+    'seo.title_profile': '{name} — Gomoku Player — Play3CR',
+    'seo.title_club': '{name} — Gomoku Club — Play3CR',
     'profile.clubs': 'Clubs',
     'profile.not_found': 'Player not found.',
     'profile.error': 'Could not load the profile.',
@@ -4737,7 +4749,23 @@ const TRANSLATIONS = {
 // State
 // ---------------------------------------------------------------------------
 const STORAGE_KEY = 'play3cr_lang';
-let currentLang = localStorage.getItem(STORAGE_KEY) || 'vi';
+// #548 (features/seo-i18n): every page also lives under /en/…; the URL language wins and is saved, so
+// root-absolute links keep English. A plain (vi) URL shows the saved choice, else Vietnamese.
+const EN_PREFIX = /^\/en(?=\/|$)/;
+const URL_LANG = EN_PREFIX.test(window.location.pathname) ? 'en' : null;
+if (URL_LANG) { try { localStorage.setItem(STORAGE_KEY, URL_LANG); } catch (_) { /* no storage */ } }
+let currentLang = URL_LANG || localStorage.getItem(STORAGE_KEY) || 'vi';
+
+/** Path without the /en prefix ('/en' → '/'). */
+function appPath(pathname = window.location.pathname) {
+  return pathname.replace(EN_PREFIX, '') || '/';
+}
+
+/** Same page in `lang`: '/rankings.html' ⇄ '/en/rankings.html'. */
+function langPath(lang, pathname = window.location.pathname) {
+  const p = appPath(pathname);
+  return lang === 'en' ? '/en' + p : p;
+}
 
 // ---------------------------------------------------------------------------
 // Core translate function
@@ -4802,6 +4830,11 @@ function setLanguage(lang) {
   if (!TRANSLATIONS[lang]) return;
   currentLang = lang;
   localStorage.setItem(STORAGE_KEY, lang);
+  // Move to the same page's URL in the new language without a reload (a room holds a live game).
+  const next = langPath(lang);
+  if (next !== window.location.pathname && history.replaceState) {
+    history.replaceState(history.state, '', next + window.location.search + window.location.hash);
+  }
   applyI18n();
 
   // Update page title based on current page
@@ -4815,27 +4848,39 @@ function getLanguage() {
   return currentLang;
 }
 
+// #548: the server/static <title> + description are keyword-led and in the page's own language
+// (<html lang> as served). Google indexes the rendered title, so they are only replaced when the
+// visitor reads another language; switching back restores them.
+const SERVER_LANG = document.documentElement.lang || 'vi';
+const SERVER_TITLE = document.title;
+const descriptionMeta = () => document.querySelector('meta[name="description"]');
+const SERVER_DESCRIPTION = (descriptionMeta() || {}).content || '';
+
+/** True while the served title is in the reading language (entity scripts then leave it alone). */
+function keepsServerTitle() {
+  return currentLang === SERVER_LANG;
+}
+
 function updatePageTitle() {
-  const path = window.location.pathname;
-  if (path.includes('login')) {
-    document.title = t('login.title');
-  } else if (path.includes('room')) {
-    document.title = t('room.title');
-  } else if (path.startsWith('/c/') || path.includes('clubs')) {
-    document.title = t('clubs.h1');
-  } else if (path.startsWith('/u/')) {
-    document.title = t('profile.title');
-  } else if (path.includes('rankings')) {
-    document.title = t('rankings.title');
-    const meta = document.getElementById('meta-description');
-    if (meta) meta.setAttribute('content', t('rankings.meta_description'));
-  } else if (path.includes('history')) {
-    document.title = t('history.title');
-    const meta = document.getElementById('meta-description');
-    if (meta) meta.setAttribute('content', t('history.meta_description'));
-  } else {
-    document.title = t('lobby.title');
+  if (keepsServerTitle()) {
+    document.title = SERVER_TITLE;
+    const meta = descriptionMeta();
+    if (meta && SERVER_DESCRIPTION) meta.setAttribute('content', SERVER_DESCRIPTION);
+    return;
   }
+  const path = appPath();
+  let key = null; let descKey = null;
+  if (path.includes('login')) key = 'login.title';
+  else if (path.includes('room')) key = 'room.title';
+  else if (path.startsWith('/c/') || path.includes('clubs')) key = 'clubs.title';
+  else if (path.startsWith('/u/')) key = 'profile.title';
+  else if (path.includes('rankings')) { key = 'rankings.title'; descKey = 'rankings.meta_description'; }
+  else if (path.startsWith('/puzzle')) key = 'puzzles.title';
+  else if (path.startsWith('/replay/')) key = 'replay.title';
+  else if (path === '/' || path.endsWith('/index.html')) key = 'lobby.title';
+  if (key) document.title = t(key); // other pages keep their own title
+  const meta = descriptionMeta();
+  if (descKey && meta) meta.setAttribute('content', t(descKey));
 }
 
 // ---------------------------------------------------------------------------
@@ -4864,6 +4909,23 @@ function createLangSwitcher(container) {
 // ---------------------------------------------------------------------------
 // Auto-init on load
 // ---------------------------------------------------------------------------
+// Same-origin page links follow the current URL's language: on an /en URL they gain the prefix, on a
+// plain URL they lose one (an anchor rewritten before a switch to vi). Assets, /api, /og untouched.
+function keepEnPrefix(e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  let u;
+  try { u = new URL(a.href, window.location.href); } catch (_) { return; }
+  if (u.origin !== window.location.origin) return;
+  const onEn = EN_PREFIX.test(window.location.pathname);
+  const bare = appPath(u.pathname);
+  if (/^\/(api|og|assets|vendor|engine|css|js)\//.test(bare) || /\.(?!html$)[a-z0-9]+$/i.test(bare)) return;
+  const want = (onEn ? '/en' + bare : bare) + u.search + u.hash;
+  if (want !== u.pathname + u.search + u.hash) a.href = want;
+}
+document.addEventListener('click', keepEnPrefix, true);
+document.addEventListener('auxclick', keepEnPrefix, true);
+
 document.addEventListener('DOMContentLoaded', () => {
   applyI18n();
   // A returning user with English saved (localStorage) previously kept seeing
@@ -4892,3 +4954,6 @@ window.t = t;
 window.applyI18n = applyI18n;
 window.setLanguage = setLanguage;
 window.getLanguage = getLanguage;
+window.keepsServerTitle = keepsServerTitle;
+window.appPath = appPath;
+window.langPath = langPath;

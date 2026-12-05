@@ -614,7 +614,7 @@ window.GvnReplay = {
   get mainLine() { return mainLine; },
   ready: null,
 };
-const urlGameId = decodeURIComponent((/^\/replay\/([^/?#]+)/.exec(window.location.pathname) || [])[1] || '');
+const urlGameId = decodeURIComponent((/^(?:\/en)?\/replay\/([^/?#]+)/.exec(window.location.pathname) || [])[1] || '');
 if (urlGameId) {
   window.GvnReplay.ready = openReplay(urlGameId, new URLSearchParams(window.location.search).get('source') === 'tournament' ? 'tournament' : undefined);
 } else {

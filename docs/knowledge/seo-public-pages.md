@@ -19,6 +19,32 @@ Adding or changing `<title>`/`og:*`/canonical/robots/JSON-LD, sitemap entries, o
 - OG card text: measure real width (Pango via `sharp`) before rendering; char-count estimates overflow.
 - Host-wide `X-Robots-Tag: noindex` on `dev.play3cr.win` stays (#545).
 
+## Keywords and title pattern (#548, 2026-12-05 — provisional)
+Pattern: `<keyword phrase> — Play3CR` (entity: `<name> — <kind keyword> — Play3CR`), title ≤ 60,
+description ≤ 160 and contains "cờ caro". Templates: `server/seo/page-meta.js` (`TITLE_SUFFIX`),
+static `client/*.html`, i18n keys `*.title` / `seo.title_*`. The served title wins in its own language
+(`keepsServerTitle()` in i18n.js); the client only retitles when the reader switched language.
+
+| Page | vi primary (secondary) | en primary (secondary) |
+|---|---|---|
+| `/`, login | cờ caro online (chơi caro online miễn phí, gomoku) | play gomoku online (caro, five in a row) |
+| rankings | bảng xếp hạng cờ caro (elo caro) | gomoku rankings (gomoku elo leaderboard) |
+| puzzles, puzzle | puzzle cờ caro (bài tập thế cờ caro) | gomoku puzzles (gomoku tactics) |
+| clubs, club | hội nhóm cờ caro (clb caro) | gomoku clubs |
+| tournament | giải đấu cờ caro (giải caro online) | gomoku tournament |
+| `/u/<name>` | `<name>` kỳ thủ cờ caro | `<name>` gomoku player |
+| replay (noindex) | ván cờ caro, xem lại ván | gomoku game replay |
+Chosen from common query forms, **no volume data**: re-rank with GSC Performance ≈ 2026-12-19.
+Don't promise "chơi với máy" until the engine flag is on. English text only lives on vi URLs today
+(localStorage language) → Google saw vi only; `features/seo-i18n/` adds per-language URLs:
+- Every page also at `/en/…` (`server/seo/lang.js` `enPrefix()` strips it first, sets `req.lang`).
+  Meta language follows the URL; en text in `server/seo/meta-en.js` (= en i18n titles, test-checked).
+- Indexable pages: canonical = own-language URL + hreflang vi/en/x-default(→vi); sitemap lists both
+  with `xhtml:link` (caps halved to stay < 50 000 URLs). noindex pages: no hreflang.
+- Client: `/en` URL wins and is saved; switching language `replaceState`s to the other URL (no reload);
+  every `location.pathname` parser must accept `^(?:/en)?`. Trap: nav hrefs in the DOM stay vi
+  (rewritten only on click) → crawlers find en pages via the sitemap. OG card images stay Vietnamese.
+
 ## Sources
 SKILLS_TREE `knowledge/web-development/items/seo-js-rendering.md`, `seo-structured-data-sharing.md`,
 `perf-core-web-vitals.md`; `knowledge/software-architecture/items/apptype-web-frontend.md`.

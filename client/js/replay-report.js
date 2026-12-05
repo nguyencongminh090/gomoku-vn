@@ -18,7 +18,7 @@
   function init() {
     const user = window.GvnSession && window.GvnSession.getUser();
     const params = new URLSearchParams(window.location.search);
-    const gameId = decodeURIComponent((window.location.pathname.match(/^\/replay\/([^/]+)/) || [])[1] || '');
+    const gameId = decodeURIComponent((window.location.pathname.match(/^(?:\/en)?\/replay\/([^/]+)/) || [])[1] || '');
     const host = $('replay-report');
     if (!host || !user || user.isGuest || !gameId || params.get('source') === 'tournament') return;
 
