@@ -79,7 +79,7 @@ describe('pwa wiring', () => {
     expect(html).toMatch(/css\/pwa-banner\.css/);
     const man = JSON.parse(read('manifest.webmanifest'));
     expect(man.display).toBe('standalone');
-    for (const i of man.icons) expect(fs.existsSync(path.join(__dirname, '..', i.src))).toBe(true);
+    for (const i of man.icons) expect(fs.existsSync(path.join(__dirname, '..', i.src.split('?')[0]))).toBe(true);
     expect(fs.existsSync(path.join(__dirname, '..', 'assets/pwa/apple-touch-icon.png'))).toBe(true);
   });
   test('service worker offline page exists and is the one precached', () => {
