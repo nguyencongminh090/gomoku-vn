@@ -441,3 +441,4 @@
 | 2026-12-03 17:07 | #524 admin.js pre-op backup used TRUNCATE+copy (stale + 5 s write stall under Litestream) → VACUUM INTO snapshotCopy; regression test | [detail](fix-log/2026-12-03-524-admin-backup-vacuum-into.md) |
 | 2026-12-04 11:56 | #542 ?ready= deep link no longer checks in on load: needs same-origin hero-click intent (sessionStorage, ≤30 s); bare link only focuses Sẵn sàng | [detail](fix-log/2026-12-04-542-ready-deeplink-intent.md) |
 | 2026-12-05 10:31 | #548 i18n.js updatePageTitle overwrote server titles (lobby title on /replay/<id>) → keep served title in its own language; regression test | [detail](fix-log/2026-12-05-548-client-title-overwrites-server.md) |
+| 2026-12-05 12:00 | #548 i18n.js keepEnPrefix rewrote /en//host to //host (protocol-relative, off-site) → skip // and /\ paths + same-origin check; regression test | [detail](fix-log/2026-12-05-548-en-prefix-open-redirect.md) |
