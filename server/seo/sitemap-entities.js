@@ -3,13 +3,13 @@
 /**
  * sitemap-entities.js — per-entity URLs for /sitemap.xml (#546).
  * Same index rules as page-meta.js: approved puzzles; profiles with ≥1 rated game and
- * hide_history = 0. Replays and tournaments are noindex, so never listed.
+ * hide_history = 0; non-club, non-draft tournaments (#547). Replays are noindex, so never listed.
  * Capped well under the 50 000-URL sitemap limit; the newest rows win.
  */
 
 const { stmt } = require('../db/connection');
 
-const CAP = { puzzle: 5000, profile: 20000 };
+const CAP = { puzzle: 5000, profile: 20000, tournament: 5000 };
 
 function day(iso) {
   const d = new Date(iso);
@@ -28,6 +28,10 @@ function sitemapEntities() {
         AND EXISTS (SELECT 1 FROM ratings r WHERE r.user_id = u.id AND r.games > 0)
       ORDER BY u.created_at DESC LIMIT ?`).all(CAP.profile)) {
     out.push({ path: `/u/${encodeURIComponent(r.username)}`, lastmod: null });
+  }
+  for (const r of stmt(`SELECT id, COALESCE(completed_at, cancelled_at, started_at, created_at) AS t FROM tournaments
+      WHERE club_id IS NULL AND status != 'draft' ORDER BY created_at DESC LIMIT ?`).all(CAP.tournament)) {
+    out.push({ path: `/tournament.html?id=${encodeURIComponent(r.id)}`, lastmod: day(r.t) });
   }
   return out;
 }
