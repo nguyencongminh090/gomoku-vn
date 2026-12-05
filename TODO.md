@@ -16,4 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#545.** SEO baseline: robots.txt, sitemap.xml, OG/canonical meta, noindex private pages `[Model: Sonnet]` — [detail](docs/todo/F545-seo-baseline.md)
 - **#546.** SEO public pages: server-rendered meta + per-page OG image (replay, profile, puzzle, tournament) `[Model: Opus]` — [detail](docs/todo/F546-seo-public-pages-server-meta.md)
-- **#547.** Tournament detail viewable without login, then index it `[Model: Sonnet]` — [detail](docs/todo/F547-tournament-logged-out-view.md)
+- **#548.** SEO keyword design, Vietnamese + English (title/description, per-language URLs, hreflang) `[Model: Opus]` — [detail](docs/todo/F548-seo-keywords-vi-en.md)
