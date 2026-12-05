@@ -1,5 +1,5 @@
 # F546 — Server-rendered meta + per-page OG image for public pages (replay, profile, puzzle, tournament)
-**Status:** OPEN — on prod 2026-12-05 (d6fb7a1a); left: FB/Zalo preview check
+**Status:** ✅ DONE 2026-12-05 — on prod (d6fb7a1a); server meta + OG cards + dynamic sitemap live. FB/Zalo preview not checked by agent (user-side)
 **Area:** `server/index.js` routes `/replay/:id`, `/u/:username`, `/puzzle*`, `/tournament*`; new OG image renderer; `client/*.html` heads
 **From:** user "Open TODO for SEO", 2026-12-04   **Depends:** F545
 
