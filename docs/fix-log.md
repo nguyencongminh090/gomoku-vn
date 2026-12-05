@@ -445,3 +445,4 @@
 | 2026-12-05 15:10 | untracked Icons stale after swap (no ?v= on favicon/apple/manifest icons) → cache-bust versions them, raw-byte leaf hash, bare icon check; regression test | [detail](fix-log/2026-12-05-untracked-icon-cache-bust.md) |
 | 2026-12-05 14:59 | Google login showed guest: direct socket preferred a stale gvn_dt cookie over the fresh nonce; nonce first now; 4 tests | [detail](docs/fix-log/2026-12-05-direct-route-stale-ticket.md) |
 | 2026-12-05 20:48 | #552 Home my-matches listed Walkover/DoubleNoShow/... (only Completed skipped) + InProgress had no label → skip TERMINAL_STATES, rename key to match_InProgress; 2 tests | [detail](fix-log/2026-12-05-552-home-my-matches-terminal-states.md) |
+| 2026-12-05 22:08 | #553 open RR double no-show at/after the end date replayed past the end -> void 0-0 (reason end_date), no replay, completes on time; 3 tests | [detail](fix-log/2026-12-05-553-rr-open-end-date-void.md) |
