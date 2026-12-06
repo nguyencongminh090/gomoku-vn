@@ -1,5 +1,5 @@
 # F561 — Tournament auto-queue mode (server assigns matches, no appointment)
-**Status:** IMPLEMENTED 2026-12-06 on feature/tournament-auto-queue (not merged) — jest + jsdom + real-browser pass green; open: redirect on socket-less pages (see Notes)
+**Status:** IMPLEMENTED 2026-12-06 on feature/tournament-auto-queue (not merged) — jest + jsdom + real-browser pass green; open: socket-less pages -> #562
 **Area:** server/managers/tournament/{TournamentManager,PairingLifecycle}.js, server/config.js, socket/handlers/TournamentHandler.js, client/js/{tournaments,tournament-detail,tournament-match}.js + i18n
 **From:** user 2026-12-06, features/tournament-auto-queue   **Depends:** F550, F554, B555, F558, F559
 
@@ -37,4 +37,4 @@ a separate queue table (state already derivable from pairing rows). Knowledge: d
 - Hydrate re-anchors EVERY un-started auto Ready pairing (not only expired ones): check-ins are not persisted.
   A first game lost to a restart returns to Ready with startedAt cleared, so it gets a fresh grace.
 - Decision 3 gap: platform pages (rankings, profile, social, clubs, puzzles, replay, settings, admin) open no
-  socket, so no redirect there; the connect re-send catches it on the next socket page. User call pending.
+  socket, so no redirect there; user chose HTTP poll 2026-12-06 -> #562 (F562).
