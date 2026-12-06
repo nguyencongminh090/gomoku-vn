@@ -86,13 +86,14 @@ function makeIo() {
  * `fire()` calls bypass Socket.io's real room/broadcast machinery entirely,
  * so without this a mock socket's `.join()` would never show up anywhere.
  */
-function makeSocket(io, userId, displayName) {
+function makeSocket(io, userId, displayName, auth) {
   socketSeq++;
   const id = `sock-${socketSeq}`;
   const handlers = {};
   const socket = {
     id,
     user: { userId, displayName, isGuest: false },
+    handshake: { auth: auth || {} },
     rooms: new Set(),
     _emitted: [],
     join: jest.fn(function (room) {
@@ -1900,7 +1901,7 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     jest.advanceTimersByTime(20_000);
     expect(timer.getTimers().black).toBe(300); // paused: no ticks while away
 
-    const back = makeSocket(io, 'u1', 'Player One');
+    const back = makeSocket(io, 'u1', 'Player One', { tmatchPairingId: 'p1' });
     TournamentMatchHandler.resyncOnConnect(io, back);
     expect(timer.getSync().running).toBe(true);
     expect(back._toEmitted[ROOM]).toContainEqual(expect.objectContaining({
@@ -1932,14 +1933,14 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     const { io, s1, s2, timer } = setup();
     fire(s1, 'disconnect');
     fire(s2, 'disconnect');
-    const b1 = makeSocket(io, 'u1', 'Player One');
+    const b1 = makeSocket(io, 'u1', 'Player One', { tmatchPairingId: 'p1' });
     TournamentMatchHandler.resyncOnConnect(io, b1);
     expect(timer.getSync().running).toBe(false);
     expect(b1._toEmitted[ROOM][0].data.stillAway).toEqual(['u2']);
     expect(sockEmit(b1, 'tmatch:init').data.disconnected).toEqual([
       expect.objectContaining({ playerId: 'u2', playerName: 'Player Two' }),
     ]);
-    const b2 = makeSocket(io, 'u2', 'Player Two');
+    const b2 = makeSocket(io, 'u2', 'Player Two', { tmatchPairingId: 'p1' });
     TournamentMatchHandler.resyncOnConnect(io, b2);
     expect(timer.getSync().running).toBe(true);
   });
@@ -1983,7 +1984,7 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     expect(emitted(io, 'tmatch:ended')).toHaveLength(0);
   });
 
-  test('a user in two live matches: grace is per pairing, and one return resumes both', () => {
+  test('a user in two live matches: grace is per pairing, and returning on one match page resumes only that pairing (#567)', () => {
     const ctx = setup();
     const t2 = new TimerManager({ roomId: 'p2', mode: 'per_game', seconds: 300, blackPlayerId: 'e1', whitePlayerId: 'e3' });
     t2.start();
@@ -1999,9 +2000,70 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     expect(ctx.timer.getSync().running).toBe(false);
     expect(t2.getSync().running).toBe(false);
 
-    TournamentMatchHandler.resyncOnConnect(ctx.io, makeSocket(ctx.io, 'u1', 'Player One'));
+    // Match page for p1 resumes only p1; p2 stays paused until its own match page connects.
+    TournamentMatchHandler.resyncOnConnect(ctx.io, makeSocket(ctx.io, 'u1', 'Player One', { tmatchPairingId: 'p1' }));
     expect(ctx.timer.getSync().running).toBe(true);
+    expect(t2.getSync().running).toBe(false);
+    expect([...tournamentState.tournamentGraceTimers.keys()]).toEqual(['p2:u1']);
+
+    TournamentMatchHandler.resyncOnConnect(ctx.io, makeSocket(ctx.io, 'u1', 'Player One', { tmatchPairingId: 'p2' }));
     expect(t2.getSync().running).toBe(true);
     expect(tournamentState.tournamentGraceTimers.size).toBe(0);
+  });
+
+  // #567: room #422 parity — only tournament-match.html for that pairing resumes the clock.
+  test.each([
+    ['home / tournament list (no tmatchPairingId)', { roomPage: false }],
+    ['room page (no tmatchPairingId)', { roomPage: true, roomId: 'r1' }],
+    ['another tournament pairing', { roomPage: false, tmatchPairingId: 'other-pairing' }],
+    ['empty auth', {}],
+  ])('non-match-page socket (%s) joins the room but leaves the clock stopped and keeps grace running (#567)', (_label, auth) => {
+    const { io, s1, timer } = setup();
+    fire(s1, 'disconnect');
+    jest.advanceTimersByTime(15_000);
+
+    const other = makeSocket(io, 'u1', 'Player One', auth);
+    TournamentMatchHandler.register(io, other);
+    TournamentMatchHandler.resyncOnConnect(io, other);
+
+    expect(other.rooms.has(ROOM)).toBe(true); // Trap: resyncOnConnect still joins the match room
+    expect(timer.getSync().running).toBe(false);
+    expect(other._toEmitted[ROOM]).toBeUndefined();
+    const init = sockEmit(other, 'tmatch:init');
+    expect(init.data.timerSync.running).toBe(false);
+    expect(init.data.disconnected).toEqual([
+      { playerId: 'u1', playerName: 'Player One', secondsLeft: GRACE / 1000 - 15 },
+    ]);
+
+    // Closing that non-match tab does NOT restart the grace window — it still expires at GRACE total.
+    fire(other, 'disconnect');
+    jest.advanceTimersByTime(GRACE - 15_000);
+    expect(mockTournamentManager.recordPairingResult).toHaveBeenCalledWith('t1', 'p1', 'e2');
+  });
+
+  test('tmatch:subscribe resumes grace when handshake had no tmatchPairingId, and is idempotent after resyncOnConnect (#567)', () => {
+    const { io, s1, timer } = setup();
+    fire(s1, 'disconnect');
+    jest.advanceTimersByTime(10_000);
+
+    // Cached client without auth.tmatchPairingId: resyncOnConnect leaves grace running, tmatch:subscribe resumes it.
+    const cached = makeSocket(io, 'u1', 'Player One', {});
+    TournamentMatchHandler.register(io, cached);
+    TournamentMatchHandler.resyncOnConnect(io, cached);
+    expect(timer.getSync().running).toBe(false);
+
+    fire(cached, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    expect(timer.getSync().running).toBe(true);
+    expect(cached._toEmitted[ROOM]).toHaveLength(1);
+    expect(cached._toEmitted[ROOM][0]).toMatchObject({
+      event: 'tmatch:resumed', data: expect.objectContaining({ playerId: 'u1', stillAway: [] }),
+    });
+    const inits = cached._emitted.filter((e) => e.event === 'tmatch:init');
+    expect(inits[inits.length - 1].data.timerSync.running).toBe(true);
+    expect(inits[inits.length - 1].data.disconnected).toEqual([]);
+
+    // Re-subscribing is a no-op (no duplicate tmatch:resumed).
+    fire(cached, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    expect(cached._toEmitted[ROOM]).toHaveLength(1);
   });
 });
