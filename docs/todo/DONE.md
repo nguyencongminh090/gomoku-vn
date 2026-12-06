@@ -1,3 +1,4 @@
+- ✅ **#570.** Tournament room: hide audience chat from players in match `[Model: Sonnet]` — [detail](F570-tournament-hide-audience-chat-from-players.md)
 - ✅ **#569.** Tournament room: remove add time (xin time) `[Model: Sonnet]` — [detail](F569-tournament-remove-add-time.md)
 - ✅ **#568.** tmatch grace pause not enforced server-side (moves allowed while opponent away) + clock sub-second loss `[Model: Sonnet]` — [detail](B568-tmatch-grace-pause-not-enforced.md)
 - ✅ **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](F564-tournament-detail-http-first.md)

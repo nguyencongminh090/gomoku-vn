@@ -798,6 +798,35 @@ describe('TournamentMatchHandler — resyncOnConnect', () => {
 // ---------------------------------------------------------------------------
 
 describe('TournamentMatchHandler — tmatch:chat_message', () => {
+  const realChatHandler = jest.requireActual('../managers/ChatHandler');
+
+  /** Wire `io.to(room).emit` so it also delivers into each member socket's `_emitted` list. */
+  function makeDeliveringIo() {
+    const io = makeIo();
+    io.to = jest.fn(function (room) {
+      return {
+        emit: jest.fn((event, data) => {
+          if (!io._toEmitted[room]) io._toEmitted[room] = [];
+          io._toEmitted[room].push({ event, data });
+          const members = io.sockets.adapter.rooms.get(room);
+          if (members) {
+            for (const sockId of members) {
+              const s = io.sockets.sockets.get(sockId);
+              if (s) s.emit(event, data);
+            }
+          }
+        }),
+      };
+    });
+    return io;
+  }
+
+  afterEach(() => {
+    mockChatManager.handleMessage.mockReset();
+    mockFindSocketsByUserId.mockReset();
+    mockFindSocketsByUserId.mockReturnValue([]);
+  });
+
   test('a player in the match room can chat — relayed via managers/ChatHandler, scoped to the match room', () => {
     const { entry1 } = setupTournamentAndPairing();
     const io = makeIo();
@@ -808,10 +837,12 @@ describe('TournamentMatchHandler — tmatch:chat_message', () => {
 
     fire(p1socket, 'tmatch:chat_message', { pairingId: 'p1', text: 'gg' });
 
+    expect(p1socket.rooms.has(TournamentMatchHandler.matchRoom('p1'))).toBe(true);
+    expect(p1socket.rooms.has(TournamentMatchHandler.matchSpectatorRoom('p1'))).toBe(false);
     expect(mockChatManager.handleMessage).toHaveBeenCalledWith(io, p1socket, 'tournament-match:p1', 'gg');
   });
 
-  test('a subscribed spectator can also chat — not restricted to the two players', () => {
+  test('a subscribed spectator joins the spectator room and their chat routes there only (#570)', () => {
     setupTournamentAndPairing();
     const io = makeIo();
     TournamentMatchHandler.startMatch(io, 't1', 'p1');
@@ -821,7 +852,9 @@ describe('TournamentMatchHandler — tmatch:chat_message', () => {
 
     fire(spectator, 'tmatch:chat_message', { pairingId: 'p1', text: 'hi all' });
 
-    expect(mockChatManager.handleMessage).toHaveBeenCalledWith(io, spectator, 'tournament-match:p1', 'hi all');
+    expect(spectator.rooms.has(TournamentMatchHandler.matchRoom('p1'))).toBe(true);
+    expect(spectator.rooms.has(TournamentMatchHandler.matchSpectatorRoom('p1'))).toBe(true);
+    expect(mockChatManager.handleMessage).toHaveBeenCalledWith(io, spectator, 'tmatch:p1:spectators', 'hi all');
   });
 
   test('a socket that never joined the match room is rejected with MUST_BE_IN_MATCH_TO_CHAT', () => {
@@ -835,6 +868,138 @@ describe('TournamentMatchHandler — tmatch:chat_message', () => {
 
     expect(mockChatManager.handleMessage).not.toHaveBeenCalled();
     expect(sockEmit(outsider, 'tmatch:error').data.code).toBe('MUST_BE_IN_MATCH_TO_CHAT');
+  });
+
+  test('spectator chat reaches spectators only and is hidden from multi-tab players; player chat & system messages reach all (#570)', () => {
+    mockChatManager.handleMessage.mockImplementation(realChatHandler.handleMessage);
+    const { entry1, entry2 } = setupTournamentAndPairing();
+    const io = makeDeliveringIo();
+
+    // p1tab1 is auto-joined by startMatch; p1tab2 joins via tmatch:subscribe (multi-tab player)
+    const p1tab1 = makeSocket(io, entry1.userId, 'Player One');
+    const p1tab2 = makeSocket(io, entry1.userId, 'Player One');
+    const p2sock = makeSocket(io, entry2.userId, 'Player Two');
+    const spec1 = makeSocket(io, 'spec-a', 'Spectator A');
+    const spec2 = makeSocket(io, 'spec-b', 'Spectator B');
+    mockFindSocketsByUserId.mockImplementation((_, uid) => (uid === entry1.userId ? [p1tab1] : []));
+
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    for (const s of [p1tab1, p1tab2, p2sock, spec1, spec2]) TournamentMatchHandler.register(io, s);
+    fire(p1tab2, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    fire(p2sock, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    fire(spec1, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    fire(spec2, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+
+    const chatMsgs = (sock) => sock._emitted.filter((e) => e.event === 'chat:message').map((e) => e.data);
+
+    // 1. Spectator -> spectator visible; spectator -> players (all tabs) hidden
+    fire(spec1, 'tmatch:chat_message', { pairingId: 'p1', text: 'play H8!' });
+    expect(chatMsgs(spec1)).toHaveLength(1);
+    expect(chatMsgs(spec1)[0].text).toBe('play H8!');
+    expect(chatMsgs(spec2)).toHaveLength(1);
+    expect(chatMsgs(spec2)[0].text).toBe('play H8!');
+    expect(chatMsgs(p1tab1)).toHaveLength(0);
+    expect(chatMsgs(p1tab2)).toHaveLength(0);
+    expect(chatMsgs(p2sock)).toHaveLength(0);
+
+    // 2. Player -> players and spectators visible
+    fire(p1tab1, 'tmatch:chat_message', { pairingId: 'p1', text: 'glhf' });
+    for (const s of [p1tab1, p1tab2, p2sock]) {
+      expect(chatMsgs(s).map((m) => m.text)).toEqual(['glhf']);
+    }
+    for (const s of [spec1, spec2]) {
+      expect(chatMsgs(s).map((m) => m.text)).toEqual(['play H8!', 'glhf']);
+    }
+
+    // 3. System messages (e.g. draw offer) reach both players and spectators
+    fire(p1tab1, 'tmatch:draw_offer', { tournamentId: 't1', pairingId: 'p1' });
+    for (const s of [p1tab1, p1tab2, p2sock, spec1, spec2]) {
+      const sys = chatMsgs(s).filter((m) => m.isSystem);
+      expect(sys).toHaveLength(1);
+      expect(sys[0].code).toBe('GAME_DRAW_OFFERED');
+    }
+
+    realChatHandler.cleanupUser(entry1.userId);
+    realChatHandler.cleanupUser('spec-a');
+  });
+
+  test('profanity filtering and rate limiting stay intact for spectator chat (#570)', () => {
+    mockChatManager.handleMessage.mockImplementation(realChatHandler.handleMessage);
+    const { entry1 } = setupTournamentAndPairing();
+    const io = makeDeliveringIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const p1sock = makeSocket(io, entry1.userId, 'Player One');
+    const spec1 = makeSocket(io, 'spec-rl', 'Spectator RL');
+    const spec2 = makeSocket(io, 'spec-rl-2', 'Spectator RL2');
+    for (const s of [p1sock, spec1, spec2]) {
+      TournamentMatchHandler.register(io, s);
+      fire(s, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    }
+
+    // Profanity is masked and still hidden from players
+    fire(spec1, 'tmatch:chat_message', { pairingId: 'p1', text: 'what the shit' });
+    const spec2Msgs = spec2._emitted.filter((e) => e.event === 'chat:message');
+    expect(spec2Msgs).toHaveLength(1);
+    expect(spec2Msgs[0].data.text).toBe('what the ****');
+    expect(p1sock._emitted.filter((e) => e.event === 'chat:message')).toHaveLength(0);
+
+    // Exceed rate limit (1 already sent above; send up to CHAT_RATE_LIMIT, then 1 more)
+    for (let i = 1; i < config.CHAT_RATE_LIMIT; i++) {
+      fire(spec1, 'tmatch:chat_message', { pairingId: 'p1', text: `msg ${i}` });
+    }
+    fire(spec1, 'tmatch:chat_message', { pairingId: 'p1', text: 'too fast' });
+
+    expect(sockEmit(spec1, 'chat:error')?.data.code).toBe('CHAT_RATE_LIMITED');
+    expect(spec2._emitted.filter((e) => e.event === 'chat:message')).toHaveLength(config.CHAT_RATE_LIMIT);
+
+    realChatHandler.cleanupUser('spec-rl');
+  });
+
+  test('chat after match ended (missing from tournamentGameMap, e.g. between series games) does not throw and keeps spectator isolation (#570)', () => {
+    const { entry1 } = setupTournamentAndPairing();
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const p1sock = makeSocket(io, entry1.userId, 'Player One');
+    const spec = makeSocket(io, 'spec-end', 'Spectator');
+    for (const s of [p1sock, spec]) {
+      TournamentMatchHandler.register(io, s);
+      fire(s, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    }
+
+    // Simulate _endMatch deleting the active game entry while sockets remain in rooms (series gap)
+    tournamentState.tournamentGameMap.delete('p1');
+
+    expect(() => fire(spec, 'tmatch:chat_message', { pairingId: 'p1', text: 'nice game 1' })).not.toThrow();
+    expect(mockChatManager.handleMessage).toHaveBeenLastCalledWith(io, spec, 'tmatch:p1:spectators', 'nice game 1');
+
+    expect(() => fire(p1sock, 'tmatch:chat_message', { pairingId: 'p1', text: 'ready for g2' })).not.toThrow();
+    expect(mockChatManager.handleMessage).toHaveBeenLastCalledWith(io, p1sock, 'tournament-match:p1', 'ready for g2');
+  });
+
+  test('_endMatch (series complete) and forceCancelMatch leave both matchRoom and matchSpectatorRoom (#570)', () => {
+    const { entry1 } = setupTournamentAndPairing();
+    mockTournamentManager.recordPairingResult.mockReturnValue({ seriesComplete: true });
+    const io = makeIo();
+    const leaveCalls = [];
+    io.in = jest.fn((room) => ({
+      socketsLeave: jest.fn((target) => leaveCalls.push({ inRoom: room, left: target })),
+    }));
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const p1sock = makeSocket(io, entry1.userId, 'Player One');
+    TournamentMatchHandler.register(io, p1sock);
+    fire(p1sock, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+
+    fire(p1sock, 'tmatch:resign', { tournamentId: 't1', pairingId: 'p1' });
+
+    expect(leaveCalls).toContainEqual({ inRoom: 'tournament-match:p1', left: 'tournament-match:p1' });
+    expect(leaveCalls).toContainEqual({ inRoom: 'tmatch:p1:spectators', left: 'tmatch:p1:spectators' });
+
+    // Also verify forceCancelMatch
+    leaveCalls.length = 0;
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    TournamentMatchHandler.forceCancelMatch(io, 't1', 'p1');
+    expect(leaveCalls).toContainEqual({ inRoom: 'tournament-match:p1', left: 'tournament-match:p1' });
+    expect(leaveCalls).toContainEqual({ inRoom: 'tmatch:p1:spectators', left: 'tmatch:p1:spectators' });
   });
 });
 
