@@ -26,6 +26,12 @@ const logger = require('../utils/logger');
 const tournamentTimerMap = new Map();
 
 /**
+ * #566: seated players inside disconnect grace, keyed `${pairingId}:${userId}` (a user can sit in several
+ * live matches). Value: { pairingId, userId, engine, since, until, timeout }.
+ */
+const tournamentGraceTimers = new Map();
+
+/**
  * @type {Map<string, {engine: object, tournamentId: string,
  *   entryByUserId: Map<string,string>, userIdByEntry: Map<string,string>}>}
  * pairingId -> live match context, populated by TournamentMatchHandler.js
@@ -86,12 +92,15 @@ function shutdown() {
   tournamentTimerMap.clear();
   pendingDeadlines.clear();
   tournamentGameMap.clear();
+  for (const g of tournamentGraceTimers.values()) clearTimeout(g.timeout);
+  tournamentGraceTimers.clear();
 }
 
 logger.info('[tournamentState] Initialized');
 
 module.exports = {
   tournamentTimerMap,
+  tournamentGraceTimers,
   tournamentGameMap,
   pendingDeadlines,
   setDeadlineHandler,
