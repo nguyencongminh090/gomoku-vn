@@ -112,7 +112,6 @@ const swap2BannerSlot = document.getElementById('swap2-banner-slot');
 const matchActionsEl = document.getElementById('match-actions');
 const btnResign = document.getElementById('btn-resign');
 const btnDraw = document.getElementById('btn-draw');
-const btnTime = document.getElementById('btn-time');
 const moveListEl = document.getElementById('moves-list');
 const moveGridEl = document.getElementById('moves-grid');
 const resultOverlay = document.getElementById('match-result-overlay');
@@ -140,7 +139,6 @@ let boardRenderer = null;
 let myColor = null;      // 'BLACK' | 'WHITE' | null (spectator)
 let seriesInfo = null;   // { seriesMode, gameIndex, seriesScore, seriesGameCount, seriesTargetScore, seriesMargin } | null (TODO.md #50)
 let drawOfferPending = null;   // { from, fromName } | null (TODO.md #57)
-let timeRequestPending = null; // { from, fromName, bonus } | null (TODO.md #57)
 
 function myPlayer() {
   return gameState ? gameState.players.find((p) => p.userId === userInfo.userId) : null;
@@ -165,11 +163,8 @@ client.on('tmatch:init', (data) => {
   setLeaveLocked(!!mp); // pairing active again, players only (TODO.md #88) — see showResultOverlay for the release point
 
   // A new game just (re)started (initial start, reconnect, or the next game
-  // in a series) — any draw/time-request prompt from a PREVIOUS game no
-  // longer applies (TODO.md #57's per-game time-request limit also resets
-  // server-side every startMatch() call — see TournamentMatchHandler.js).
+  // in a series) — any draw prompt from a PREVIOUS game no longer applies.
   drawOfferPending = null;
-  timeRequestPending = null;
 
   clearOptimisticStone(); // the board is rebuilt from the server's state
   hideSeriesTransition(); // the next game just started — clear any "waiting for next game" state
@@ -191,7 +186,6 @@ client.on('tmatch:init', (data) => {
 
   matchActionsEl.style.display = mp ? '' : 'none';
   renderDrawPrompt();
-  renderTimePrompt();
 });
 
 // ── Moves: same path as the room (#560) ────────────────────────────────────
@@ -381,7 +375,6 @@ client.on('tmatch:ended', (data) => {
   if (gameState) { gameState.status = 'finished'; gameState.result = data.result; }
   matchActionsEl.style.display = 'none';
   drawOfferPending = null;
-  timeRequestPending = null;
 
   // Win/lose sound cue, participants only — same trigger as
   // room-socket.js's game:ended handler (TODO.md #74).
@@ -390,7 +383,6 @@ client.on('tmatch:ended', (data) => {
     else window.audioManager.playLoseSound();
   }
   renderDrawPrompt();
-  renderTimePrompt();
 
   if (data.series) {
     seriesInfo = { ...seriesInfo, scores: data.series.scores, absenceUntil: data.series.absenceUntil || null };
@@ -820,18 +812,15 @@ btnResign.addEventListener('click', () => {
   client.emit('tmatch:resign', { tournamentId, pairingId });
 });
 
-// ── Draw offer / bonus-time request (TODO.md #57) ───────────────────────────
+// ── Draw offer (TODO.md #57; bonus-time removed in F569) ────────────────────
 // Deliberately a small self-contained port, not a reuse of game-ui.js's
-// renderDrawPrompt/renderTimePrompt — those are written against
-// window.RoomState, which this page has never had (see file header).
+// renderDrawPrompt — that is written against window.RoomState, which this
+// page has never had (see file header).
 // Reuses game.css's .draw-prompt/.btn-draw-action classes and the existing
 // game.* i18n keys as-is (same wording as room.html, no tmatch.* duplicates).
 
 btnDraw.addEventListener('click', () => {
   client.emit('tmatch:draw_offer', { tournamentId, pairingId });
-});
-btnTime.addEventListener('click', () => {
-  if (!timeRequestPending) client.emit('tmatch:request_time', { tournamentId, pairingId });
 });
 
 // Requests as the room's toasts (.gtoast) — floating over the panel, never over the board or clocks.
@@ -856,11 +845,6 @@ function renderDrawPrompt() {
     () => t('game.draw_offer', { name: escapeHtml(drawOfferPending.fromName || t('game.opponent_generic')) }));
 }
 
-function renderTimePrompt() {
-  renderPrompt(document.getElementById('time-prompt-area'), timeRequestPending, 'time', 'hourglass', t('game.time_waiting'),
-    () => t('game.time_offer', { name: escapeHtml(timeRequestPending.fromName || ''), bonus: timeRequestPending.bonus || 10 }));
-}
-
 client.on('tmatch:draw_offered', (data) => {
   if (data.pairingId !== pairingId) return;
   drawOfferPending = { from: data.from, fromName: data.fromName };
@@ -870,21 +854,6 @@ client.on('tmatch:draw_declined', (data) => {
   if (data.pairingId !== pairingId) return;
   drawOfferPending = null;
   renderDrawPrompt();
-});
-client.on('tmatch:time_offered', (data) => {
-  if (data.pairingId !== pairingId) return;
-  timeRequestPending = { from: data.from, fromName: data.fromName, bonus: data.bonus };
-  renderTimePrompt();
-});
-client.on('tmatch:time_granted', (data) => {
-  if (data.pairingId !== pairingId) return;
-  timeRequestPending = null;
-  renderTimePrompt();
-});
-client.on('tmatch:time_declined', (data) => {
-  if (data.pairingId !== pairingId) return;
-  timeRequestPending = null;
-  renderTimePrompt();
 });
 
 // ── Result overlay ───────────────────────────────────────────────────────

@@ -228,10 +228,6 @@ body.arena-room.tmatch-room .swap2-banner { max-width: none; pointer-events: aut
 body.arena-room.tmatch-room #swap2-banner-slot:empty { display: none; }
 /* No score tab here: the third tab stays "spectators" at every width (the room moves them to its dock). */
 body.arena-room.tmatch-room .tab-btn[data-tab="tab-users"] { display: flex; }
-/* Three tiles in the two-column grid: the last one spans the row. */
-@media (min-width: 769px) and (min-aspect-ratio: 3/2) and (min-width: 1100px) {
-  body.arena-room.tmatch-room .game-controls .act:last-child { grid-column: 1 / -1; }
-}
 /* The room keeps 70px above its tabs for the audience stack, which this page doesn't have. */
 @media (min-width: 769px) {
   body.arena-room.tmatch-room .rpanel { padding-top: 12px; }

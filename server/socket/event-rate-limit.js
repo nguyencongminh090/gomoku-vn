@@ -37,7 +37,7 @@ const EVENT_BUCKET = Object.freeze({
   'game:swap2_place': 'move', 'game:swap2_choice': 'move',
   'tmatch:swap2_place': 'move', 'tmatch:swap2_choice': 'move',
   'game:draw_offer': 'offer', 'game:undo_request': 'offer', 'game:request_time': 'offer',
-  'tmatch:draw_offer': 'offer', 'tmatch:request_time': 'offer',
+  'tmatch:draw_offer': 'offer',
   'room:create': 'create', 'tournament:create': 'create',
 });
 
