@@ -15,4 +15,3 @@ in the detail file / fix-log).
 
 ## Open
 - **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](docs/todo/F564-tournament-detail-http-first.md)
-- **#567.** Tournament grace: only the match page resumes the clock (room #422 parity) `[Model: Sonnet]` — [detail](docs/todo/F567-tmatch-grace-resume-match-page-only.md)

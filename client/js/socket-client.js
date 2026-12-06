@@ -91,6 +91,12 @@ class SocketClient {
       const id = new URLSearchParams(window.location.search).get('id');
       if (id) auth.roomId = id;
     }
+    // #567: a tournament-match page names its pairing from the first handshake so only that match page
+    // resumes a disconnect grace (room #422 parity).
+    if (SocketClient.isTournamentMatchPage(window.location.pathname)) {
+      const pairingId = new URLSearchParams(window.location.search).get('pairingId');
+      if (pairingId) auth.tmatchPairingId = pairingId;
+    }
     // #415: socket-direct route (VN on a lossy ISP→Cloudflare leg). Present only when the server
     // set the `gvn_sock` cookie on this page's HTML; otherwise everything below is unchanged.
     const direct = SocketClient.directRoute();
@@ -302,6 +308,11 @@ class SocketClient {
   /** #422: true on the room page (`/room.html`, or `/room` if served without the extension). */
   static isRoomPage(pathname) {
     return /\/room(\.html)?$/.test(String(pathname || ''));
+  }
+
+  /** #567: true on the tournament match page (`/tournament-match.html`, or `/tournament-match`). */
+  static isTournamentMatchPage(pathname) {
+    return /\/tournament-match(\.html)?$/.test(String(pathname || ''));
   }
 
   // ---------------------------------------------------------------------------

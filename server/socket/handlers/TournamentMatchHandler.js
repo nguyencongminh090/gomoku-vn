@@ -445,27 +445,28 @@ function _clearGrace(pairingId) {
 }
 
 /**
- * The user has a socket again: end their grace in every match (charging the budget), and restart the clock
- * where no other seat of that pairing is still away. The returning socket gets tmatch:init afterwards
- * (resyncOnConnect / tmatch:subscribe); the others get tmatch:resumed with the clock.
+ * The user is back on the match page for `pairingId`: end their grace for that pairing (charging the
+ * budget), and restart the clock if no other seat of that pairing is still away. The returning socket
+ * gets tmatch:init afterwards (resyncOnConnect / tmatch:subscribe); the others get tmatch:resumed.
  */
-function _resumeGrace(io, socket, userId) {
-  for (const g of [...tournamentState.tournamentGraceTimers.values()]) {
-    if (g.userId !== userId) continue;
-    clearTimeout(g.timeout);
-    tournamentState.tournamentGraceTimers.delete(_graceKey(g.pairingId, userId));
-    const match = tournamentState.tournamentGameMap.get(g.pairingId);
-    if (!match || match.engine !== g.engine) continue;
-    graceCore.spendGraceBudget(g.engine, userId, g.since);
-    const stillAway = _graceEntriesOf(g.pairingId).map((o) => o.userId);
-    const timer = tournamentState.tournamentTimerMap.get(g.pairingId);
-    if (timer && stillAway.length === 0) timer.start();
-    socket.to(matchRoom(g.pairingId)).emit('tmatch:resumed', {
-      pairingId: g.pairingId, playerId: userId, playerName: g.playerName, stillAway,
-      timerSync: timer ? timer.getSync() : null,
-    });
-    logger.debug(`[TournamentMatch] ${g.playerName} back in pairing ${g.pairingId}${stillAway.length ? ' — opponent still away, clock stays stopped' : ' — clock resumed'}`);
-  }
+function _resumeGrace(io, socket, userId, pairingId) {
+  if (!pairingId) return;
+  const key = _graceKey(pairingId, userId);
+  const g = tournamentState.tournamentGraceTimers.get(key);
+  if (!g) return;
+  clearTimeout(g.timeout);
+  tournamentState.tournamentGraceTimers.delete(key);
+  const match = tournamentState.tournamentGameMap.get(pairingId);
+  if (!match || match.engine !== g.engine) return;
+  graceCore.spendGraceBudget(g.engine, userId, g.since);
+  const stillAway = _graceEntriesOf(pairingId).map((o) => o.userId);
+  const timer = tournamentState.tournamentTimerMap.get(pairingId);
+  if (timer && stillAway.length === 0) timer.start();
+  socket.to(matchRoom(pairingId)).emit('tmatch:resumed', {
+    pairingId, playerId: userId, playerName: g.playerName, stillAway,
+    timerSync: timer ? timer.getSync() : null,
+  });
+  logger.debug(`[TournamentMatch] ${g.playerName} back in pairing ${pairingId}${stillAway.length ? ' — opponent still away, clock stays stopped' : ' — clock resumed'}`);
 }
 
 /**
@@ -478,7 +479,11 @@ function _resumeGrace(io, socket, userId) {
  */
 function resyncOnConnect(io, socket) {
   const userId = socket.user.userId;
-  _resumeGrace(io, socket, userId); // #566: before tmatch:init, so it carries the running clock
+  // #567: only a socket on tournament-match.html for that pairing resumes its grace (room #422 parity).
+  // Other pages still join the match room below, leaving the clock stopped while the player is elsewhere.
+  const auth = (socket.handshake && socket.handshake.auth) || {};
+  const matchPairingId = typeof auth.tmatchPairingId === 'string' && auth.tmatchPairingId ? auth.tmatchPairingId : null;
+  if (matchPairingId) _resumeGrace(io, socket, userId, matchPairingId);
   for (const [pairingId, match] of tournamentState.tournamentGameMap) {
     if (!match.entryByUserId.has(userId)) continue;
     socket.join(matchRoom(pairingId));
@@ -712,6 +717,8 @@ function register(io, socket) {
     }
 
     socket.join(matchRoom(payload.pairingId));
+    // #567: resume grace on subscribe too (covers cached clients without auth.tmatchPairingId and direct subscribe).
+    if (match.entryByUserId.has(user.userId)) _resumeGrace(io, socket, user.userId, payload.pairingId);
     const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
     const tournament = tournamentManager.getTournament(payload.tournamentId);
     const pairing = tournamentManager.getPairing(payload.pairingId);
