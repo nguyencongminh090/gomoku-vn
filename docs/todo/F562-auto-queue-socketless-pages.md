@@ -1,5 +1,5 @@
 # F562 — Auto-queue assignment reaches socket-less platform pages (HTTP poll)
-**Status:** ✅ DONE 2026-12-06 (75daee4f; real-browser pass OK: rankings.html → check-in in 16 s, no re-bounce on revisit)
+**Status:** ✅ DONE 2026-12-07 (75daee4f, merged to dev d5f7b063; real-browser pass OK 2026-12-06)
 **Area:** client/js/platform-shell.js, server/routes (presence or notifications), client/js/socket-client.js (shared redirect logic), i18n
 **From:** user 2026-12-06 chose option (b) after the #561 real-browser pass   **Depends:** F561
 

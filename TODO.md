@@ -14,8 +14,5 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#559.** Tournament: cancel check-in ("huỷ sẵn sàng") before the opponent checks in `[Model: Sonnet]` — [detail](docs/todo/F559-tournament-unready.md)
-- **#561.** Tournament auto-queue mode: server assigns matches, no appointment (RR/Swiss/DE) `[Model: Opus]` — [detail](docs/todo/F561-tournament-auto-queue.md)
-- **#562.** Auto-queue assignment on socket-less platform pages via HTTP poll `[Model: Sonnet]` — [detail](docs/todo/F562-auto-queue-socketless-pages.md)
 - **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](docs/todo/F564-tournament-detail-http-first.md)
 - **#567.** Tournament grace: only the match page resumes the clock (room #422 parity) `[Model: Sonnet]` — [detail](docs/todo/F567-tmatch-grace-resume-match-page-only.md)

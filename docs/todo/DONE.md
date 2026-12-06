@@ -1,3 +1,6 @@
+- ✅ **#562.** Auto-queue assignment on socket-less platform pages via HTTP poll `[Model: Sonnet]` — [detail](F562-auto-queue-socketless-pages.md)
+- ✅ **#561.** Tournament auto-queue mode: server assigns matches, no appointment (RR/Swiss/DE) `[Model: Opus]` — [detail](F561-tournament-auto-queue.md)
+- ✅ **#559.** Tournament: cancel check-in ("huỷ sẵn sàng") before the opponent checks in `[Model: Sonnet]` — [detail](F559-tournament-unready.md)
 - ✅ **#566.** Tournament match: pause clock on disconnect + cumulative grace budget (room parity) `[Model: Opus]` — [detail](F566-tournament-disconnect-grace.md)
 - ✅ **#565.** Tournament room clock counts the wrong side (slots were seats, not stone colour) `[Model: Opus]` — [detail](B565-tournament-clock-wrong-side.md)
 - ✅ **#563.** Tournament page lags on load (reported after Swiss auto-queue hand test) `[Model: Sonnet]` — [detail](B563-tournament-page-load-lag.md)
