@@ -282,21 +282,7 @@ class SocketClient {
    * (tournament-match.html only serves a live game).
    */
   static assignedMatchUrl(a, loc = window.location, store = window.sessionStorage) {
-    if (!a || typeof a.tournamentId !== 'string' || typeof a.pairingId !== 'string') return null;
-    let seen = [];
-    try { seen = JSON.parse(store.getItem(SocketClient.ASSIGNED_KEY) || '[]'); } catch (_) { seen = []; }
-    if (!Array.isArray(seen)) seen = [];
-    const q = new URLSearchParams(loc.search || '');
-    const p = String(loc.pathname || '');
-    const onPage = (/\/tournament-match(\.html)?$/.test(p) && q.get('pairingId') === a.pairingId)
-      || (/\/tournament(\.html)?$/.test(p) && q.get('id') === a.tournamentId);
-    const already = seen.includes(a.pairingId);
-    if (!already) {
-      seen.push(a.pairingId);
-      try { store.setItem(SocketClient.ASSIGNED_KEY, JSON.stringify(seen.slice(-50))); } catch (_) { /* storage blocked */ }
-    }
-    if (onPage || already) return null;
-    return `tournament.html?id=${encodeURIComponent(a.tournamentId)}&ready=${encodeURIComponent(a.pairingId)}`;
+    return window.GvnSession.assignedMatchUrl(a, loc, store); // #562: one rule, shared with platform-shell
   }
 
   static goToAssignedMatch(a) {
@@ -705,7 +691,6 @@ SocketClient.BANNER_DELAY_MS = 8000;
 SocketClient.HOLD_MAX = 500;
 /** #415: per-tab "direct failed, stay on Cloudflare" flag; attempt timeout on the direct path. */
 SocketClient.DIRECT_OFF_KEY = 'gvn_sock_off';
-SocketClient.ASSIGNED_KEY = 'gvn_aq_assigned'; // #561: pairingIds this tab was already sent to
 SocketClient.DIRECT_TIMEOUT_MS = 4000;
 SocketClient.DIRECT_MAX_FAILS = 5;
 SocketClient.DIRECT_OFF_MS = 15 * 60 * 1000;

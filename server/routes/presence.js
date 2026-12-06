@@ -3,7 +3,9 @@
 /**
  * presence.js — HTTP heartbeat for pages without a socket (#372). Members only.
  *
- * POST /api/presence  {presence: 'active'|'away'} → 204
+ * POST /api/presence  {presence: 'active'|'away'} → 204, or 200 {assignments:[…]} when an auto-queue
+ * tournament match (#561) is waiting for this member to check in (#562: same payload as the socket's
+ * `tournament:match_assigned`, for pages that open no socket; only on an 'active' beat).
  * The shell sends it every ~20s while the tab is visible+focused (and once with 'away' when it
  * leaves). State lives in socket/state.js (touchHeartbeat); a missing beat expires after BEAT_TTL_MS.
  */
@@ -16,6 +18,7 @@ const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const database = require('../db/database');
 const state = require('../socket/state');
+const tournamentManager = require('../managers/tournament/TournamentManager');
 
 const router = express.Router();
 /** A tab id is a short random token from the shell; anything else is treated as "no tab id". */
@@ -39,6 +42,10 @@ router.post('/', express.json({ limit: '1kb' }), (req, res, next) => {
     // #487: one beat slot per tab; a cached shell without `tab` shares the '' slot (pre-#487 behaviour).
     const tab = req.body && typeof req.body.tab === 'string' && TAB_RE.test(req.body.tab) ? req.body.tab : '';
     state.touchHeartbeat(u, req.body && req.body.presence === 'away' ? 'away' : 'active', Date.now(), tab);
+    if (!req.body || req.body.presence !== 'away') {
+      const assignments = tournamentManager.pendingAssignmentsFor(u.userId);
+      if (assignments.length) return res.status(200).json({ assignments });
+    }
     res.status(204).end();
   } catch (err) { next(err); }
 });
