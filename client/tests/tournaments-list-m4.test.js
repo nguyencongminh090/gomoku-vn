@@ -420,4 +420,42 @@ describe('create form (kept from B210/#246/B460)', () => {
       expect(window.alert).toHaveBeenCalledWith('tournaments.rr_end_required');
     });
   });
+
+  describe('scheduled start time (auto-start)', () => {
+    const create = () => {
+      document.getElementById('modal-tournament-confirm').click();
+      return emit.mock.calls.find((c) => c[0] === 'tournament:create');
+    };
+
+    it('combines date + time into UTC ISO startsAt when both are set', async () => {
+      await boot();
+      document.getElementById('t-starts-at').value = '2030-08-15';
+      document.getElementById('t-starts-at-time').value = '19:30';
+      const call = create();
+      expect(window.alert).not.toHaveBeenCalled();
+      expect(call[1].ruleSet.startsAt).toBe(new Date('2030-08-15T19:30').toISOString());
+    });
+
+    it('rejects setting start time without start date', async () => {
+      await boot();
+      document.getElementById('t-starts-at').value = '';
+      document.getElementById('t-starts-at-time').value = '19:30';
+      expect(create()).toBeUndefined();
+      expect(window.alert).toHaveBeenCalledWith('tournaments.start_date_required');
+    });
+
+    it('rejects a start date + time in the past', async () => {
+      await boot();
+      document.getElementById('t-starts-at').value = '2020-01-01';
+      document.getElementById('t-starts-at-time').value = '10:00';
+      expect(create()).toBeUndefined();
+      expect(window.alert).toHaveBeenCalledWith('tournaments.start_time_past');
+    });
+
+    it('shows local start time in draft list item facts', async () => {
+      const iso = new Date(2030, 7, 15, 19, 30).toISOString();
+      await boot({ list: [T('timed', { startsAt: iso })] });
+      expect(item('timed').querySelector('.tm4-facts').textContent).toContain('19:30');
+    });
+  });
 });

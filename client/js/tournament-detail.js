@@ -885,8 +885,13 @@ function draftSteps() {
   steps.push([me ? 'is-done' : 'is-now', me ? icon('check') : '1', '', escapeHtml(t('tdetail.step_register')),
     escapeHtml(closes ? t('tdetail.step_register_until', { date: closes.date }) : t('tdetail.step_register_open'))]);
   const openRR = isOpenRR();
+  const startTimed = Labels.hasTime(rs.startsAt);
+  const startLeft = startTimed ? Labels.leftLabel(rs.startsAt) : '';
+  const startSub = startTimed
+    ? `${t('tdetail.step_start_auto', { when: Labels.whenLabel(rs.startsAt) })}${startLeft ? ` (${startLeft})` : ''}`
+    : (starts ? t('tdetail.step_start_on', { weekday: starts.weekday, date: starts.date }) : t('tdetail.step_start_manual'));
   steps.push(['', '2', '', escapeHtml(openRR ? t('tdetail.step_rr_open_start') : `${t('tdetail.round_word')} 1`),
-    escapeHtml(starts ? t('tdetail.step_start_on', { weekday: starts.weekday, date: starts.date }) : t('tdetail.step_start_manual'))
+    escapeHtml(startSub)
       + (hours && !openRR ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
   const rest = tournament.format === 'double_elim'
     ? [t('tdetail.step_rounds_de_t'), t('tdetail.step_rounds_de')]
@@ -1065,7 +1070,8 @@ function ruleValueRows() {
   }
   if (tournament.format === 'swiss' || tournament.format === 'round_robin') rows.push([t('tdetail.rule_tiebreak'), t('tdetail.tiebreak_bh_sb')]);
   const from = Labels.dayParts(rs.startsAt), to = Labels.dayParts(rs.endsAt);
-  if (from || to) rows.push([t('tdetail.rule_period'), from && to ? t('tdetail.period_range', { from: from.date, to: to.date }) : (from || to).date]);
+  const fromStr = from ? (Labels.hasTime(rs.startsAt) ? `${from.date} ${Labels.timeLabel(rs.startsAt)}` : from.date) : null;
+  if (fromStr || to) rows.push([t('tdetail.rule_period'), fromStr && to ? t('tdetail.period_range', { from: fromStr, to: to.date }) : (fromStr || to.date)]);
   const closes = Labels.dayParts(rs.registrationClosesAt);
   if (closes) rows.push([t('tdetail.rule_reg_closes'), closes.date]);
   if (rs.maxPlayers && tournament.format !== 'team') rows.push([t('tournaments.max_players_label'), String(rs.maxPlayers)]);
