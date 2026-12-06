@@ -29,6 +29,7 @@
 
 const logger = require('../../utils/logger');
 const tournamentManager = require('../../managers/tournament/TournamentManager');
+const { buildTournamentDetail } = require('../../managers/tournament/detail-payload');
 // Lazy-require to mirror RoomHandler.js's getGameHandler() pattern — avoids
 // a load-time circular require if TournamentMatchHandler.js ever needs to
 // reach back into this module (it doesn't today, but the pattern is cheap
@@ -461,10 +462,7 @@ function register(io, socket) {
     }
 
     socket.join(tournamentRoom(payload.tournamentId));
-    socket.emit('tournament:detail', {
-      tournament: tournamentManager.serializeTournament(tournament),
-      pairings: tournamentManager.listPairings(payload.tournamentId).map((p) => tournamentManager.serializePairing(p)),
-    });
+    socket.emit('tournament:detail', buildTournamentDetail(tournamentManager, tournament));
   });
 
   socket.on('tournament:leave_room', (payload = {}) => {
