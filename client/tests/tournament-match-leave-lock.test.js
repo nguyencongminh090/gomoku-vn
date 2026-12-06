@@ -203,3 +203,36 @@ describe('tournament-match.js leave-lock (TODO.md #88)', () => {
     expect(isLocked()).toBe(false);
   });
 });
+
+describe('#561 chained auto-queue assignment on the match page', () => {
+  const NEXT = { tournamentId: 't1', pairingId: 'p2', opponentName: 'Lan', tournamentName: 'Cup', noShowAt: 0 };
+
+  test('a player keeps the result on screen; the overlay offers the next match', () => {
+    setupPage(PLAYER1.userId);
+    loadTournamentMatchModule();
+    lastSocketClient.trigger('tmatch:init', basePayload());
+    // The assignment is emitted in the same server transition as the result: it may arrive first.
+    expect(window.SocketClient.assignmentHandler(NEXT)).toBe(true);
+    lastSocketClient.trigger('tmatch:ended', { pairingId: PAIRING_ID, result: { winner: PLAYER1.userId, reason: 'resign' }, series: null });
+    expect(document.getElementById('match-result-overlay').classList.contains('visible')).toBe(true);
+    expect(document.getElementById('match-result-next').textContent).toBe('tmatch.next_match');
+    const back = document.getElementById('match-result-back');
+    expect(back.getAttribute('href')).toBe('tournament.html?id=t1&ready=p2');
+    expect(back.textContent).toBe('tmatch.go_next_match');
+  });
+
+  test('a spectator is redirected like on any other page (handler declines)', () => {
+    setupPage('u-spectator-1');
+    loadTournamentMatchModule();
+    lastSocketClient.trigger('tmatch:init', basePayload());
+    expect(window.SocketClient.assignmentHandler(NEXT)).toBe(false);
+    expect(document.getElementById('match-result-next')).toBeNull();
+  });
+
+  test('the assignment of this very pairing is ignored', () => {
+    setupPage(PLAYER1.userId);
+    loadTournamentMatchModule();
+    lastSocketClient.trigger('tmatch:init', basePayload());
+    expect(window.SocketClient.assignmentHandler({ ...NEXT, pairingId: PAIRING_ID })).toBe(false);
+  });
+});

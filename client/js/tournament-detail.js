@@ -337,7 +337,7 @@ function handleDeepLink() {
     if (readyId && p.state === 'Ready' && !(p.readyPlayers || []).includes(me.entryId)) {
       if (readyIntent) client.emit('tournament:ready', { tournamentId, pairingId: p.pairingId });
       else focusReady = true;
-    } else if (reportId && (p.state === 'Negotiating' || p.state === 'Paired')) {
+    } else if (reportId && !isAuto() && (p.state === 'Negotiating' || p.state === 'Paired')) {
       openReportModal(p.pairingId);
     }
   }
@@ -410,6 +410,8 @@ anchorsEl.addEventListener('click', (ev) => {
 let regPending = false;
 function register() {
   if (regPending) return;
+  // #561: the auto-queue tradeoff is accepted before registering, not discovered mid-event.
+  if (isAuto() && !confirm(t('tdetail.auto_register_confirm'))) { regAction = null; return; }
   regPending = true;
   client.emit('tournament:register', { tournamentId });
   renderPrimary();
@@ -475,6 +477,11 @@ const STATUS_ICON = { draft: 'calendar', active: 'sword', completed: 'flag-check
 // only a round robin started before #550 reports 'rounds'.
 function isOpenRR() {
   return tournament.format === 'round_robin' && tournament.scheduleMode !== 'rounds';
+}
+
+// #561: the server assigns every match (no appointments, no end date).
+function isAuto() {
+  return !!tournament && tournament.format !== 'team' && (tournament.ruleSet || {}).playMode === 'autoQueue';
 }
 
 // "Vòng 2 / 5" for round-based formats once rounds exist; '' otherwise.
@@ -606,11 +613,15 @@ function renderActionBanner() {
     actionBannerSlot.innerHTML = `<div class="dispute-notice tm4-notice">${icon('warning')}<span>${t('tdetail.cancelled_notice')}${tournament.cancelReason ? ` — ${escapeHtml(tournament.cancelReason)}` : ''}</span></div>`;
     return;
   }
+  // #561: players see how the event runs before anything else (shown until it is over).
+  const autoHtml = isAuto() && tournament.status !== 'completed'
+    ? `<div class="tm4-attn tm4-attn--auto" id="auto-queue-banner">${icon('shuffle')}<div class="tm4-attn__t"><b>${escapeHtml(t('tdetail.auto_banner_title'))}</b><span class="tm4-sub">${escapeHtml(t('tdetail.auto_banner_sub'))}</span></div></div>`
+    : '';
   const action = organizerAttentionPairing();
-  if (!action) { actionBannerSlot.innerHTML = ''; return; }
+  if (!action) { actionBannerSlot.innerHTML = autoHtml; return; }
   const names = { p1: entryName(action.pairing.player1EntryId), p2: entryName(action.pairing.player2EntryId) };
   const key = action.type === 'organizer_dispute' ? 'tdetail.banner_organizer_dispute' : 'tdetail.banner_organizer_reschedule';
-  actionBannerSlot.innerHTML = `
+  actionBannerSlot.innerHTML = autoHtml + `
     <div class="tm4-attn">
       ${icon('crown-simple')}
       <div class="tm4-attn__t"><b>${escapeHtml(t(key + '_title'))}</b><span class="tm4-sub">${escapeHtml(t(key + '_sub', names))}</span></div>
@@ -760,6 +771,10 @@ function nowStepBody(p, me, filled) {
   switch (p.state) {
     case 'Paired':
     case 'Negotiating':
+      if (isAuto()) { // #561: nothing to do but wait — the server assigns it when both are free
+        facts.push(`<span><b>${escapeHtml(t('tdetail.auto_waiting'))}</b></span>`);
+        break;
+      }
       facts.push(`<span><b>${escapeHtml(t('tournaments.next_unscheduled'))}</b></span>`, deadline());
       primary = ['report', t('tdetail.btn_report')];
       break;
@@ -770,14 +785,15 @@ function nowStepBody(p, me, filled) {
       else { sub = t('tdetail.now_reported_opp'); primary = ['confirm', t('tdetail.btn_confirm')]; quiets.push(['dispute', t('tdetail.btn_dispute')]); }
       break;
     case 'Ready': {
-      facts.push(`<span class="tm4-num"><b>${escapeHtml(Labels.whenLabel(p.agreedTime) || t('tournaments.next_ready'))}</b></span>`,
+      if (isAuto()) facts.push(`<span><b>${escapeHtml(t('tdetail.auto_assigned'))}</b></span>`);
+      else facts.push(`<span class="tm4-num"><b>${escapeHtml(Labels.whenLabel(p.agreedTime) || t('tournaments.next_ready'))}</b></span>`,
         `<span>${escapeHtml(Labels.leftLabel(p.agreedTime) || t('tournaments.next_due'))}</span>`);
       const checkedIn = (p.readyPlayers || []).includes(me.entryId);
       if (p.rescheduleRequest) sub = t('tdetail.reschedule_pending', { name: entryName(p.rescheduleRequest.requestedBy), time: formatDateTime(p.rescheduleRequest.newTime) });
       else if (checkedIn) sub = t('tdetail.checked_in_waiting');
       if (!checkedIn) primary = ['ready', t('tdetail.btn_ready')];
       else quiets.push(['unready', t('tdetail.btn_unready')]);
-      if (!p.rescheduleRequest) quiets.push(['reschedule', t('tdetail.btn_request_reschedule')]);
+      if (!p.rescheduleRequest && !isAuto()) quiets.push(['reschedule', t('tdetail.btn_request_reschedule')]);
       break;
     }
     case 'InProgress':
@@ -999,6 +1015,7 @@ function ruleValueRows() {
   const tc = Labels.timeControlLabel(rs);
   if (tc) rows.push([t('tdetail.rule_time'), tc]);
   if (rs.boardSize) rows.push([t('tdetail.rule_board'), `${rs.boardSize} \u00d7 ${rs.boardSize}`]);
+  if (tournament.format !== 'team') rows.push([t('tournaments.play_mode_label'), t(isAuto() ? 'tournaments.play_mode_auto' : 'tournaments.play_mode_scheduled')]);
   if (rs.schedulingWindowMs) rows.push([t('tdetail.rule_window'), t('tdetail.window_hours', { n: Math.round(rs.schedulingWindowMs / 3_600_000) })]);
   if (tournament.format !== 'team') {
     const series = rs.seriesMode === 'fixedCount' ? t('tdetail.series_fixed', { n: rs.seriesGameCount })
@@ -1042,7 +1059,7 @@ function stateLabel(pairing) {
   if (pairing.disputed && pairing.state === 'Reported') return { cls: 'disputed', label: t('tdetail.state_disputed') };
   switch (pairing.state) {
     case 'Paired':
-    case 'Negotiating': return { cls: 'negotiating', label: t('tdetail.state_negotiating') };
+    case 'Negotiating': return { cls: 'negotiating', label: t(isAuto() ? 'tdetail.state_auto_waiting' : 'tdetail.state_negotiating') };
     case 'Reported': return { cls: 'reported', label: t('tdetail.state_reported') };
     case 'Ready': return { cls: 'ready', label: t('tdetail.state_ready') };
     case 'InProgress': return { cls: 'inprogress', label: t('tdetail.state_inprogress') };
@@ -1108,7 +1125,7 @@ function renderPairingCard(pairing) {
   const adjustBtn = () => act('tm4-btn--quiet tm4-btn--danger', 'adjust', t('tdetail.btn_adjust'));
 
   if (pairing.state === 'Negotiating' || pairing.state === 'Paired') {
-    facts.push(`${ico('hourglass')}${formatHoursRemaining(pairing.deadline)}`);
+    if (!isAuto()) facts.push(`${ico('hourglass')}${formatHoursRemaining(pairing.deadline)}`);
     if (isOrganizer()) organizerActions.push(adjustBtn());
   } else if (pairing.state === 'Reported') {
     if (pairing.disputed) {
@@ -1120,7 +1137,7 @@ function renderPairingCard(pairing) {
       if (isOrganizer()) organizerActions.push(adjustBtn());
     }
   } else if (pairing.state === 'Ready') {
-    facts.push(`${ico('calendar')}${formatDateTime(pairing.agreedTime)}`);
+    if (!isAuto()) facts.push(`${ico('calendar')}${formatDateTime(pairing.agreedTime)}`);
     if (pairing.rescheduleRequest) {
       facts.push(`${ico('arrows-clockwise')}${t('tdetail.reschedule_pending', { name: escapeHtml(entryName(pairing.rescheduleRequest.requestedBy)), time: formatDateTime(pairing.rescheduleRequest.newTime) })}`);
       if (isOrganizer()) organizerActions.push(act('tm4-btn--tonal', 'approve_reschedule', t('tdetail.btn_approve')), act('tm4-btn--quiet', 'deny_reschedule', t('tdetail.btn_deny')));

@@ -263,12 +263,40 @@ class SocketClient {
       }
     });
 
+    // #561: an auto-queue tournament assigned this player a match — open its room from any page.
+    this.socket.on('tournament:match_assigned', (a) => SocketClient.goToAssignedMatch(a));
+
     this.socket.on('session:kicked', (info) => {
       // '1' = signed in on another device; 'locked' = staff locked the account (login.js picks the wording)
       sessionStorage.setItem('gvn_kicked_notice', info && info.code === 'ACCOUNT_LOCKED' ? 'locked' : '1');
       this.destroy();
       window.location.replace('login.html');
     });
+  }
+
+  /**
+   * #561: where to send a player for an assigned match, or null when this tab is already there or
+   * was already sent once (the server re-sends pending assignments on every connect; after the first
+   * redirect the player may browse other pages freely). The target is the tournament page with
+   * ?ready=: it owns the check-in of a Ready pairing and enters the match room once both are ready
+   * (tournament-match.html only serves a live game).
+   */
+  static assignedMatchUrl(a, loc = window.location, store = window.sessionStorage) {
+    return window.GvnSession.assignedMatchUrl(a, loc, store); // #562: one rule, shared with platform-shell
+  }
+
+  static goToAssignedMatch(a) {
+    // A page may keep the player where they are (the match page shows the next match on its result
+    // overlay instead of cutting the finished game short). It returns true when it took over.
+    if (typeof SocketClient.assignmentHandler === 'function' && SocketClient.assignmentHandler(a) === true) return;
+    const url = SocketClient.assignedMatchUrl(a);
+    if (!url) return;
+    if (typeof window.t === 'function') {
+      const text = window.t('tournaments.match_assigned_toast', { name: (a && a.opponentName) || '' });
+      if (window.PlatformShell && window.PlatformShell.toast) window.PlatformShell.toast(text);
+      else if (typeof window.showToast === 'function') window.showToast(text, 'info');
+    }
+    window.location.assign(url);
   }
 
   /** #422: true on the room page (`/room.html`, or `/room` if served without the extension). */

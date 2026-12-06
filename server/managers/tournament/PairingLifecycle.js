@@ -95,6 +95,23 @@ function announcePairing(pairing) {
 }
 
 /**
+ * #561 auto-queue: the server assigns the match now. Negotiating -> Ready with
+ * agreedTime = now, so the #555 check-in / #554 no-show machinery runs unchanged.
+ */
+function autoAssign(pairing, now = Date.now()) {
+  if (pairing.state !== 'Negotiating') {
+    return { error: 'Chỉ có thể xếp trận cho cặp đang chờ.', code: 'INVALID_STATE' };
+  }
+  pairing.state = 'Ready';
+  pairing.agreedTime = new Date(now).toISOString();
+  pairing.proposedTime = null;
+  pairing.reportedBy = null;
+  pairing.readyPlayers = new Set();
+  Object.assign(pairing, freshCheckInState());
+  return { pairing };
+}
+
+/**
  * #555: in-memory (never persisted, like readyPlayers) check-in bookkeeping.
  * readyAt: entryId -> ms of the latest check-in (TTL expiry).
  * presentInWindow: entries that checked in around the appointment — they keep the
@@ -460,6 +477,7 @@ module.exports = {
   TERMINAL_STATES,
   createPairing,
   announcePairing,
+  autoAssign,
   reportTime,
   confirmTime,
   disputeTime,

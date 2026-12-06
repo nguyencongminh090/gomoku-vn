@@ -34,6 +34,7 @@ const tournamentManager = require('../../managers/tournament/TournamentManager')
 // reach back into this module (it doesn't today, but the pattern is cheap
 // insurance and matches the rest of the codebase's convention).
 function getTournamentMatchHandler() { return require('./TournamentMatchHandler'); }
+function getState() { return require('../state'); }
 
 const TOURNAMENT_LIST_ROOM = 'tournament-lobby';
 
@@ -273,6 +274,18 @@ function init(io) {
     getTournamentMatchHandler().startMatch(io, tournamentId, pairingId);
   });
 
+  // #561 auto-queue: the server just handed both players a match — tell every socket of each
+  // player (any page; the client opens the match room).
+  tournamentManager.on('pairing_assigned', ({ pairingId }) => {
+    const pairing = tournamentManager.getPairing(pairingId);
+    if (!pairing) return;
+    for (const { entryId, userId } of tournamentManager.pairingUserIds(pairing)) {
+      const payload = tournamentManager.assignmentPayload(pairing, entryId);
+      if (!payload) continue;
+      for (const s of getState().findSocketsByUserId(io, userId)) s.emit('tournament:match_assigned', payload);
+    }
+  });
+
   logger.info('[TournamentHandler] Initialized');
 }
 
@@ -286,6 +299,13 @@ function init(io) {
  */
 function register(io, socket) {
   const user = socket.user;
+
+  // #561: re-send matches assigned while this user had no socket (restart, reload, other page).
+  if (user && user.userId) {
+    for (const payload of tournamentManager.pendingAssignmentsFor(user.userId)) {
+      socket.emit('tournament:match_assigned', payload);
+    }
+  }
 
   socket.on('tournament:subscribe', () => {
     socket.join(TOURNAMENT_LIST_ROOM);
