@@ -44,6 +44,9 @@ const tournamentGameMap = new Map();
 /** @type {Map<string, {tournamentId: string, deadline: number}>} pairingId -> deadline bookkeeping */
 const pendingDeadlines = new Map();
 
+/** @type {Map<string, number>} tournamentId -> scheduled start epoch-ms */
+const pendingStarts = new Map();
+
 /**
  * Callback invoked once per overdue pairing found by the sweep. Installed by
  * TournamentManager at startup (one-directional dependency: this module
@@ -52,9 +55,20 @@ const pendingDeadlines = new Map();
  */
 let onDeadline = null;
 
+/**
+ * Callback invoked once per draft tournament whose scheduled start time has arrived.
+ * @type {null | (tournamentId: string) => void}
+ */
+let onScheduledStart = null;
+
 /** @param {(pairingId: string, tournamentId: string) => void} fn */
 function setDeadlineHandler(fn) {
   onDeadline = fn;
+}
+
+/** @param {(tournamentId: string) => void} fn */
+function setScheduledStartHandler(fn) {
+  onScheduledStart = fn;
 }
 
 /** Register a pairing's deadline for the sweep to watch. `deadline` is an epoch-ms number. */
@@ -67,12 +81,30 @@ function untrackDeadline(pairingId) {
   pendingDeadlines.delete(pairingId);
 }
 
+/** Register a draft tournament's scheduled start timestamp (epoch-ms) for auto-start. */
+function trackScheduledStart(tournamentId, startsAtMs) {
+  pendingStarts.set(tournamentId, startsAtMs);
+}
+
+/** Stop watching a tournament's scheduled start — call once started or cancelled. */
+function untrackScheduledStart(tournamentId) {
+  pendingStarts.delete(tournamentId);
+}
+
 function _sweep() {
-  if (!onDeadline) return;
   const now = Date.now();
-  for (const [pairingId, { tournamentId, deadline }] of pendingDeadlines) {
-    if (now >= deadline) {
-      onDeadline(pairingId, tournamentId);
+  if (onDeadline) {
+    for (const [pairingId, { tournamentId, deadline }] of pendingDeadlines) {
+      if (now >= deadline) {
+        onDeadline(pairingId, tournamentId);
+      }
+    }
+  }
+  if (onScheduledStart) {
+    for (const [tournamentId, startsAtMs] of pendingStarts) {
+      if (now >= startsAtMs) {
+        onScheduledStart(tournamentId);
+      }
     }
   }
 }
@@ -91,6 +123,7 @@ function shutdown() {
   for (const timer of tournamentTimerMap.values()) timer.destroy();
   tournamentTimerMap.clear();
   pendingDeadlines.clear();
+  pendingStarts.clear();
   tournamentGameMap.clear();
   for (const g of tournamentGraceTimers.values()) clearTimeout(g.timeout);
   tournamentGraceTimers.clear();
@@ -103,9 +136,13 @@ module.exports = {
   tournamentGraceTimers,
   tournamentGameMap,
   pendingDeadlines,
+  pendingStarts,
   setDeadlineHandler,
+  setScheduledStartHandler,
   trackDeadline,
   untrackDeadline,
+  trackScheduledStart,
+  untrackScheduledStart,
   _sweep,
   shutdown,
 };

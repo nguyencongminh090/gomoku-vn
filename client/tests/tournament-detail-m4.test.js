@@ -213,6 +213,14 @@ describe('register from the detail page', () => {
     expect($('#bracket').hidden).toBe(true);
     expect($('#games-more').hidden).toBe(true);
   });
+
+  test('draft path and rules show auto-start time when startsAt is an ISO timestamp', () => {
+    setup('u3');
+    const iso = new Date(2030, 1, 3, 19, 30).toISOString();
+    detail(T({ status: 'draft', entries: [E(1)], ruleSet: { ...T().ruleSet, startsAt: iso, endsAt: '2030-02-05' } }));
+    expect($('#path-list').textContent).toContain('tdetail.step_start_auto:');
+    expect($('#rules-list').textContent).toContain('03/02 19:30');
+  });
 });
 
 describe('sections', () => {

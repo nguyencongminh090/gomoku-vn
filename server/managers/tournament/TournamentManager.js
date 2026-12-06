@@ -75,6 +75,7 @@ class TournamentManager extends EventEmitter {
     // One-directional dependency (tournamentState never requires this
     // module back) — see tournamentState.js's header for why.
     tournamentState.setDeadlineHandler((pairingId, tournamentId) => this._handlePairingDeadline(pairingId, tournamentId));
+    tournamentState.setScheduledStartHandler((tournamentId) => this._handleScheduledStart(tournamentId));
 
     logger.info('[TournamentManager] Initialized');
   }
@@ -173,7 +174,11 @@ class TournamentManager extends EventEmitter {
       }
     }
 
-    if (tournament.status === 'draft') return tournament; // never started: no rounds/pairings yet
+    if (tournament.status === 'draft') {
+      const startsAtMs = this._parseStartsAtMs(tournament.ruleSet?.startsAt);
+      if (startsAtMs !== null) tournamentState.trackScheduledStart(tournament.tournamentId, startsAtMs);
+      return tournament; // never started: no rounds/pairings yet
+    }
 
     const roundsById = new Map();
     for (const r of database.getTournamentRounds(row.id)) {
@@ -410,6 +415,8 @@ class TournamentManager extends EventEmitter {
     };
 
     this.tournaments.set(tournamentId, tournament);
+    const startsAtMs = this._parseStartsAtMs(validatedRuleSet.startsAt);
+    if (startsAtMs !== null) tournamentState.trackScheduledStart(tournamentId, startsAtMs);
 
     database.createTournament({
       id: tournamentId,
@@ -768,10 +775,10 @@ class TournamentManager extends EventEmitter {
       return { error: 'Giải đấu đã bắt đầu hoặc đã kết thúc.', code: 'TOURNAMENT_ALREADY_STARTED' };
     }
 
-    // startsAt (UTC day) gates Start; nothing starts or ends by itself (#246).
+    // startsAt (UTC day or ISO timestamp) gates manual Start; an ISO timestamp also auto-starts.
     const startsAt = tournament.ruleSet?.startsAt;
-    if (startsAt && new Date().toISOString().slice(0, 10) < startsAt) {
-      return { error: `Chưa đến ngày bắt đầu giải đấu (${startsAt}).`, code: 'TOURNAMENT_NOT_YET' };
+    if (this._isBeforeStart(startsAt)) {
+      return { error: `Chưa đến thời gian bắt đầu giải đấu (${startsAt}).`, code: 'TOURNAMENT_NOT_YET' };
     }
 
     if (tournament.format === 'team') {
@@ -793,6 +800,7 @@ class TournamentManager extends EventEmitter {
 
     tournament.status = 'active';
     tournament.startedAt = new Date().toISOString();
+    tournamentState.untrackScheduledStart(tournamentId);
     database.updateTournamentStatus(tournamentId, 'active', { startedAt: tournament.startedAt });
 
     tournament.completedPairings = []; // for standings.js (Swiss/Round robin/Team)
@@ -924,6 +932,7 @@ class TournamentManager extends EventEmitter {
     tournament.status = 'cancelled';
     tournament.cancelledAt = new Date().toISOString();
     tournament.cancelReason = reason || null;
+    tournamentState.untrackScheduledStart(tournamentId);
     database.updateTournamentStatus(tournamentId, 'cancelled', {
       cancelledAt: tournament.cancelledAt,
       cancelReason: tournament.cancelReason,
@@ -932,6 +941,38 @@ class TournamentManager extends EventEmitter {
     this.emit('tournament_cancelled', { tournamentId, cancelledLivePairingIds });
     logger.info(`[TournamentManager] Tournament ${tournamentId} cancelled by ${organizerId}`);
     return { tournament, cancelledLivePairingIds };
+  }
+
+  /**
+   * Sweep callback: auto-start a draft tournament when its scheduled timestamp arrives.
+   * Auto-cancels if there are not enough players/teams (or the end date already passed).
+   */
+  _handleScheduledStart(tournamentId) {
+    tournamentState.untrackScheduledStart(tournamentId);
+    const tournament = this.tournaments.get(tournamentId);
+    if (!tournament || tournament.status !== 'draft') return;
+
+    const startsAtMs = this._parseStartsAtMs(tournament.ruleSet?.startsAt);
+    if (startsAtMs === null) return;
+    if (Date.now() < startsAtMs) {
+      tournamentState.trackScheduledStart(tournamentId, startsAtMs);
+      return;
+    }
+
+    const res = this.startTournament(tournament.organizerId, tournamentId);
+    if (res && res.error) {
+      if (res.code === 'NOT_ENOUGH_PLAYERS' || res.code === 'NOT_ENOUGH_TEAMS' || res.code === 'TOURNAMENT_END_PASSED') {
+        const reason = res.code === 'NOT_ENOUGH_TEAMS'
+          ? 'Không đủ đội khi tới giờ bắt đầu.'
+          : res.code === 'TOURNAMENT_END_PASSED'
+            ? 'Đã quá ngày kết thúc giải đấu.'
+            : 'Không đủ người chơi khi tới giờ bắt đầu.';
+        logger.info(`[TournamentManager] Auto-cancelling tournament ${tournamentId} (${res.code})`);
+        this.cancelTournament(tournament.organizerId, tournamentId, reason);
+      } else {
+        logger.warn(`[TournamentManager] Scheduled start failed for ${tournamentId}: ${res.code} — ${res.error}`);
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2417,14 +2458,23 @@ class TournamentManager extends EventEmitter {
       ? Math.floor(ruleSet.schedulingWindowMs)
       : config.DEFAULT_SCHEDULING_WINDOW_MS;
 
-    // Tournament period — optional calendar dates 'YYYY-MM-DD'. Malformed values
-    // or an end before the start are dropped (null), never rejected: the period
-    // is informational, so a bad value must not block creating the tournament.
+    // Tournament period — optional calendar dates 'YYYY-MM-DD' or ISO-8601 UTC timestamp for startsAt
+    // (an ISO timestamp enables scheduled auto-start). Malformed values or an end before the start
+    // are dropped (null), never rejected.
     // Round-trip, not Date.parse: parse rolls 2026-02-31 over to Mar 3 instead of rejecting it.
-    const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
-      && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
-    r.startsAt = isDay(ruleSet.startsAt) ? ruleSet.startsAt : null;
-    r.endsAt = isDay(ruleSet.endsAt) && (!r.startsAt || ruleSet.endsAt >= r.startsAt) ? ruleSet.endsAt : null;
+    if (this._isValidDay(ruleSet.startsAt)) {
+      r.startsAt = ruleSet.startsAt;
+    } else if (this._isValidIsoDateTime(ruleSet.startsAt)) {
+      r.startsAt = new Date(ruleSet.startsAt).toISOString();
+    } else {
+      r.startsAt = null;
+    }
+    const startsAtMs = this._parseStartsAtMs(r.startsAt);
+    const endsAfterStart = !r.startsAt
+      || (startsAtMs !== null
+        ? Date.parse(`${ruleSet.endsAt}T23:59:59.999Z`) >= startsAtMs
+        : ruleSet.endsAt >= r.startsAt);
+    r.endsAt = this._isValidDay(ruleSet.endsAt) && endsAfterStart ? ruleSet.endsAt : null;
 
     // Registration limits (#246): both optional, dropped to null when malformed
     // (like the period above). maxPlayers caps entries; registrationClosesAt is
@@ -2432,7 +2482,7 @@ class TournamentManager extends EventEmitter {
     r.maxPlayers = Number.isInteger(ruleSet.maxPlayers) && ruleSet.maxPlayers >= 2 && ruleSet.maxPlayers <= 512
       ? ruleSet.maxPlayers
       : null;
-    r.registrationClosesAt = isDay(ruleSet.registrationClosesAt) ? ruleSet.registrationClosesAt : null;
+    r.registrationClosesAt = this._isValidDay(ruleSet.registrationClosesAt) ? ruleSet.registrationClosesAt : null;
 
     // #561: 'scheduled' (players agree a time) | 'autoQueue' (server assigns matches). Team
     // tournaments are always scheduled. Auto mode has no end date: play runs until every match is done.
@@ -2496,6 +2546,34 @@ class TournamentManager extends EventEmitter {
     }
 
     return r;
+  }
+
+  _isValidDay(v) {
+    return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+      && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+  }
+
+  _isValidIsoDateTime(v) {
+    if (typeof v !== 'string') return false;
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.exec(v);
+    if (!m) return false;
+    if (!this._isValidDay(m[1])) return false;
+    const hh = +m[2], mm = +m[3], ss = m[4] ? +m[4] : 0;
+    if (hh > 23 || mm > 59 || ss > 59) return false;
+    return !Number.isNaN(Date.parse(v));
+  }
+
+  _parseStartsAtMs(startsAt) {
+    if (typeof startsAt !== 'string' || !startsAt.includes('T')) return null;
+    const ms = Date.parse(startsAt);
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  _isBeforeStart(startsAt, nowMs = Date.now()) {
+    if (!startsAt) return false;
+    const ms = this._parseStartsAtMs(startsAt);
+    if (ms !== null) return nowMs < ms;
+    return new Date(nowMs).toISOString().slice(0, 10) < startsAt;
   }
 }
 
