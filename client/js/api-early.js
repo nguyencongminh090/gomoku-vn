@@ -63,10 +63,20 @@
     return !tournamentsScreen(loc) && loc.hash !== '#rooms';
   }
 
+  function isTournamentDetailPage(loc) {
+    return /\/tournament\.html$/i.test(loc.pathname || '');
+  }
+
   function run() {
     const session = global.GvnSession;
     const user = session && session.getUser && session.getUser();
     if (!user) return;
+    if (isTournamentDetailPage(global.location)) {
+      const id = new URLSearchParams(global.location.search).get('id');
+      if (id) start(`/api/tournaments/${encodeURIComponent(id)}`);
+      if (!user.isGuest) start('/api/shell');
+      return;
+    }
     if (homeScreen(global.location)) start('/api/home');
     if (user.isGuest) return;
     // #539: the tournaments screen's "next match" hero reads myMatches (members only).

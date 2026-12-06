@@ -18,7 +18,9 @@ const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
 const { replaySeats } = require('../managers/replay-seats');
 const { stmt } = require('../db/connection');
+const { verifyToken } = require('../middleware/auth');
 const tournamentManager = require('../managers/tournament/TournamentManager');
+const { buildTournamentDetail } = require('../managers/tournament/detail-payload');
 
 const router = express.Router();
 
@@ -70,7 +72,8 @@ router.get('/tournaments/:tournamentId/games', (req, res, next) => {
  * reports reference each other by entryId, so the page renders the same without them.
  */
 function publicDetail(tournament) {
-  const t = tournamentManager.serializeTournament(tournament);
+  const detail = buildTournamentDetail(tournamentManager, tournament);
+  const t = detail.tournament;
   t.organizerId = null;
   t.entries = t.entries.map((e) => ({ ...e, userId: null }));
   if (Array.isArray(t.teams)) {
@@ -78,9 +81,7 @@ function publicDetail(tournament) {
       ...team, captainId: null, roster: team.roster.map((r) => ({ ...r, userId: null })),
     }));
   }
-  const pairings = tournamentManager.listPairings(tournament.tournamentId)
-    .map((p) => tournamentManager.serializePairing(p));
-  return { tournament: t, pairings };
+  return detail;
 }
 
 router.get('/tournaments/:tournamentId/public', (req, res, next) => {
@@ -94,6 +95,26 @@ router.get('/tournaments/:tournamentId/public', (req, res, next) => {
       return res.status(404).json({ error: 'Giải đấu không tồn tại.', code: 'TOURNAMENT_NOT_FOUND' });
     }
     res.json(publicDetail(tournament));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/tournaments/:tournamentId — signed-in detail snapshot (#564)
+// ---------------------------------------------------------------------------
+// Same payload as the `tournament:detail` socket event, fetched in parallel
+// with the socket handshake so the detail page paints on the first HTTP
+// round trip instead of waiting for WebSocket CONNECT + `tournament:get`.
+router.get('/tournaments/:tournamentId', verifyToken, (req, res, next) => {
+  try {
+    const id = String(req.params.tournamentId).slice(0, 64);
+    const tournament = tournamentManager.getTournament(id);
+    res.set('Cache-Control', 'no-store');
+    if (!tournament) {
+      return res.status(404).json({ error: 'Giải đấu không tồn tại.', code: 'TOURNAMENT_NOT_FOUND' });
+    }
+    res.json(buildTournamentDetail(tournamentManager, tournament));
   } catch (err) {
     return next(err);
   }

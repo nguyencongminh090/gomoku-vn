@@ -1,3 +1,4 @@
+- ✅ **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](F564-tournament-detail-http-first.md)
 - ✅ **#567.** Tournament grace: only the match page resumes the clock (room #422 parity) `[Model: Sonnet]` — [detail](F567-tmatch-grace-resume-match-page-only.md)
 - ✅ **#562.** Auto-queue assignment on socket-less platform pages via HTTP poll `[Model: Sonnet]` — [detail](F562-auto-queue-socketless-pages.md)
 - ✅ **#561.** Tournament auto-queue mode: server assigns matches, no appointment (RR/Swiss/DE) `[Model: Opus]` — [detail](F561-tournament-auto-queue.md)

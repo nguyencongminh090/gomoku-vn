@@ -23,13 +23,14 @@ const read = (...p) => fs.readFileSync(path.join(CLIENT_DIR, ...p), 'utf8');
 const SESSION_JS = read('js', 'session.js');
 const API_EARLY_JS = read('js', 'api-early.js');
 const INDEX_HTML = read('index.html');
+const TOURNAMENT_HTML = read('tournament.html');
 
 const ALL = ['/api/home', '/api/shell']; // B269: /api/shell = notifications + rankings/me + admin/me; #539 dropped /api/clubs/mine (no "Của nhóm" filter)
 
-function boot({ user = null, hash = '', search = '', hidden = false } = {}) {
+function boot({ user = null, pathname = '/index.html', hash = '', search = '', hidden = false } = {}) {
   localStorage.clear();
   if (user) localStorage.setItem('gvn_user', JSON.stringify(user));
-  history.replaceState(null, '', '/index.html' + search + hash);
+  history.replaceState(null, '', pathname + search + hash);
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
   delete window.GvnEarly;
   const calls = [];
@@ -92,6 +93,14 @@ describe('api-early.js — which requests start during parsing', () => {
   test('expired gvn_user counts as signed out', () => {
     expect(boot({ user: { ...MEMBER, expiresAt: '2000-01-01T00:00:00Z' } })).toEqual([]);
   });
+
+  test('#564 tournament.html: member starts /api/tournaments/:id + /api/shell; guest starts detail only; signed-out starts nothing', () => {
+    const memberUrls = boot({ user: MEMBER, pathname: '/tournament.html', search: '?id=t42' }).map((c) => c.url).sort();
+    expect(memberUrls).toEqual(['/api/shell', '/api/tournaments/t42']);
+    expect(boot({ user: GUEST, pathname: '/tournament.html', search: '?id=t42' }).map((c) => c.url)).toEqual(['/api/tournaments/t42']);
+    expect(boot({ user: null, pathname: '/tournament.html', search: '?id=t42' })).toEqual([]);
+    expect(boot({ user: MEMBER, pathname: '/tournament.html' }).map((c) => c.url)).toEqual(['/api/shell']);
+  });
 });
 
 describe('api-early.js — handing the response to the module', () => {
@@ -144,6 +153,14 @@ describe('index.html <head> ordering', () => {
     expect(early).toBeGreaterThan(-1);
     expect(early).toBeGreaterThan(pos('js/session.js'));
     expect(early).toBeLessThan(INDEX_HTML.search(/<link rel="stylesheet" href=/));
+  });
+
+  test('#564 tournament.html: api-early.js after session.js and above every stylesheet', () => {
+    const tPos = (needle) => TOURNAMENT_HTML.indexOf(needle);
+    const early = tPos('js/api-early.js');
+    expect(early).toBeGreaterThan(-1);
+    expect(early).toBeGreaterThan(tPos('js/session.js'));
+    expect(early).toBeLessThan(TOURNAMENT_HTML.search(/<link rel="stylesheet" href=/));
   });
 
   test('font woff2 preloads: crossorigin, real files, URLs the family style.css uses (Nunito)', () => {
