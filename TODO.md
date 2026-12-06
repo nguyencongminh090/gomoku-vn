@@ -14,4 +14,3 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](docs/todo/F564-tournament-detail-http-first.md)
