@@ -114,8 +114,8 @@ function makeSocket(io, userId, displayName, auth) {
   return socket;
 }
 
-function fire(socket, event, payload) {
-  return socket._handlers[event](payload || {});
+function fire(socket, event, payload, ack) {
+  return socket._handlers[event](payload || {}, ack);
 }
 
 function sockEmit(socket, event) {
@@ -2065,5 +2065,75 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     // Re-subscribing is a no-op (no duplicate tmatch:resumed).
     fire(cached, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
     expect(cached._toEmitted[ROOM]).toHaveLength(1);
+  });
+
+  // #568: server-side enforcement — no moves or opening actions while any seated player is in grace.
+  test('rejects tmatch:move2 and tmatch:move with MATCH_INTERRUPTED while opponent is away, then allows once back (#568)', () => {
+    const { io, s1, s2 } = setup();
+    const match = tournamentState.tournamentGameMap.get('p1');
+
+    // u1 plays a valid opening move before u1 drops (captures moveId for idempotency check).
+    const ackBefore = jest.fn();
+    fire(s1, 'tmatch:move2', [3, 3, 'm1', 'p1'], ackBefore);
+    expect(ackBefore).toHaveBeenCalledWith(expect.objectContaining({ ok: true, moveCount: 1 }));
+
+    // u1 drops while it is u2's turn -> grace starts.
+    fire(s1, 'disconnect');
+
+    // u2 tries to move via tmatch:move2 (ack) and legacy tmatch:move (no ack): both rejected.
+    const ackDuring = jest.fn();
+    fire(s2, 'tmatch:move2', [3, 4, 'm2', 'p1'], ackDuring);
+    expect(ackDuring).toHaveBeenCalledWith(expect.objectContaining({ code: 'MATCH_INTERRUPTED' }));
+    expect(match.engine.moveCount).toBe(1);
+
+    fire(s2, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 4 });
+    expect(sockEmit(s2, 'tmatch:error').data).toMatchObject({ code: 'MATCH_INTERRUPTED' });
+    expect(match.engine.moveCount).toBe(1);
+
+    // Idempotent retry of a move that landed before grace still replays its ack cleanly.
+    const ackReplay = jest.fn();
+    fire(s1, 'tmatch:move2', [3, 3, 'm1', 'p1'], ackReplay);
+    expect(ackReplay).toHaveBeenCalledWith(expect.objectContaining({ ok: true, moveCount: 1, duplicate: true }));
+
+    // u1 returns on the match page -> grace clears -> u2 can move again.
+    const back = makeSocket(io, 'u1', 'Player One', { tmatchPairingId: 'p1' });
+    TournamentMatchHandler.resyncOnConnect(io, back);
+    const ackAfter = jest.fn();
+    fire(s2, 'tmatch:move2', [3, 4, 'm2', 'p1'], ackAfter);
+    expect(ackAfter).toHaveBeenCalledWith(expect.objectContaining({ ok: true, moveCount: 2 }));
+    expect(match.engine.moveCount).toBe(2);
+  });
+
+  test('rejects tmatch:swap2_place and tmatch:swap2_choice with MATCH_INTERRUPTED during grace (#568)', () => {
+    setupTournamentAndPairing({ ruleSwap2: true });
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const s1 = makeSocket(io, 'u1', 'Player One');
+    const s2 = makeSocket(io, 'u2', 'Player Two');
+    TournamentMatchHandler.register(io, s1);
+    TournamentMatchHandler.register(io, s2);
+    const match = tournamentState.tournamentGameMap.get('p1');
+
+    // u2 drops during Swap2 opening (u1's turn to place stone 1).
+    fire(s2, 'disconnect');
+
+    fire(s1, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 3 });
+    expect(sockEmit(s1, 'tmatch:error').data).toMatchObject({ code: 'MATCH_INTERRUPTED' });
+    expect(match.engine.moveCount).toBe(0);
+
+    // u2 returns; u1 places the 3 opening stones so it is u2's swap2_choice turn.
+    const back2 = makeSocket(io, 'u2', 'Player Two', { tmatchPairingId: 'p1' });
+    TournamentMatchHandler.register(io, back2);
+    TournamentMatchHandler.resyncOnConnect(io, back2);
+    fire(s1, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 3 });
+    fire(s1, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 4 });
+    fire(s1, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 4, y: 3 });
+    expect(match.engine.openingPhase).toBe('p2choice');
+
+    // u1 drops -> u2 cannot submit swap2_choice while u1 is away.
+    fire(s1, 'disconnect');
+    fire(back2, 'tmatch:swap2_choice', { tournamentId: 't1', pairingId: 'p1', choice: 'black' });
+    expect(sockEmit(back2, 'tmatch:error').data).toMatchObject({ code: 'MATCH_INTERRUPTED' });
+    expect(match.engine.openingPhase).toBe('p2choice');
   });
 });

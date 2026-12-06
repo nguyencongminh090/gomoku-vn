@@ -59,21 +59,58 @@ class TimerManager {
     this.activeColor = 'black'; // 'black' starts first
 
     this._interval = null;
+    this._resumeTimeout = null;
+    this._running = false;
+    this._tickStartedAt = null;
+    this._carryMs = 0;
   }
 
-  /** Start the timer. */
+  /** Start (or resume) the timer, preserving any sub-second remainder from the previous stop(). */
   start() {
-    if (this._interval) return; // Already running
+    if (this._running) return; // Already running
+    this._running = true;
 
-    this._interval = setInterval(() => {
-      this._tick();
-    }, 1000);
+    const carry = this._carryMs;
+    this._carryMs = 0;
+
+    if (carry > 0) {
+      const remaining = Math.max(1, 1000 - carry);
+      this._tickStartedAt = Date.now() - carry;
+      this._resumeTimeout = setTimeout(() => {
+        this._resumeTimeout = null;
+        this._tick();
+        if (this._running) {
+          this._tickStartedAt = Date.now();
+          this._interval = setInterval(() => {
+            this._tickStartedAt = Date.now();
+            this._tick();
+          }, 1000);
+        }
+      }, remaining);
+    } else {
+      this._tickStartedAt = Date.now();
+      this._interval = setInterval(() => {
+        this._tickStartedAt = Date.now();
+        this._tick();
+      }, 1000);
+    }
 
     logger.debug(`[Timer] Started for room ${this.roomId} (${this.mode}, ${this.initialSeconds}s)`);
   }
 
-  /** Stop the timer and clear the interval. */
+  /** Stop the timer, clearing its interval/timeout and saving elapsed ms of the current tick. */
   stop() {
+    if (!this._running) return;
+    this._running = false;
+    if (this._tickStartedAt !== null) {
+      const elapsed = Date.now() - this._tickStartedAt;
+      this._carryMs = Math.min(999, Math.max(0, elapsed));
+      this._tickStartedAt = null;
+    }
+    if (this._resumeTimeout) {
+      clearTimeout(this._resumeTimeout);
+      this._resumeTimeout = null;
+    }
     if (this._interval) {
       clearInterval(this._interval);
       this._interval = null;
@@ -149,14 +186,18 @@ class TimerManager {
    *            deadline:number|null, serverTime:number, running:boolean}}
    */
   getSync() {
-    const running = this._interval !== null;
+    const running = this._running;
     const remainingSeconds = this.activeColor === 'black' ? this.black : this.white;
     const now = Date.now();
+    // While finishing a carried partial tick after resume, reflect the shorter wait to the next tick.
+    const carried = running && this._resumeTimeout !== null && this._tickStartedAt !== null
+      ? Math.min(999, Math.max(0, now - this._tickStartedAt))
+      : 0;
     return {
       black: this.black,
       white: this.white,
       activeColor: this.activeColor,
-      deadline: running ? now + remainingSeconds * 1000 : null,
+      deadline: running ? now + remainingSeconds * 1000 - carried : null,
       serverTime: now,
       running,
     };
@@ -223,6 +264,7 @@ class TimerManager {
   /** Destroy: stop timer and null all references. */
   destroy() {
     this.stop();
+    this._carryMs = 0;
     this.onTick = null;
     this.onTimeout = null;
   }
