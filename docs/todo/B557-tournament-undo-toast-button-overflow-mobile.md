@@ -1,5 +1,5 @@
 # B557 — "Hoàn tác" in the tournament registration toast overflows its border (phone)
-**Status:** ✅ FIXED 2026-12-06 (pending real-browser check)
+**Status:** ✅ CLOSED 2026-12-06 (merged to dev c049f3dc; closed by user)
 **Area:** client/css/tournaments-m4.css (`.tm4-toast`, `.tm4-toast button`), client/index.html:322, client/js/tournaments.js (~233)
 **From:** user report 2026-12-06, while testing the bot RR on a phone: "Chữ Hoàn tác sau khi đăng ký bị tràn viền"   **Depends:** —
 
