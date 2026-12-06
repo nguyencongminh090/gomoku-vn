@@ -44,7 +44,8 @@ const WallGenerator = require('../../generators/WallGenerator');
 const PortalGenerator = require('../../generators/PortalGenerator');
 const tournamentManager = require('../../managers/tournament/TournamentManager');
 const tournamentState = require('../tournamentState');
-const { findSocketsByUserId } = require('../state');
+const { findSocketsByUserId, drainState } = require('../state');
+const graceCore = require('../disconnect-grace-core');
 const config = require('../../config');
 const MovedCodec = require('../../../client/js/moved-codec');
 const database = require('../../db/database');
@@ -372,6 +373,101 @@ function broadcastLiveMatchesUpdate(io) {
   });
 }
 
+// ── Disconnect grace (#566, room parity with DisconnectHandler.startDisconnectGrace) ──────────────
+// A seated player's last socket drops -> the clock stops and the player's per-game budget (shared core,
+// #494) counts down; any socket of theirs coming back resumes it. Budget out = loss of that game (the room
+// cancels with no score; a tournament game needs a result). Slots stay colour-keyed (#565): only stop/start.
+
+function _graceKey(pairingId, userId) {
+  return `${pairingId}:${userId}`;
+}
+
+function _graceEntriesOf(pairingId) {
+  const out = [];
+  for (const g of tournamentState.tournamentGraceTimers.values()) if (g.pairingId === pairingId) out.push(g);
+  return out;
+}
+
+/** Who of this pairing is inside grace, for tmatch:init (a reload / late spectator sees the pause). */
+function _graceInfo(pairingId) {
+  const now = Date.now();
+  return _graceEntriesOf(pairingId).map((g) => ({
+    playerId: g.userId, playerName: g.playerName, secondsLeft: Math.max(0, Math.ceil((g.until - now) / 1000)),
+  }));
+}
+
+function _startGrace(io, pairingId, match, userId) {
+  const key = _graceKey(pairingId, userId);
+  // Already in grace (a page bounce): keep the running window, as the room does (#422).
+  if (tournamentState.tournamentGraceTimers.has(key)) return;
+  const engine = match.engine;
+  if (engine.status !== 'ongoing') return;
+  const player = engine.players.find((p) => p.userId === userId);
+  if (!player) return;
+
+  const budgetMs = graceCore.graceBudgetMs(engine, userId);
+  const timer = tournamentState.tournamentTimerMap.get(pairingId);
+  if (timer) timer.stop();
+
+  const since = Date.now();
+  const timeout = setTimeout(() => _graceExpired(io, pairingId, userId, engine), budgetMs);
+  if (typeof timeout.unref === 'function') timeout.unref();
+  tournamentState.tournamentGraceTimers.set(key, {
+    pairingId, userId, playerName: player.displayName, engine, since, until: since + budgetMs, timeout,
+  });
+  io.to(matchRoom(pairingId)).emit('tmatch:interrupted', {
+    pairingId, playerId: userId, playerName: player.displayName,
+    secondsLeft: Math.ceil(budgetMs / 1000),
+    timerSync: timer ? timer.getSync() : null,
+  });
+  logger.debug(`[TournamentMatch] Grace started for ${player.displayName} in pairing ${pairingId} (${budgetMs} ms)`);
+}
+
+function _graceExpired(io, pairingId, userId, engine) {
+  const key = _graceKey(pairingId, userId);
+  const entry = tournamentState.tournamentGraceTimers.get(key);
+  if (!entry || entry.engine !== engine) return;
+  tournamentState.tournamentGraceTimers.delete(key);
+  const match = tournamentState.tournamentGameMap.get(pairingId);
+  // The pairing id outlives one game of a series: only the game this grace belongs to can be lost here.
+  if (!match || match.engine !== engine || engine.status !== 'ongoing') return;
+  graceCore.spendGraceBudget(engine, userId, entry.since);
+  logger.info(`[TournamentMatch] Grace expired for ${entry.playerName} in pairing ${pairingId} — game lost`);
+  _handleTimeout(io, match.tournamentId, pairingId, match.entryByUserId.get(userId));
+}
+
+/** Drop every grace entry of a pairing (its game ended some other way, or the match was cancelled). */
+function _clearGrace(pairingId) {
+  for (const g of _graceEntriesOf(pairingId)) {
+    clearTimeout(g.timeout);
+    tournamentState.tournamentGraceTimers.delete(_graceKey(g.pairingId, g.userId));
+  }
+}
+
+/**
+ * The user has a socket again: end their grace in every match (charging the budget), and restart the clock
+ * where no other seat of that pairing is still away. The returning socket gets tmatch:init afterwards
+ * (resyncOnConnect / tmatch:subscribe); the others get tmatch:resumed with the clock.
+ */
+function _resumeGrace(io, socket, userId) {
+  for (const g of [...tournamentState.tournamentGraceTimers.values()]) {
+    if (g.userId !== userId) continue;
+    clearTimeout(g.timeout);
+    tournamentState.tournamentGraceTimers.delete(_graceKey(g.pairingId, userId));
+    const match = tournamentState.tournamentGameMap.get(g.pairingId);
+    if (!match || match.engine !== g.engine) continue;
+    graceCore.spendGraceBudget(g.engine, userId, g.since);
+    const stillAway = _graceEntriesOf(g.pairingId).map((o) => o.userId);
+    const timer = tournamentState.tournamentTimerMap.get(g.pairingId);
+    if (timer && stillAway.length === 0) timer.start();
+    socket.to(matchRoom(g.pairingId)).emit('tmatch:resumed', {
+      pairingId: g.pairingId, playerId: userId, playerName: g.playerName, stillAway,
+      timerSync: timer ? timer.getSync() : null,
+    });
+    logger.debug(`[TournamentMatch] ${g.playerName} back in pairing ${g.pairingId}${stillAway.length ? ' — opponent still away, clock stays stopped' : ' — clock resumed'}`);
+  }
+}
+
 /**
  * Reconnect support: if this user has a live tournament match, rejoin them
  * to its room and resync current state — mirrors SocketHandler.js's
@@ -382,6 +478,7 @@ function broadcastLiveMatchesUpdate(io) {
  */
 function resyncOnConnect(io, socket) {
   const userId = socket.user.userId;
+  _resumeGrace(io, socket, userId); // #566: before tmatch:init, so it carries the running clock
   for (const [pairingId, match] of tournamentState.tournamentGameMap) {
     if (!match.entryByUserId.has(userId)) continue;
     socket.join(matchRoom(pairingId));
@@ -395,6 +492,7 @@ function resyncOnConnect(io, socket) {
       timer: timer ? timer.getTimers() : null,
       timerSync: timer ? timer.getSync() : null,
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,
+      disconnected: _graceInfo(pairingId), // #566
     });
     return;
   }
@@ -462,6 +560,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
 
   const outcome = engineResult.winner === 'draw' ? 'draw' : match.entryByUserId.get(engineResult.winner);
   tournamentState.tournamentGameMap.delete(pairingId);
+  _clearGrace(pairingId); // #566: a grace left running must not end the series' next game
 
   // seriesComplete stays true (not just "truthy") for anything that isn't
   // the explicit "loop back to Ready for the next game" signal —
@@ -527,6 +626,7 @@ function forceCancelMatch(io, tournamentId, pairingId, reason = 'tournament_canc
   const match = tournamentState.tournamentGameMap.get(pairingId);
   if (!match) return;
   tournamentState.tournamentGameMap.delete(pairingId);
+  _clearGrace(pairingId); // #566
 
   io.to(matchRoom(pairingId)).emit('tmatch:ended', {
     tournamentId,
@@ -622,6 +722,7 @@ function register(io, socket) {
       timer: timer ? timer.getTimers() : null,
       timerSync: timer ? timer.getSync() : null,
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,
+      disconnected: _graceInfo(payload.pairingId), // #566
     });
     _broadcastPresence(io, payload.pairingId);
   });
@@ -652,6 +753,17 @@ function register(io, socket) {
       if (!room.startsWith(MATCH_ROOM_PREFIX)) continue;
       const pairingId = room.slice(MATCH_ROOM_PREFIX.length);
       setImmediate(() => _broadcastPresence(io, pairingId));
+    }
+  });
+
+  // ── disconnect: grace for a seated player's last socket (#566) ──────────
+  // 'disconnect' (not 'disconnecting'): the socket is already untracked, so findSocketsByUserId sees only
+  // the user's other sockets (excluded explicitly too). Matches are found by user, not by socket.rooms.
+  socket.on('disconnect', () => {
+    if (drainState && drainState.draining) return;
+    if (findSocketsByUserId(io, user.userId, socket.id).length > 0) return;
+    for (const [pairingId, match] of tournamentState.tournamentGameMap) {
+      if (match.entryByUserId.has(user.userId)) _startGrace(io, pairingId, match, user.userId);
     }
   });
 
