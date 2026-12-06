@@ -1102,6 +1102,23 @@ class TournamentManager extends EventEmitter {
     return { pairing: ctx.pairing, bothReady: result.bothReady };
   }
 
+  /** #559: withdraw a live check-in (only while the opponent has not checked in). */
+  unmarkPairingReady(userId, tournamentId, pairingId) {
+    const ctx = this._resolvePairingContext(tournamentId, pairingId);
+    if (ctx.error) return ctx;
+    const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
+    if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
+    if (ctx.pairing.state === 'Ready') {
+      PairingLifecycle.pruneExpiredCheckIns(ctx.pairing, Date.now(), config.TOURNAMENT_CHECKIN_TTL_MS);
+    }
+    const result = PairingLifecycle.unmarkReady(ctx.pairing, entryId);
+    if (result.error) return result;
+    this._persistPairing(ctx.pairing);
+    this._trackPairingDeadline(ctx.tournament, ctx.pairing);
+    this._emitPairingChanged(tournamentId, pairingId);
+    return { pairing: ctx.pairing };
+  }
+
   /**
    * Record one finished GAME's result within a pairing (TODO.md #50 — a
    * pairing may be a multi-game series, not just one game). Normal
