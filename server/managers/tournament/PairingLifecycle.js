@@ -276,6 +276,8 @@ function approveReschedule(pairing, requestingUserId, organizerId) {
   }
   pairing.agreedTime = pairing.rescheduleRequest.newTime;
   pairing.rescheduleRequest = null;
+  // #556: walkover claims belong to the old appointment. Live check-ins lapse on their own TTL.
+  if (pairing.presentInWindow) pairing.presentInWindow.clear();
   return { pairing };
 }
 
