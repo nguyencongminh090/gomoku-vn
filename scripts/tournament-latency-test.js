@@ -8,8 +8,8 @@
  *   create → 20x register → start (round 0 materializes 10 concurrent
  *   pairings) → per pairing: report_time → confirm_time → ready x2
  *   (InProgress) → play MOVES_PER_PAIRING alternating moves, each one
- *   timed from the moment the mover's socket emits 'tmatch:move' to the
- *   moment that SAME socket receives its own 'tmatch:moved' echo back
+ *   timed from the moment the mover's socket emits 'tmatch:move2' to the
+ *   moment that SAME socket receives its own 'tmatch:moved2' echo back (#560)
  *   (exactly the click → ack path TODO.md #86 is investigating).
  *
  * Identity minting reuses the same JWT-signing bypass as
@@ -30,6 +30,7 @@
  * Usage: node scripts/tournament-latency-test.js [--url http://localhost:3000] [--moves 20]
  */
 
+const MovedCodec = require('../client/js/moved-codec');
 const { io: ioClient } = require('socket.io-client');
 const jwt = require('jsonwebtoken');
 const { randomUUID } = require('crypto');
@@ -149,12 +150,15 @@ async function playPairing(coordinatorSocket, pairing, socketByUserId, entryUser
       const cell = pickEmptyCell(board, gameState.boardSize || BOARD_SIZE);
       if (!cell) break;
 
-      const movedPromise = once(mover, 'tmatch:moved', 10000);
-      const errorPromise = once(mover, 'tmatch:error', 4000).then((e) => { throw new Error(`${e.code}: ${e.message}`); });
+      const movedPromise = once(mover, 'tmatch:moved2', 10000).then((arr) => MovedCodec.decode(arr, gameState.players));
+      let rejectAck;
+      const errorPromise = new Promise((_, rej) => { rejectAck = rej; });
 
       const transportAtEmit = mover.io.engine && mover.io.engine.transport ? mover.io.engine.transport.name : 'unknown';
       const t0 = performance.now();
-      mover.emit('tmatch:move', { tournamentId: pairing.tournamentId, pairingId, x: cell.x, y: cell.y });
+      mover.emit('tmatch:move2', [cell.x, cell.y, `lt${i}_${Date.now().toString(36)}`, pairingId], (res) => {
+        if (res && res.error) rejectAck(new Error(`${res.code}: ${res.error}`));
+      });
 
       let moved;
       try {

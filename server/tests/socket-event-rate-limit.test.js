@@ -69,11 +69,11 @@ describe('createEventLimiter (token bucket)', () => {
     expect(ok).toBe(BUCKETS.default.capacity);
   });
 
-  test('game:move, game:move2 and tmatch:move share one bucket (alternating cannot double it)', () => {
+  test('game:move, game:move2, tmatch:move and tmatch:move2 share one bucket (alternating cannot double it)', () => {
     const lim = createEventLimiter({ now: clock() });
-    const evs = ['game:move', 'game:move2', 'tmatch:move'];
+    const evs = ['game:move', 'game:move2', 'tmatch:move', 'tmatch:move2']; // #560: tmatch:move2 was 'default'
     let ok = 0;
-    for (let i = 0; i < 100 && lim.take(evs[i % 3]) === null; i++) ok++;
+    for (let i = 0; i < 100 && lim.take(evs[i % 4]) === null; i++) ok++;
     expect(ok).toBe(BUCKETS.move.capacity);
   });
 
