@@ -602,6 +602,39 @@ describe('#555 a check-in lapses after 10 min; a check-in around the appointment
     expect(p.state).toBe('DoubleNoShow');
   });
 
+  describe('#556 an approved reschedule drops claims made for the old time', () => {
+    const rescheduled = (ctx, p) => {
+      const t1 = Date.parse(at(0));
+      checkIn(ctx, p, p.player1EntryId, t1); // A claims at the old time T1
+      expect(p.presentInWindow.has(p.player1EntryId)).toBe(true);
+      jest.setSystemTime(new Date(t1 + 60_000));
+      expect(tournamentManager.requestPairingReschedule(ctx.userOf(p.player2EntryId).userId, ctx.tid, p.pairingId, at(5)).error).toBeUndefined();
+      expect(tournamentManager.approvePairingReschedule(ctx.organizer.userId, ctx.tid, p.pairingId).error).toBeUndefined();
+      return Date.parse(at(5));
+    };
+
+    test('only B checks in at the new time: walkover B', () => {
+      const ctx = started(2);
+      const p = ctx.pairOf(0, 1);
+      toReady(ctx, p, at(0));
+      const t2 = rescheduled(ctx, p);
+      checkIn(ctx, p, p.player2EntryId, t2);
+      fireAt(t2 + GRACE);
+      expect(p.state).toBe('Walkover');
+      expect(p.result.winnerEntryId).toBe(p.player2EntryId);
+    });
+
+    test('nobody checks in at the new time: double no-show, A gets nothing', () => {
+      const ctx = started(2);
+      const p = ctx.pairOf(0, 1);
+      toReady(ctx, p, at(0));
+      const t2 = rescheduled(ctx, p);
+      fireAt(t2 + GRACE);
+      expect(p.state).toBe('DoubleNoShow');
+      expect(p.result.winnerEntryId).toBeNull();
+    });
+  });
+
   test('legacy round mode: a lapsed early check-in loses the deadline walkover', () => {
     const organizer = user();
     const t = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
