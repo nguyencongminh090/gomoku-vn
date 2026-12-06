@@ -99,6 +99,14 @@ describe('buildHome — myMatches', () => {
     expect(m[0]).toMatchObject({ tournamentId: 't1', tournamentName: 'T t1', roundIndex: 2, agreedTime: 'A', deadline: 'D' });
   });
 
+  it('#561: marks matches of an auto-queue tournament (never team)', () => {
+    const auto = { ...t, format: 'round_robin', ruleSet: { playMode: 'autoQueue' } };
+    expect(buildHome(ME, roomsOf([]), tmOf([auto], [pair('p1', 'e1', 'e2')])).myMatches[0].autoQueue).toBe(true);
+    expect(buildHome(ME, roomsOf([]), tmOf([t], [pair('p1', 'e1', 'e2')])).myMatches[0].autoQueue).toBe(false);
+    const team = { ...auto, format: 'team' };
+    expect(buildHome(ME, roomsOf([]), tmOf([team], [pair('p1', 'e1', 'e2')])).myMatches[0].autoQueue).toBe(false);
+  });
+
   it('#552: skips every terminal state; keeps every open one incl. InProgress', () => {
     const { TERMINAL_STATES } = require('../managers/tournament/PairingLifecycle');
     const open = ['Paired', 'Negotiating', 'Reported', 'Ready', 'InProgress'];

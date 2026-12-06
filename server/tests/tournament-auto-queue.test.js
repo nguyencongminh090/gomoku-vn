@@ -135,6 +135,11 @@ describe('#561 ruleSet.playMode', () => {
     expect(v({ playMode: 'scheduled', endsAt: '2027-05-01' }).endsAt).toBe('2027-05-01');
   });
 
+  test('the list summary carries the play mode (list register confirm)', () => {
+    ctx = startAuto('round_robin', 2);
+    expect(tournamentManager.listTournaments().find((x) => x.tournamentId === ctx.tid).playMode).toBe('autoQueue');
+  });
+
   test('persisted: survives a reload', () => {
     ctx = startAuto('round_robin', 2);
     reload();
