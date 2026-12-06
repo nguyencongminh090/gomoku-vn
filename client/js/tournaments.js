@@ -160,7 +160,7 @@ if (panelEl && typeof MutationObserver === 'function') {
 setInterval(() => { if (screenOn() && nextEl && !nextEl.hidden) renderNext(); }, 30_000);
 
 // Shared with the detail page (one source, #539): js/tournament-labels.js, a classic script before this module.
-const { whenLabel, leftLabel, timeControlLabel, dayParts } = globalThis.TournamentLabels;
+const { whenLabel, leftLabel, timeControlLabel, dayParts, hasTime, localDayKey, timeLabel } = globalThis.TournamentLabels;
 
 function avatarHtml(name) {
   if (window.PlatformShell && typeof window.PlatformShell.avatar === 'function') {
@@ -351,17 +351,24 @@ function formatLabel(format) {
   return format;
 }
 
-/** Group summaries by start day, earliest first; undated ones last. */
+/** Group summaries by start day (local day for ISO timestamps), earliest first; undated ones last. */
 function groupByDay(list) {
   const days = new Map();
   for (const x of list) {
-    const key = /^\d{4}-\d{2}-\d{2}/.test(x.startsAt || '') ? x.startsAt.slice(0, 10) : '';
+    const key = localDayKey(x.startsAt);
     if (!days.has(key)) days.set(key, []);
     days.get(key).push(x);
   }
   return Array.from(days.entries())
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
-    .map(([day, items]) => ({ day, items: items.sort((a, b) => a.name.localeCompare(b.name)) }));
+    .map(([day, items]) => ({
+      day,
+      items: items.sort((a, b) => {
+        const ta = hasTime(a.startsAt) ? Date.parse(a.startsAt) : Infinity;
+        const tb = hasTime(b.startsAt) ? Date.parse(b.startsAt) : Infinity;
+        return ta !== tb ? ta - tb : a.name.localeCompare(b.name);
+      }),
+    }));
 }
 
 /** Split the list into the M4 sections. */
@@ -385,9 +392,17 @@ function playersFact(x) {
   return `<span class="tm4-num"><b>${n}</b> ${escapeHtml(t('tournaments.players_suffix'))}</span>`;
 }
 
+function startTimeFact(x) {
+  if (x.status !== 'draft' || !hasTime(x.startsAt)) return '';
+  const hm = timeLabel(x.startsAt);
+  const left = leftLabel(x.startsAt);
+  return `<span class="tm4-num"><b>${escapeHtml(hm)}</b>${left ? ` · ${escapeHtml(left)}` : ''}</span>`;
+}
+
 function factsHtml(x, extra = '') {
   const tc = timeControlLabel(x);
-  return `<div class="tm4-facts"><span><b>${escapeHtml(formatLabel(x.format))}</b></span>${tc ? `<span class="tm4-num"><b>${escapeHtml(tc)}</b></span>` : ''}${playersFact(x)}${extra}</div>`;
+  const st = startTimeFact(x);
+  return `<div class="tm4-facts">${st}<span><b>${escapeHtml(formatLabel(x.format))}</b></span>${tc ? `<span class="tm4-num"><b>${escapeHtml(tc)}</b></span>` : ''}${playersFact(x)}${extra}</div>`;
 }
 
 function liveFact(x) {
@@ -537,6 +552,17 @@ function readTournamentFormat() {
   return tPick('tFormat') || 'swiss';
 }
 
+function readStartsAtValue() {
+  const startDate = (document.getElementById('t-starts-at') || {}).value || '';
+  const startTime = (document.getElementById('t-starts-at-time') || {}).value || '';
+  if (!startDate) return { startDate: '', startTime, startsAt: null };
+  if (startTime) {
+    const d = new Date(`${startDate}T${startTime}`);
+    return { startDate, startTime, startsAt: isNaN(d.getTime()) ? null : d.toISOString() };
+  }
+  return { startDate, startTime: '', startsAt: startDate };
+}
+
 function readTournamentRuleSet() {
   const boardSize = parseInt(tPick('tBoardSize'), 10);
   const timerMode = tPick('tTimerMode') || 'per_move';
@@ -565,6 +591,7 @@ function readTournamentRuleSet() {
     seriesMargin = parseInt(document.getElementById('t-series-margin').value, 10);
   }
 
+  const { startsAt } = readStartsAtValue();
   const format = readTournamentFormat();
   if (format === 'team') {
     const boardCount = parseInt((document.getElementById('t-board-count') || {}).value, 10);
@@ -573,7 +600,7 @@ function readTournamentRuleSet() {
       boardSize, winningRule, ruleWall, rulePortal, ruleSwap2, openingRule,
       timerMode, timerSeconds, timerIncrementSeconds,
       schedulingWindowMs: hours * 60 * 60 * 1000,
-      startsAt: document.getElementById('t-starts-at').value || null,
+      startsAt,
       endsAt: document.getElementById('t-ends-at').value || null,
       maxPlayers: null,
       registrationClosesAt: document.getElementById('t-reg-closes-at').value || null,
@@ -590,7 +617,7 @@ function readTournamentRuleSet() {
     timerMode, timerSeconds, timerIncrementSeconds,
     schedulingWindowMs: hours * 60 * 60 * 1000,
     playMode,
-    startsAt: document.getElementById('t-starts-at').value || null,
+    startsAt,
     endsAt: playMode === 'autoQueue' ? null : (document.getElementById('t-ends-at').value || null),
     maxPlayers: parseInt(document.getElementById('t-max-players').value, 10) || null,
     registrationClosesAt: document.getElementById('t-reg-closes-at').value || null,
@@ -601,12 +628,22 @@ function readTournamentRuleSet() {
 modalConfirm.addEventListener('click', () => {
   const name = document.getElementById('tournament-name').value.trim();
   const format = readTournamentFormat();
+  const { startDate, startTime } = readStartsAtValue();
   const ruleSet = readTournamentRuleSet();
+
+  if (startTime && !startDate) {
+    alert(t('tournaments.start_date_required'));
+    return;
+  }
+  if (startDate && startTime && (!ruleSet.startsAt || Date.parse(ruleSet.startsAt) <= Date.now())) {
+    alert(t('tournaments.start_time_past'));
+    return;
+  }
 
   // Client-side validation (backend already falls back to 'single' safely on
   // bad input — this just stops the organizer from silently getting 'single'
   // when they meant to configure a series, per docs/todo/B53-*.md).
-  if (ruleSet.startsAt && ruleSet.endsAt && ruleSet.endsAt < ruleSet.startsAt) {
+  if (startDate && ruleSet.endsAt && ruleSet.endsAt < startDate) {
     alert(t('tournaments.period_validation'));
     return;
   }
