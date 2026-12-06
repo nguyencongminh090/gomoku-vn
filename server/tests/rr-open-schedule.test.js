@@ -474,7 +474,7 @@ describe('#554 open round robin — no-show at the agreed time + 30 min grace', 
     tournamentManager.markPairingReady(ctx.userOf(p.player2EntryId).userId, ctx.tid, p.pairingId);
     tournamentManager.recordPairingResult(ctx.tid, p.pairingId, p.player1EntryId);
     expect(p.state).toBe('Ready');
-    expect(tracked(p)).toBe(Date.parse(p.deadline));
+    expect(tracked(p)).toBe(p.absenceUntil); // #558: the between-games window is the earliest trigger
     fireAt(Date.parse(at(0)) + GRACE + 1);
     expect(p.state).toBe('Ready');
   });
