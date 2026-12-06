@@ -453,3 +453,4 @@
 | 2026-12-06 20:38 | #563 tournament page load lag = socket round trips over the PC dev Cloudflare tunnel (server 1 ms, no storm/long task); no code change, #564 HTTP-first idea | [detail](fix-log/2026-12-06-563-tournament-load-lag-network.md) |
 | 2026-12-06 23:20 | #565 tournament room clock counted the wrong side (slots were seats, not stone colour; odd games/Swap2) -> slots follow colour, remap on opening | [detail](fix-log/2026-12-06-565-tournament-clock-side.md) |
 | 2026-12-07 | #565b Renju opening ending on swap2_place never remapped the clock slots to stone colour -> remap + timer_sync on done | [detail](fix-log/2026-12-07-565b-renju-opening-clock-remap.md) |
+| 2026-12-07 02:08 | #568 enforce tmatch grace pause server-side (MATCH_INTERRUPTED in move/swap2) + preserve sub-second carry in TimerManager.stop()/start(); 5 tests | [detail](fix-log/2026-12-07-568-tmatch-grace-pause-enforce.md) |

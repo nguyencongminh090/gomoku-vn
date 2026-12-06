@@ -430,3 +430,84 @@ describe('TimerManager — refreshPerMove (#427 Renju opening steps)', () => {
     expect(timer.black).toBe(3);
   });
 });
+
+describe('TimerManager — sub-second carry across stop()/start() (#568)', () => {
+  test('resuming after a mid-second stop fires the next tick after the remaining ms and adjusts deadline', () => {
+    const now = 1_700_000_000_000;
+    jest.setSystemTime(now);
+    const onTick = jest.fn();
+    const timer = makeTimer({ seconds: 10, onTick });
+
+    timer.start();
+    jest.advanceTimersByTime(600); // 600 ms into the first second (black still 10)
+    expect(timer.black).toBe(10);
+    timer.stop();
+
+    jest.advanceTimersByTime(5_000); // paused for 5 s — no ticks
+    expect(timer.black).toBe(10);
+
+    timer.start();
+    const sync = timer.getSync();
+    expect(sync.running).toBe(true);
+    expect(sync.deadline).toBe(Date.now() + 9_400); // 10s - 600ms carried
+
+    jest.advanceTimersByTime(399);
+    expect(timer.black).toBe(10);
+    jest.advanceTimersByTime(1); // 400 ms after resume -> first tick fires
+    expect(timer.black).toBe(9);
+    expect(onTick).toHaveBeenCalledTimes(1);
+
+    // Subsequent ticks run on the normal 1000 ms cadence.
+    jest.advanceTimersByTime(1000);
+    expect(timer.black).toBe(8);
+    expect(onTick).toHaveBeenCalledTimes(2);
+  });
+
+  test('repeated stop/start within a single second accumulates elapsed ms without losing sub-second time', () => {
+    const now = 1_700_000_000_000;
+    jest.setSystemTime(now);
+    const timer = makeTimer({ seconds: 10 });
+
+    timer.start();
+    jest.advanceTimersByTime(400);
+    timer.stop();
+    timer.stop(); // idempotent second stop keeps the 400 ms carry
+
+    jest.advanceTimersByTime(3_000);
+    timer.start();
+    jest.advanceTimersByTime(300); // total 700 ms elapsed
+    timer.stop();
+
+    jest.advanceTimersByTime(3_000);
+    timer.start();
+    jest.advanceTimersByTime(299);
+    expect(timer.black).toBe(10);
+    jest.advanceTimersByTime(1); // 300 ms -> total 1000 ms -> ticks once
+    expect(timer.black).toBe(9);
+  });
+
+  test('timeout firing on the carried partial tick stops cleanly without leaking an interval', () => {
+    const now = 1_700_000_000_000;
+    jest.setSystemTime(now);
+    const onTimeout = jest.fn();
+    const onTick = jest.fn();
+    const timer = makeTimer({ seconds: 1, onTimeout, onTick });
+
+    timer.start();
+    jest.advanceTimersByTime(700);
+    timer.stop();
+
+    jest.advanceTimersByTime(2_000);
+    timer.start();
+    jest.advanceTimersByTime(300); // remaining 300 ms -> hits 0 and times out
+
+    expect(timer.black).toBe(0);
+    expect(onTimeout).toHaveBeenCalledWith('black-id');
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(timer.getSync().running).toBe(false);
+
+    // No leaked interval ticks after timeout.
+    jest.advanceTimersByTime(5_000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+  });
+});

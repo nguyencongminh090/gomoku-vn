@@ -1,3 +1,4 @@
+- ✅ **#568.** tmatch grace pause not enforced server-side (moves allowed while opponent away) + clock sub-second loss `[Model: Sonnet]` — [detail](B568-tmatch-grace-pause-not-enforced.md)
 - ✅ **#564.** Tournament detail: first render from HTTP in parallel with socket `[Model: Sonnet]` — [detail](F564-tournament-detail-http-first.md)
 - ✅ **#567.** Tournament grace: only the match page resumes the clock (room #422 parity) `[Model: Sonnet]` — [detail](F567-tmatch-grace-resume-match-page-only.md)
 - ✅ **#562.** Auto-queue assignment on socket-less platform pages via HTTP poll `[Model: Sonnet]` — [detail](F562-auto-queue-socketless-pages.md)

@@ -808,6 +808,11 @@ function register(io, socket) {
       return;
     }
 
+    if (_graceEntriesOf(payload.pairingId).length > 0) {
+      fail('Ván đấu đang tạm dừng chờ đối thủ kết nối lại.', 'MATCH_INTERRUPTED');
+      return;
+    }
+
     const x = parseInt(payload.x, 10);
     const y = parseInt(payload.y, 10);
     if (isNaN(x) || isNaN(y)) {
@@ -855,6 +860,10 @@ function register(io, socket) {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match || !match.engine.hasOpening()) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
+      return;
+    }
+    if (_graceEntriesOf(payload.pairingId).length > 0) {
+      socket.emit('tmatch:error', { message: 'Ván đấu đang tạm dừng chờ đối thủ kết nối lại.', code: 'MATCH_INTERRUPTED' });
       return;
     }
 
@@ -906,6 +915,10 @@ function register(io, socket) {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match || !match.engine.hasOpening()) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
+      return;
+    }
+    if (_graceEntriesOf(payload.pairingId).length > 0) {
+      socket.emit('tmatch:error', { message: 'Ván đấu đang tạm dừng chờ đối thủ kết nối lại.', code: 'MATCH_INTERRUPTED' });
       return;
     }
 
