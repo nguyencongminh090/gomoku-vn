@@ -18,6 +18,7 @@
  */
 
 'use strict';
+const MovedCodec = require('../js/moved-codec.js');
 
 const fs = require('fs');
 const path = require('path');
@@ -109,6 +110,7 @@ function setupPage(sessionUserId) {
 }
 
 function loadTournamentMatchModule() {
+  window.MovedCodec = MovedCodec;
   jest.resetModules();
   require('../js/tournament-match.js');
 }
@@ -123,20 +125,14 @@ describe('tournament-match.js board resize on move (TODO.md #90)', () => {
     expect(lastBoardRenderer.resize).toHaveBeenCalledTimes(1);
   });
 
-  test('a move update (tmatch:moved) does not schedule an additional resize()', () => {
+  test('a move update (tmatch:moved2) does not schedule an additional resize()', () => {
     setupPage(PLAYER1.userId);
     loadTournamentMatchModule();
 
     lastSocketClient.trigger('tmatch:init', basePayload());
     expect(lastBoardRenderer.resize).toHaveBeenCalledTimes(1);
 
-    lastSocketClient.trigger('tmatch:moved', {
-      pairingId: PAIRING_ID,
-      x: 7, y: 7,
-      color: 'BLACK',
-      nextTurn: PLAYER2.userId,
-      moveCount: 1,
-    });
+    lastSocketClient.trigger('tmatch:moved2', MovedCodec.encode({ x: 7, y: 7, color: 'BLACK', moveCount: 1 }));
 
     expect(lastBoardRenderer.resize).toHaveBeenCalledTimes(1);
   });
@@ -149,12 +145,12 @@ describe('tournament-match.js board resize on move (TODO.md #90)', () => {
     expect(lastBoardRenderer.resize).toHaveBeenCalledTimes(1);
 
     const moves = [
-      { x: 7, y: 7, color: 'BLACK', nextTurn: PLAYER2.userId, moveCount: 1 },
-      { x: 8, y: 7, color: 'WHITE', nextTurn: PLAYER1.userId, moveCount: 2 },
-      { x: 7, y: 8, color: 'BLACK', nextTurn: PLAYER2.userId, moveCount: 3 },
+      { x: 7, y: 7, color: 'BLACK', moveCount: 1 },
+      { x: 8, y: 7, color: 'WHITE', moveCount: 2 },
+      { x: 7, y: 8, color: 'BLACK', moveCount: 3 },
     ];
     for (const m of moves) {
-      lastSocketClient.trigger('tmatch:moved', { pairingId: PAIRING_ID, ...m });
+      lastSocketClient.trigger('tmatch:moved2', MovedCodec.encode(m));
     }
 
     expect(lastBoardRenderer.resize).toHaveBeenCalledTimes(1);

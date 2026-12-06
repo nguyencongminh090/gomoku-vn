@@ -1631,3 +1631,87 @@ describe('TournamentMatchHandler — avatars (#473)', () => {
     expect(avatars(st.players)).toEqual([['u1', U1_URL], ['u2', null]]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// #560 — room-style move path: tmatch:move2 [x,y,moveId,pairingId] + ack, tmatch:moved2 positional frame
+// ---------------------------------------------------------------------------
+describe('TournamentMatchHandler — tmatch:move2 / tmatch:moved2 (#560)', () => {
+  function boot() {
+    const { entry1, entry2 } = setupTournamentAndPairing();
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const p1 = makeSocket(io, entry1.userId, 'Player One');
+    const p2 = makeSocket(io, entry2.userId, 'Player Two');
+    TournamentMatchHandler.register(io, p1);
+    TournamentMatchHandler.register(io, p2);
+    const move2 = (socket, x, y, moveId, pairingId = 'p1') => {
+      const ack = jest.fn();
+      socket._handlers['tmatch:move2']([x, y, moveId, pairingId], ack);
+      return ack;
+    };
+    const moved2 = () => io._toEmitted['tournament-match:p1'].filter((e) => e.event === 'tmatch:moved2');
+    return { io, p1, p2, entry1, move2, moved2 };
+  }
+
+  test('accepted move: one positional broadcast (no ids), ack {ok, moveCount}, no tournamentId/pairingId on the wire', () => {
+    const { p1, move2, moved2 } = boot();
+    const ack = move2(p1, 3, 4, 'm1');
+    expect(ack).toHaveBeenCalledWith({ ok: true, moveCount: 1 });
+    const frames = moved2();
+    expect(frames).toHaveLength(1);
+    const [x, y, moveCount, flags] = frames[0].data;
+    expect([x, y, moveCount]).toEqual([3, 4, 1]);
+    expect(flags & 1).toBe(0); // black moved
+    expect(JSON.stringify(frames[0].data)).not.toMatch(/t1|p1/);
+  });
+
+  test('a retried moveId replays to the retrying socket only and does not move twice', () => {
+    const { p1, move2, moved2 } = boot();
+    move2(p1, 3, 4, 'm1');
+    const ack = move2(p1, 3, 4, 'm1');
+    expect(ack).toHaveBeenCalledWith({ ok: true, moveCount: 1, duplicate: true });
+    expect(moved2()).toHaveLength(1); // room broadcast unchanged
+    expect(p1._emitted.filter((e) => e.event === 'tmatch:moved2')).toHaveLength(1); // the replay
+    expect(tournamentState.tournamentGameMap.get('p1').engine.moveCount).toBe(1);
+  });
+
+  test('engine rejection travels back on the ack, not as a second tmatch:error', () => {
+    const { p2, move2, moved2 } = boot();
+    const ack = move2(p2, 0, 0, 'm1'); // black moves first
+    expect(ack).toHaveBeenCalledWith({ error: expect.any(String), code: 'NOT_YOUR_TURN' });
+    expect(sockEmit(p2, 'tmatch:error')).toBeUndefined();
+    expect(moved2()).toHaveLength(0);
+  });
+
+  test('a non-participant or unknown pairing gets NO_ACTIVE_MATCH on the ack', () => {
+    const { io, move2, p1 } = boot();
+    const outsider = makeSocket(io, 'spectator1', 'Spectator');
+    TournamentMatchHandler.register(io, outsider);
+    expect(move2(outsider, 0, 0, 'm1')).toHaveBeenCalledWith(expect.objectContaining({ code: 'NO_ACTIVE_MATCH' }));
+    expect(move2(p1, 0, 0, 'm2', 'nope')).toHaveBeenCalledWith(expect.objectContaining({ code: 'NO_ACTIVE_MATCH' }));
+  });
+
+  test('a malformed frame is refused, not thrown', () => {
+    const { p1 } = boot();
+    const ack = jest.fn();
+    expect(() => p1._handlers['tmatch:move2']('garbage', ack)).not.toThrow();
+    expect(ack).toHaveBeenCalledWith(expect.objectContaining({ code: 'NO_ACTIVE_MATCH' }));
+  });
+
+  test('the legacy object `tmatch:move` (stale tab, no ack) still plays and broadcasts moved2', () => {
+    const { p1, moved2 } = boot();
+    fire(p1, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 1, y: 1 });
+    expect(moved2()).toHaveLength(1);
+  });
+
+  test('a winning move broadcasts the gameOver frame (with result) before tmatch:ended', () => {
+    const { io, p1, p2, move2 } = boot();
+    for (let i = 0; i < 4; i++) { move2(p1, i, 0, `a${i}`); move2(p2, i, 1, `b${i}`); }
+    move2(p1, 4, 0, 'a4');
+    const events = io._toEmitted['tournament-match:p1'].map((e) => e.event);
+    const last = io._toEmitted['tournament-match:p1'].filter((e) => e.event === 'tmatch:moved2').pop();
+    expect(last.data[3] & 2).toBe(2); // OVER flag
+    expect(last.data[7].winner).toBeDefined();
+    expect(events.indexOf('tmatch:ended')).toBeGreaterThan(events.lastIndexOf('tmatch:moved2'));
+  });
+});

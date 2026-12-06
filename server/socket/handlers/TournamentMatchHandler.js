@@ -46,6 +46,7 @@ const tournamentManager = require('../../managers/tournament/TournamentManager')
 const tournamentState = require('../tournamentState');
 const { findSocketsByUserId } = require('../state');
 const config = require('../../config');
+const MovedCodec = require('../../../client/js/moved-codec');
 const database = require('../../db/database');
 const { avatarUrlFor } = require('../../managers/avatar-lookup');
 // Reused as-is (TODO.md #50 step 7 "UI/component reuse" — the SAME rule
@@ -631,42 +632,64 @@ function register(io, socket) {
     }
   });
 
-  socket.on('tmatch:move', (payload = {}) => {
+  // #560: same path as the room's `game:move2` — positional frame in, ack out, moveId makes a retry idempotent.
+  // `tmatch:move` (object, no ack) stays for a tab still running the old client.
+  // Frame: [x, y, moveId, pairingId] (the room derives the room from the user; a user can sit in
+  // several live matches here, so the pairing travels with the move). tournamentId comes from the match.
+  socket.on('tmatch:move2', (arr, ack) => {
+    const m = Array.isArray(arr) ? { x: arr[0], y: arr[1], moveId: arr[2], pairingId: arr[3] } : {};
+    const live = tournamentState.tournamentGameMap.get(m.pairingId);
+    if (live) m.tournamentId = live.tournamentId;
+    onMove(m, ack);
+  });
+  socket.on('tmatch:move', (payload, ack) => onMove(payload, ack));
+
+  function onMove(payload = {}, ack) {
+    const hasAck = typeof ack === 'function';
+    const fail = (message, code) => {
+      if (hasAck) ack({ error: message, code });
+      else socket.emit('tmatch:error', { message, code });
+    };
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
-      socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
+      fail('Không có ván đấu đang diễn ra.', 'NO_ACTIVE_MATCH');
+      return;
+    }
+
+    const moveId = typeof payload.moveId === 'string' && payload.moveId ? payload.moveId : null;
+    if (moveId && match._moveAcks && match._moveAcks.has(moveId)) {
+      // The move landed, only its ack was lost: replay to the retrying socket alone (a second
+      // broadcast would hand the opponent a moveCount that went backwards).
+      const prev = match._moveAcks.get(moveId);
+      socket.emit('tmatch:moved2', MovedCodec.encode(prev));
+      if (hasAck) ack({ ok: true, moveCount: prev.moveCount, duplicate: true });
       return;
     }
 
     const x = parseInt(payload.x, 10);
     const y = parseInt(payload.y, 10);
     if (isNaN(x) || isNaN(y)) {
-      socket.emit('tmatch:error', { message: 'Toạ độ không hợp lệ.', code: 'INVALID_COORDS' });
+      fail('Toạ độ không hợp lệ.', 'INVALID_COORDS');
       return;
     }
 
     const engine = match.engine;
     const result = engine.makeMove(user.userId, x, y);
     if (result.error) {
-      socket.emit('tmatch:error', { message: result.error, code: result.code });
+      fail(result.error, result.code);
       return;
     }
 
     const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
-    const movePayload = {
-      tournamentId: payload.tournamentId,
-      pairingId: payload.pairingId,
-      x, y,
-      color: result.color,
-      nextTurn: result.nextTurn,
-      moveCount: engine.moveCount,
-      timer: timer ? timer.getTimers() : null,
-    };
+    const movePayload = { x, y, color: result.color, moveCount: engine.moveCount };
+    const room = matchRoom(payload.pairingId);
 
     if (result.won || result.draw) {
       movePayload.gameOver = true;
       movePayload.result = engine.result;
-      io.to(matchRoom(payload.pairingId)).emit('tmatch:moved', movePayload);
+      if (timer) movePayload.timer = timer.getTimers();
+      io.to(room).emit('tmatch:moved2', MovedCodec.encode(movePayload));
+      if (hasAck) ack({ ok: true, moveCount: movePayload.moveCount });
       _endMatch(io, payload.tournamentId, payload.pairingId, engine.result); // emits tmatch:ended itself
       return;
     }
@@ -676,12 +699,18 @@ function register(io, socket) {
       const pairing = tournamentManager.getPairing(payload.pairingId);
       const nextSlot = pairing && nextEntryId === pairing.player1EntryId ? 'black' : 'white';
       timer.switchTurn(nextSlot);
-      movePayload.timer = timer.getTimers();
+      // Rides on the move (no separate timer_sync packet); the codec derives deadline/activeColor.
       movePayload.timerSync = timer.getSync();
     }
 
-    io.to(matchRoom(payload.pairingId)).emit('tmatch:moved', movePayload);
-  });
+    if (moveId) {
+      if (!match._moveAcks) match._moveAcks = new Map();
+      match._moveAcks.set(moveId, movePayload);
+    }
+    // Broadcast first, ack second: two independent routes to learn the move landed.
+    io.to(room).emit('tmatch:moved2', MovedCodec.encode(movePayload));
+    if (hasAck) ack({ ok: true, moveCount: movePayload.moveCount });
+  }
 
   socket.on('tmatch:swap2_place', (payload = {}) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
