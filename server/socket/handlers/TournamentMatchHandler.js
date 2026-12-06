@@ -232,10 +232,8 @@ function startMatch(io, tournamentId, pairingId) {
 
   // Color alternates every game in the series (planning.md decision 4) —
   // swap which entry sits in the "first" seat based on gameIndex parity.
-  // player1EntryId/player2EntryId themselves stay FIXED as TimerManager's
-  // black/white slots (see PairingLifecycle.markReady) and as the
-  // entryByUserId/userIdByEntry keys below — only the GameEngine seat
-  // (and therefore stone color / Swap2 first-mover) alternates.
+  // player1EntryId/player2EntryId stay FIXED as the entryByUserId/userIdByEntry keys below;
+  // the GameEngine seat (stone colour / opening first-mover) and the clock slots alternate (#565).
   const evenGame = gameIndex % 2 === 0;
   const first = evenGame ? entry1 : entry2;
   const second = evenGame ? entry2 : entry1;
@@ -283,6 +281,12 @@ function startMatch(io, tournamentId, pairingId) {
     // any GameEngine exists, so onTimeout is wired here instead of at
     // construction — see that function's doc comment.
     timer.onTimeout = (timedOutEntryId) => _handleTimeout(io, tournamentId, pairingId, timedOutEntryId);
+    // #565: the clock's black/white slots mean STONE COLOUR (what the page and moved-codec read), as in
+    // a normal room. markReady() created them as player1/player2 seats; on odd games player2 moves
+    // first, and with an opening 'black' is the first mover until colours are assigned (remapForSwap2).
+    timer.blackPlayerId = first.entryId;
+    timer.whitePlayerId = second.entryId;
+    timer.activeColor = 'black';
   }
 
   io.to(matchRoom(pairingId)).emit('tmatch:init', {
@@ -535,19 +539,38 @@ function forceCancelMatch(io, tournamentId, pairingId, reason = 'tournament_canc
 }
 
 /**
+ * Clock slot ('black'|'white') of a user. Slots follow stone colour; while an opening has not assigned
+ * colours yet, 'black' is the first mover (same placeholder rule as GameHandler / the page's clockKey).
+ */
+function timerSlotFor(engine, userId) {
+  if (engine.colorsAssigned === false) return userId === engine.firstPlayerId ? 'black' : 'white';
+  const p = engine.players.find((pl) => pl.userId === userId);
+  return p && p.color === 'BLACK' ? 'black' : 'white';
+}
+
+/** Opening just assigned colours: relabel the clock slots in place (keeps the time already spent). */
+function remapClockForOpening(match, timer) {
+  const engine = match.engine;
+  if (!timer || engine.colorsAssigned === false) return;
+  const black = engine.players.find((p) => p.color === 'BLACK');
+  const white = engine.players.find((p) => p.color === 'WHITE');
+  if (!black || !white) return;
+  timer.remapForSwap2(match.entryByUserId.get(black.userId), match.entryByUserId.get(white.userId));
+}
+
+/**
  * @param {import('socket.io').Server} io
  * @param {import('socket.io').Socket} socket
  */
 /**
  * per_move clock in a Renju opening (#427, user 2026-11-21): each completed step (stone, offered 5th,
- * choice) refreshes the actor's window. Timer slots are entry-based (player1 = 'black'). Swap2 unchanged.
+ * choice) refreshes the actor's window. Timer slots follow stone colour (#565). Swap2 unchanged.
  */
 function refreshOpeningClock(match, pairingId, userId) {
   if (!match.engine.openingRule) return false;
   const timer = tournamentState.tournamentTimerMap.get(pairingId);
-  const pairing = tournamentManager.getPairing(pairingId);
-  if (!timer || !pairing || typeof timer.refreshPerMove !== 'function') return false;
-  return timer.refreshPerMove(match.entryByUserId.get(userId) === pairing.player1EntryId ? 'black' : 'white');
+  if (!timer || typeof timer.refreshPerMove !== 'function') return false;
+  return timer.refreshPerMove(timerSlotFor(match.engine, userId));
 }
 
 function register(io, socket) {
@@ -695,10 +718,7 @@ function register(io, socket) {
     }
 
     if (timer) {
-      const nextEntryId = match.entryByUserId.get(result.nextTurn);
-      const pairing = tournamentManager.getPairing(payload.pairingId);
-      const nextSlot = pairing && nextEntryId === pairing.player1EntryId ? 'black' : 'white';
-      timer.switchTurn(nextSlot);
+      timer.switchTurn(timerSlotFor(engine, result.nextTurn));
       // Rides on the move (no separate timer_sync packet); the codec derives deadline/activeColor.
       movePayload.timerSync = timer.getSync();
     }
@@ -751,10 +771,8 @@ function register(io, socket) {
     const refreshed = refreshOpeningClock(match, payload.pairingId, user.userId);
     if (r.currentTurn !== user.userId) {
       const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
-      const pairing = tournamentManager.getPairing(payload.pairingId);
-      if (timer && pairing) {
-        const nextEntryId = match.entryByUserId.get(r.currentTurn);
-        timer.switchTurn(nextEntryId === pairing.player1EntryId ? 'black' : 'white');
+      if (timer) {
+        timer.switchTurn(timerSlotFor(engine, r.currentTurn));
         io.to(matchRoom(payload.pairingId)).emit('tmatch:timer_sync', { pairingId: payload.pairingId, ...timer.getSync() });
       }
     } else if (refreshed) {
@@ -792,14 +810,14 @@ function register(io, socket) {
       nextColor: r.done ? null : r.nextColor,
     });
 
+    // Colours are now real: relabel the placeholder clock slots first (#565), as GameHandler.finishOpening.
+    if (r.done) remapClockForOpening(match, tournamentState.tournamentTimerMap.get(payload.pairingId));
     const refreshed = refreshOpeningClock(match, payload.pairingId, user.userId);
     if (engine.openingRule && r.currentTurn !== user.userId) {
       // A Renju swap / choice can hand the move to the other player (#427).
       const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
-      const pairing = tournamentManager.getPairing(payload.pairingId);
-      if (timer && pairing) {
-        const nextEntryId = match.entryByUserId.get(r.currentTurn);
-        timer.switchTurn(nextEntryId === pairing.player1EntryId ? 'black' : 'white');
+      if (timer) {
+        timer.switchTurn(timerSlotFor(engine, r.currentTurn));
         io.to(matchRoom(payload.pairingId)).emit('tmatch:timer_sync', { pairingId: payload.pairingId, ...timer.getSync() });
       }
     } else if (r.done || refreshed) {
@@ -902,18 +920,13 @@ function register(io, socket) {
   // game:request_time, but the "used count"/"pending request" bookkeeping
   // lives on the `match` object (see file header) instead of a `room`.
   //
-  // TimerManager's black/white slots are FIXED to player1EntryId/
-  // player2EntryId for the whole series (see startMatch/tmatch:move) —
-  // unlike engine.players[].color, which alternates every game — so the
-  // slot for a given user is resolved via the pairing's entry ids, not the
-  // engine's current color assignment.
+  // Clock slots follow stone colour (#565); see timerSlotFor.
 
   function _timerSlotForUser(pairingId, userId) {
     const match = tournamentState.tournamentGameMap.get(pairingId);
     const pairing = tournamentManager.getPairing(pairingId);
     if (!match || !pairing) return null;
-    const entryId = match.entryByUserId.get(userId);
-    return entryId === pairing.player1EntryId ? 'black' : 'white';
+    return timerSlotFor(match.engine, userId);
   }
 
   socket.on('tmatch:request_time', (payload = {}) => {
