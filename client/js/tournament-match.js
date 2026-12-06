@@ -143,6 +143,7 @@ client.on('tmatch:init', (data) => {
   drawOfferPending = null;
   timeRequestPending = null;
 
+  clearOptimisticStone(); // the board is rebuilt from the server's state
   hideSeriesTransition(); // the next game just started — clear any "waiting for next game" state
 
   initBoard();
@@ -159,38 +160,74 @@ client.on('tmatch:init', (data) => {
   renderTimePrompt();
 });
 
-// TODO.md #86 — TEMPORARY instrumentation, not a permanent fix. Measures
-// click→ack latency (delta from client.emit('tmatch:move') to the matching
-// 'tmatch:moved' echo) plus transport type and tab visibility at click time,
-// to find out whether the reported ~1s click delay is a transport-layer
-// issue (background-tab throttle, network hiccup, Cloudflare Tunnel
-// fallback to polling) — see docs/instruction/B86-*.md. Remove this block
-// (and pendingMoveInstrumentation) once a real measurement has been
-// captured, unless a decision is made to keep it as permanent logging.
-let pendingMoveInstrumentation = null;
+// ── Moves: same path as the room (#560) ────────────────────────────────────
+// Out: positional `tmatch:move2` [x, y, moveId, pairingId] with an ack. The stone is drawn at once as an
+// overlay (BoardRenderer.optimisticStone — never written into gameState, so clearing it IS the rollback).
+// Ack timeout → resend once with the same moveId (server replays instead of moving twice) → re-subscribe.
+// In: `tmatch:moved2` (MovedCodec, same frame as the room's game:moved2); a moveCount gap → re-subscribe.
+const MOVE_ACK_TIMEOUT_MS = 5000;
 
-client.on('tmatch:moved', (data) => {
-  if (!gameState || data.pairingId !== pairingId) return;
-
-  if (pendingMoveInstrumentation
-      && pendingMoveInstrumentation.x === data.x
-      && pendingMoveInstrumentation.y === data.y
-      && pendingMoveInstrumentation.color === data.color) {
-    const delta = performance.now() - pendingMoveInstrumentation.t0;
-    if (delta > 300) {
-      console.warn('[B86 instrumentation] slow click→ack', {
-        deltaMs: Math.round(delta),
-        transportAtClick: pendingMoveInstrumentation.transport,
-        transportNow: client.socket && client.socket.io && client.socket.io.engine
-          ? client.socket.io.engine.transport.name : 'unknown',
-        tabHiddenAtClick: pendingMoveInstrumentation.hidden,
-        tabHiddenNow: document.visibilityState !== 'visible',
-        x: data.x, y: data.y,
-      });
-    }
-    pendingMoveInstrumentation = null;
+function newMoveId() {
+  let id = '';
+  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+    for (const v of window.crypto.getRandomValues(new Uint8Array(8))) id += (v % 36).toString(36);
+    return id;
   }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
 
+// Room parity (game-ui.js moveNotice): a one-line system note in the match chat, no modal.
+function moveNotice(text) {
+  const el = document.getElementById('chat-messages');
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = 'chat-msg chat-msg--system';
+  div.textContent = text;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function clearOptimisticStone() {
+  if (boardRenderer && boardRenderer.optimisticStone) boardRenderer.setOptimisticStone(null);
+}
+
+function resubscribe() {
+  client.emit('tmatch:subscribe', { tournamentId, pairingId });
+}
+
+function sendMove(x, y) {
+  const moveId = newMoveId();
+  if (boardRenderer && myColor) {
+    boardRenderer.setOptimisticStone({ x, y, color: myColor });
+    if (window.audioManager) window.audioManager.playMoveSound(false); // our own move, immediately
+  }
+  const attempt = (isRetry) => {
+    client.emitAck('tmatch:move2', [x, y, moveId, pairingId], MOVE_ACK_TIMEOUT_MS, (err, res) => {
+      if (err) {
+        if (!gameState || gameState.status !== 'ongoing') return; // the move may have ended the game
+        if (!isRetry) { moveNotice(t('room.move_retrying')); attempt(true); return; }
+        moveNotice(t('room.move_failed'));
+        resubscribe(); // tmatch:init rebuilds the board and clears the overlay
+        return;
+      }
+      if (res && res.error) {
+        // A refusal the click guard could not foresee (walls, renju forbidden, a race): roll back and
+        // say it quietly in the chat, as the room does — never a blocking alert mid-game.
+        clearOptimisticStone();
+        moveNotice(`⚠ ${res.code ? t('err.' + res.code.toLowerCase()) : res.error}`);
+      }
+    });
+  };
+  attempt(false);
+}
+
+client.on('tmatch:moved2', (arr) => {
+  if (!gameState) return;
+  const data = window.MovedCodec.decode(arr, gameState.players);
+  if (data.moveCount <= gameState.moveCount) return; // a replay of a move we already have
+  if (data.moveCount !== gameState.moveCount + 1) { resubscribe(); return; } // missed one: ask for the whole state
+
+  clearOptimisticStone();
   const colorVal = data.color === 'BLACK' ? 1 : 2;
   gameState.board[data.y][data.x] = colorVal;
   gameState.currentTurn = data.nextTurn;
@@ -202,15 +239,14 @@ client.on('tmatch:moved', (data) => {
   if (data.gameOver) gameState.status = 'finished';
   if (data.result) gameState.result = data.result;
 
-  // Move sound cue — same trigger as room-socket.js's game:moved handler
-  // (TODO.md #74: tournament matches never called audioManager at all).
+  // The mover already heard their own sound when they clicked.
   if (window.audioManager) {
     const mp = myPlayer();
-    window.audioManager.playMoveSound(!mp || mp.color !== data.color);
+    if (!mp || mp.color !== data.color) window.audioManager.playMoveSound(true);
   }
 
   updateBoardState();
-  renderMoveList();
+  appendMoveToList(gameState.moveHistory.length - 1);
 });
 
 client.on('tmatch:swap2_state', (data) => {
@@ -343,17 +379,13 @@ function initBoard() {
         return;
       }
       if (gameState.status === 'ongoing') {
-        // TODO.md #86 instrumentation — see the matching block on
-        // 'tmatch:moved' above for what this measures and why.
-        pendingMoveInstrumentation = {
-          x, y,
-          color: myColor === 1 ? 'BLACK' : 'WHITE',
-          t0: performance.now(),
-          transport: client.socket && client.socket.io && client.socket.io.engine
-            ? client.socket.io.engine.transport.name : 'unknown',
-          hidden: document.visibilityState !== 'visible',
-        };
-        client.emit('tmatch:move', { tournamentId, pairingId, x, y });
+        // Room parity (game-ui.js onCellClick, #560): what the client already knows is pointless —
+        // an occupied cell, not my turn (spectators included), a move still in flight — never leaves
+        // the page, so it cannot come back as an error to show.
+        if (gameState.board[y] && gameState.board[y][x] !== 0) return;
+        if (gameState.currentTurn !== userInfo.userId) return;
+        if (boardRenderer && boardRenderer.optimisticStone) return;
+        sendMove(x, y);
       }
     },
   });
@@ -607,6 +639,31 @@ function renderMoveList() {
     rows += `<li><span class="moves__n">${i / 2 + 1}</span>${cell(i)}${cell(i + 1)}</li>`;
   }
   moveListEl.innerHTML = rows;
+  const box = document.getElementById('tab-moves');
+  box.scrollTop = box.scrollHeight;
+}
+
+// #560: one new move touches one grid cell and one list span instead of rebuilding both lists.
+// Falls back to the full render whenever the DOM does not hold exactly the previous history.
+function appendMoveToList(i) {
+  const history = gameState.moveHistory;
+  const m = history[i];
+  const cells = moveGridEl.querySelectorAll('li:not(.moves__empty)').length;
+  if (!m || i === 0 || cells !== i) { renderMoveList(); return; }
+  const label = window.Coords ? window.Coords.label(m.x, m.y, gameState.boardSize) : `${m.x},${m.y}`;
+  const piece = typeof window.boardPieceSvg === 'function' ? window.boardPieceSvg(m.color === 'BLACK' ? 1 : 2, 'moves-grid__pc') : '';
+  const prevGrid = moveGridEl.querySelector('.moves-grid__cur');
+  if (prevGrid) prevGrid.classList.remove('moves-grid__cur');
+  moveGridEl.insertAdjacentHTML('beforeend', `<li class="moves-grid__cur"><em>${i + 1}.</em>${piece}<b>${label}</b></li>`);
+  const prevCur = moveListEl.querySelector('.moves__cur');
+  if (prevCur) prevCur.classList.remove('moves__cur');
+  if (i % 2 === 0) {
+    moveListEl.insertAdjacentHTML('beforeend', `<li><span class="moves__n">${i / 2 + 1}</span><span class="moves__cur">${label}</span><span></span></li>`);
+  } else {
+    const spans = moveListEl.lastElementChild.querySelectorAll('span');
+    spans[2].className = 'moves__cur';
+    spans[2].textContent = label;
+  }
   const box = document.getElementById('tab-moves');
   box.scrollTop = box.scrollHeight;
 }
