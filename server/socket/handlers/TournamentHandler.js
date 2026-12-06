@@ -18,6 +18,7 @@
  *   tournament:organizer_resolve / tournament:organizer_adjust
  *   tournament:request_reschedule / tournament:approve_reschedule / tournament:deny_reschedule
  *   tournament:ready — pairing check-in (Ready -> InProgress)
+ *   tournament:unready — withdraw a live check-in (#559)
  *
  * init(io) wires TournamentManager's EventEmitter side (tournament_started,
  * tournament_completed, pairing_changed) to broadcasts — called ONCE at
@@ -495,6 +496,8 @@ function register(io, socket) {
 
   pairingAction('tournament:ready', (p) =>
     tournamentManager.markPairingReady(user.userId, p.tournamentId, p.pairingId));
+  pairingAction('tournament:unready', (p) =>
+    tournamentManager.unmarkPairingReady(user.userId, p.tournamentId, p.pairingId));
 }
 
 module.exports = {

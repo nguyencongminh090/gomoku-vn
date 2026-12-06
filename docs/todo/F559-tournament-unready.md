@@ -1,5 +1,5 @@
 # F559 — Tournament: let a player cancel their check-in ("huỷ sẵn sàng")
-**Status:** OPEN
+**Status:** DONE 2026-12-06 (uncommitted; tests: server/tests/tournament-unready-559.test.js; presentInWindow kept on cancel, same as TTL lapse)
 **Area:** server/managers/tournament/PairingLifecycle.js, TournamentManager.js, socket/handlers/TournamentHandler.js, client tournament pairing UI + i18n
 **From:** user question 2026-12-06 "khi user đã nhấn sẵn sàng, có thể rút lại không?"   **Depends:** — (builds on #555 check-in TTL)
 

@@ -776,6 +776,7 @@ function nowStepBody(p, me, filled) {
       if (p.rescheduleRequest) sub = t('tdetail.reschedule_pending', { name: entryName(p.rescheduleRequest.requestedBy), time: formatDateTime(p.rescheduleRequest.newTime) });
       else if (checkedIn) sub = t('tdetail.checked_in_waiting');
       if (!checkedIn) primary = ['ready', t('tdetail.btn_ready')];
+      else quiets.push(['unready', t('tdetail.btn_unready')]);
       if (!p.rescheduleRequest) quiets.push(['reschedule', t('tdetail.btn_request_reschedule')]);
       break;
     }
@@ -1235,6 +1236,9 @@ function handlePairingAction(action, pairingId) {
     case 'reschedule': openRescheduleModal(pairingId); break;
     case 'ready':
       client.emit('tournament:ready', { tournamentId, pairingId });
+      break;
+    case 'unready':
+      client.emit('tournament:unready', { tournamentId, pairingId });
       break;
     case 'enter': goToMatch(pairingId); break;
     case 'resolve': openResolveModal(pairingId); break;
