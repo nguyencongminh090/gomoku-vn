@@ -15,7 +15,7 @@
 
 jest.useFakeTimers();
 
-jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }));
 
 const mockTournamentManager = {
   getTournament: jest.fn(),
@@ -102,6 +102,11 @@ function makeSocket(io, userId, displayName) {
     }),
     emit: jest.fn(function (event, data) { this._emitted.push({ event, data }); }),
     on: jest.fn((event, fn) => { handlers[event] = fn; }),
+    // socket.to(room).emit — everyone in the room but this socket (#566 tmatch:resumed).
+    _toEmitted: {},
+    to: jest.fn((room) => ({
+      emit: (event, data) => { (socket._toEmitted[room] = socket._toEmitted[room] || []).push({ event, data }); },
+    })),
   };
   socket._handlers = handlers;
   io.sockets.sockets.set(id, socket);
@@ -162,6 +167,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   tournamentState.tournamentGameMap.clear();
   tournamentState.tournamentTimerMap.clear();
+  for (const g of tournamentState.tournamentGraceTimers.values()) clearTimeout(g.timeout);
+  tournamentState.tournamentGraceTimers.clear();
   // Default: pairing completes outright (seriesComplete key absent, same as
   // TournamentManager.recordPairingResult's real 'single'-mode return
   // shape) — individual tests override this via mockReturnValueOnce for
@@ -1799,5 +1806,169 @@ describe('TournamentMatchHandler — clock slots follow stone colour (#565)', ()
     const blackEntry = match.entryByUserId.get(blackUser);
     expect(timer.blackPlayerId).toBe(blackEntry);
     expect(timer.getSync().activeColor).toBe('white'); // WHITE moves first after Swap2
+  });
+});
+
+// #566 — disconnect grace: the clock pauses while a seated player has no socket (room parity, #494 budget).
+describe('TournamentMatchHandler — disconnect grace (#566)', () => {
+  const TimerManager = require('../managers/TimerManager');
+  const ROOM = 'tournament-match:p1';
+  const GRACE = config.DISCONNECT_GRACE_MS;
+
+  function setup() {
+    const ctx = setupTournamentAndPairing();
+    const timer = new TimerManager({
+      roomId: 'p1', mode: 'per_game', seconds: 300, blackPlayerId: ctx.entry1.entryId, whitePlayerId: ctx.entry2.entryId,
+    });
+    timer.start(); // PairingLifecycle.markReady starts it before startMatch
+    tournamentState.tournamentTimerMap.set('p1', timer);
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const s1 = makeSocket(io, 'u1', 'Player One');
+    const s2 = makeSocket(io, 'u2', 'Player Two');
+    TournamentMatchHandler.register(io, s1);
+    TournamentMatchHandler.register(io, s2);
+    return { ...ctx, timer, io, s1, s2 };
+  }
+  const emitted = (io, event) => (io._toEmitted[ROOM] || []).filter((e) => e.event === event);
+  afterEach(() => { for (const t of tournamentState.tournamentTimerMap.values()) t.destroy(); });
+
+  test('last socket of a seated player drops: clock stops, tmatch:interrupted carries the paused clock', () => {
+    const { io, s1, timer } = setup();
+    fire(s1, 'disconnect');
+    expect(timer.getSync().running).toBe(false);
+    const [ev] = emitted(io, 'tmatch:interrupted');
+    expect(ev.data).toMatchObject({ pairingId: 'p1', playerId: 'u1', playerName: 'Player One', secondsLeft: GRACE / 1000 });
+    expect(ev.data.timerSync).toMatchObject({ running: false, deadline: null });
+    // Slots stay colour-keyed (#565): pausing does not relabel them.
+    expect(timer.blackPlayerId).toBe('e1');
+  });
+
+  test('another socket of the same player still open: no pause', () => {
+    const { io, s1, timer } = setup();
+    mockFindSocketsByUserId.mockReturnValueOnce([{ id: 'other-tab' }]);
+    fire(s1, 'disconnect');
+    expect(timer.getSync().running).toBe(true);
+    expect(emitted(io, 'tmatch:interrupted')).toHaveLength(0);
+  });
+
+  test('a spectator dropping changes nothing', () => {
+    const { io, timer } = setup();
+    const spec = makeSocket(io, 'u9', 'Watcher');
+    TournamentMatchHandler.register(io, spec);
+    fire(spec, 'disconnect');
+    expect(timer.getSync().running).toBe(true);
+    expect(emitted(io, 'tmatch:interrupted')).toHaveLength(0);
+  });
+
+  test('return resumes the clock and charges the budget; the next drop gets only what is left', () => {
+    const { io, s1, timer } = setup();
+    fire(s1, 'disconnect');
+    jest.advanceTimersByTime(20_000);
+    expect(timer.getTimers().black).toBe(300); // paused: no ticks while away
+
+    const back = makeSocket(io, 'u1', 'Player One');
+    TournamentMatchHandler.resyncOnConnect(io, back);
+    expect(timer.getSync().running).toBe(true);
+    expect(back._toEmitted[ROOM]).toContainEqual(expect.objectContaining({
+      event: 'tmatch:resumed', data: expect.objectContaining({ playerId: 'u1', stillAway: [] }),
+    }));
+    const init = sockEmit(back, 'tmatch:init');
+    expect(init.data.timerSync.running).toBe(true); // resumed BEFORE the init went out
+    expect(init.data.disconnected).toEqual([]);
+    const engine = tournamentState.tournamentGameMap.get('p1').engine;
+    expect(engine.absence.left.u1).toBe(GRACE - 20_000);
+
+    TournamentMatchHandler.register(io, back);
+    fire(back, 'disconnect');
+    expect(emitted(io, 'tmatch:interrupted')[1].data.secondsLeft).toBe((GRACE - 20_000) / 1000);
+  });
+
+  test('budget out: the disconnected player loses the game through _endMatch', () => {
+    const { io, s1 } = setup();
+    fire(s1, 'disconnect');
+    jest.advanceTimersByTime(GRACE);
+    expect(mockTournamentManager.recordPairingResult).toHaveBeenCalledWith('t1', 'p1', 'e2');
+    const [ended] = emitted(io, 'tmatch:ended');
+    expect(ended.data.result).toEqual({ winner: 'u2', reason: 'timeout' });
+    expect(tournamentState.tournamentGameMap.has('p1')).toBe(false);
+    expect(tournamentState.tournamentGraceTimers.size).toBe(0);
+  });
+
+  test('both offline: the first to return does not restart the clock; the second does', () => {
+    const { io, s1, s2, timer } = setup();
+    fire(s1, 'disconnect');
+    fire(s2, 'disconnect');
+    const b1 = makeSocket(io, 'u1', 'Player One');
+    TournamentMatchHandler.resyncOnConnect(io, b1);
+    expect(timer.getSync().running).toBe(false);
+    expect(b1._toEmitted[ROOM][0].data.stillAway).toEqual(['u2']);
+    expect(sockEmit(b1, 'tmatch:init').data.disconnected).toEqual([
+      expect.objectContaining({ playerId: 'u2', playerName: 'Player Two' }),
+    ]);
+    const b2 = makeSocket(io, 'u2', 'Player Two');
+    TournamentMatchHandler.resyncOnConnect(io, b2);
+    expect(timer.getSync().running).toBe(true);
+  });
+
+  test('a spectator subscribing during the pause sees who is away', () => {
+    const { io, s1 } = setup();
+    fire(s1, 'disconnect');
+    jest.advanceTimersByTime(5_000);
+    const spec = makeSocket(io, 'u9', 'Watcher');
+    TournamentMatchHandler.register(io, spec);
+    fire(spec, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+    expect(sockEmit(spec, 'tmatch:init').data.disconnected).toEqual([
+      { playerId: 'u1', playerName: 'Player One', secondsLeft: GRACE / 1000 - 5 },
+    ]);
+  });
+
+  test('a grace left over from game 1 cannot end game 2 of the series', () => {
+    const { io, s1, s2, pairing } = setup();
+    fire(s1, 'disconnect');
+    mockTournamentManager.recordPairingResult.mockReturnValueOnce({ seriesComplete: false });
+    fire(s2, 'tmatch:resign', { tournamentId: 't1', pairingId: 'p1' }); // u2 resigns while u1 is away
+    expect(tournamentState.tournamentGraceTimers.size).toBe(0);
+    pairing.games = [{ index: 0, winnerEntryId: 'e1', endedAt: new Date().toISOString() }];
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    jest.advanceTimersByTime(GRACE + 1_000);
+    expect(tournamentState.tournamentGameMap.get('p1').engine.status).toBe('ongoing');
+    expect(emitted(io, 'tmatch:ended')).toHaveLength(1);
+  });
+
+  test('a stale timeout whose game was replaced is ignored even if its entry survived', () => {
+    const { io, s1, pairing } = setup();
+    fire(s1, 'disconnect');
+    // Replace the game behind the handler's back (no _endMatch): the old engine's grace must not touch the new one.
+    const stale = [...tournamentState.tournamentGraceTimers.values()][0];
+    tournamentState.tournamentGameMap.delete('p1');
+    pairing.games = [{ index: 0, winnerEntryId: 'e1', endedAt: new Date().toISOString() }];
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    expect(tournamentState.tournamentGraceTimers.get('p1:u1')).toBe(stale);
+    jest.advanceTimersByTime(GRACE);
+    expect(tournamentState.tournamentGameMap.get('p1').engine.status).toBe('ongoing');
+    expect(emitted(io, 'tmatch:ended')).toHaveLength(0);
+  });
+
+  test('a user in two live matches: grace is per pairing, and one return resumes both', () => {
+    const ctx = setup();
+    const t2 = new TimerManager({ roomId: 'p2', mode: 'per_game', seconds: 300, blackPlayerId: 'e1', whitePlayerId: 'e3' });
+    t2.start();
+    tournamentState.tournamentTimerMap.set('p2', t2);
+    const entry3 = { entryId: 'e3', userId: 'u3', displayName: 'Player Three', isGuest: false };
+    ctx.tournament.entries.set('e3', entry3);
+    const p2 = { pairingId: 'p2', player1EntryId: 'e1', player2EntryId: 'e3', state: 'InProgress', games: [], seriesScore: null };
+    mockTournamentManager.getPairing.mockImplementation((id) => (id === 'p2' ? p2 : ctx.pairing));
+    TournamentMatchHandler.startMatch(ctx.io, 't1', 'p2');
+
+    fire(ctx.s1, 'disconnect');
+    expect([...tournamentState.tournamentGraceTimers.keys()].sort()).toEqual(['p1:u1', 'p2:u1']);
+    expect(ctx.timer.getSync().running).toBe(false);
+    expect(t2.getSync().running).toBe(false);
+
+    TournamentMatchHandler.resyncOnConnect(ctx.io, makeSocket(ctx.io, 'u1', 'Player One'));
+    expect(ctx.timer.getSync().running).toBe(true);
+    expect(t2.getSync().running).toBe(true);
+    expect(tournamentState.tournamentGraceTimers.size).toBe(0);
   });
 });

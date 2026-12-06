@@ -28,6 +28,8 @@ const {
   sessions,
 } = require('../state');
 const { handleGameEnd } = require('./GameHandler');
+// #566: the per-game grace budget is shared with the tournament match (one implementation).
+const { absenceOf, graceBudgetMs, spendGraceBudget } = require('../disconnect-grace-core');
 const abandonment = require('../../managers/AbandonmentService');
 const fairPlay = require('../../managers/FairPlayPresence');
 
@@ -100,11 +102,6 @@ function outageCovers(userIds, now = Date.now()) {
 /** Tests only. */
 function _resetOutage() { _winQ.length = 0; _winCount.clear(); _lastDrop.clear(); _outageFrom = 0; _outageStart = 0; _outageUntil = 0; }
 
-/** The game's absence bookkeeping (budget left per player, who was absent when it ended — #495 reads it). */
-function absenceOf(engine) {
-  if (!engine.absence) engine.absence = { left: {}, absentAtEnd: [] };
-  return engine.absence;
-}
 
 function isAbortable(engine) {
   return !(engine.actedBy && engine.players.every((p) => engine.actedBy.has(p.userId)));
@@ -596,9 +593,7 @@ function startDisconnectGrace(io, room, user) {
   const roomId = room.roomId;
   // #494 (Q3 A): one cumulative grace budget per player per game — returning does not refill it, so
   // repeated drops cannot buy unlimited paused thinking time (problem 2 for casual games).
-  const ab = room.gameState ? absenceOf(room.gameState) : null;
-  if (ab && typeof ab.left[user.userId] !== 'number') ab.left[user.userId] = config.DISCONNECT_GRACE_MS;
-  const budgetMs = ab ? Math.max(0, ab.left[user.userId]) : config.DISCONNECT_GRACE_MS;
+  const budgetMs = room.gameState ? graceBudgetMs(room.gameState, user.userId) : config.DISCONNECT_GRACE_MS;
   const graceSec = Math.ceil(budgetMs / 1000);
 
   // Clear any existing stale grace timer for this user
@@ -718,10 +713,7 @@ function cancelDisconnectGrace(io, socket) {
   disconnectTimers.delete(user.userId);
 
   // #494: spend the time this drop used from the player's per-game grace budget.
-  if (typeof entry.since === 'number') {
-    const ab = absenceOf(room.gameState);
-    if (typeof ab.left[user.userId] === 'number') ab.left[user.userId] = Math.max(0, ab.left[user.userId] - (Date.now() - entry.since));
-  }
+  spendGraceBudget(room.gameState, user.userId, entry.since);
 
   const roomUser = room.users.get(user.userId);
   if (roomUser) roomUser.presence = 'active';
