@@ -127,6 +127,7 @@ function fakeTimer() {
     getTimers: jest.fn(() => ({ black: 300, white: 300 })),
     getSync: jest.fn(() => ({ deadline: Date.now() + 300_000 })),
     switchTurn: jest.fn(),
+    remapForSwap2: jest.fn(),
     addTime: jest.fn(),
     start: jest.fn(),
     destroy: jest.fn(),
@@ -1806,6 +1807,38 @@ describe('TournamentMatchHandler — clock slots follow stone colour (#565)', ()
     const blackEntry = match.entryByUserId.get(blackUser);
     expect(timer.blackPlayerId).toBe(blackEntry);
     expect(timer.getSync().activeColor).toBe('white'); // WHITE moves first after Swap2
+  });
+
+  test('Renju opening that ends on swap2_place (picked 5th) remaps the clock and syncs it', () => {
+    const { entry1, entry2 } = setupTournamentAndPairing({ boardSize: 15 });
+    const ctx = tournamentState;
+    const timer = realTimer(entry1, entry2);
+    const spy = jest.spyOn(timer, 'remapForSwap2');
+    ctx.tournamentTimerMap.set('p1', timer);
+    require('../managers/tournament/TournamentManager').getTournament('t1').ruleSet =
+      Object.assign({}, require('../managers/tournament/TournamentManager').getTournament('t1').ruleSet,
+        { boardSize: 15, winningRule: 'renju', openingRule: 'yamaguchi', ruleSwap2: false });
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const s1 = makeSocket(io, 'u1', 'Player One');
+    const s2 = makeSocket(io, 'u2', 'Player Two');
+    TournamentMatchHandler.register(io, s1);
+    TournamentMatchHandler.register(io, s2);
+    const P = { tournamentId: 't1', pairingId: 'p1' };
+    for (const [x, y] of [[7, 7], [7, 6], [7, 5]]) fire(s1, 'tmatch:swap2_place', { ...P, x, y });
+    fire(s1, 'tmatch:swap2_choice', { ...P, choice: 'declare', n: 1 });
+    fire(s2, 'tmatch:swap2_choice', { ...P, choice: 'stay' });
+    fire(s2, 'tmatch:swap2_place', { ...P, x: 0, y: 0 });
+    fire(s1, 'tmatch:swap2_place', { ...P, x: 3, y: 3 });
+    spy.mockClear();
+    io._toEmitted['tournament-match:p1'].length = 0;
+    fire(s2, 'tmatch:swap2_place', { ...P, x: 3, y: 3 });
+    const engine = tournamentState.tournamentGameMap.get('p1').engine;
+    expect(engine.colorsAssigned).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const black = engine.players.find((p) => p.color === 'BLACK').userId;
+    expect(timer.blackPlayerId).toBe(black === 'u1' ? entry1.entryId : entry2.entryId);
+    expect(io._toEmitted['tournament-match:p1'].some((e) => e.event === 'tmatch:timer_sync')).toBe(true);
   });
 });
 
