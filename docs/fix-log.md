@@ -447,3 +447,4 @@
 | 2026-12-05 20:48 | #552 Home my-matches listed Walkover/DoubleNoShow/... (only Completed skipped) + InProgress had no label → skip TERMINAL_STATES, rename key to match_InProgress; 2 tests | [detail](fix-log/2026-12-05-552-home-my-matches-terminal-states.md) |
 | 2026-12-05 22:08 | #553 open RR double no-show at/after the end date replayed past the end -> void 0-0 (reason end_date), no replay, completes on time; 3 tests | [detail](fix-log/2026-12-05-553-rr-open-end-date-void.md) |
 | 2026-12-05 23:04 | #554 open RR no-show at the agreed time waited for the end date -> at agreedTime + 30 min: one ready walkover, none void 0-0 (reason noshow_agreed_time); 8 tests | [detail](fix-log/2026-12-05-554-rr-open-agreed-time-no-show.md) |
+| 2026-12-06 10:28 | #555 tournament check-in never expired -> 10 min TTL (lapse swept + emitted); walkover claim kept for a check-in around the appointment; 10 tests | [detail](fix-log/2026-12-06-555-checkin-expiry.md) |
