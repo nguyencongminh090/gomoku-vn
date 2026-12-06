@@ -15,3 +15,4 @@ in the detail file / fix-log).
 
 ## Open
 - **#559.** Tournament: cancel check-in ("huỷ sẵn sàng") before the opponent checks in `[Model: Sonnet]` — [detail](docs/todo/F559-tournament-unready.md)
+- **#561.** Tournament auto-queue mode: server assigns matches, no appointment (RR/Swiss/DE) `[Model: Opus]` — [detail](docs/todo/F561-tournament-auto-queue.md)
