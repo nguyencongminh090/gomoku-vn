@@ -1,3 +1,4 @@
+- ✅ **#555.** Tournament check-in never expires; stale one starts a game `[Model: Opus]` — [detail](B555-checkin-never-expires.md)
 - ✅ **#554.** Open RR: no-show at agreed time decided only at end date `[Model: Opus]` — [detail](F554-rr-open-agreed-time-no-show.md)
 - ✅ **#553.** Open RR: end-date double no-show replays past the end `[Model: Sonnet]` — [detail](F553-rr-open-end-date-replay-overrun.md)
 - ✅ **#552.** Home my-matches shows finished pairings, no InProgress label `[Model: Sonnet]` — [detail](B552-home-my-matches-terminal-states.md)

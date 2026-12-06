@@ -56,6 +56,7 @@ function createPairing(init) {
     agreedTime: null,
     rescheduleRequest: null,
     readyPlayers: new Set(),
+    ...freshCheckInState(),
     deadline: init.deadline,
     pairedAt: init.pairedAt,
     result: null,
@@ -90,6 +91,48 @@ function announcePairing(pairing) {
   }
   pairing.state = 'Negotiating';
   return { pairing };
+}
+
+/**
+ * #555: in-memory (never persisted, like readyPlayers) check-in bookkeeping.
+ * readyAt: entryId -> ms of the latest check-in (TTL expiry).
+ * presentInWindow: entries that checked in around the appointment — they keep the
+ * walkover claim after their check-in lapses (see checkInClaimWindow in TournamentManager).
+ * readySince: ms the pairing (re-)entered Ready for a mid-series game.
+ */
+function freshCheckInState(readySince = null) {
+  return { readyAt: new Map(), presentInWindow: new Set(), readySince };
+}
+
+/** Drop check-ins older than ttlMs. @returns {boolean} whether any was dropped. */
+function pruneExpiredCheckIns(pairing, now, ttlMs) {
+  if (!pairing.readyAt) return false;
+  let dropped = false;
+  for (const entryId of [...pairing.readyPlayers]) {
+    const at = pairing.readyAt.get(entryId);
+    if (at !== undefined && now - at >= ttlMs) {
+      pairing.readyPlayers.delete(entryId);
+      pairing.readyAt.delete(entryId);
+      dropped = true;
+    }
+  }
+  return dropped;
+}
+
+/** Earliest ms a live check-in lapses, or null. */
+function nextCheckInExpiry(pairing, ttlMs) {
+  if (!pairing.readyAt) return null;
+  let min = null;
+  for (const entryId of pairing.readyPlayers) {
+    const at = pairing.readyAt.get(entryId);
+    if (at !== undefined && (min === null || at + ttlMs < min)) min = at + ttlMs;
+  }
+  return min;
+}
+
+/** Who may win a walkover: live check-ins plus anyone present in the appointment window (#555). */
+function walkoverClaimants(pairing) {
+  return new Set([...pairing.readyPlayers, ...(pairing.presentInWindow || [])]);
 }
 
 function isParticipant(pairing, entryId) {
@@ -257,16 +300,25 @@ function denyReschedule(pairing, requestingUserId, organizerId) {
  * @param {object} pairing
  * @param {string} entryId
  * @param {{timerMode: string, timerSeconds: number, timerIncrementSeconds: number}} timeControl
+ * @param {{now?: number, ttlMs?: number, claimWindow?: [number, number]|null}} [checkIn]
+ *   #555: with ttlMs, a check-in older than ttlMs no longer counts (pruned first); a
+ *   check-in made inside claimWindow is also recorded as a walkover claim.
  * @returns {{pairing: object, bothReady: boolean, timer?: TimerManager} | {error, code}}
  */
-function markReady(pairing, entryId, timeControl) {
+function markReady(pairing, entryId, timeControl, checkIn = {}) {
   if (!isParticipant(pairing, entryId)) {
     return { error: 'Bạn không phải người chơi trong cặp đấu này.', code: 'NOT_A_PARTICIPANT' };
   }
   if (pairing.state !== 'Ready') {
     return { error: 'Chưa thể check-in ở trạng thái hiện tại.', code: 'INVALID_STATE' };
   }
+  const now = checkIn.now ?? Date.now();
+  if (checkIn.ttlMs) pruneExpiredCheckIns(pairing, now, checkIn.ttlMs);
   pairing.readyPlayers.add(entryId);
+  if (!pairing.readyAt) Object.assign(pairing, freshCheckInState(pairing.readySince ?? null));
+  pairing.readyAt.set(entryId, now); // a repeat check-in refreshes the TTL
+  const w = checkIn.claimWindow;
+  if (w && now >= w[0] && now <= w[1]) pairing.presentInWindow.add(entryId);
 
   const bothReady = pairing.readyPlayers.has(pairing.player1EntryId) && pairing.readyPlayers.has(pairing.player2EntryId);
   if (!bothReady) {
@@ -318,6 +370,7 @@ function startNextGame(pairing, schedulingWindowMs) {
   }
   pairing.state = 'Ready';
   pairing.readyPlayers = new Set();
+  Object.assign(pairing, freshCheckInState(Date.now()));
   pairing.deadline = new Date(Date.now() + schedulingWindowMs).toISOString();
   return { pairing };
 }
@@ -328,7 +381,7 @@ function startNextGame(pairing, schedulingWindowMs) {
  * when the single per-match deadline fires:
  *   - Reported + disputed, unresolved: flagged `overdue`, awaits forced
  *     organizer resolution (no automatic outcome — nobody has agreed a time).
- *   - Exactly one player marked ready: Walkover (decision 1 — round loss
+ *   - Exactly one walkover claimant (live check-in or #555 window claim): Walkover (decision 1 — round loss
  *     only, no further penalty; the present player wins, absent scores 0).
  *   - Zero players ready (never negotiated, or negotiated but nobody
  *     checked in): DoubleNoShow, resolved as void/replay (decision 5).
@@ -350,8 +403,11 @@ function resolveDeadline(pairing) {
     return { pairing, action: 'forced_organizer_resolution_needed' };
   }
 
-  if (pairing.readyPlayers.size === 1) {
-    const readyEntryId = [...pairing.readyPlayers][0];
+  // #555: the caller prunes lapsed check-ins first; a lapsed one made in the
+  // appointment window still claims. Two claimants who never overlapped -> double no-show.
+  const claimants = walkoverClaimants(pairing);
+  if (claimants.size === 1) {
+    const readyEntryId = [...claimants][0];
     const absentEntryId = readyEntryId === pairing.player1EntryId ? pairing.player2EntryId : pairing.player1EntryId;
     pairing.state = 'Walkover';
     pairing.result = { winnerEntryId: readyEntryId, reason: 'walkover' };
@@ -380,5 +436,9 @@ module.exports = {
   denyReschedule,
   markReady,
   startNextGame,
+  freshCheckInState,
+  pruneExpiredCheckIns,
+  nextCheckInExpiry,
+  walkoverClaimants,
   resolveDeadline,
 };
