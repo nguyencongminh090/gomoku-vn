@@ -43,6 +43,7 @@ const mockTournamentManager = {
   approvePairingReschedule: jest.fn(),
   denyPairingReschedule: jest.fn(),
   markPairingReady: jest.fn(),
+  unmarkPairingReady: jest.fn(),
 };
 jest.mock('../managers/tournament/TournamentManager', () => mockTournamentManager);
 
@@ -358,6 +359,7 @@ describe('TournamentHandler — pairing-scheduling actions', () => {
     ['tournament:approve_reschedule', 'approvePairingReschedule', {}],
     ['tournament:deny_reschedule', 'denyPairingReschedule', {}],
     ['tournament:ready', 'markPairingReady', {}],
+    ['tournament:unready', 'unmarkPairingReady', {}],
   ];
 
   test.each(cases)('%s rejects a payload missing tournamentId/pairingId without calling the manager', (event, managerMethod) => {

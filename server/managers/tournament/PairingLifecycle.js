@@ -295,6 +295,26 @@ function denyReschedule(pairing, requestingUserId, organizerId) {
 }
 
 /**
+ * #559: a player withdraws their live check-in while the opponent has not checked in.
+ * presentInWindow is kept on purpose (same as a TTL lapse, #555): the walkover claim
+ * earned by showing up is not lost by cancelling, and cancelling never creates one.
+ */
+function unmarkReady(pairing, entryId) {
+  if (!isParticipant(pairing, entryId)) {
+    return { error: 'Bạn không phải người chơi trong cặp đấu này.', code: 'NOT_A_PARTICIPANT' };
+  }
+  if (pairing.state !== 'Ready') {
+    return { error: 'Không thể huỷ sẵn sàng ở trạng thái hiện tại.', code: 'INVALID_STATE' };
+  }
+  if (!pairing.readyPlayers.has(entryId)) {
+    return { error: 'Bạn chưa sẵn sàng.', code: 'NOT_CHECKED_IN' };
+  }
+  pairing.readyPlayers.delete(entryId);
+  if (pairing.readyAt) pairing.readyAt.delete(entryId);
+  return { pairing };
+}
+
+/**
  * A player checks in. Ready -> InProgress once both have checked in — at
  * that point a TimerManager instance is created (decision 7: reuse the
  * class, but a new per-pairing instance, stored by the caller in a Map
@@ -450,6 +470,7 @@ module.exports = {
   approveReschedule,
   denyReschedule,
   markReady,
+  unmarkReady,
   startNextGame,
   reopenAbsenceWindow,
   freshCheckInState,
