@@ -174,6 +174,12 @@ client.on('tmatch:init', (data) => {
   clearOptimisticStone(); // the board is rebuilt from the server's state
   hideSeriesTransition(); // the next game just started — clear any "waiting for next game" state
 
+  // #566: a reload / late spectator during a pause learns who is away (the clock in timerSync is stopped).
+  awayPlayers.clear();
+  for (const d of data.disconnected || []) markAway(d.playerId, d.playerName, d.secondsLeft);
+  renderAwayPrompt();
+  if (awayPlayers.size && gameState.status === 'ongoing') gameState.status = 'interrupted';
+
   initBoard();
   applyTimerSync(data.timerSync);
   renderHeader();
@@ -305,6 +311,52 @@ client.on('tmatch:swap2_state', (data) => {
   renderMoveList();
 });
 
+// ── Disconnect grace (#566, room parity with room-socket.js game:interrupted / game:resumed) ──────────
+// The server stops the clock while a seated player has no socket; the board stays locked until every
+// player is back. Same strings as the room.
+const awayPlayers = new Map(); // playerId -> toast text
+
+// The chat line alone is invisible on a phone (sheet closed): a toast stays up while someone is away.
+function renderAwayPrompt() {
+  const el = document.getElementById('away-prompt-area');
+  if (el) el.innerHTML = [...awayPlayers.values()].map((text) => toast('warning', escapeHtml(text))).join('');
+}
+
+function markAway(playerId, playerName, seconds) {
+  const text = t('room.disconnected', { name: playerName, seconds });
+  awayPlayers.set(playerId, text);
+  appendSystemLine(text);
+}
+
+function applyAway() {
+  renderAwayPrompt();
+  if (!gameState || gameState.status === 'finished') return;
+  gameState.status = awayPlayers.size ? 'interrupted' : 'ongoing';
+  renderTimers();
+  updateBoardState();
+}
+
+client.on('tmatch:interrupted', (data) => {
+  if (data.pairingId !== pairingId) return;
+  markAway(data.playerId, data.playerName, data.secondsLeft);
+  applyTimerSync(data.timerSync);
+  applyAway();
+});
+
+// Only the others get this; the returning socket gets tmatch:init (already resumed).
+client.on('tmatch:resumed', (data) => {
+  if (data.pairingId !== pairingId) return;
+  awayPlayers.delete(data.playerId);
+  if (data.playerId !== userInfo.userId) {
+    // #387: "Đối thủ" only fits the other player; a viewer gets the name.
+    if (awayPlayers.size) appendSystemLine(t('sys.player_reconnected_waiting', { name: data.playerName }));
+    else if (myPlayer()) appendSystemLine(t('room.reconnected'));
+    else appendSystemLine(t('sys.player_reconnected_resumed', { name: data.playerName }));
+  }
+  applyTimerSync(data.timerSync);
+  applyAway();
+});
+
 client.on('tmatch:timer_sync', (data) => {
   if (data.pairingId !== pairingId) return;
   applyTimerSync(data);
@@ -313,6 +365,8 @@ client.on('tmatch:timer_sync', (data) => {
 client.on('tmatch:ended', (data) => {
   if (data.pairingId !== pairingId) return;
   stopLocalTimer();
+  awayPlayers.clear(); // #566: the game is over, the "waiting for X" toast goes with it
+  renderAwayPrompt();
 
   // The whole tournament was cancelled by the organizer mid-match (TODO.md
   // #59) — not a normal game outcome, so skip the win/loss/draw overlay
@@ -1009,6 +1063,16 @@ function appendChatMessage(msg) {
   chatMessagesEl.appendChild(div);
   chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
   if (!isSelf && isPhone() && !chatOnScreen()) setUnread(unread + 1);
+}
+
+/** A system line in the match chat (room's .chat-msg--system look, room.css); counts as unread on a phone. */
+function appendSystemLine(text) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg chat-msg--system';
+  div.textContent = text;
+  chatMessagesEl.appendChild(div);
+  chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  if (isPhone() && !chatOnScreen()) setUnread(unread + 1);
 }
 
 function sendChat() {
