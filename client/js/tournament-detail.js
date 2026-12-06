@@ -51,6 +51,9 @@ const detailCancelSlot = document.getElementById('detail-cancel-slot');
 // #539 M4: sections instead of the old three sub-tabs.
 const primarySlot = document.getElementById('detail-primary');
 const anchorsEl = document.getElementById('detail-anchors');
+const liveSec = document.getElementById('live-games');
+const liveCount = document.getElementById('live-games-count');
+const liveList = document.getElementById('live-games-list');
 const pathSec = document.getElementById('path');
 const pathTitle = document.getElementById('path-title');
 const pathSum = document.getElementById('path-sum');
@@ -1034,6 +1037,7 @@ function renderSections() {
   entrantsMore.hidden = !(isDraft && tournament.format !== 'team');
 
   const links = [];
+  if (liveSec && !liveSec.hidden) links.push(['live-games', t('tdetail.sec_live')]);
   if (!pathSec.hidden && !isDraft) links.push(['path', t('tdetail.sec_path')]);
   if (!aroundSec.hidden) links.push(['around', t('tdetail.sec_around')]);
   if (!bracketSec.hidden) links.push(['bracket-more', bracketTitle.textContent]);
@@ -1086,6 +1090,96 @@ function scrollToPairing(pairingId, inList = false) {
 }
 function goToMatch(pairingId) {
   window.location.href = `tournament-match.html?tournamentId=${encodeURIComponent(tournamentId)}&pairingId=${encodeURIComponent(pairingId)}`;
+}
+
+// ── Live games (top of active tournament for viewers) ────────────────────
+
+function livePairings() {
+  if (!tournament || tournament.status !== 'active') return [];
+  const live = Array.from(pairingsById.values())
+    .filter((p) => p.state === 'InProgress' && p.player2EntryId != null);
+  return live.sort((a, b) => {
+    if (tournament.format === 'team' && a.boardNumber != null && b.boardNumber != null && a.boardNumber !== b.boardNumber) {
+      return a.boardNumber - b.boardNumber;
+    }
+    const ta = a.startedAt || a.pairedAt || '';
+    const tb = b.startedAt || b.pairedAt || '';
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return a.pairingId < b.pairingId ? -1 : a.pairingId > b.pairingId ? 1 : 0;
+  });
+}
+
+function renderLiveGameRow(pairing) {
+  const me = myEntry();
+  const isMine = isMinePairing(pairing);
+  const isTeam = tournament.format === 'team';
+  const p1Name = entryName(pairing.player1EntryId);
+  const p2Name = entryName(pairing.player2EntryId);
+  const team1 = isTeam ? teamForEntry(pairing.player1EntryId) : null;
+  const team2 = isTeam ? teamForEntry(pairing.player2EntryId) : null;
+  const p1Base = me && pairing.player1EntryId === me.entryId
+    ? `<span class="pairing-card__you">${escapeHtml(t('tdetail.you'))}</span>`
+    : escapeHtml(p1Name);
+  const p2Base = me && pairing.player2EntryId === me.entryId
+    ? `<span class="pairing-card__you">${escapeHtml(t('tdetail.you'))}</span>`
+    : escapeHtml(p2Name);
+  const p1Label = isTeam
+    ? `<span class="pairing-card__side"><span class="match-stone-dot match-stone-dot--black" title="${escapeAttr(t('tdetail.team_black'))}"></span>${team1 ? `<span class="team-club-tag">${escapeHtml(team1.clubTag || team1.clubName)}</span>` : ''}${p1Base}</span>`
+    : p1Base;
+  const p2Label = isTeam
+    ? `<span class="pairing-card__side"><span class="match-stone-dot match-stone-dot--white" title="${escapeAttr(t('tdetail.team_white'))}"></span>${team2 ? `<span class="team-club-tag">${escapeHtml(team2.clubTag || team2.clubName)}</span>` : ''}${p2Base}</span>`
+    : p2Base;
+
+  const rs = tournament.ruleSet || {};
+  const isSeries = rs.seriesMode === 'fixedCount' || rs.seriesMode === 'raceToMargin';
+  const scoreHtml = isSeries && pairing.seriesScore
+    ? `<span class="tm4-live-row__score tm4-num">${escapeHtml(fmtScore(pairing.seriesScore[pairing.player1EntryId] || 0))} – ${escapeHtml(fmtScore(pairing.seriesScore[pairing.player2EntryId] || 0))}</span>`
+    : '<span class="pairing-card__vs">vs</span>';
+
+  const meta = [];
+  if (isTeam && pairing.boardNumber) {
+    meta.push(`<span>${escapeHtml(t('tdetail.team_board', { n: pairing.boardNumber }))}</span>`);
+  } else if (!isOpenRR()) {
+    const rl = roundLabelOf(pairing);
+    if (rl) meta.push(`<span>${escapeHtml(rl)}</span>`);
+  }
+  if (isSeries) {
+    const gameNum = (Array.isArray(pairing.games) ? pairing.games.length : 0) + 1;
+    meta.push(`<span class="tm4-num">${escapeHtml(t('tdetail.live_game_num', { n: gameNum }))}</span>`);
+  }
+
+  const btnLabel = isMine ? t('tdetail.btn_enter_match') : t('tdetail.btn_watch_match');
+  const btnIcon = isMine ? icon('sword') : icon('eye');
+
+  return `
+    <li class="tm4-live-row${isMine ? ' is-me' : ''}" data-pairing-id="${escapeAttr(pairing.pairingId)}">
+      <div class="tm4-live-row__info">
+        <div class="tm4-live-row__players">${p1Label}${scoreHtml}${p2Label}</div>
+        ${meta.length ? `<div class="tm4-facts tm4-live-row__meta">${meta.join('')}</div>` : ''}
+      </div>
+      <button class="tm4-btn tm4-btn--tonal tm4-live-row__btn" type="button" data-action="enter" data-pairing-id="${escapeAttr(pairing.pairingId)}">${btnIcon}${escapeHtml(btnLabel)}</button>
+    </li>
+  `;
+}
+
+function renderLiveGames() {
+  if (!liveSec || !liveList) return;
+  const live = livePairings();
+  liveSec.hidden = live.length === 0;
+  if (live.length === 0) {
+    liveList.innerHTML = '';
+    if (liveCount) liveCount.textContent = '';
+    return;
+  }
+  if (liveCount) liveCount.textContent = t('tdetail.live_count', { n: live.length });
+  liveList.innerHTML = live.map(renderLiveGameRow).join('');
+}
+
+if (liveList) {
+  liveList.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-action][data-pairing-id]');
+    if (b) handlePairingAction(b.dataset.action, b.dataset.pairingId);
+  });
 }
 
 // ── Pairings list ────────────────────────────────────────────────────────
@@ -2539,6 +2633,7 @@ function renderAll() {
   renderActionBanner();
   renderPrimary();
   renderTeamOverview();
+  renderLiveGames();
   renderPath();
   renderAround();
   renderSections();

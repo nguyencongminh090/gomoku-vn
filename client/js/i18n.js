@@ -419,6 +419,9 @@ const TRANSLATIONS = {
     'tdetail.back': 'Danh sách giải',
     // #539 M4 detail
     'tdetail.anchors_aria': 'Trong trang',
+    'tdetail.sec_live': 'Đang thi đấu',
+    'tdetail.live_count': '{n} trận',
+    'tdetail.live_game_num': 'Ván {n}',
     'tdetail.sec_path': 'Lộ trình của bạn',
     'tdetail.sec_path_draft': 'Lộ trình giải đấu',
     'tdetail.sec_bracket': 'Toàn bộ nhánh đấu',
@@ -2835,6 +2838,9 @@ const TRANSLATIONS = {
     'tdetail.back': 'All tournaments',
     // #539 M4 detail
     'tdetail.anchors_aria': 'On this page',
+    'tdetail.sec_live': 'Live games',
+    'tdetail.live_count': '{n} live',
+    'tdetail.live_game_num': 'Game {n}',
     'tdetail.sec_path': 'Your path',
     'tdetail.sec_path_draft': 'How it runs',
     'tdetail.sec_bracket': 'Full bracket',

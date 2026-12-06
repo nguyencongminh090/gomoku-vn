@@ -13,7 +13,7 @@
 // for a dynamic import. The session-only graph (lobby.js asks requireAuth and opens the socket) loads
 // from lobby-entry.js, only when landing-gate.js found a believed session. No GvnLanding (gate script
 // missing) → lobby, i.e. the old behaviour.
-import './i18n.js?v=2d441765';
+import './i18n.js?v=5f56e9a1';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=1b25a264';
