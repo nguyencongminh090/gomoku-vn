@@ -261,8 +261,32 @@ function entryName(entryId) {
 
 // ── Fetch + live updates ─────────────────────────────────────────────────
 
+// #564: monotonic server snapshotSeq + live-socket flag so a late HTTP snapshot
+// never overwrites a newer socket `tournament:detail` or live patch.
+let lastSnapshotSeq = 0;
+let hasLiveSocketState = false;
+
 if (publicView) loadPublicDetail();
-else client.emit('tournament:get', { tournamentId });
+else {
+  loadSignedInDetail();
+  client.emit('tournament:get', { tournamentId });
+}
+
+// #564: signed-in first render from HTTP in parallel with socket handshake + `tournament:get`.
+// Socket path owns auth redirects, live updates, and error handling (401/404).
+async function loadSignedInDetail() {
+  if (!tournamentId) return;
+  const url = `/api/tournaments/${encodeURIComponent(tournamentId)}`;
+  const init = { credentials: 'same-origin' };
+  let res;
+  try {
+    res = await (window.GvnEarly ? window.GvnEarly.fetch(url, init) : fetch(url, init));
+  } catch (_) { return; }
+  if (!res.ok) return;
+  let data;
+  try { data = await res.json(); } catch (_) { return; }
+  applyDetail(data, { source: 'http' });
+}
 
 // Same snapshot shape as `tournament:detail`; a 404 (club-hosted, draft, unknown) still needs login.
 async function loadPublicDetail() {
@@ -272,7 +296,7 @@ async function loadPublicDetail() {
   } catch (_) { return; }
   if (res.status === 404) { window.location.replace('login.html'); return; }
   if (!res.ok) return;
-  applyDetail(await res.json());
+  applyDetail(await res.json(), { source: 'http' });
 }
 
 // TODO.md #76 — the match clock starts server-side the instant both players
@@ -293,9 +317,19 @@ function checkAutoEnterMatch() {
   }
 }
 
-client.on('tournament:detail', (data) => applyDetail(data));
-function applyDetail(data) {
+client.on('tournament:detail', (data) => applyDetail(data, { source: 'socket' }));
+function applyDetail(data, { source = 'socket' } = {}) {
   if (!data || !data.tournament || data.tournament.tournamentId !== tournamentId) return;
+  const seq = Number.isFinite(data.snapshotSeq) ? data.snapshotSeq : null;
+  if (source === 'http') {
+    if (hasLiveSocketState) return;
+    if (seq !== null && seq <= lastSnapshotSeq) return;
+    if (seq === null && lastSnapshotSeq > 0) return;
+  } else {
+    if (seq !== null && seq < lastSnapshotSeq) return;
+    hasLiveSocketState = true;
+  }
+  if (seq !== null && seq > lastSnapshotSeq) lastSnapshotSeq = seq;
   tournament = data.tournament;
   entriesById = new Map(tournament.entries.map((e) => [e.entryId, e]));
   pairingsById = new Map(data.pairings.map((p) => [p.pairingId, p]));
@@ -352,6 +386,7 @@ function handleDeepLink() {
 
 client.on('tournament:updated', (data) => {
   if (!tournament || data.tournamentId !== tournamentId) return;
+  hasLiveSocketState = true;
   const { entries, ...scalars } = data;
   Object.assign(tournament, scalars);
   if (entries) {
@@ -364,6 +399,7 @@ client.on('tournament:updated', (data) => {
 
 client.on('tournament:pairings_patch', (data) => {
   if (!tournament || data.tournamentId !== tournamentId) return;
+  hasLiveSocketState = true;
   for (const pairing of data.pairings) pairingsById.set(pairing.pairingId, pairing);
   checkAutoEnterMatch();
   renderAll();
