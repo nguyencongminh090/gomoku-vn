@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="css/components.css?v=66d17924" />
   <link rel="stylesheet" href="css/lobby.css?v=819d0ddf" />
   <link rel="stylesheet" href="css/tournament.css?v=9b6bc088" />
-  <link rel="stylesheet" href="css/tournaments-m4.css?v=ada04ec4" />
+  <link rel="stylesheet" href="css/tournaments-m4.css?v=56920127" />
   <link rel="stylesheet" href="css/shell.css?v=3218f7a4" />
   <link rel="stylesheet" href="css/platform-shell.css?v=b1e7294c" />
   <link rel="stylesheet" href="css/settings-panel.css?v=dc55834e" />
@@ -63,6 +63,15 @@
   <div id="action-banner-slot"></div>
   <div id="detail-primary" class="tm4-primary"></div>
   <nav class="tm4-anchors" id="detail-anchors" data-i18n-aria="tdetail.anchors_aria" aria-label="Trong trang" hidden></nav>
+
+  <section class="tm4-sec" id="live-games" hidden>
+    <div class="tm4-live-head">
+      <h2><svg class="icon tm4-live-icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-broadcast"></use></svg><span data-i18n="tdetail.sec_live">Đang thi đấu</span></h2>
+      <span class="tm4-more__n tm4-num" id="live-games-count"></span>
+    </div>
+    <ul class="tm4-live-list" id="live-games-list"></ul>
+  </section>
+
   <div id="team-panel-slot"></div>
 
   <section class="tm4-sec" id="path" hidden>
@@ -265,6 +274,6 @@
 <script src="js/escape-utils.js?v=05dffe1e"></script>
 <script src="js/tournament-labels.js?v=7ea807a9"></script>
 <script src="js/schedule-picker.js?v=83e2bcb7"></script>
-<script type="module" src="js/tournament-detail-entry.js?v=6efea06e"></script>
+<script type="module" src="js/tournament-detail-entry.js?v=fd6c4cba"></script>
 </body>
 </html>
