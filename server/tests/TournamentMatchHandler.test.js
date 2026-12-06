@@ -1032,82 +1032,11 @@ describe('TournamentMatchHandler — draw offer', () => {
 });
 
 // ---------------------------------------------------------------------------
-// tmatch:request_time / time_accept / time_decline (TODO.md #57)
+// Bonus-time requests removed in F569 (fixed clock rules in tournament rooms)
 // ---------------------------------------------------------------------------
 
-describe('TournamentMatchHandler — bonus-time request', () => {
-  test('a request on your own turn, within the free quota, auto-grants and adds time to the requester\'s FIXED timer slot', () => {
-    const { entry1 } = setupTournamentAndPairing(); // entry1 = player1 = black turn first
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(timer.addTime).toHaveBeenCalledWith('black', config.TIME_REQUEST_BONUS);
-    const sync = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:timer_sync');
-    expect(sync).toBeDefined();
-    expect(io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:time_offered')).toBeUndefined();
-  });
-
-  test('requesting out of turn is rejected', () => {
-    const { entry2 } = setupTournamentAndPairing(); // entry2 = white, not the first turn
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p2socket = makeSocket(io, entry2.userId, 'Player Two');
-    TournamentMatchHandler.register(io, p2socket);
-
-    fire(p2socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(sockEmit(p2socket, 'tmatch:error').data.code).toBe('TIME_REQUEST_ONLY_ON_YOUR_TURN');
-    expect(timer.addTime).not.toHaveBeenCalled();
-  });
-
-  test('after using up the free quota, the next request needs the opponent\'s permission (tmatch:time_offered)', () => {
-    const { entry1 } = setupTournamentAndPairing();
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    expect(timer.addTime).toHaveBeenCalledTimes(config.TIME_REQUEST_FREE);
-
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(timer.addTime).toHaveBeenCalledTimes(config.TIME_REQUEST_FREE); // not auto-granted this time
-    const offered = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:time_offered');
-    expect(offered.data).toMatchObject({ pairingId: 'p1', from: entry1.userId, bonus: config.TIME_REQUEST_BONUS });
-  });
-
-  test('a second request while one is already pending is rejected', () => {
-    const { entry1 } = setupTournamentAndPairing();
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' }); // now pending
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' }); // rejected
-
-    expect(sockEmit(p1socket, 'tmatch:error').data.code).toBe('TIME_REQUEST_PENDING');
-  });
-
-  test('the opponent accepting a pending request grants the bonus to the FIXED slot of the original requester', () => {
+describe('TournamentMatchHandler — bonus-time disabled (F569)', () => {
+  test('tmatch:request_time / time_accept / time_decline are not registered and do not mutate the clock', () => {
     const { entry1, entry2 } = setupTournamentAndPairing();
     const timer = fakeTimer();
     tournamentState.tournamentTimerMap.set('p1', timer);
@@ -1118,120 +1047,28 @@ describe('TournamentMatchHandler — bonus-time request', () => {
     TournamentMatchHandler.register(io, p1socket);
     TournamentMatchHandler.register(io, p2socket);
 
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' }); // now pending
-    timer.addTime.mockClear();
+    expect(p1socket._handlers['tmatch:request_time']).toBeUndefined();
+    expect(p1socket._handlers['tmatch:time_accept']).toBeUndefined();
+    expect(p1socket._handlers['tmatch:time_decline']).toBeUndefined();
+    expect(p2socket._handlers['tmatch:request_time']).toBeUndefined();
+    expect(p2socket._handlers['tmatch:time_accept']).toBeUndefined();
+    expect(p2socket._handlers['tmatch:time_decline']).toBeUndefined();
 
-    fire(p2socket, 'tmatch:time_accept', { tournamentId: 't1', pairingId: 'p1' });
+    const match = tournamentState.tournamentGameMap.get('p1');
+    expect(match._timeRequestsUsed).toBeUndefined();
+    expect(match._timeRequestPending).toBeUndefined();
 
-    expect(timer.addTime).toHaveBeenCalledWith('black', config.TIME_REQUEST_BONUS); // entry1 = black slot
-    const granted = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:time_granted');
-    expect(granted.data).toMatchObject({ pairingId: 'p1', playerId: entry1.userId, bonus: config.TIME_REQUEST_BONUS });
-
-    // Pending is cleared — a fresh request can be made again immediately
-    // (still out of free quota, so it goes straight back to pending, not an error).
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    expect(sockEmit(p1socket, 'tmatch:error')).toBeUndefined();
-  });
-
-  test('the requester cannot accept their own pending request', () => {
-    const { entry1 } = setupTournamentAndPairing();
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    fire(p1socket, 'tmatch:time_accept', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(sockEmit(p1socket, 'tmatch:error').data.code).toBe('CANNOT_SELF_ACCEPT');
-  });
-
-  test('accepting with no pending request is rejected', () => {
-    const { entry2 } = setupTournamentAndPairing();
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p2socket = makeSocket(io, entry2.userId, 'Player Two');
-    TournamentMatchHandler.register(io, p2socket);
-
-    fire(p2socket, 'tmatch:time_accept', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(sockEmit(p2socket, 'tmatch:error').data.code).toBe('NO_TIME_REQUEST');
-  });
-
-  test('the opponent declining clears the pending request without granting time', () => {
-    const { entry1, entry2 } = setupTournamentAndPairing();
-    const timer = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    const p2socket = makeSocket(io, entry2.userId, 'Player Two');
-    TournamentMatchHandler.register(io, p1socket);
-    TournamentMatchHandler.register(io, p2socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' }); // now pending
-    timer.addTime.mockClear();
-
-    fire(p2socket, 'tmatch:time_decline', { tournamentId: 't1', pairingId: 'p1' });
+    // Even if a stale/crafted client emits these events over socket.io, no listener runs.
+    p1socket._handlers['tmatch:request_time']?.({ tournamentId: 't1', pairingId: 'p1' });
+    p2socket._handlers['tmatch:time_accept']?.({ tournamentId: 't1', pairingId: 'p1' });
+    p2socket._handlers['tmatch:time_decline']?.({ tournamentId: 't1', pairingId: 'p1' });
 
     expect(timer.addTime).not.toHaveBeenCalled();
-    const declined = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:time_declined');
-    expect(declined.data).toMatchObject({ pairingId: 'p1', by: entry2.userId });
-  });
-
-  test('declining your own pending request is rejected', () => {
-    const { entry1 } = setupTournamentAndPairing();
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    fire(p1socket, 'tmatch:time_decline', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(sockEmit(p1socket, 'tmatch:error').data.code).toBe('CANNOT_SELF_DECLINE');
-  });
-
-  test('the free-request quota resets for the NEXT game in a series (per-game, not per-series — B57 decision)', () => {
-    const { entry1 } = setupTournamentAndPairing();
-    const timer1 = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer1);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p1socket = makeSocket(io, entry1.userId, 'Player One');
-    TournamentMatchHandler.register(io, p1socket);
-
-    for (let i = 0; i < config.TIME_REQUEST_FREE; i++) {
-      fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-    }
-    expect(timer1.addTime).toHaveBeenCalledTimes(config.TIME_REQUEST_FREE);
-
-    // Game 1 ends (resign) and a fresh game 2 starts for the same pairing —
-    // startMatch() always builds a brand-new `match` object.
-    fire(p1socket, 'tmatch:resign', { tournamentId: 't1', pairingId: 'p1' });
-    const timer2 = fakeTimer();
-    tournamentState.tournamentTimerMap.set('p1', timer2);
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-
-    fire(p1socket, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(timer2.addTime).toHaveBeenCalledWith('black', config.TIME_REQUEST_BONUS); // auto-granted again
+    const roomEvents = (io._toEmitted['tournament-match:p1'] || []).map((e) => e.event);
+    expect(roomEvents).not.toContain('tmatch:time_offered');
+    expect(roomEvents).not.toContain('tmatch:time_granted');
+    expect(roomEvents).not.toContain('tmatch:time_declined');
+    expect(roomEvents).not.toContain('tmatch:timer_sync');
   });
 });
 
@@ -1752,22 +1589,6 @@ describe('TournamentMatchHandler — clock slots follow stone colour (#565)', ()
 
     // timeout of the white slot loses player1, not player2
     expect(timer.whitePlayerId).toBe(entry1.entryId);
-  });
-
-  test('odd game: a time request adds to the requester\'s own colour slot', () => {
-    const { pairing, entry1, entry2 } = setupTournamentAndPairing();
-    pairing.games = [{ index: 0, winnerEntryId: entry1.entryId, endedAt: new Date().toISOString() }];
-    const timer = realTimer(entry1, entry2);
-    tournamentState.tournamentTimerMap.set('p1', timer);
-    const io = makeIo();
-    TournamentMatchHandler.startMatch(io, 't1', 'p1');
-    const p2 = makeSocket(io, entry2.userId, 'Player Two');
-    TournamentMatchHandler.register(io, p2);
-
-    fire(p2, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
-
-    expect(timer.getTimers().black).toBe(300 + config.TIME_REQUEST_BONUS); // player2 = BLACK
-    expect(timer.getTimers().white).toBe(300);
   });
 
   test('even game keeps the old mapping (player1 = black slot)', () => {
