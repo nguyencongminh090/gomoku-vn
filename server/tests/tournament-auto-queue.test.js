@@ -425,3 +425,83 @@ describe('#561 swiss auto-queue', () => {
     expect(ctx.t().status).toBe('completed');
   });
 });
+
+describe('#561 double elimination auto-queue', () => {
+  const seedsOf = (c, p) => [c.seedOf(p.player1EntryId), c.seedOf(p.player2EntryId)];
+
+  test('start assigns the first bracket matches; each player has at most one open match', () => {
+    ctx = startAuto('double_elim', 4);
+    const r = ctx.ready();
+    expect(r).toHaveLength(2);
+    for (const p of r) expect(p.bracketMatchId).toMatch(/^W/);
+    expectOneLiveMatchPerPlayer(ctx);
+  });
+
+  test('every later match is assigned on bracket sync, incl. the grand-final reset', () => {
+    ctx = startAuto('double_elim', 4);
+    const seen = new Set();
+    let guard = 0;
+    while (ctx.t().status === 'active' && guard++ < 20) {
+      const r = ctx.ready();
+      expect(r.length).toBeGreaterThan(0); // never stalls: a known match is always assigned
+      expect(ctx.pairings().filter((p) => p.state === 'Negotiating')).toHaveLength(0);
+      const p = r[0];
+      seen.add(p.bracketMatchId);
+      const [a, b] = seedsOf(ctx, p);
+      // Lower seed wins, except the grand final (the losers-bracket side wins -> reset).
+      const winner = p.bracketMatchId === 'GF' ? Math.max(a, b) : Math.min(a, b);
+      ctx.play(a, b, winner);
+      expectOneLiveMatchPerPlayer(ctx);
+    }
+    expect(ctx.t().status).toBe('completed');
+    expect(seen.has('GF')).toBe(true);
+    expect(seen.has('GF_RESET')).toBe(true);
+    expect(ctx.t().entries.get(ctx.entryIds[0]).finalRank).toBe(1);
+  });
+
+  test('double no-show at the grace: the higher seed advances (no replay)', () => {
+    ctx = startAuto('double_elim', 4);
+    const [p, q] = ctx.ready();
+    const [qa, qb] = seedsOf(ctx, q);
+    ctx.play(qa, qb, Math.min(qa, qb));
+    advance(GRACE);
+    const after = tournamentManager.getPairing(p.pairingId);
+    expect(after.state).toBe('Walkover');
+    expect(after.result.reason).toBe('noshow_cap');
+    const [a, b] = seedsOf(ctx, p);
+    expect(after.result.winnerEntryId).toBe(ctx.entryIds[Math.min(a, b) - 1]);
+    // The bracket moved on: the next matches exist and are assigned.
+    expect(ctx.ready().length).toBeGreaterThan(0);
+  });
+
+  test('one no-show: the present player advances by walkover', () => {
+    ctx = startAuto('double_elim', 2);
+    const p = ctx.ready()[0];
+    ctx.checkIn(2, p);
+    advance(GRACE);
+    const after = tournamentManager.getPairing(p.pairingId);
+    expect(after.result).toEqual({ winnerEntryId: ctx.entryIds[1], reason: 'walkover' });
+  });
+
+  test('outer deadline in auto mode: higher seed advances instead of a replay', () => {
+    ctx = startAuto('double_elim', 2);
+    const p = ctx.ready()[0];
+    p.state = 'Negotiating';
+    p.agreedTime = null;
+    jump(config.DEFAULT_SCHEDULING_WINDOW_MS + 1);
+    tournamentManager._handlePairingDeadline(p.pairingId, ctx.tid);
+    expect(p.state).toBe('Walkover');
+    expect(p.result).toEqual({ winnerEntryId: ctx.entryIds[0], reason: 'noshow_cap' });
+    expect(ctx.t().status).toBe('completed');
+  });
+
+  test('restart: assigned bracket matches survive, re-anchored', () => {
+    ctx = startAuto('double_elim', 4);
+    const before = ctx.ready().map((p) => p.pairingId).sort();
+    jump(GRACE * 2);
+    reload();
+    const after = ctx.ready();
+    expect(after.map((p) => p.pairingId).sort()).toEqual(before);
+    for (const p of after) expect(p.agreedTime).toBe(new Date(clock).toISOString());
+  });
+});

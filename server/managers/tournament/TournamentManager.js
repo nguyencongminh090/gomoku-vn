@@ -1278,6 +1278,12 @@ class TournamentManager extends EventEmitter {
         // 0-0 (no replay, no completedPairings entry), so it ends on time.
         outcome.action = 'double_noshow_cap';
         pairing.result = { winnerEntryId: null, reason: 'end_date' };
+      } else if (this._isAutoQueue(tournament) && tournament.format === 'double_elim') {
+        // #561: no replay in auto mode; a bracket needs a winner -> the higher seed advances.
+        outcome.action = 'walkover';
+        outcome.winnerEntryId = this._higherSeedEntryId(tournament, pairing.player1EntryId, pairing.player2EntryId);
+        pairing.state = 'Walkover';
+        pairing.result = { winnerEntryId: outcome.winnerEntryId, reason: 'noshow_cap' };
       } else if (this._isAutoQueue(tournament)) {
         // #561: never a replay in auto mode (the queue would hand the same absent pair the
         // same match again and again): void 0-0, like the agreed-time no-show.
@@ -1415,6 +1421,7 @@ class TournamentManager extends EventEmitter {
         );
       }
     }
+    this._assignFree(tournament); // #561: a match is assigned as soon as both players are known
   }
 
   _checkDoubleElimComplete(tournament) {
@@ -1558,6 +1565,13 @@ class TournamentManager extends EventEmitter {
     const claimants = PairingLifecycle.walkoverClaimants(pairing); // #555: live or present in window
     if (claimants.size === 1) {
       this._forfeitPairing(tournament, pairing, [...claimants][0], 'walkover');
+      return;
+    }
+    // #561: a bracket match needs a winner and an auto-queue replay would hand the same absent
+    // pair the same match forever: the higher seed advances at once (the B241 replay-cap rule).
+    if (tournament.format === 'double_elim') {
+      this._forfeitPairing(tournament, pairing,
+        this._higherSeedEntryId(tournament, pairing.player1EntryId, pairing.player2EntryId), 'noshow_cap');
       return;
     }
     tournamentState.untrackDeadline(pairing.pairingId);
