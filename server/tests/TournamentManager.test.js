@@ -163,6 +163,7 @@ describe('TournamentManager — createTournament', () => {
       maxPlayers: null,
       registrationClosesAt: null,
       endsAt: null,
+      playMode: 'scheduled', // #561
       tiebreakRule: config.DEFAULT_TIEBREAK_RULE,
       seriesMode: 'single',
       seriesGameCount: null,

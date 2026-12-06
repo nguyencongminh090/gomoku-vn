@@ -26,6 +26,7 @@ const express = require('express');
 const http = require('http');
 const state = require('../socket/state');
 const presenceRouter = require('../routes/presence');
+const tournamentManager = require('../managers/tournament/TournamentManager');
 
 let server, base;
 beforeAll((done) => {
@@ -34,6 +35,15 @@ beforeAll((done) => {
   server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; done(); });
 });
 afterAll((done) => { state.heartbeats.clear(); server.close(done); });
+
+function postJson(as, presence = 'active') {
+  return new Promise((resolve, reject) => {
+    const r = http.request(base + '/api/presence', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: as } },
+      (res) => { let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => resolve({ status: res.statusCode, body: d ? JSON.parse(d) : null })); });
+    r.on('error', reject);
+    r.end(JSON.stringify({ presence }));
+  });
+}
 
 function post(as, presence = 'active') {
   return new Promise((resolve, reject) => {
@@ -81,4 +91,16 @@ test('#487 per-tab beats: a hidden tab does not hide a visible one; junk tab ids
   expect(state.isPresent('m7')).toBe(true);
   expect(await postTab('m8', 'active', '<script>')).toBe(204);
   expect([...state.heartbeats.get('m8').tabs.keys()]).toEqual(['']);
+});
+
+// #562: a pending auto-queue assignment rides the active beat (socket-less pages have no socket event).
+test('#562 beat returns pending auto-queue assignments (200) only on an active beat; none → 204', async () => {
+  const pend = { tournamentId: 't1', pairingId: 'p1', opponentName: 'Lan' };
+  const spy = jest.spyOn(tournamentManager, 'pendingAssignmentsFor').mockImplementation((id) => (id === 'q1' ? [pend] : []));
+  try {
+    expect(await postJson('q1')).toEqual({ status: 200, body: { assignments: [pend] } });
+    expect(spy).toHaveBeenCalledWith('q1');
+    expect((await postJson('q2')).status).toBe(204);     // not in an auto-queue match
+    expect((await postJson('q1', 'away')).status).toBe(204); // away beat: no redirect payload
+  } finally { spy.mockRestore(); }
 });

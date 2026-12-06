@@ -44,6 +44,9 @@ const mockTournamentManager = {
   denyPairingReschedule: jest.fn(),
   markPairingReady: jest.fn(),
   unmarkPairingReady: jest.fn(),
+  pendingAssignmentsFor: jest.fn(() => []),
+  pairingUserIds: jest.fn(() => []),
+  assignmentPayload: jest.fn(),
 };
 jest.mock('../managers/tournament/TournamentManager', () => mockTournamentManager);
 
@@ -51,6 +54,9 @@ const mockTournamentMatchHandler = { startMatch: jest.fn() };
 jest.mock('../socket/handlers/TournamentMatchHandler', () => mockTournamentMatchHandler);
 
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+
+const mockState = { findSocketsByUserId: jest.fn(() => []) };
+jest.mock('../socket/state', () => mockState);
 
 const TournamentHandler = require('../socket/handlers/TournamentHandler');
 
@@ -548,6 +554,33 @@ describe('TournamentHandler — init(io) event wiring', () => {
     _handlers['pairing_ready']({ tournamentId: 't1', pairingId: 'p1' });
 
     expect(mockTournamentMatchHandler.startMatch).toHaveBeenCalledWith(io, 't1', 'p1');
+  });
+
+  // #561 auto-queue: an assignment reaches every socket of both players, on any page.
+  test('pairing_assigned emits tournament:match_assigned to each player\'s sockets', () => {
+    const io = makeIo();
+    TournamentHandler.init(io);
+    const pairing = { pairingId: 'p9', tournamentId: 't1' };
+    mockTournamentManager.getPairing.mockReturnValue(pairing);
+    mockTournamentManager.pairingUserIds.mockReturnValue([{ entryId: 'e1', userId: 'ua' }, { entryId: 'e2', userId: 'ub' }]);
+    mockTournamentManager.assignmentPayload.mockImplementation((p, e) => ({ pairingId: p.pairingId, me: e }));
+    const sa1 = makeSocket('ua'); const sa2 = makeSocket('ua'); const sb = makeSocket('ub');
+    mockState.findSocketsByUserId.mockImplementation((_io, uid) => (uid === 'ua' ? [sa1, sa2] : [sb]));
+
+    _handlers['pairing_assigned']({ tournamentId: 't1', pairingId: 'p9' });
+
+    for (const [s, e] of [[sa1, 'e1'], [sa2, 'e1'], [sb, 'e2']]) {
+      expect(s._emitted).toContainEqual({ event: 'tournament:match_assigned', data: { pairingId: 'p9', me: e } });
+    }
+  });
+
+  test('register re-sends pending auto-queue assignments to the connecting user', () => {
+    const io = makeIo();
+    mockTournamentManager.pendingAssignmentsFor.mockReturnValueOnce([{ pairingId: 'p7' }]);
+    const socket = makeSocket('uz');
+    TournamentHandler.register(io, socket);
+    expect(mockTournamentManager.pendingAssignmentsFor).toHaveBeenCalledWith('uz');
+    expect(socket._emitted).toContainEqual({ event: 'tournament:match_assigned', data: { pairingId: 'p7' } });
   });
 
   test('a completed tournament_started callback with an unknown tournamentId does not throw', () => {

@@ -1,7 +1,7 @@
-import './session.js?v=7d763f30';
-import './i18n.js?v=17cd4c0e';
+import './session.js?v=a507172e';
+import './i18n.js?v=db595e42';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
-import './socket-client.js?v=8aa51c7d';
+import './socket-client.js?v=401a9049';
 import './board.js?v=91667397';
-import './tournament-match.js?v=5fa3edfd';
+import './tournament-match.js?v=a9b112f0';

@@ -182,6 +182,7 @@ function renderNext() {
   if (noMatchEl) noMatchEl.hidden = true;
   const detail = `tournament.html?id=${encodeURIComponent(m.tournamentId)}`;
   let head, sub, primary, href, intent = '';
+  let pathLink = true;
   if (m.state === 'InProgress') {
     head = t('tournaments.next_live'); sub = '';
     primary = t('tdetail.btn_enter_match');
@@ -192,6 +193,13 @@ function renderNext() {
     primary = t('tdetail.btn_ready');
     href = `${detail}&ready=${encodeURIComponent(m.pairingId)}`;
     intent = ` data-ready-intent="${escapeAttr(m.pairingId)}" data-tournament-id="${escapeAttr(m.tournamentId)}"`;
+    if (m.autoQueue) { head = t('tdetail.auto_assigned'); sub = ''; } // #561: assigned now, no appointment
+  } else if (m.autoQueue) {
+    // #561: auto-queue — nothing to report; the server assigns it when both players are free.
+    head = t('tdetail.auto_waiting'); sub = '';
+    primary = t('tournaments.next_path');
+    href = detail;
+    pathLink = false;
   } else if (m.state === 'Reported') {
     head = t('tournaments.next_reported');
     sub = m.deadline ? t('tournaments.next_deadline', { left: leftLabel(m.deadline) || t('tdetail.deadline_overdue') }) : '';
@@ -207,7 +215,7 @@ function renderNext() {
     <div class="tm4-now">
       <div class="tm4-now__when"><span class="tm4-mine">${icon('sword')}${escapeHtml(head)}</span>${sub ? `<span class="tm4-sub">${escapeHtml(sub)}</span>` : ''}</div>
       <div class="tm4-now__vs">${avatarHtml(m.opponent)}<div class="tm4-now__who"><b class="tm4-name">${escapeHtml(t('tournaments.next_vs', { name: m.opponent }))}</b><span class="tm4-sub tm4-name">${escapeHtml(m.tournamentName)}</span></div></div>
-      <div class="tm4-cta"><a class="tm4-btn tm4-btn--primary tm4-btn--lg" href="${escapeAttr(href)}" data-next-primary${intent}>${escapeHtml(primary)}</a><a class="tm4-quiet" href="${escapeAttr(detail)}">${escapeHtml(t('tournaments.next_path'))}</a></div>
+      <div class="tm4-cta"><a class="tm4-btn tm4-btn--primary tm4-btn--lg" href="${escapeAttr(href)}" data-next-primary${intent}>${escapeHtml(primary)}</a>${pathLink ? `<a class="tm4-quiet" href="${escapeAttr(detail)}">${escapeHtml(t('tournaments.next_path'))}</a>` : ''}</div>
     </div>`;
   nextEl.hidden = false;
 }
@@ -255,6 +263,9 @@ function isEntered(x) { return !!currentUser.userId && (x.entryUserIds || []).in
 function isOrganizerOf(x) { return !!currentUser.userId && x.organizerId === currentUser.userId; }
 
 function register(tournamentId) {
+  // #561: the auto-queue tradeoff is accepted before a one-tap register too.
+  const x = tournamentMap.get(tournamentId);
+  if (x && x.playMode === 'autoQueue' && !window.confirm(t('tdetail.auto_register_confirm'))) return;
   pending.set(tournamentId, 'register');
   client.emit('tournament:register', { tournamentId });
   armPendingTimeout();
@@ -567,16 +578,20 @@ function readTournamentRuleSet() {
       maxPlayers: null,
       registrationClosesAt: document.getElementById('t-reg-closes-at').value || null,
       seriesMode: 'single', seriesGameCount: null, seriesTargetScore: null, seriesMargin: null,
+      playMode: 'scheduled',
       boardCount, teamRounds,
     };
   }
 
+  // #561: auto-queue has no end date (play runs until every match is done).
+  const playMode = tPick('tPlayMode') === 'autoQueue' ? 'autoQueue' : 'scheduled';
   return {
     boardSize, winningRule, ruleWall, rulePortal, ruleSwap2, openingRule,
     timerMode, timerSeconds, timerIncrementSeconds,
     schedulingWindowMs: hours * 60 * 60 * 1000,
+    playMode,
     startsAt: document.getElementById('t-starts-at').value || null,
-    endsAt: document.getElementById('t-ends-at').value || null,
+    endsAt: playMode === 'autoQueue' ? null : (document.getElementById('t-ends-at').value || null),
     maxPlayers: parseInt(document.getElementById('t-max-players').value, 10) || null,
     registrationClosesAt: document.getElementById('t-reg-closes-at').value || null,
     seriesMode, seriesGameCount, seriesTargetScore, seriesMargin,
@@ -596,7 +611,7 @@ modalConfirm.addEventListener('click', () => {
     return;
   }
   // #550: every open round robin pair is due by the end date.
-  if (format === 'round_robin' && !ruleSet.endsAt) {
+  if (format === 'round_robin' && ruleSet.playMode !== 'autoQueue' && !ruleSet.endsAt) {
     alert(t('tournaments.rr_end_required'));
     return;
   }
@@ -704,5 +719,21 @@ modalConfirm.addEventListener('click', () => {
     rowMargin.style.display = mode === 'raceToMargin' ? '' : 'none';
   };
   document.querySelectorAll('select[name="tSeriesMode"], select[name="tFormat"]').forEach((r) => r.addEventListener('change', sync));
+  sync();
+})();
+
+// #561: play mode — hidden for team (always scheduled); auto shows its tradeoff and hides the end date.
+(function () {
+  const row = document.getElementById('t-play-mode-row');
+  const warn = document.getElementById('t-play-mode-warning');
+  const ends = document.getElementById('t-ends-at-wrap');
+  const sync = () => {
+    const isTeam = readTournamentFormat() === 'team';
+    const auto = !isTeam && tPick('tPlayMode') === 'autoQueue';
+    if (row) row.hidden = isTeam;
+    if (warn) warn.hidden = !auto;
+    if (ends) ends.hidden = auto;
+  };
+  document.querySelectorAll('select[name="tPlayMode"], select[name="tFormat"]').forEach((r) => r.addEventListener('change', sync));
   sync();
 })();

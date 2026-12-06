@@ -118,6 +118,8 @@ function myMatchesOf(userId, tm) {
       state: p.state,
       agreedTime: p.agreedTime || null,
       deadline: p.deadline || null,
+      // #561: the server assigns the match; nothing to report, the hero only waits / checks in.
+      autoQueue: t.format !== 'team' && t.ruleSet?.playMode === 'autoQueue',
     });
   }
   // #550: an open round robin gives N-1 matches at once — the one to play next comes first:

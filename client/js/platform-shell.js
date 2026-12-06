@@ -388,7 +388,21 @@
       method: 'POST', credentials: 'same-origin', keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ presence: away ? 'away' : 'active', tab: beatTab }),
-    }).catch(() => { /* offline: the server expires us */ });
+    }).then((r) => (r && r.status === 200 && !away ? r.json() : null))
+      .then((d) => { if (d && Array.isArray(d.assignments)) goToAssignment(d.assignments); })
+      .catch(() => { /* offline: the server expires us */ });
+  }
+  /** #562: an auto-queue match is waiting — same redirect rule as the socket path (GvnSession.assignedMatchUrl). */
+  function goToAssignment(list) {
+    const S = window.GvnSession;
+    if (!S || !S.assignedMatchUrl) return;
+    for (const a of list) {
+      const url = S.assignedMatchUrl(a);
+      if (!url) continue;
+      toast(t('tournaments.match_assigned_toast', { name: (a && a.opponentName) || '' }));
+      notifications.go(url);
+      return;
+    }
   }
   function startPresenceBeat() {
     if (beatTimer) return;

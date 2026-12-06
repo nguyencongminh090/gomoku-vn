@@ -191,6 +191,17 @@ describe('next-match hero (/api/home myMatches)', () => {
     expect(primary().getAttribute('href')).toBe(href);
   });
 
+  it('#561 auto-queue: a waiting match offers no "report", only the path; an assigned one says so', async () => {
+    await boot({ matches: [M({ state: 'Negotiating', autoQueue: true })] });
+    expect(primary().textContent).toBe('tournaments.next_path');
+    expect(primary().getAttribute('href')).toBe('tournament.html?id=t9');
+    expect(document.getElementById('t-next').textContent).toContain('tdetail.auto_waiting');
+    expect(document.querySelectorAll('#t-next .tm4-quiet')).toHaveLength(0); // no duplicate path link
+    await boot({ matches: [M({ state: 'Ready', autoQueue: true, agreedTime: new Date().toISOString() })] });
+    expect(primary().textContent).toBe('tdetail.btn_ready');
+    expect(document.getElementById('t-next').textContent).toContain('tdetail.auto_assigned');
+  });
+
   it('picks in progress over ready, ready over negotiating; finished states never show', async () => {
     const at = (min) => new Date(Date.now() + min * 60_000).toISOString();
     await boot({ matches: [
@@ -245,6 +256,21 @@ describe('one-tap register + undo toast', () => {
     expect(document.getElementById('t-toast-text').textContent).toBe('tournaments.toast_unregistered{"name":"Cup a"}');
     expect(document.getElementById('t-toast-undo').hidden).toBe(true);
     expect(ids('#t-open')).toEqual(['a']);
+  });
+
+  it('#561 auto-queue: one-tap register asks to accept the tradeoff first', async () => {
+    await boot({ list: [T('a', { startsAt: '2026-12-07', playMode: 'autoQueue' }), T('s', { startsAt: '2026-12-07', playMode: 'scheduled' })] });
+    window.confirm = jest.fn(() => false);
+    item('a').querySelector('[data-action="register"]').click();
+    expect(window.confirm).toHaveBeenCalledWith('tdetail.auto_register_confirm');
+    expect(emit).not.toHaveBeenCalledWith('tournament:register', { tournamentId: 'a' });
+    window.confirm.mockReturnValue(true);
+    item('a').querySelector('[data-action="register"]').click();
+    expect(emit).toHaveBeenCalledWith('tournament:register', { tournamentId: 'a' });
+    window.confirm.mockClear();
+    item('s').querySelector('[data-action="register"]').click();
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith('tournament:register', { tournamentId: 's' });
   });
 
   it('keyboard: focus survives the re-render, lands on Hoàn tác once registered, and back on Đăng ký after undo', async () => {
@@ -349,6 +375,49 @@ describe('create form (kept from B210/#246/B460)', () => {
     document.getElementById('t-team-rounds').value = '3';
     document.getElementById('modal-tournament-confirm').click();
     const call = emit.mock.calls.find((c) => c[0] === 'tournament:create');
-    expect(call[1]).toMatchObject({ format: 'team', ruleSet: { boardCount: 4, teamRounds: 3, seriesMode: 'single', maxPlayers: null } });
+    expect(call[1]).toMatchObject({ format: 'team', ruleSet: { boardCount: 4, teamRounds: 3, seriesMode: 'single', maxPlayers: null, playMode: 'scheduled' } });
+    expect(document.getElementById('t-play-mode-row').hidden).toBe(true); // #561: team is always scheduled
+  });
+
+  describe('#561 play mode', () => {
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('change')); };
+    const create = () => {
+      document.getElementById('modal-tournament-confirm').click();
+      return emit.mock.calls.find((c) => c[0] === 'tournament:create');
+    };
+
+    it('defaults to scheduled: warning hidden, end date shown', async () => {
+      await boot();
+      expect(document.getElementById('tpm-select').value).toBe('scheduled');
+      expect(document.getElementById('t-play-mode-warning').hidden).toBe(true);
+      expect(document.getElementById('t-ends-at-wrap').hidden).toBe(false);
+      expect(create()[1].ruleSet.playMode).toBe('scheduled');
+    });
+
+    it('auto: shows the tradeoff, hides the end date and never sends one', async () => {
+      await boot();
+      document.getElementById('t-ends-at').value = '2026-12-31';
+      set('tpm-select', 'autoQueue');
+      expect(document.getElementById('t-play-mode-warning').hidden).toBe(false);
+      expect(document.getElementById('t-play-mode-warning').textContent).toMatch(/10/);
+      expect(document.getElementById('t-ends-at-wrap').hidden).toBe(true);
+      expect(create()[1].ruleSet).toMatchObject({ playMode: 'autoQueue', endsAt: null });
+    });
+
+    it('auto round robin needs no end date (the #550 rule is for scheduled only)', async () => {
+      await boot();
+      set('tf-select', 'round_robin');
+      set('tpm-select', 'autoQueue');
+      const call = create();
+      expect(window.alert).not.toHaveBeenCalled();
+      expect(call[1]).toMatchObject({ format: 'round_robin', ruleSet: { playMode: 'autoQueue' } });
+    });
+
+    it('scheduled round robin still requires the end date', async () => {
+      await boot();
+      set('tf-select', 'round_robin');
+      expect(create()).toBeUndefined();
+      expect(window.alert).toHaveBeenCalledWith('tournaments.rr_end_required');
+    });
   });
 });
