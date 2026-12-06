@@ -2,7 +2,7 @@
 // it loads as a classic <script> tag in tournament.html instead of an ES
 // import here.
 import './session.js?v=7d763f30';
-import './i18n.js?v=7c8465cb';
+import './i18n.js?v=6310e242';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=7266c104';

@@ -625,6 +625,7 @@ describe('TournamentMatchHandler — series transition (_endMatch)', () => {
     const ended = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:ended');
     expect(ended.data.series).toEqual({
       seriesComplete: false,
+      absenceUntil: null, // #558 (mocked manager: no window)
       scores: [
         { displayName: entry1.displayName, score: 1, avatarUrl: null },
         { displayName: entry2.displayName, score: 0, avatarUrl: null },
