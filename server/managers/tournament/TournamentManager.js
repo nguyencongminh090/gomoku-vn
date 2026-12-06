@@ -1278,6 +1278,11 @@ class TournamentManager extends EventEmitter {
         // 0-0 (no replay, no completedPairings entry), so it ends on time.
         outcome.action = 'double_noshow_cap';
         pairing.result = { winnerEntryId: null, reason: 'end_date' };
+      } else if (this._isAutoQueue(tournament)) {
+        // #561: never a replay in auto mode (the queue would hand the same absent pair the
+        // same match again and again): void 0-0, like the agreed-time no-show.
+        outcome.action = 'double_noshow_cap';
+        pairing.result = { winnerEntryId: null, reason: pairing.agreedTime ? 'noshow_agreed_time' : 'end_date' };
       } else if ((pairing.noShowCount || 0) >= NO_SHOW_REPLAY_CAP) {
         if (tournament.format === 'team') {
           outcome.action = 'double_noshow_cap';

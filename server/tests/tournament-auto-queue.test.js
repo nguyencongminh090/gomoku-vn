@@ -347,3 +347,81 @@ describe('#561 round robin auto-queue', () => {
     expect(tournamentManager.listPairings(t.tournamentId).every((p) => p.state === 'Negotiating')).toBe(true);
   });
 });
+
+describe('#561 swiss auto-queue', () => {
+  const seedsOf = (c, p) => [c.seedOf(p.player1EntryId), c.seedOf(p.player2EntryId)];
+  /** Play every Ready pairing of the current round; the lower seed wins. */
+  const playRound = (c) => {
+    for (const p of c.ready()) {
+      const [a, b] = seedsOf(c, p);
+      c.play(a, b, Math.min(a, b));
+    }
+  };
+
+  test('round start assigns every non-bye pairing at once', () => {
+    ctx = startAuto('swiss', 4);
+    expect(ctx.ready()).toHaveLength(2);
+    expect(ctx.pairings().filter((p) => p.state === 'Negotiating')).toHaveLength(0);
+    for (const p of ctx.ready()) {
+      expect(p.agreedTime).toBe(NOW.toISOString());
+      expect(p.roundIndex).toBe(1);
+    }
+    expectOneLiveMatchPerPlayer(ctx);
+  });
+
+  test('odd count keeps the swiss bye', () => {
+    ctx = startAuto('swiss', 5);
+    const byes = ctx.pairings().filter((p) => p.player2EntryId === null);
+    expect(byes).toHaveLength(1);
+    expect(byes[0].state).toBe('Completed');
+    expect(ctx.ready()).toHaveLength(2);
+  });
+
+  test('round gate unchanged: the next round is assigned only when the round is done', () => {
+    ctx = startAuto('swiss', 4);
+    const [first, second] = ctx.ready();
+    const [a, b] = seedsOf(ctx, first);
+    ctx.play(a, b, Math.min(a, b));
+    // The finished pair waits for the other match: no round-2 pairing yet.
+    expect(ctx.ready().map((p) => p.pairingId)).toEqual([second.pairingId]);
+    expect(ctx.t().currentRoundIndex).toBe(1);
+    const [c, d] = seedsOf(ctx, second);
+    ctx.play(c, d, Math.min(c, d));
+    expect(ctx.t().currentRoundIndex).toBe(2);
+    const r2 = ctx.ready();
+    expect(r2).toHaveLength(2);
+    for (const p of r2) expect(p.roundIndex).toBe(2);
+    playRound(ctx);
+    expect(ctx.t().status).toBe('completed');
+  });
+
+  test('no-shows: walkover and double no-show both close the round, no replay', () => {
+    ctx = startAuto('swiss', 4);
+    const [p1, p2] = ctx.ready();
+    ctx.checkIn(ctx.seedOf(p1.player1EntryId), p1);
+    const count = ctx.pairings().length;
+    advance(GRACE);
+    expect(tournamentManager.getPairing(p1.pairingId).state).toBe('Walkover');
+    expect(tournamentManager.getPairing(p2.pairingId).state).toBe('DoubleNoShow');
+    expect(tournamentManager.getPairing(p2.pairingId).result.reason).toBe('noshow_agreed_time');
+    // Round 2 created (2 new pairings), no replay of p2.
+    expect(ctx.pairings()).toHaveLength(count + 2);
+    expect(ctx.t().currentRoundIndex).toBe(2);
+    expect(ctx.ready()).toHaveLength(2);
+  });
+
+  test('outer pairing deadline in auto mode voids instead of replaying', () => {
+    ctx = startAuto('swiss', 2);
+    const p = ctx.ready()[0];
+    // A pairing that never got assigned (defensive path) reaching its outer deadline.
+    p.state = 'Negotiating';
+    p.agreedTime = null;
+    jump(config.DEFAULT_SCHEDULING_WINDOW_MS + 1);
+    const count = ctx.pairings().length;
+    tournamentManager._handlePairingDeadline(p.pairingId, ctx.tid);
+    expect(p.state).toBe('DoubleNoShow');
+    expect(p.result.reason).toBe('end_date');
+    expect(ctx.pairings()).toHaveLength(count);
+    expect(ctx.t().status).toBe('completed');
+  });
+});
