@@ -1,3 +1,4 @@
+- ✅ **#565.** Tournament room clock counts the wrong side (slots were seats, not stone colour) `[Model: Opus]` — [detail](B565-tournament-clock-wrong-side.md)
 - ✅ **#563.** Tournament page lags on load (reported after Swiss auto-queue hand test) `[Model: Sonnet]` — [detail](B563-tournament-page-load-lag.md)
 - ✅ **#560.** Tournament match room: room-style move path (move2/moved2, optimistic stone, ack+retry) `[Model: Sonnet]` — [detail](F560-tmatch-room-parity.md)
 - ✅ **#558.** Series: 15-min absence limit between games, forfeit game goes to the opponent `[Model: Sonnet]` — [detail](F558-series-between-games-absence-timeout.md)
