@@ -1,3 +1,4 @@
+- ✅ **#560.** Tournament match room: room-style move path (move2/moved2, optimistic stone, ack+retry) `[Model: Sonnet]` — [detail](F560-tmatch-room-parity.md)
 - ✅ **#558.** Series: 15-min absence limit between games, forfeit game goes to the opponent `[Model: Sonnet]` — [detail](F558-series-between-games-absence-timeout.md)
 ✅ - **#557.** Tournament undo toast "Hoàn tác" overflows its border on phone `[Model: Haiku]` — [detail](docs/todo/B557-tournament-undo-toast-button-overflow-mobile.md)
 - ✅ **#556.** #555 walkover claim survives an approved reschedule `[Model: Sonnet]` — [detail](B556-walkover-claim-survives-reschedule.md)

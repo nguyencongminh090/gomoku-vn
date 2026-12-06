@@ -1,5 +1,5 @@
 # F560 — Tournament match room: same move path as the normal room
-**Status:** IMPLEMENTED on feature/tmatch-room-parity, uncommitted; real-browser pass done 2026-12-06; prod measure pending
+**Status:** ✅ DONE 2026-12-06 — dev 2186cb08 (not pushed/prod); prod click-latency measure left as optional follow-up
 **Area:** server/socket/handlers/TournamentMatchHandler.js, client/js/tournament-match.js, client/js/moved-codec.js (reuse)
 **From:** user 2026-12-06 "phòng giải đấu lag, không mượt như room thường; làm giống cơ chế Room (direct, tối ưu transfer)"   **Depends:** #522, #415
 

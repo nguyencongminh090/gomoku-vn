@@ -14,5 +14,4 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#560.** Tournament match room: room-style move path (move2/moved2, optimistic stone, ack+retry) `[Model: Sonnet]` — [detail](docs/todo/F560-tmatch-room-parity.md)
 - **#559.** Tournament: cancel check-in ("huỷ sẵn sàng") before the opponent checks in `[Model: Sonnet]` — [detail](docs/todo/F559-tournament-unready.md)
