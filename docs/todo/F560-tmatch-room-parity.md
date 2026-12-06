@@ -32,4 +32,6 @@ round trip per click and sends a verbose frame.
 - `scripts/tournament-latency-test.js` + `scripts/bot-tournament.js` moved to move2/moved2 (they waited on the removed `tmatch:moved`).
 - Real-browser pass (isolated :3101, scratch DB): guest in Chromium vs `bot-tournament --human`; move2 out → moved2 → ack,
   occupied-cell double click sends nothing, 0 alerts, 0 console errors, final board = 9 moves + win line. 3-bot RR: 476 moves, completed.
-- NOT done: before/after click latency on prod.
+- Measured 2026-12-06 via dev.play3cr.win (CF tunnel → PC :3000, guest Chromium vs bot, single-click mode; before = ae6a61a4):
+  click→stone drawn p50 90 / p90 429 / max 652 ms (n=16) → p50 1 / p90 2 / max 3 ms (n=21); click→server echo unchanged
+  (p50 90–91, p90 ~400–430 ms: the tunnel). Not re-measured on prod (#560 not deployed).
