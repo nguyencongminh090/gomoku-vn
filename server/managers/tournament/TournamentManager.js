@@ -237,6 +237,7 @@ class TournamentManager extends EventEmitter {
       agreedTime: row.agreed_time,
       rescheduleRequest: null,
       readyPlayers: new Set(),
+      ...PairingLifecycle.freshCheckInState(),
       deadline: row.deadline,
       pairedAt: row.paired_at,
       result: row.result || null,
@@ -1064,6 +1065,12 @@ class TournamentManager extends EventEmitter {
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
 
+    // #555: a lapsed check-in must not count — neither for the clash check nor to start the game.
+    const now = Date.now();
+    if (ctx.pairing.state === 'Ready'
+      && PairingLifecycle.pruneExpiredCheckIns(ctx.pairing, now, config.TOURNAMENT_CHECKIN_TTL_MS)) {
+      this._emitPairingChanged(tournamentId, pairingId);
+    }
     const liveClash = this._liveGameConflict(ctx.tournament, ctx.pairing, entryId);
     if (liveClash) return liveClash;
 
@@ -1071,11 +1078,13 @@ class TournamentManager extends EventEmitter {
       timerMode: ctx.tournament.ruleSet.timerMode,
       timerSeconds: ctx.tournament.ruleSet.timerSeconds,
       timerIncrementSeconds: ctx.tournament.ruleSet.timerIncrementSeconds,
-    });
+    }, { now, ttlMs: config.TOURNAMENT_CHECKIN_TTL_MS, claimWindow: this._checkInClaimWindow(ctx.pairing) });
     if (result.error) return result;
     this._persistPairing(ctx.pairing);
 
-    if (result.bothReady) {
+    if (!result.bothReady) {
+      this._trackPairingDeadline(ctx.tournament, ctx.pairing); // #555: wake when this check-in lapses
+    } else {
       tournamentState.untrackDeadline(pairingId);
       tournamentState.tournamentTimerMap.set(pairingId, result.timer);
       result.timer.start();
@@ -1182,9 +1191,18 @@ class TournamentManager extends EventEmitter {
     const pairing = this.pairings.get(pairingId);
     if (!tournament || !pairing) return;
 
+    const now = Date.now();
+    const lapsed = pairing.state === 'Ready'
+      && PairingLifecycle.pruneExpiredCheckIns(pairing, now, config.TOURNAMENT_CHECKIN_TTL_MS);
     const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
-    if (noShowAt !== null && Date.now() >= noShowAt) {
+    if (noShowAt !== null && now >= noShowAt) {
       this._resolveAgreedTimeNoShow(tournament, pairing);
+      return;
+    }
+    // #555: woken only because a check-in lapsed — show it, watch the next trigger.
+    if (lapsed && now < new Date(pairing.deadline).getTime()) {
+      this._trackPairingDeadline(tournament, pairing);
+      this._emitPairingChanged(tournamentId, pairingId);
       return;
     }
 
@@ -1414,8 +1432,24 @@ class TournamentManager extends EventEmitter {
   _trackPairingDeadline(tournament, pairing) {
     const deadline = new Date(pairing.deadline).getTime();
     const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
-    tournamentState.trackDeadline(pairing.pairingId, tournament.tournamentId,
-      noShowAt !== null ? Math.min(deadline, noShowAt) : deadline);
+    const lapseAt = pairing.state === 'Ready'
+      ? PairingLifecycle.nextCheckInExpiry(pairing, config.TOURNAMENT_CHECKIN_TTL_MS) : null; // #555
+    const at = [deadline, noShowAt, lapseAt].filter((t) => t !== null);
+    tournamentState.trackDeadline(pairing.pairingId, tournament.tournamentId, Math.min(...at));
+  }
+
+  /**
+   * #555 (user 2026-12-06): a check-in made in [anchor - TTL, anchor + grace] keeps the
+   * walkover claim after it lapses. Anchor = agreedTime for the first game; for a
+   * mid-series game (or one interrupted by a restart) the agreedTime is stale, so the
+   * anchor is when the pairing re-entered Ready. No anchor -> no claim (a lapsed
+   * check-in is as if never made). Grace = the #554 agreed-time grace.
+   */
+  _checkInClaimWindow(pairing) {
+    const midSeries = !!pairing.startedAt || (pairing.games && pairing.games.length > 0);
+    const anchor = midSeries ? pairing.readySince : (pairing.agreedTime ? Date.parse(pairing.agreedTime) : null);
+    if (!Number.isFinite(anchor)) return null;
+    return [anchor - config.TOURNAMENT_CHECKIN_TTL_MS, anchor + config.RR_OPEN_AGREED_TIME_GRACE_MS];
   }
 
   /**
@@ -1423,8 +1457,9 @@ class TournamentManager extends EventEmitter {
    * void 0-0 at once (no replay, nothing recorded, like #553's end-date void).
    */
   _resolveAgreedTimeNoShow(tournament, pairing) {
-    if (pairing.readyPlayers.size === 1) {
-      this._forfeitPairing(tournament, pairing, [...pairing.readyPlayers][0], 'walkover');
+    const claimants = PairingLifecycle.walkoverClaimants(pairing); // #555: live or present in window
+    if (claimants.size === 1) {
+      this._forfeitPairing(tournament, pairing, [...claimants][0], 'walkover');
       return;
     }
     tournamentState.untrackDeadline(pairing.pairingId);
@@ -1626,6 +1661,7 @@ class TournamentManager extends EventEmitter {
         agreedTime: null,
         rescheduleRequest: null,
         readyPlayers: new Set(),
+        ...PairingLifecycle.freshCheckInState(),
         pairedAt: now.toISOString(),
         deadline,
         result: null,

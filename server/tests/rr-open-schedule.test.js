@@ -298,6 +298,7 @@ describe('#550 open round robin — withdrawal, deadline, replay', () => {
     tournamentManager.markPairingReady(ctx.players[0].userId, ctx.tid, p01.pairingId);
     tournamentManager.markPairingReady(ctx.players[1].userId, ctx.tid, p01.pairingId); // live
     toReady(ctx, p02, at(2));
+    jest.setSystemTime(new Date(at(2))); // #555: checks in at the agreed time -> keeps the walkover claim
     tournamentManager.markPairingReady(ctx.players[2].userId, ctx.tid, p02.pairingId); // only 2 shows up
     jest.setSystemTime(new Date('2027-03-21T00:00:01Z'));
     for (const p of [p01, p02, p12]) tournamentManager._handlePairingDeadline(p.pairingId, ctx.tid);
@@ -417,6 +418,7 @@ describe('#554 open round robin — no-show at the agreed time + 30 min grace', 
     const p = ctx.pairOf(0, 1);
     toReady(ctx, p, at(0));
     const ready = ctx.userOf(p.player1EntryId);
+    jest.setSystemTime(new Date(at(0))); // #555: a check-in at the agreed time claims the walkover
     tournamentManager.markPairingReady(ready.userId, ctx.tid, p.pairingId);
     fireAt(Date.parse(at(0)) + GRACE - 1);
     expect(p.state).toBe('Ready');
@@ -500,5 +502,139 @@ describe('#554 open round robin — no-show at the agreed time + 30 min grace', 
     tournamentManager.reportPairingTime(ps[0].userId, t.tournamentId, p.pairingId, at(0));
     tournamentManager.confirmPairingTime(ps[1].userId, t.tournamentId, p.pairingId);
     expect(tracked(p)).toBe(Date.parse(p.deadline));
+  });
+});
+
+describe('#555 a check-in lapses after 10 min; a check-in around the appointment keeps the walkover claim', () => {
+  const tournamentState = require('../socket/tournamentState');
+  const TTL = 10 * 60_000;
+  const GRACE = 30 * 60_000;
+  const tracked = (p) => tournamentState.pendingDeadlines.get(p.pairingId)?.deadline;
+  const fireAt = (ms) => { jest.setSystemTime(new Date(ms)); tournamentState._sweep(); };
+  const checkIn = (ctx, p, entryId, ms) => {
+    jest.setSystemTime(new Date(ms));
+    return tournamentManager.markPairingReady(ctx.userOf(entryId).userId, ctx.tid, p.pairingId);
+  };
+
+  test.each([
+    ['lapsed (exactly TTL later): stays Ready, only the fresh one counts', TTL, 'Ready'],
+    ['fresh (TTL - 1 ms later): game starts', TTL - 1, 'InProgress'],
+  ])('%s', (_name, gap, state) => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const t0 = Date.parse(at(0));
+    checkIn(ctx, p, p.player1EntryId, t0);
+    checkIn(ctx, p, p.player2EntryId, t0 + gap);
+    expect(p.state).toBe(state);
+    if (state === 'Ready') expect([...p.readyPlayers]).toEqual([p.player2EntryId]);
+  });
+
+  test('a stale check-in from days ago does not start a game', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    checkIn(ctx, p, p.player1EntryId, NOW.getTime());
+    checkIn(ctx, p, p.player2EntryId, NOW.getTime() + 3 * 24 * HOUR);
+    expect(p.state).toBe('Ready');
+    expect(p.startedAt).toBeNull();
+  });
+
+  test('checking in again refreshes the TTL', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const t0 = Date.parse(at(0));
+    checkIn(ctx, p, p.player1EntryId, t0);
+    checkIn(ctx, p, p.player1EntryId, t0 + 9 * 60_000);
+    checkIn(ctx, p, p.player2EntryId, t0 + 15 * 60_000);
+    expect(p.state).toBe('InProgress');
+  });
+
+  test('the sweep wakes at the lapse: drops the check-in, emits pairing_changed, does not decide the pair', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    checkIn(ctx, p, p.player1EntryId, NOW.getTime());
+    expect(tracked(p)).toBe(NOW.getTime() + TTL);
+    const changed = jest.fn();
+    tournamentManager.on('pairing_changed', changed);
+    try {
+      fireAt(NOW.getTime() + TTL);
+    } finally {
+      tournamentManager.off('pairing_changed', changed);
+    }
+    expect(p.state).toBe('Ready');
+    expect(p.readyPlayers.size).toBe(0);
+    expect(changed).toHaveBeenCalledWith({ tournamentId: ctx.tid, pairingId: p.pairingId });
+    expect(tracked(p)).toBe(Date.parse(at(0)) + GRACE);
+  });
+
+  test('a lapsed check-in made long before the appointment has no walkover claim', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    checkIn(ctx, p, p.player1EntryId, NOW.getTime());
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(p.state).toBe('DoubleNoShow');
+    expect(p.result).toEqual({ winnerEntryId: null, reason: 'noshow_agreed_time' });
+  });
+
+  test('a check-in up to TTL before the appointment still claims', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    checkIn(ctx, p, p.player1EntryId, Date.parse(at(0)) - TTL);
+    fireAt(Date.parse(at(0)) + GRACE);
+    expect(p.state).toBe('Walkover');
+    expect(p.result.winnerEntryId).toBe(p.player1EntryId);
+  });
+
+  test('both present in the window but never overlapping: double no-show, nobody wins', () => {
+    const ctx = started(2);
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const t0 = Date.parse(at(0));
+    checkIn(ctx, p, p.player1EntryId, t0);
+    checkIn(ctx, p, p.player2EntryId, t0 + 20 * 60_000);
+    expect(p.state).toBe('Ready');
+    fireAt(t0 + GRACE);
+    expect(p.state).toBe('DoubleNoShow');
+  });
+
+  test('legacy round mode: a lapsed early check-in loses the deadline walkover', () => {
+    const organizer = user();
+    const t = tournamentManager.createTournament(organizer, { format: 'round_robin' }).tournament;
+    t.ruleSet.scheduleMode = 'rounds';
+    const ps = [user(), user()];
+    for (const pl of ps) tournamentManager.registerPlayer(pl, t.tournamentId);
+    tournamentManager.startTournament(organizer.userId, t.tournamentId);
+    const p = tournamentManager.listPairings(t.tournamentId)[0];
+    tournamentManager.reportPairingTime(ps[0].userId, t.tournamentId, p.pairingId, at(0));
+    tournamentManager.confirmPairingTime(ps[1].userId, t.tournamentId, p.pairingId);
+    tournamentManager.markPairingReady(ps[0].userId, t.tournamentId, p.pairingId); // 24 h early
+    jest.setSystemTime(new Date(Date.parse(p.deadline)));
+    tournamentManager._handlePairingDeadline(p.pairingId, t.tournamentId);
+    expect(p.state).toBe('DoubleNoShow');
+    expect(p.result.reason).toBe('void_replay');
+  });
+
+  test('mid-series: anchored at re-entering Ready — present then lapsed still wins the series walkover', () => {
+    const ctx = started(2, { endsAt: END, seriesMode: 'fixedCount', seriesGameCount: 3 });
+    const p = ctx.pairOf(0, 1);
+    toReady(ctx, p, at(0));
+    const t0 = Date.parse(at(0));
+    checkIn(ctx, p, p.player1EntryId, t0);
+    checkIn(ctx, p, p.player2EntryId, t0);
+    jest.setSystemTime(new Date(t0 + HOUR));
+    tournamentManager.recordPairingResult(ctx.tid, p.pairingId, p.player1EntryId);
+    expect(p.state).toBe('Ready');
+    checkIn(ctx, p, p.player2EntryId, t0 + HOUR + 60_000);
+    fireAt(t0 + HOUR + 60_000 + TTL); // B's check-in lapses
+    expect(p.state).toBe('Ready');
+    expect(p.readyPlayers.size).toBe(0);
+    fireAt(Date.parse(p.deadline));
+    expect(p.state).toBe('Walkover');
+    expect(p.result.winnerEntryId).toBe(p.player2EntryId);
   });
 });
