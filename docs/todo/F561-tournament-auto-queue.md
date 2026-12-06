@@ -1,5 +1,5 @@
 # F561 — Tournament auto-queue mode (server assigns matches, no appointment)
-**Status:** IMPLEMENTED 2026-12-06 on feature/tournament-auto-queue (not merged) — jest + jsdom + real-browser pass green; open: socket-less pages -> #562
+**Status:** ✅ DONE 2026-12-07 (merged to dev d5f7b063; full npm test 6146 green; socket-less pages -> #562)
 **Area:** server/managers/tournament/{TournamentManager,PairingLifecycle}.js, server/config.js, socket/handlers/TournamentHandler.js, client/js/{tournaments,tournament-detail,tournament-match}.js + i18n
 **From:** user 2026-12-06, features/tournament-auto-queue   **Depends:** F550, F554, B555, F558, F559
 
