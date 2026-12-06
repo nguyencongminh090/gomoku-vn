@@ -243,6 +243,7 @@ class TournamentManager extends EventEmitter {
       result: row.result || null,
       games: row.games || [],
       seriesScore: null,
+      absenceUntil: null,
       startedAt: row.started_at,
       endedAt: row.ended_at,
       bracketMatchId: tournament.format === 'double_elim' ? this._bracketMatchIdFromPairingId(tournament, row.id) : null,
@@ -256,8 +257,12 @@ class TournamentManager extends EventEmitter {
       pairing.state = 'Negotiating';
       mutated = true;
     } else if (pairing.state === 'InProgress') {
-      PairingLifecycle.startNextGame(pairing, tournament.ruleSet.schedulingWindowMs);
+      PairingLifecycle.startNextGame(pairing, tournament.ruleSet.schedulingWindowMs, config.TOURNAMENT_SERIES_ABSENCE_MS);
       mutated = true;
+    }
+    // #558: a restart restarts the between-games window for a Ready mid-series pairing.
+    if (pairing.state === 'Ready' && pairing.games.length > 0 && !pairing.absenceUntil) {
+      PairingLifecycle.reopenAbsenceWindow(pairing, config.TOURNAMENT_SERIES_ABSENCE_MS);
     }
     if (mutated) this._persistPairing(pairing);
 
@@ -1133,25 +1138,40 @@ class TournamentManager extends EventEmitter {
       return { error: 'Ván đấu chưa bắt đầu hoặc đã kết thúc.', code: 'PAIRING_NOT_IN_PROGRESS' };
     }
 
-    const pairing = ctx.pairing;
-    const ruleSet = ctx.tournament.ruleSet;
+    return this._applyGameResult(ctx.tournament, ctx.pairing, outcome);
+  }
+
+  /**
+   * Shared tail of recordPairingResult and the #558 absence forfeit: push one game, then
+   * continue the series or complete the pairing. `forfeit` games keep the pairing's 2-day
+   * `deadline` and open a new absence window instead of a fresh scheduling window.
+   */
+  _applyGameResult(tournament, pairing, outcome, { forfeit = false } = {}) {
+    const ctx = { tournament };
+    const tournamentId = pairing.tournamentId;
+    const pairingId = pairing.pairingId;
+    const ruleSet = tournament.ruleSet;
     const isDraw = outcome === 'draw';
     const now = new Date().toISOString();
 
-    pairing.games.push({ index: pairing.games.length, winnerEntryId: isDraw ? null : outcome, endedAt: now });
+    pairing.games.push({
+      index: pairing.games.length, winnerEntryId: isDraw ? null : outcome, endedAt: now, ...(forfeit ? { forfeit: true } : {}),
+    });
     pairing.seriesScore = seriesModule.computeSeriesScore(pairing.games, pairing.player1EntryId, pairing.player2EntryId);
 
     const evalResult = seriesModule.evaluateSeries(pairing.games, ruleSet, pairing.player1EntryId, pairing.player2EntryId);
 
     if (!evalResult.seriesComplete) {
-      PairingLifecycle.startNextGame(pairing, ruleSet.schedulingWindowMs);
+      if (forfeit) PairingLifecycle.reopenAbsenceWindow(pairing, config.TOURNAMENT_SERIES_ABSENCE_MS);
+      else PairingLifecycle.startNextGame(pairing, ruleSet.schedulingWindowMs, config.TOURNAMENT_SERIES_ABSENCE_MS);
       this._persistPairing(pairing);
       this._teardownPairingTimer(pairingId);
-      tournamentState.trackDeadline(pairingId, tournamentId, new Date(pairing.deadline).getTime());
+      this._trackPairingDeadline(tournament, pairing);
       this._emitPairingChanged(tournamentId, pairingId);
       return { tournament: ctx.tournament, pairing, seriesComplete: false };
     }
 
+    tournamentState.untrackDeadline(pairingId); // #558: a forfeit can complete the series while still tracked
     const seriesWinnerEntryId = evalResult.winnerEntryId;
     const seriesIsDraw = seriesWinnerEntryId === null;
 
@@ -1197,6 +1217,12 @@ class TournamentManager extends EventEmitter {
     const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
     if (noShowAt !== null && now >= noShowAt) {
       this._resolveAgreedTimeNoShow(tournament, pairing);
+      return;
+    }
+    // #558: a between-games absence window ended before the pairing's own deadline.
+    if (pairing.state === 'Ready' && pairing.absenceUntil && now >= pairing.absenceUntil
+      && now < new Date(pairing.deadline).getTime()) {
+      this._resolveSeriesAbsence(tournament, pairing);
       return;
     }
     // #555: woken only because a check-in lapsed — show it, watch the next trigger.
@@ -1246,6 +1272,23 @@ class TournamentManager extends EventEmitter {
     // 'forced_organizer_resolution_needed': pairing.overdue=true, nothing
     // further automatic — awaits organizerResolvePairing().
     this._emitPairingChanged(tournamentId, pairingId);
+  }
+
+  /**
+   * #558 (user 2026-12-06): the between-games window ended. Exactly one player present ->
+   * a forfeit game for them (counts toward the series); otherwise the window is void (nothing
+   * recorded). Either way a new window opens unless the series just completed.
+   */
+  _resolveSeriesAbsence(tournament, pairing) {
+    const claimants = PairingLifecycle.walkoverClaimants(pairing);
+    if (claimants.size === 1) {
+      this._applyGameResult(tournament, pairing, [...claimants][0], { forfeit: true });
+      return;
+    }
+    PairingLifecycle.reopenAbsenceWindow(pairing, config.TOURNAMENT_SERIES_ABSENCE_MS);
+    this._persistPairing(pairing);
+    this._trackPairingDeadline(tournament, pairing);
+    this._emitPairingChanged(tournament.tournamentId, pairing.pairingId);
   }
 
   /**
@@ -1434,7 +1477,8 @@ class TournamentManager extends EventEmitter {
     const noShowAt = this._agreedTimeNoShowAt(tournament, pairing);
     const lapseAt = pairing.state === 'Ready'
       ? PairingLifecycle.nextCheckInExpiry(pairing, config.TOURNAMENT_CHECKIN_TTL_MS) : null; // #555
-    const at = [deadline, noShowAt, lapseAt].filter((t) => t !== null);
+    const absenceAt = pairing.state === 'Ready' && pairing.absenceUntil ? pairing.absenceUntil : null; // #558
+    const at = [deadline, noShowAt, lapseAt, absenceAt].filter((t) => t !== null);
     tournamentState.trackDeadline(pairing.pairingId, tournament.tournamentId, Math.min(...at));
   }
 
@@ -2086,6 +2130,7 @@ class TournamentManager extends EventEmitter {
       rescheduleRequest: pairing.rescheduleRequest,
       readyPlayers: Array.from(pairing.readyPlayers),
       deadline: pairing.deadline,
+      absenceUntil: pairing.state === 'Ready' ? (pairing.absenceUntil || null) : null,
       pairedAt: pairing.pairedAt,
       result: pairing.result,
       games: pairing.games,

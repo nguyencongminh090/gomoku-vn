@@ -70,6 +70,7 @@ function createPairing(init) {
     // the first game is recorded, since it needs both entry ids as keys and
     // a bye has no player2EntryId to key by.
     seriesScore: null,
+    absenceUntil: null, // #558: ms the current between-games absence window ends
     startedAt: null,
     endedAt: null,
   };
@@ -366,7 +367,7 @@ function markReady(pairing, entryId, timeControl, checkIn = {}) {
  *   used for the pairing's original scheduling window.
  * @returns {{pairing: object} | {error: string, code: string}}
  */
-function startNextGame(pairing, schedulingWindowMs) {
+function startNextGame(pairing, schedulingWindowMs, absenceMs = 0) {
   if (pairing.state !== 'InProgress') {
     return { error: 'Chỉ có thể chuyển ván kế tiếp khi ván hiện tại đang diễn ra.', code: 'INVALID_STATE' };
   }
@@ -374,7 +375,19 @@ function startNextGame(pairing, schedulingWindowMs) {
   pairing.readyPlayers = new Set();
   Object.assign(pairing, freshCheckInState(Date.now()));
   pairing.deadline = new Date(Date.now() + schedulingWindowMs).toISOString();
+  // #558: only between games of a series (the first game's scheduling flow is untouched).
+  pairing.absenceUntil = absenceMs > 0 && pairing.games.length > 0 ? Date.now() + absenceMs : null;
   return { pairing };
+}
+
+/**
+ * #558: start a fresh absence window for a Ready mid-series pairing. Clears check-ins but keeps
+ * `deadline` (the outer pairing cap).
+ */
+function reopenAbsenceWindow(pairing, absenceMs, now = Date.now()) {
+  pairing.readyPlayers = new Set();
+  Object.assign(pairing, freshCheckInState(now));
+  pairing.absenceUntil = now + absenceMs;
 }
 
 /**
@@ -438,6 +451,7 @@ module.exports = {
   denyReschedule,
   markReady,
   startNextGame,
+  reopenAbsenceWindow,
   freshCheckInState,
   pruneExpiredCheckIns,
   nextCheckInExpiry,
