@@ -1715,3 +1715,89 @@ describe('TournamentMatchHandler — tmatch:move2 / tmatch:moved2 (#560)', () =>
     expect(events.indexOf('tmatch:ended')).toBeGreaterThan(events.lastIndexOf('tmatch:moved2'));
   });
 });
+
+// #565 — clock slots follow stone colour (page + moved-codec read them that way), not player1/player2 seats.
+describe('TournamentMatchHandler — clock slots follow stone colour (#565)', () => {
+  const TimerManager = require('../managers/TimerManager');
+  // Built exactly as PairingLifecycle.markReady does: seats, before any engine exists.
+  const realTimer = (entry1, entry2) => new TimerManager({
+    roomId: 'p1', mode: 'per_game', seconds: 300, blackPlayerId: entry1.entryId, whitePlayerId: entry2.entryId,
+  });
+
+  test('odd game: player2 holds BLACK, so black clock = player2 and player2 moves first on it', () => {
+    const { pairing, entry1, entry2 } = setupTournamentAndPairing();
+    pairing.games = [{ index: 0, winnerEntryId: entry1.entryId, endedAt: new Date().toISOString() }];
+    const timer = realTimer(entry1, entry2);
+    tournamentState.tournamentTimerMap.set('p1', timer);
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+
+    expect(timer.blackPlayerId).toBe(entry2.entryId);
+    expect(timer.whitePlayerId).toBe(entry1.entryId);
+    expect(timer.getSync().activeColor).toBe('black'); // the first mover's clock runs, not player1's
+
+    const p2 = makeSocket(io, entry2.userId, 'Player Two');
+    TournamentMatchHandler.register(io, p2);
+    fire(p2, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 3 });
+    expect(timer.getSync().activeColor).toBe('white'); // player1 (WHITE) is now on the clock
+
+    // timeout of the white slot loses player1, not player2
+    expect(timer.whitePlayerId).toBe(entry1.entryId);
+  });
+
+  test('odd game: a time request adds to the requester\'s own colour slot', () => {
+    const { pairing, entry1, entry2 } = setupTournamentAndPairing();
+    pairing.games = [{ index: 0, winnerEntryId: entry1.entryId, endedAt: new Date().toISOString() }];
+    const timer = realTimer(entry1, entry2);
+    tournamentState.tournamentTimerMap.set('p1', timer);
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const p2 = makeSocket(io, entry2.userId, 'Player Two');
+    TournamentMatchHandler.register(io, p2);
+
+    fire(p2, 'tmatch:request_time', { tournamentId: 't1', pairingId: 'p1' });
+
+    expect(timer.getTimers().black).toBe(300 + config.TIME_REQUEST_BONUS); // player2 = BLACK
+    expect(timer.getTimers().white).toBe(300);
+  });
+
+  test('even game keeps the old mapping (player1 = black slot)', () => {
+    const { entry1, entry2 } = setupTournamentAndPairing();
+    const timer = realTimer(entry1, entry2);
+    tournamentState.tournamentTimerMap.set('p1', timer);
+    TournamentMatchHandler.startMatch(makeIo(), 't1', 'p1');
+    expect(timer.blackPlayerId).toBe(entry1.entryId);
+    expect(timer.getSync().activeColor).toBe('black');
+  });
+
+  test('Swap2: slots are first/second-mover placeholders until colours resolve, then remapped in place', () => {
+    const { pairing, entry1, entry2 } = setupTournamentAndPairing({ ruleSwap2: true });
+    pairing.games = [{ index: 0, winnerEntryId: entry1.entryId, endedAt: new Date().toISOString() }];
+    const timer = realTimer(entry1, entry2);
+    tournamentState.tournamentTimerMap.set('p1', timer);
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    // game 2: player2 opens, so 'black' placeholder = player2
+    expect(timer.blackPlayerId).toBe(entry2.entryId);
+
+    const match = tournamentState.tournamentGameMap.get('p1');
+    const engine = match.engine;
+    const first = engine.firstPlayerId;
+    const firstSock = makeSocket(io, first, 'First');
+    TournamentMatchHandler.register(io, firstSock);
+    fire(firstSock, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 3 });
+    fire(firstSock, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 4, y: 3 });
+    fire(firstSock, 'tmatch:swap2_place', { tournamentId: 't1', pairingId: 'p1', x: 5, y: 3 });
+    // second player keeps colours as-is: picks WHITE side → they become WHITE, first becomes BLACK
+    const second = engine.secondPlayerId;
+    const secondSock = makeSocket(io, second, 'Second');
+    TournamentMatchHandler.register(io, secondSock);
+    fire(secondSock, 'tmatch:swap2_choice', { tournamentId: 't1', pairingId: 'p1', choice: 'white' });
+
+    expect(engine.colorsAssigned).toBe(true);
+    const blackUser = engine.players.find((p) => p.color === 'BLACK').userId;
+    const blackEntry = match.entryByUserId.get(blackUser);
+    expect(timer.blackPlayerId).toBe(blackEntry);
+    expect(timer.getSync().activeColor).toBe('white'); // WHITE moves first after Swap2
+  });
+});
