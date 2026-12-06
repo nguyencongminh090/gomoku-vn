@@ -221,6 +221,9 @@ const TOURNAMENT_CHECKIN_TTL_MS = parseInt(process.env.TOURNAMENT_CHECKIN_TTL_MS
 // #558 (user 2026-12-06): between games of a series, each window of this length that ends with one
 // player absent awards a forfeit game to the present one (both absent: void, nothing counted).
 const TOURNAMENT_SERIES_ABSENCE_MS = parseInt(process.env.TOURNAMENT_SERIES_ABSENCE_MS, 10) || 15 * 60 * 1000;
+// #561 (user 2026-12-06): auto-queue mode — a match assigned by the server is decided as a no-show
+// at assignment + this grace (same length as the check-in TTL).
+const AUTO_QUEUE_GRACE_MS = parseInt(process.env.AUTO_QUEUE_GRACE_MS, 10) || 10 * 60 * 1000;
 
 // --- Diagnostic latency page (/diag) — TODO.md #168 ---
 // An UNLISTED, UNAUTHENTICATED namespace a reporting player is sent directly,
@@ -336,6 +339,7 @@ module.exports = {
   RR_OPEN_AGREED_TIME_GRACE_MS,
   TOURNAMENT_CHECKIN_TTL_MS,
   TOURNAMENT_SERIES_ABSENCE_MS,
+  AUTO_QUEUE_GRACE_MS,
   DIAG_RUNS_PER_IP,
   DIAG_RUN_WINDOW_MS,
   DIAG_MAX_PAYLOAD_BYTES,
