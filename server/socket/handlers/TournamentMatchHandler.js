@@ -55,6 +55,14 @@ function matchRoom(pairingId) {
   return `${MATCH_ROOM_PREFIX}${pairingId}`;
 }
 
+// Spectator-only room per match (#570): joined on tmatch:subscribe only by
+// non-players so audience chat never reaches seated players' sockets.
+// Deliberately does NOT start with MATCH_ROOM_PREFIX so `disconnecting`
+// presence cleanup ignores it.
+function matchSpectatorRoom(pairingId) {
+  return `tmatch:${pairingId}:spectators`;
+}
+
 // Cross-tournament "what's live right now" discovery room (TODO.md #60) —
 // deliberately separate from TournamentHandler.js's TOURNAMENT_LIST_ROOM
 // (that one lists tournaments themselves, not their live matches) and from
@@ -590,6 +598,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
 
   if (!seriesInfo || seriesInfo.seriesComplete) {
     io.in(matchRoom(pairingId)).socketsLeave(matchRoom(pairingId));
+    io.in(matchSpectatorRoom(pairingId)).socketsLeave(matchSpectatorRoom(pairingId));
   }
   // else: series continues — players/spectators stay in the match room so
   // they receive the next game's tmatch:init once both players re-check-in,
@@ -628,6 +637,7 @@ function forceCancelMatch(io, tournamentId, pairingId, reason = 'tournament_canc
     series: null,
   });
   io.in(matchRoom(pairingId)).socketsLeave(matchRoom(pairingId));
+  io.in(matchSpectatorRoom(pairingId)).socketsLeave(matchSpectatorRoom(pairingId));
   broadcastLiveMatchesUpdate(io);
 }
 
@@ -705,8 +715,13 @@ function register(io, socket) {
     }
 
     socket.join(matchRoom(payload.pairingId));
-    // #567: resume grace on subscribe too (covers cached clients without auth.tmatchPairingId and direct subscribe).
-    if (match.entryByUserId.has(user.userId)) _resumeGrace(io, socket, user.userId, payload.pairingId);
+    if (match.entryByUserId.has(user.userId)) {
+      // #567: resume grace on subscribe too (covers cached clients without auth.tmatchPairingId and direct subscribe).
+      _resumeGrace(io, socket, user.userId, payload.pairingId);
+    } else {
+      // #570: spectators also join the spectator-only chat room.
+      socket.join(matchSpectatorRoom(payload.pairingId));
+    }
     const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
     const tournament = tournamentManager.getTournament(payload.tournamentId);
     const pairing = tournamentManager.getPairing(payload.pairingId);
@@ -726,14 +741,23 @@ function register(io, socket) {
   // Reuses managers/ChatHandler.js's handleMessage() as-is (rate limit,
   // sanitize, profanity filter) — see the require above for why this is
   // "reuse the mechanism" rather than a parallel chat implementation.
-  // Anyone actually in the match room (a player OR a subscribed spectator)
-  // may chat, unlike getOwnMatch()'s player-only check above.
+  // #570: player chat broadcasts to matchRoom(pairingId) (players + spectators);
+  // spectator chat broadcasts only to matchSpectatorRoom(pairingId) so audience
+  // messages never reach seated players' sockets. When `match` is absent (e.g.
+  // between games in a series after _endMatch), fall back to spectator-room
+  // membership so the handler never throws and keeps isolating spectators.
   socket.on('tmatch:chat_message', (payload = {}) => {
-    if (!socket.rooms.has(matchRoom(payload.pairingId))) {
+    const pairingId = payload.pairingId;
+    if (!socket.rooms.has(matchRoom(pairingId))) {
       socket.emit('tmatch:error', { message: 'Bạn cần vào trận đấu để trò chuyện.', code: 'MUST_BE_IN_MATCH_TO_CHAT' });
       return;
     }
-    chatManager.handleMessage(io, socket, matchRoom(payload.pairingId), payload.text || '');
+    const match = tournamentState.tournamentGameMap.get(pairingId);
+    const isPlayer = match
+      ? match.entryByUserId.has(user.userId)
+      : !socket.rooms.has(matchSpectatorRoom(pairingId));
+    const targetRoom = isPlayer ? matchRoom(pairingId) : matchSpectatorRoom(pairingId);
+    chatManager.handleMessage(io, socket, targetRoom, payload.text || '');
   });
 
   // ── disconnecting: presence cleanup ─────────────────────────────────────
@@ -1039,6 +1063,6 @@ function register(io, socket) {
 }
 
 module.exports = {
-  register, startMatch, resyncOnConnect, matchRoom, forceCancelMatch, listLiveMatches,
+  register, startMatch, resyncOnConnect, matchRoom, matchSpectatorRoom, forceCancelMatch, listLiveMatches,
   broadcastLiveMatchesUpdate,
 };
