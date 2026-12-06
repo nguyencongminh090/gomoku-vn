@@ -56,7 +56,35 @@ if (!tournamentId || !pairingId) window.location.replace('index.html');
 
 const backToTournamentLink = document.getElementById('back-to-tournament');
 backToTournamentLink.href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
-document.getElementById('match-result-back').href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
+const resultBackLink = document.getElementById('match-result-back');
+resultBackLink.href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
+
+// #561 auto-queue: the next match is often assigned the instant this one ends. A player of this
+// match stays here and sees it on the result overlay (planning.md "chained assignment") instead
+// of being pulled away mid-result; spectators are redirected as on any other page.
+let nextAssignment = null;
+function renderNextAssignment() {
+  if (!nextAssignment) return;
+  const a = nextAssignment;
+  let note = document.getElementById('match-result-next');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'match-result-next';
+    note.className = 'match-result-card__sub';
+    resultBackLink.before(note);
+  }
+  note.textContent = t('tmatch.next_match', { name: a.opponentName || '—' });
+  resultBackLink.href = `tournament.html?id=${encodeURIComponent(a.tournamentId)}&ready=${encodeURIComponent(a.pairingId)}`;
+  resultBackLink.textContent = t('tmatch.go_next_match');
+}
+if (window.SocketClient) {
+  window.SocketClient.assignmentHandler = (a) => {
+    if (!a || a.pairingId === pairingId || !myPlayer()) return false;
+    nextAssignment = a;
+    renderNextAssignment();
+    return true;
+  };
+}
 
 // TODO.md #62: locked while the pairing is still undecided (mid-game or
 // waiting on series check-in) — released once a final result overlay shows

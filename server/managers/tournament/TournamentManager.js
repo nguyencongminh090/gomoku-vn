@@ -2195,6 +2195,7 @@ class TournamentManager extends EventEmitter {
         timerIncrementSeconds: rs.timerIncrementSeconds ?? null,
         winningRule: rs.winningRule ?? null,
         boardSize: rs.boardSize ?? null,
+        playMode: this._isAutoQueue(tournament) ? 'autoQueue' : 'scheduled', // #561: list register confirm
         champion: this._listChampion(tournament),
       });
     }
