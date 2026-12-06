@@ -108,9 +108,10 @@ details.tm4-more[open] > div { animation: tm4-fade var(--dur-fast) var(--ease-ou
 
 /* Undo toast: above the phone tab bar, out of the way of the primary */
 .tm4-toast { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
-  max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: 999px; background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; }
+  width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 20px; border-radius: 999px; background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; }
 .tm4-toast[hidden] { display: none; }
-.tm4-toast button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer;
+.tm4-toast > span { min-width: 0; overflow-wrap: anywhere; }
+.tm4-toast button { flex: none; white-space: nowrap; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-on-ink) 55%, transparent); }
 .tm4-toast button[hidden] { display: none; }
 .tm4-toast.is-in { animation: tm4-rise var(--dur-base) var(--ease-out) both; }

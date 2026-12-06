@@ -1,3 +1,4 @@
+✅ - **#557.** Tournament undo toast "Hoàn tác" overflows its border on phone `[Model: Haiku]` — [detail](docs/todo/B557-tournament-undo-toast-button-overflow-mobile.md)
 - ✅ **#556.** #555 walkover claim survives an approved reschedule `[Model: Sonnet]` — [detail](B556-walkover-claim-survives-reschedule.md)
 - ✅ **#555.** Tournament check-in never expires; stale one starts a game `[Model: Opus]` — [detail](B555-checkin-never-expires.md)
 - ✅ **#554.** Open RR: no-show at agreed time decided only at end date `[Model: Opus]` — [detail](F554-rr-open-agreed-time-no-show.md)
