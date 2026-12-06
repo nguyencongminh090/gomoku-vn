@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'socket-client.js'), 'utf8');
+const SESSION_SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'session.js'), 'utf8');
 
 function setup() {
   const handlers = {};
@@ -27,7 +28,8 @@ function setup() {
   delete window.SocketClient;
   window.__gvnSharedClient = null;
   window.io = () => sock;
-  window.GvnSession = { hasBelievedSession: () => true, legacyToken: () => null };
+  window.eval(SESSION_SRC); // #562: the redirect rule lives in GvnSession (shared with platform-shell)
+  Object.assign(window.GvnSession, { hasBelievedSession: () => true, legacyToken: () => null });
   window.eval(SRC);
   new window.SocketClient(); // eslint-disable-line no-new
   return { handlers };
@@ -37,7 +39,7 @@ const A = { tournamentId: 't 1', pairingId: 'p1', opponentName: 'Lan', tournamen
 const loc = (pathname, search = '') => ({ pathname, search });
 
 describe('#561 assignedMatchUrl', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { sessionStorage.clear(); window.eval(SESSION_SRC); });
 
   test('builds the match-room URL (ids encoded)', () => {
     window.eval(SRC);
@@ -85,7 +87,7 @@ describe('#561 assignedMatchUrl', () => {
 });
 
 describe('#561 listener on the shared socket', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { sessionStorage.clear(); window.eval(SESSION_SRC); });
 
   test('every page with a SocketClient listens; the event navigates with a toast', () => {
     const { handlers } = setup();

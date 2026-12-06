@@ -28,14 +28,14 @@
        point of moving them up here. Order among themselves matters too —
        socket-early.js needs `io` and `SocketClient`, socket-client.js needs
        `GvnSession`. See client/js/socket-early.js for the measurement. -->
-  <script src="js/session.js?v=7d763f30"></script>
+  <script src="js/session.js?v=a507172e"></script>
   <!-- #549: lobby vs public landing, decided before first paint (html.gvn-session); socket-early + index-entry read it. -->
   <script src="js/landing-gate.js?v=548ecb91"></script>
   <!-- Lobby REST calls, started during parsing and taken by the modules (TODO.md #263). Needs only
        session.js, so it runs before socket.io.min.js (~50 KB to fetch and parse) instead of after it. -->
   <script src="js/api-early.js?v=641058ef"></script>
   <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
-  <script src="js/socket-client.js?v=3c8d3fbf"></script>
+  <script src="js/socket-client.js?v=401a9049"></script>
   <script src="js/socket-early.js?v=cdc4784e"></script>
   <!-- Nunito woff2, fetched with the CSS wave instead of after style.css parses (#263).
        crossorigin is required: fonts are CORS requests, a preload without it is never reused.
@@ -75,7 +75,7 @@
   <link rel="modulepreload" href="js/i18n.js?v=db595e42" />
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
-  <link rel="modulepreload" href="js/platform-shell.js?v=7266c104" />
+  <link rel="modulepreload" href="js/platform-shell.js?v=1b25a264" />
   <link rel="modulepreload" href="js/lobby-entry.js?v=65049936" />
   <link rel="modulepreload" href="js/lobby.js?v=5ff4cee6" />
   <link rel="modulepreload" href="js/private-chat.js?v=c8feee3d" />
@@ -687,6 +687,6 @@
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=85412c98"></script>
+<script type="module" src="js/index-entry.js?v=50c0bd4f"></script>
 </body>
 </html>

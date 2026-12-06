@@ -16,7 +16,7 @@
 import './i18n.js?v=db595e42';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
-import './platform-shell.js?v=7266c104';
+import './platform-shell.js?v=1b25a264';
 import './pwa-install.js';
 
 if (window.GvnLanding && window.GvnLanding.isPublic) import('./public-landing.js?v=aee7e1ce');

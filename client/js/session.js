@@ -219,7 +219,34 @@
     return true;
   }
 
+  /**
+   * #561/#562 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
+   * the URL of the check-in (?ready=), or null when the page already is that check-in / this tab was
+   * already sent to the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
+   */
+  const ASSIGNED_KEY = 'gvn_aq_assigned'; // pairingIds this tab was already sent to
+  function assignedMatchUrl(a, loc, store) {
+    loc = loc || global.location;
+    store = store || global.sessionStorage;
+    if (!a || typeof a.tournamentId !== 'string' || typeof a.pairingId !== 'string') return null;
+    let seen = [];
+    try { seen = JSON.parse(store.getItem(ASSIGNED_KEY) || '[]'); } catch (_) { seen = []; }
+    if (!Array.isArray(seen)) seen = [];
+    const q = new URLSearchParams(loc.search || '');
+    const p = String(loc.pathname || '');
+    const onPage = (/\/tournament-match(\.html)?$/.test(p) && q.get('pairingId') === a.pairingId)
+      || (/\/tournament(\.html)?$/.test(p) && q.get('id') === a.tournamentId);
+    const already = seen.includes(a.pairingId);
+    if (!already) {
+      seen.push(a.pairingId);
+      try { store.setItem(ASSIGNED_KEY, JSON.stringify(seen.slice(-50))); } catch (_) { /* storage blocked */ }
+    }
+    if (onPage || already) return null;
+    return `tournament.html?id=${encodeURIComponent(a.tournamentId)}&ready=${encodeURIComponent(a.pairingId)}`;
+  }
+
   global.GvnSession = {
+    assignedMatchUrl,
     getUser,
     setUser,
     clearUser,
