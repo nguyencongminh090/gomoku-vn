@@ -1,5 +1,5 @@
 # F561 — Tournament auto-queue mode (server assigns matches, no appointment)
-**Status:** OPEN — design locked 2026-12-06 (features/tournament-auto-queue/planning.md "Resolved decisions"): grace 10 min; auto-withdraw after 2 consecutive no-shows; redirect on every page; no end date in auto mode
+**Status:** IMPLEMENTED 2026-12-06 on feature/tournament-auto-queue (not merged) — jest + jsdom + real-browser pass green; open: redirect on socket-less pages (see Notes)
 **Area:** server/managers/tournament/{TournamentManager,PairingLifecycle}.js, server/config.js, socket/handlers/TournamentHandler.js, client/js/{tournaments,tournament-detail,tournament-match}.js + i18n
 **From:** user 2026-12-06, features/tournament-auto-queue   **Depends:** F550, F554, B555, F558, F559
 
@@ -30,3 +30,11 @@ a separate queue table (state already derivable from pairing rows). Knowledge: d
 ## Done when
 - jest `server/tests/tournament-auto-queue.test.js` (list in planning.md) + full `npm test` green.
 - jsdom form/banner/redirect; real-browser pass RR-auto + Swiss-auto with 4 players.
+## Notes (implementation, 2026-12-06)
+- Redirect target is `tournament.html?id=..&ready=..`, not tournament-match.html: that page only serves a live
+  game (Ready -> NO_ACTIVE_MATCH). The tournament page owns check-in and auto-enters the match. Once per pairing per tab.
+- Chained assignment: the finished match page keeps its result overlay, which links to the next check-in.
+- Hydrate re-anchors EVERY un-started auto Ready pairing (not only expired ones): check-ins are not persisted.
+  A first game lost to a restart returns to Ready with startedAt cleared, so it gets a fresh grace.
+- Decision 3 gap: platform pages (rankings, profile, social, clubs, puzzles, replay, settings, admin) open no
+  socket, so no redirect there; the connect re-send catches it on the next socket page. User call pending.
