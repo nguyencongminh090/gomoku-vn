@@ -397,4 +397,5 @@ async function main() {
   process.exit(errors.length ? 1 : 0);
 }
 
-main().catch((e) => { console.error('FATAL', e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error('FATAL', e); process.exit(1); });
+module.exports = { mint, connect, once, raceOk, pickMove, sleep, log, MovedCodec, BOARD, MOVE_DELAY };
