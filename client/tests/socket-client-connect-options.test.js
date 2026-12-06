@@ -175,6 +175,36 @@ describe('room page handshake carries the URL room id (#492)', () => {
   });
 });
 
+// #567: tournament-match.html names its pairing in the handshake so only that match page resumes grace.
+describe('tournament match page handshake carries the URL pairingId (#567)', () => {
+  const at = (url) => { const u = new URL(url, 'http://localhost'); delete window.location; window.location = { pathname: u.pathname, search: u.search, replace: jest.fn() }; };
+
+  test.each([
+    ['/tournament-match.html', true],
+    ['/tournament-match', true],
+    ['/tournament.html', false],
+    ['/room.html', false],
+    ['/', false],
+    ['/tournament-match.html/x', false],
+    ['', false],
+  ])('isTournamentMatchPage(%p) → %p', (pathname, expected) => {
+    expect(window.SocketClient.isTournamentMatchPage(pathname)).toBe(expected);
+  });
+
+  test('tournament-match.html?tournamentId=…&pairingId=… → auth.tmatchPairingId from the URL', () => {
+    at('/tournament-match.html?tournamentId=t1&pairingId=p1');
+    const { options } = constructAndCaptureOptions();
+    expect(options.auth).toEqual({ roomPage: false, tmatchPairingId: 'p1' });
+  });
+
+  test('tournament-match.html without pairingId, and any other page → no tmatchPairingId', () => {
+    at('/tournament-match.html?tournamentId=t1');
+    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: false });
+    at('/tournament.html?pairingId=p1');
+    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: false });
+  });
+});
+
 // #492 (F1): on the room page socket-client does not report presence — room-socket.js is the one reporter.
 describe('presence reporter (#492)', () => {
   // An earlier test swaps window.location for a stub, so set path + query the same way.
