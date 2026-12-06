@@ -68,6 +68,10 @@ class TournamentManager extends EventEmitter {
     /** @type {Map<string, object>} pairingId → pairing object (PairingLifecycle shape) */
     this.pairings = new Map();
 
+    /** #561: tournamentIds inside an _assignFree pass / asked to run one more pass. */
+    this._assigning = new Set();
+    this._assignAgain = new Set();
+
     // One-directional dependency (tournamentState never requires this
     // module back) — see tournamentState.js's header for why.
     tournamentState.setDeadlineHandler((pairingId, tournamentId) => this._handlePairingDeadline(pairingId, tournamentId));
@@ -201,6 +205,7 @@ class TournamentManager extends EventEmitter {
     }
 
     this._hydrateFormatState(tournament, roundsById);
+    this._assignFree(tournament); // #561: after the self-heal above, from persisted states only
     return tournament;
   }
 
@@ -258,6 +263,15 @@ class TournamentManager extends EventEmitter {
       mutated = true;
     } else if (pairing.state === 'InProgress') {
       PairingLifecycle.startNextGame(pairing, tournament.ruleSet.schedulingWindowMs, config.TOURNAMENT_SERIES_ABSENCE_MS);
+      // #561: a first game lost to a restart is assigned again (re-anchored below), not left
+      // waiting for the outer deadline.
+      if (this._isAutoQueue(tournament) && pairing.games.length === 0) pairing.startedAt = null;
+      mutated = true;
+    }
+    // #561: check-ins are not persisted and nobody was told during downtime: an auto-assigned
+    // first game restarts its grace now, so a restart is never anyone's no-show.
+    if (this._isAutoQueue(tournament) && pairing.state === 'Ready' && !pairing.startedAt && pairing.games.length === 0) {
+      pairing.agreedTime = new Date().toISOString();
       mutated = true;
     }
     // #558: a restart restarts the between-games window for a Ready mid-series pairing.
@@ -851,6 +865,7 @@ class TournamentManager extends EventEmitter {
     }
 
     this.emit('tournament_started', tournamentId);
+    this._assignFree(tournament); // #561: open RR and DE start never pass through _advanceIfRoundComplete
     logger.info(`[TournamentManager] Tournament ${tournamentId} started`);
     return { tournament };
   }
@@ -958,6 +973,7 @@ class TournamentManager extends EventEmitter {
   reportPairingTime(userId, tournamentId, pairingId, proposedTime) {
     const ctx = this._resolvePairingContext(tournamentId, pairingId);
     if (ctx.error) return ctx;
+    if (this._isAutoQueue(ctx.tournament)) return this._autoQueueRefusal();
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
     if (ctx.pairing.state === 'Negotiating') {
@@ -1033,6 +1049,7 @@ class TournamentManager extends EventEmitter {
   requestPairingReschedule(userId, tournamentId, pairingId, newProposedTime) {
     const ctx = this._resolvePairingContext(tournamentId, pairingId);
     if (ctx.error) return ctx;
+    if (this._isAutoQueue(ctx.tournament)) return this._autoQueueRefusal();
     const entryId = this._findEntryIdByUserId(ctx.tournament, userId);
     if (!entryId) return { error: 'Bạn không tham gia giải đấu này.', code: 'NOT_A_PARTICIPANT' };
     const result = PairingLifecycle.requestReschedule(ctx.pairing, entryId, newProposedTime);
@@ -1083,7 +1100,7 @@ class TournamentManager extends EventEmitter {
       timerMode: ctx.tournament.ruleSet.timerMode,
       timerSeconds: ctx.tournament.ruleSet.timerSeconds,
       timerIncrementSeconds: ctx.tournament.ruleSet.timerIncrementSeconds,
-    }, { now, ttlMs: config.TOURNAMENT_CHECKIN_TTL_MS, claimWindow: this._checkInClaimWindow(ctx.pairing) });
+    }, { now, ttlMs: config.TOURNAMENT_CHECKIN_TTL_MS, claimWindow: this._checkInClaimWindow(ctx.tournament, ctx.pairing) });
     if (result.error) return result;
     this._persistPairing(ctx.pairing);
 
@@ -1405,8 +1422,17 @@ class TournamentManager extends EventEmitter {
     }
   }
 
-  /** Check whether the round currently in flight (Swiss/Round robin only) is fully terminal, and advance if so. */
+  /**
+   * Every terminal transition ends here (Swiss round start too, via _materializeRound), so it is
+   * also where auto-queue mode (#561) hands the freed players their next match.
+   */
   _advanceIfRoundComplete(tournament) {
+    this._advanceRound(tournament);
+    this._assignFree(tournament);
+  }
+
+  /** Check whether the round currently in flight (Swiss/Round robin only) is fully terminal, and advance if so. */
+  _advanceRound(tournament) {
     if (tournament.format === 'double_elim') return; // advances via _syncDoubleElimPairings instead
     if (!tournament.currentRoundPairingIds || tournament.currentRoundPairingIds.size === 0) return;
 
@@ -1482,10 +1508,16 @@ class TournamentManager extends EventEmitter {
    * Ready keeps the old agreedTime; a game interrupted by a restart is Ready with startedAt).
    */
   _agreedTimeNoShowAt(tournament, pairing) {
-    if (!this._isOpenRoundRobin(tournament) || pairing.state !== 'Ready' || !pairing.agreedTime) return null;
+    if (!(this._isOpenRoundRobin(tournament) || this._isAutoQueue(tournament))) return null;
+    if (pairing.state !== 'Ready' || !pairing.agreedTime) return null;
     if (pairing.startedAt || (pairing.games && pairing.games.length > 0)) return null;
     const t = Date.parse(pairing.agreedTime);
-    return Number.isFinite(t) ? t + config.RR_OPEN_AGREED_TIME_GRACE_MS : null;
+    return Number.isFinite(t) ? t + this._noShowGraceMs(tournament) : null;
+  }
+
+  /** #561: auto-queue grace after assignment; else the #554 agreed-time grace. */
+  _noShowGraceMs(tournament) {
+    return this._isAutoQueue(tournament) ? config.AUTO_QUEUE_GRACE_MS : config.RR_OPEN_AGREED_TIME_GRACE_MS;
   }
 
   /** Watch the earlier of the pair deadline and the #554 agreed-time trigger. */
@@ -1506,11 +1538,11 @@ class TournamentManager extends EventEmitter {
    * anchor is when the pairing re-entered Ready. No anchor -> no claim (a lapsed
    * check-in is as if never made). Grace = the #554 agreed-time grace.
    */
-  _checkInClaimWindow(pairing) {
+  _checkInClaimWindow(tournament, pairing) {
     const midSeries = !!pairing.startedAt || (pairing.games && pairing.games.length > 0);
     const anchor = midSeries ? pairing.readySince : (pairing.agreedTime ? Date.parse(pairing.agreedTime) : null);
     if (!Number.isFinite(anchor)) return null;
-    return [anchor - config.TOURNAMENT_CHECKIN_TTL_MS, anchor + config.RR_OPEN_AGREED_TIME_GRACE_MS];
+    return [anchor - config.TOURNAMENT_CHECKIN_TTL_MS, anchor + this._noShowGraceMs(tournament)];
   }
 
   /**
@@ -1584,7 +1616,7 @@ class TournamentManager extends EventEmitter {
    * while the already-checked-in opponent is playing elsewhere.
    */
   _liveGameConflict(tournament, pairing, entryId) {
-    if (!this._isOpenRoundRobin(tournament) || pairing.state !== 'Ready') return null;
+    if (!(this._isOpenRoundRobin(tournament) || this._isAutoQueue(tournament)) || pairing.state !== 'Ready') return null;
     const busy = (id) => this.listPairings(tournament.tournamentId).some((o) => o.pairingId !== pairing.pairingId
       && o.state === 'InProgress' && (o.player1EntryId === id || o.player2EntryId === id));
     if (busy(entryId)) {
@@ -1595,6 +1627,156 @@ class TournamentManager extends EventEmitter {
       return { error: 'Đối thủ đang đánh một trận khác; hãy check-in lại khi trận đó kết thúc.', code: 'OPPONENT_IN_GAME' };
     }
     return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Auto-queue mode (#561) — the server assigns matches to free players
+  // ---------------------------------------------------------------------------
+
+  /** Organizer chose 'autoQueue' (never for team, see _validateRuleSet). */
+  _isAutoQueue(tournament) {
+    return !!tournament && tournament.format !== 'team' && tournament.ruleSet?.playMode === 'autoQueue';
+  }
+
+  _autoQueueRefusal() {
+    return { error: 'Giải tự xếp trận: máy chủ sẽ xếp giờ đấu, không cần hẹn giờ.', code: 'AUTO_QUEUE_NO_SCHEDULING' };
+  }
+
+  /**
+   * Consecutive no-shows of an entry, newest first, from persisted pairing rows only: an
+   * assigned match it lost by walkover, or one nobody showed up for. Anything else ends the run.
+   */
+  _noShowStreak(tournament, entryId) {
+    const mine = this.listPairings(tournament.tournamentId)
+      .filter((p) => (p.player1EntryId === entryId || p.player2EntryId === entryId)
+        && p.player2EntryId !== null && p.endedAt && PairingLifecycle.TERMINAL_STATES.has(p.state))
+      .sort((a, b) => (a.endedAt === b.endedAt ? (a.pairingId < b.pairingId ? 1 : -1) : (a.endedAt < b.endedAt ? 1 : -1)));
+    let streak = 0;
+    for (const p of mine) {
+      const reason = p.result?.reason;
+      const lostWalkover = p.state === 'Walkover' && reason === 'walkover' && p.result.winnerEntryId !== entryId;
+      const bothAbsent = (p.state === 'DoubleNoShow' && reason === 'noshow_agreed_time')
+        || (p.state === 'Walkover' && reason === 'noshow_cap');
+      if (!p.agreedTime || !(lostWalkover || bothAbsent)) break;
+      streak++;
+    }
+    return streak;
+  }
+
+  /**
+   * One synchronous assignment pass (single process: no race). Re-entrant calls (a withdrawal or
+   * completion triggered inside the pass) ask for one more pass instead of nesting.
+   */
+  _assignFree(tournament) {
+    if (!this._isAutoQueue(tournament) || tournament.status !== 'active') return;
+    const id = tournament.tournamentId;
+    if (this._assigning.has(id)) { this._assignAgain.add(id); return; }
+    this._assigning.add(id);
+    try {
+      do {
+        this._assignAgain.delete(id);
+        this._assignPass(tournament);
+      } while (this._assignAgain.has(id) && tournament.status === 'active');
+    } finally {
+      this._assigning.delete(id);
+      this._assignAgain.delete(id);
+    }
+  }
+
+  _assignPass(tournament) {
+    // Decision 2: two no-shows in a row -> withdrawn (B241) before anyone is handed a match with them.
+    const bySeed = Array.from(tournament.entries.values()).sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity));
+    for (const e of bySeed) {
+      if (e.withdrawn || this._noShowStreak(tournament, e.entryId) < 2) continue;
+      this._withdrawEntry(tournament, e.entryId, 'auto-queue no-shows');
+      if (tournament.status !== 'active') return;
+    }
+
+    const pairings = this.listPairings(tournament.tournamentId);
+    const busy = new Set();
+    const lastEnded = new Map();
+    const played = new Map();
+    for (const p of pairings) {
+      const sides = [p.player1EntryId, p.player2EntryId];
+      if (p.state === 'Ready' || p.state === 'InProgress' || p.state === 'Reported') sides.forEach((s) => busy.add(s));
+      if (p.player2EntryId === null || !p.endedAt || !PairingLifecycle.TERMINAL_STATES.has(p.state)) continue;
+      for (const s of sides) {
+        if (!lastEnded.has(s) || p.endedAt > lastEnded.get(s)) lastEnded.set(s, p.endedAt);
+        if (p.state === 'Completed' || p.state === 'Walkover') played.set(s, (played.get(s) || 0) + 1);
+      }
+    }
+    // Waited longest first (never played = first), then fewest games, then seed. Persisted fields
+    // only, so a restart rebuilds the same order.
+    const free = bySeed.filter((e) => !e.withdrawn && !busy.has(e.entryId)).sort((a, b) => {
+      const la = lastEnded.get(a.entryId) || '';
+      const lb = lastEnded.get(b.entryId) || '';
+      if (la !== lb) return la < lb ? -1 : 1;
+      const d = (played.get(a.entryId) || 0) - (played.get(b.entryId) || 0);
+      return d || (a.seed ?? Infinity) - (b.seed ?? Infinity);
+    });
+    const rank = new Map(free.map((e, i) => [e.entryId, i]));
+    const open = pairings.filter((p) => p.state === 'Negotiating' && p.player2EntryId !== null);
+
+    for (const e of free) {
+      if (busy.has(e.entryId)) continue;
+      const other = (p) => (p.player1EntryId === e.entryId ? p.player2EntryId : p.player1EntryId);
+      const match = open
+        .filter((p) => (p.player1EntryId === e.entryId || p.player2EntryId === e.entryId)
+          && p.state === 'Negotiating' && rank.has(other(p)) && !busy.has(other(p)))
+        .sort((a, b) => rank.get(other(a)) - rank.get(other(b)))[0];
+      if (!match) continue;
+      PairingLifecycle.autoAssign(match, Date.now());
+      busy.add(e.entryId);
+      busy.add(other(match));
+      this._persistPairing(match);
+      this._trackPairingDeadline(tournament, match);
+      this.emit('pairing_assigned', { tournamentId: tournament.tournamentId, pairingId: match.pairingId });
+      this._emitPairingChanged(tournament.tournamentId, match.pairingId);
+    }
+  }
+
+  /**
+   * What to tell one player about an assigned match (`tournament:match_assigned`); also re-sent on
+   * connect for a match assigned while they were away (restart, reload).
+   */
+  assignmentPayload(pairing, entryId) {
+    const tournament = this.tournaments.get(pairing.tournamentId);
+    if (!tournament) return null;
+    const opponentId = pairing.player1EntryId === entryId ? pairing.player2EntryId : pairing.player1EntryId;
+    return {
+      tournamentId: tournament.tournamentId,
+      tournamentName: tournament.name,
+      pairingId: pairing.pairingId,
+      opponentName: tournament.entries.get(opponentId)?.displayName || null,
+      noShowAt: this._agreedTimeNoShowAt(tournament, pairing),
+    };
+  }
+
+  /** userIds of a pairing's two players (guest entries included, by guest id). */
+  pairingUserIds(pairing) {
+    const tournament = this.tournaments.get(pairing.tournamentId);
+    if (!tournament) return [];
+    return [pairing.player1EntryId, pairing.player2EntryId]
+      .map((e) => ({ entryId: e, userId: tournament.entries.get(e)?.userId }))
+      .filter((x) => x.userId);
+  }
+
+  /** Auto-assigned matches still waiting for this user to check in (Ready, active auto tournaments). */
+  pendingAssignmentsFor(userId) {
+    const out = [];
+    for (const tid of this.userTournamentMap.get(userId) || []) {
+      const tournament = this.tournaments.get(tid);
+      if (!this._isAutoQueue(tournament) || tournament.status !== 'active') continue;
+      const entryId = this._findEntryIdByUserId(tournament, userId);
+      if (!entryId || tournament.entries.get(entryId)?.withdrawn) continue;
+      for (const p of this.listPairings(tid)) {
+        if (p.state !== 'Ready' || (p.player1EntryId !== entryId && p.player2EntryId !== entryId)) continue;
+        if (p.readyPlayers.has(entryId)) continue;
+        const payload = this.assignmentPayload(p, entryId);
+        if (payload) out.push(payload);
+      }
+    }
+    return out;
   }
 
   _computeSwissStandings(tournament) {
@@ -1737,6 +1919,7 @@ class TournamentManager extends EventEmitter {
       this._persistPairing(oldPairing);
       tournamentState.trackDeadline(oldPairing.pairingId, tournament.tournamentId, new Date(deadline).getTime());
       this._emitPairingChanged(tournament.tournamentId, oldPairing.pairingId);
+      this._assignFree(tournament);
       return oldPairing;
     }
 
@@ -1762,6 +1945,7 @@ class TournamentManager extends EventEmitter {
       tournament.currentRoundPairingIds.add(replay.pairingId);
     }
     this._emitPairingChanged(tournament.tournamentId, replay.pairingId);
+    this._assignFree(tournament);
     return replay;
   }
 
@@ -1821,7 +2005,14 @@ class TournamentManager extends EventEmitter {
       return { error: 'Chỉ người tổ chức mới có thể loại người chơi khác.', code: 'ORGANIZER_ONLY' };
     }
     if (entry.withdrawn) return { error: 'Người chơi đã rút khỏi giải đấu.', code: 'ALREADY_WITHDRAWN' };
+    const { cancelledLivePairingIds } = this._withdrawEntry(tournament, targetId, userId);
+    return { tournament, cancelledLivePairingIds };
+  }
 
+  /** B241 core, shared with the #561 auto-withdraw: forfeit the entry's pending matches. */
+  _withdrawEntry(tournament, targetId, by) {
+    const tournamentId = tournament.tournamentId;
+    const entry = tournament.entries.get(targetId);
     entry.withdrawn = true;
     database.setTournamentPlayerWithdrawn(targetId);
 
@@ -1836,8 +2027,8 @@ class TournamentManager extends EventEmitter {
     this._advanceIfRoundComplete(tournament);
 
     this.emit('player_withdrawn', { tournamentId, entryId: targetId, cancelledLivePairingIds });
-    logger.info(`[TournamentManager] Entry ${targetId} withdrawn from tournament ${tournamentId} by ${userId}`);
-    return { tournament, cancelledLivePairingIds };
+    logger.info(`[TournamentManager] Entry ${targetId} withdrawn from tournament ${tournamentId} by ${by}`);
+    return { cancelledLivePairingIds };
   }
 
   _teardownPairingTimer(pairingId) {
@@ -2222,6 +2413,11 @@ class TournamentManager extends EventEmitter {
       ? ruleSet.maxPlayers
       : null;
     r.registrationClosesAt = isDay(ruleSet.registrationClosesAt) ? ruleSet.registrationClosesAt : null;
+
+    // #561: 'scheduled' (players agree a time) | 'autoQueue' (server assigns matches). Team
+    // tournaments are always scheduled. Auto mode has no end date: play runs until every match is done.
+    r.playMode = ruleSet.playMode === 'autoQueue' && format !== 'team' ? 'autoQueue' : 'scheduled';
+    if (r.playMode === 'autoQueue') r.endsAt = null;
 
     // Only one tiebreak method is implemented (decision 9) — validated
     // against a single-value allowlist so an invalid override can't silently
