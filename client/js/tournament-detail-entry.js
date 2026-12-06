@@ -6,5 +6,5 @@ import './i18n.js?v=db595e42';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=1b25a264';
-import './socket-client.js?v=401a9049';
+import './socket-client.js?v=c8a17c58';
 import './tournament-detail.js?v=b1d70b82';
