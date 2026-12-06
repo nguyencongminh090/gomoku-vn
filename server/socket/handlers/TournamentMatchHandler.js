@@ -193,6 +193,7 @@ function _seriesInfo(tournament, pairing) {
     seriesGameCount: ruleSet.seriesGameCount,
     seriesTargetScore: ruleSet.seriesTargetScore,
     seriesMargin: ruleSet.seriesMargin,
+    absenceUntil: pairing.state === 'Ready' ? (pairing.absenceUntil || null) : null, // #558
   };
 }
 
@@ -470,6 +471,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
     seriesInfo = {
       seriesComplete: recordResult.seriesComplete !== false,
       scores: (tournament && updatedPairing) ? _seriesInfo(tournament, updatedPairing).scores : null,
+      absenceUntil: updatedPairing && updatedPairing.state === 'Ready' ? (updatedPairing.absenceUntil || null) : null, // #558
     };
     // The PAIRING's overall winner (once the series itself is decided) can
     // differ from who won this last individual GAME — e.g. a series tied

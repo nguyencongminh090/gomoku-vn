@@ -275,7 +275,7 @@ client.on('tmatch:ended', (data) => {
   renderTimePrompt();
 
   if (data.series) {
-    seriesInfo = { ...seriesInfo, scores: data.series.scores };
+    seriesInfo = { ...seriesInfo, scores: data.series.scores, absenceUntil: data.series.absenceUntil || null };
     renderScorePanel(seriesInfo.seriesMode && seriesInfo.seriesMode !== 'single');
   }
 
@@ -816,6 +816,27 @@ seriesTransitionReadyBtn.addEventListener('click', () => {
   seriesTransitionWaitingEl.style.display = '';
 });
 
+// #558: visible countdown of the between-games absence window.
+const seriesTransitionAbsenceEl = document.getElementById('series-transition-absence');
+let absenceTicker = null;
+function renderAbsenceCountdown() {
+  const until = seriesInfo && seriesInfo.absenceUntil;
+  const left = until ? until - Date.now() : 0;
+  if (left <= 0) {
+    seriesTransitionAbsenceEl.style.display = 'none';
+    if (absenceTicker) { clearInterval(absenceTicker); absenceTicker = null; }
+    return;
+  }
+  const s = Math.ceil(left / 1000);
+  seriesTransitionAbsenceEl.textContent = t('tmatch.series_absence_countdown', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` });
+  seriesTransitionAbsenceEl.style.display = '';
+}
+function startAbsenceCountdown() {
+  if (absenceTicker) clearInterval(absenceTicker);
+  renderAbsenceCountdown();
+  absenceTicker = setInterval(renderAbsenceCountdown, 1000);
+}
+
 function showSeriesTransition(result) {
   const mp = myPlayer();
   let title, iconClass;
@@ -852,10 +873,13 @@ function showSeriesTransition(result) {
   }
 
   seriesTransitionOverlay.classList.add('visible');
+  startAbsenceCountdown();
   setLeaveLocked(!!mp); // still mid-series, players only (TODO.md #88) — see showResultOverlay for the release point
 }
 
 function hideSeriesTransition() {
+  if (absenceTicker) { clearInterval(absenceTicker); absenceTicker = null; }
+  seriesTransitionAbsenceEl.style.display = 'none';
   seriesTransitionOverlay.classList.remove('visible');
 }
 
