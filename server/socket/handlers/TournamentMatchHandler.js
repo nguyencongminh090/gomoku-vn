@@ -768,6 +768,8 @@ function register(io, socket) {
       nextColor: r.nextColor,
     });
 
+    // A Renju opening ends on the picked 5th stone: relabel the clock slots before using them (#565).
+    if (r.done) remapClockForOpening(match, tournamentState.tournamentTimerMap.get(payload.pairingId));
     const refreshed = refreshOpeningClock(match, payload.pairingId, user.userId);
     if (r.currentTurn !== user.userId) {
       const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
@@ -775,9 +777,9 @@ function register(io, socket) {
         timer.switchTurn(timerSlotFor(engine, r.currentTurn));
         io.to(matchRoom(payload.pairingId)).emit('tmatch:timer_sync', { pairingId: payload.pairingId, ...timer.getSync() });
       }
-    } else if (refreshed) {
+    } else if (refreshed || r.done) {
       const timer = tournamentState.tournamentTimerMap.get(payload.pairingId);
-      io.to(matchRoom(payload.pairingId)).emit('tmatch:timer_sync', { pairingId: payload.pairingId, ...timer.getSync() });
+      if (timer) io.to(matchRoom(payload.pairingId)).emit('tmatch:timer_sync', { pairingId: payload.pairingId, ...timer.getSync() });
     }
   });
 
