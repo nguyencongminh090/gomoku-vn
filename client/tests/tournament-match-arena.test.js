@@ -205,4 +205,18 @@ describe('tournament match arena rendering', () => {
     expect($('draw-prompt-area').querySelector('.gtoast #draw-accept-btn')).not.toBeNull();
     expect($('draw-prompt-area').querySelector('#draw-decline-btn')).not.toBeNull();
   });
+
+  test('F569: no add-time button, prompt area, or time socket listeners in tournament matches', () => {
+    setupPage(PLAYER1.userId);
+    loadTournamentMatchModule();
+    lastSocketClient.trigger('tmatch:init', basePayload());
+
+    expect($('btn-time')).toBeNull();
+    expect($('time-prompt-area')).toBeNull();
+    const actionIds = [...$('match-actions').querySelectorAll('button.act')].map((b) => b.id);
+    expect(actionIds).toEqual(['btn-draw', 'btn-resign']);
+    expect(lastSocketClient._handlers['tmatch:time_offered']).toBeUndefined();
+    expect(lastSocketClient._handlers['tmatch:time_granted']).toBeUndefined();
+    expect(lastSocketClient._handlers['tmatch:time_declined']).toBeUndefined();
+  });
 });
