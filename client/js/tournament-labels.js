@@ -53,9 +53,31 @@
     return '';
   }
 
-  /** "14/12" + "Chủ nhật" for a 'YYYY-MM-DD' day; null for no date. */
+  /** True when a startsAt value carries an explicit time (ISO timestamp), not a bare 'YYYY-MM-DD' day. */
+  function hasTime(iso) {
+    return typeof iso === 'string' && iso.includes('T') && !isNaN(Date.parse(iso));
+  }
+
+  /** Local 'YYYY-MM-DD' key for grouping: converts ISO timestamps to local day; keeps bare days as-is. */
+  function localDayKey(v) {
+    if (hasTime(v)) {
+      const d = new Date(v);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+    return /^\d{4}-\d{2}-\d{2}/.test(v || '') ? v.slice(0, 10) : '';
+  }
+
+  /** Local "HH:MM" for an ISO timestamp; '' for a bare day or bad value. */
+  function timeLabel(iso) {
+    if (!hasTime(iso)) return '';
+    const d = new Date(iso);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  /** "14/12" + "Chủ nhật" for a 'YYYY-MM-DD' day or ISO timestamp (converted to local day); null for no date. */
   function dayParts(ymd) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
+    const key = localDayKey(ymd);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
     if (!m) return null;
     const d = new Date(+m[1], +m[2] - 1, +m[3]);
     const lang = typeof globalThis.getLanguage === 'function' && globalThis.getLanguage() === 'en' ? 'en-US' : 'vi-VN';
@@ -64,5 +86,5 @@
     return { date: `${m[3]}/${m[2]}`, weekday };
   }
 
-  return { whenLabel, leftLabel, timeControlLabel, dayParts };
+  return { whenLabel, leftLabel, timeControlLabel, dayParts, hasTime, localDayKey, timeLabel };
 });

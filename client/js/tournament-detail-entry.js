@@ -3,9 +3,9 @@
 // escape-utils.js is a UMD module — see the comment in room-entry.js for why
 // it loads as a classic <script> tag in tournament.html instead of an ES
 // import here.
-import './i18n.js?v=5f56e9a1';
+import './i18n.js?v=03f2c27d';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './platform-shell.js?v=1b25a264';
 import './socket-client.js?v=c8a17c58';
-import './tournament-detail.js?v=20c31dc2';
+import './tournament-detail.js?v=de900b9c';
