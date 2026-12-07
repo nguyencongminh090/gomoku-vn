@@ -76,10 +76,10 @@
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
   <link rel="modulepreload" href="js/platform-shell.js?v=1b25a264" />
-  <link rel="modulepreload" href="js/lobby-entry.js?v=0893f1e8" />
+  <link rel="modulepreload" href="js/lobby-entry.js?v=b158868f" />
   <link rel="modulepreload" href="js/lobby.js?v=5ff4cee6" />
   <link rel="modulepreload" href="js/private-chat.js?v=c8feee3d" />
-  <link rel="modulepreload" href="js/tournaments.js?v=55a2769c" />
+  <link rel="modulepreload" href="js/tournaments.js?v=fe20dcd3" />
   <link rel="modulepreload" href="js/room-rules-guide.js?v=69333b4f" />
   <link rel="modulepreload" href="js/lobby-home.js?v=25b277f9" />
   <link rel="modulepreload" href="js/home-lamp.js?v=bbe72945" />
@@ -580,8 +580,8 @@
         <p class="setting-hint" id="tor-renju-hint" data-i18n="modal.opening_renju_hint" hidden>Taraguchi-10 và Yamaguchi chỉ dùng với Renju trên bàn 15×15, không tường/cổng.</p>
       </div>
 
-      <!-- Scheduling window — decision 2, "overtime" per pairing -->
-      <div class="setting-row">
+      <!-- Scheduling window — decision 2, "overtime" per pairing (hidden for autoQueue) -->
+      <div class="setting-row" id="t-scheduling-window-wrap">
         <label class="setting-label" for="t-scheduling-hours" data-i18n="tournaments.scheduling_window_label">Hạn báo lịch mỗi trận</label>
         <div class="timer-input">
           <input type="number" id="t-scheduling-hours" value="48" min="1" max="720" step="1" />
@@ -696,6 +696,6 @@
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=643207f6"></script>
+<script type="module" src="js/index-entry.js?v=841eb436"></script>
 </body>
 </html>

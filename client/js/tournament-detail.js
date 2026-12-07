@@ -892,10 +892,10 @@ function draftSteps() {
     : (starts ? t('tdetail.step_start_on', { weekday: starts.weekday, date: starts.date }) : t('tdetail.step_start_manual'));
   steps.push(['', '2', '', escapeHtml(openRR ? t('tdetail.step_rr_open_start') : `${t('tdetail.round_word')} 1`),
     escapeHtml(startSub)
-      + (hours && !openRR ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
+      + (hours && !openRR && !isAuto() ? ` ${escapeHtml(t('tdetail.step_window', { n: hours }))}` : '')]);
   const rest = tournament.format === 'double_elim'
     ? [t('tdetail.step_rounds_de_t'), t('tdetail.step_rounds_de')]
-    : openRR
+    : openRR && !isAuto()
       ? [t('tdetail.step_rr_open_t'), t('tdetail.step_rr_open')]
       : tournament.format === 'round_robin'
       ? [t('tdetail.step_rounds_next'), t('tdetail.step_rounds_rr')]
@@ -1061,7 +1061,7 @@ function ruleValueRows() {
   if (tc) rows.push([t('tdetail.rule_time'), tc]);
   if (rs.boardSize) rows.push([t('tdetail.rule_board'), `${rs.boardSize} \u00d7 ${rs.boardSize}`]);
   if (tournament.format !== 'team') rows.push([t('tournaments.play_mode_label'), t(isAuto() ? 'tournaments.play_mode_auto' : 'tournaments.play_mode_scheduled')]);
-  if (rs.schedulingWindowMs) rows.push([t('tdetail.rule_window'), t('tdetail.window_hours', { n: Math.round(rs.schedulingWindowMs / 3_600_000) })]);
+  if (rs.schedulingWindowMs && !isAuto()) rows.push([t('tdetail.rule_window'), t('tdetail.window_hours', { n: Math.round(rs.schedulingWindowMs / 3_600_000) })]);
   if (tournament.format !== 'team') {
     const series = rs.seriesMode === 'fixedCount' ? t('tdetail.series_fixed', { n: rs.seriesGameCount })
       : rs.seriesMode === 'raceToMargin' ? t('tdetail.series_race', { target: rs.seriesTargetScore, margin: rs.seriesMargin })
