@@ -20,4 +20,4 @@ import './platform-shell.js?v=1b25a264';
 import './pwa-install.js';
 
 if (window.GvnLanding && window.GvnLanding.isPublic) import('./public-landing.js?v=aee7e1ce');
-else import('./lobby-entry.js?v=b158868f');
+else import('./lobby-entry.js?v=57a77500');

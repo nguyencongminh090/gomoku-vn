@@ -1,3 +1,4 @@
+- ✅ **#574.** Lobby misses `room:joined` on a fast connect: no return to the running game `[Model: Sonnet]` — [detail](B574-lobby-misses-room-joined.md)
 - ✅ **#570.** Tournament room: hide audience chat from players in match `[Model: Sonnet]` — [detail](F570-tournament-hide-audience-chat-from-players.md)
 - ✅ **#569.** Tournament room: remove add time (xin time) `[Model: Sonnet]` — [detail](F569-tournament-remove-add-time.md)
 - ✅ **#568.** tmatch grace pause not enforced server-side (moves allowed while opponent away) + clock sub-second loss `[Model: Sonnet]` — [detail](B568-tmatch-grace-pause-not-enforced.md)

@@ -17,7 +17,7 @@
  * Reuses the SAME SocketClient instance as lobby.js (imported, not a second connection).
  */
 
-import { client, setHeroTournamentCount } from './lobby.js?v=5ff4cee6';
+import { client, setHeroTournamentCount } from './lobby.js?v=d5db7da1';
 
 // ---------------------------------------------------------------------------
 // Element refs

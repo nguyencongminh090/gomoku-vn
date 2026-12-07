@@ -196,3 +196,118 @@ describe('#145 — index.html load order', () => {
     expect([...byPath].filter(([, v]) => v.size > 1)).toEqual([]);
   });
 });
+
+describe('#574 — lobby holds early events until lobby.js listens', () => {
+  const LOBBY_BODY = INDEX_HTML.match(/<body[^>]*>([\s\S]*)<\/body>/i)[1].replace(/<script[\s\S]*?<\/script>/g, '');
+  const LOBBY_JS = read('js', 'lobby.js')
+    .replace(/^export (const|function) /gm, '$1 ')
+    .replace(/^import [^\n]*\n/gm, '');
+
+  function makeEventSocket() {
+    const ls = {};
+    const any = [];
+    return {
+      connected: false,
+      auth: {},
+      io: { on: jest.fn(), engine: { transport: { name: 'websocket' } } },
+      on(ev, fn) { (ls[ev] = ls[ev] || []).push(fn); return this; },
+      off(ev, fn) { if (ls[ev]) ls[ev] = ls[ev].filter((x) => x !== fn); return this; },
+      onAny(fn) { any.push(fn); return this; },
+      offAny(fn) { const i = any.indexOf(fn); if (i >= 0) any.splice(i, 1); return this; },
+      listeners(ev) { return (ls[ev] || []).slice(); },
+      anyCount() { return any.length; },
+      emit: jest.fn(),
+      disconnect: jest.fn(),
+      // Matches socket.io-client emitEvent(): onAny runs BEFORE regular listeners.
+      deliver(ev, ...args) {
+        for (const fn of any.slice()) fn(ev, ...args);
+        for (const fn of (ls[ev] || []).slice()) fn(...args);
+      },
+    };
+  }
+
+  let sock;
+  let replace;
+  let applyServerIdentity;
+
+  function bootLobbyHead({ isPublic = false, believedSession = true, hash = '' } = {}) {
+    document.body.innerHTML = LOBBY_BODY;
+    delete window.SocketClient;
+    delete window.GvnLanding;
+    delete window.RoomsH;
+    window.__gvnSharedClient = null;
+    if (isPublic) window.GvnLanding = { isPublic: true };
+    else window.GvnLanding = { isPublic: false };
+
+    replace = jest.fn();
+    delete window.location;
+    window.location = { replace, pathname: '/', search: '', hash, href: 'http://localhost/' + hash };
+
+    sock = makeEventSocket();
+    const ioCalls = [];
+    window.io = (opts) => { ioCalls.push(opts); return sock; };
+    applyServerIdentity = jest.fn();
+    window.GvnSession = {
+      hasBelievedSession: () => believedSession,
+      legacyToken: () => null,
+      applyServerIdentity,
+      getUser: () => ({ userId: 'u1', displayName: 'Alice', isGuest: false }),
+      requireAuth: () => true,
+    };
+    window.t = (k) => k;
+    window.EscapeUtils = require('../js/escape-utils.js');
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
+
+    window.eval(SOCKET_CLIENT_JS); // eslint-disable-line no-eval
+    window.eval(SOCKET_EARLY_JS);  // eslint-disable-line no-eval
+    return { ioCalls };
+  }
+
+  afterEach(() => {
+    if (window.__gvnSharedClient) window.__gvnSharedClient.destroy();
+    delete window.GvnLanding;
+  });
+
+  test('room:joined received before lobby.js loads still navigates to the room', () => {
+    const { ioCalls } = bootLobbyHead();
+    expect(ioCalls).toHaveLength(1);
+    expect(sock.anyCount()).toBe(1);
+
+    // Fast connect: server sends session:me and room:joined before deferred lobby.js runs.
+    sock.connected = true;
+    sock.deliver('session:me', { userId: 'u1', displayName: 'Alice', isGuest: false });
+    sock.deliver('room:joined', { roomId: '#ROOM42' });
+
+    expect(applyServerIdentity).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+
+    // Deferred lobby.js now evaluates, registers listeners, and releases held events.
+    window.eval(`(function(){${LOBBY_JS}})()`); // eslint-disable-line no-eval
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('room.html?id=%23ROOM42');
+    // session:me already ran live on SocketClient's own listener — must not fire twice.
+    expect(applyServerIdentity).toHaveBeenCalledTimes(1);
+    // Hold is detached after release.
+    expect(sock.anyCount()).toBe(0);
+  });
+
+  test('room:joined received after lobby.js loads (slow connect) still navigates once', () => {
+    bootLobbyHead({ hash: '#rooms' });
+    window.eval(`(function(){${LOBBY_JS}})()`); // eslint-disable-line no-eval
+    expect(sock.anyCount()).toBe(0);
+    expect(replace).not.toHaveBeenCalled();
+
+    sock.deliver('room:joined', { roomId: '#LATE' });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('room.html?id=%23LATE&from=rooms');
+  });
+
+  test('public landing page (#549) creates no client and holds nothing', () => {
+    const { ioCalls } = bootLobbyHead({ isPublic: true, believedSession: false });
+    expect(ioCalls).toHaveLength(0);
+    expect(window.__gvnSharedClient).toBeNull();
+    expect(sock.anyCount()).toBe(0);
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
