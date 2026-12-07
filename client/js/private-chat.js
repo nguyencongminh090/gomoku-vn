@@ -17,7 +17,7 @@
  *   on    user:status / user:disconnected  — a chat partner went offline
  */
 
-import { client } from './lobby.js?v=5ff4cee6';
+import { client } from './lobby.js?v=d5db7da1';
 
 const MAX_WINDOWS = 3;
 const TITLE_FLASH_MS = 1200;

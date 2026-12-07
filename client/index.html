@@ -35,8 +35,8 @@
        session.js, so it runs before socket.io.min.js (~50 KB to fetch and parse) instead of after it. -->
   <script src="js/api-early.js?v=6651f14f"></script>
   <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
-  <script src="js/socket-client.js?v=c8a17c58"></script>
-  <script src="js/socket-early.js?v=cdc4784e"></script>
+  <script src="js/socket-client.js?v=c1aaf590"></script>
+  <script src="js/socket-early.js?v=4d9cb74c"></script>
   <!-- Nunito woff2, fetched with the CSS wave instead of after style.css parses (#263).
        crossorigin is required: fonts are CORS requests, a preload without it is never reused.
        Only the latin subset is preloaded: vietnamese/latin-ext are unicode-range-gated, so a page without those glyphs never uses a preload for them (browser "preloaded but not used" warning); they still load on demand via style.css. -->
@@ -76,12 +76,12 @@
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
   <link rel="modulepreload" href="js/platform-shell.js?v=1b25a264" />
-  <link rel="modulepreload" href="js/lobby-entry.js?v=b158868f" />
-  <link rel="modulepreload" href="js/lobby.js?v=5ff4cee6" />
-  <link rel="modulepreload" href="js/private-chat.js?v=c8feee3d" />
-  <link rel="modulepreload" href="js/tournaments.js?v=fe20dcd3" />
+  <link rel="modulepreload" href="js/lobby-entry.js?v=57a77500" />
+  <link rel="modulepreload" href="js/lobby.js?v=d5db7da1" />
+  <link rel="modulepreload" href="js/private-chat.js?v=07c7b07e" />
+  <link rel="modulepreload" href="js/tournaments.js?v=f08810e6" />
   <link rel="modulepreload" href="js/room-rules-guide.js?v=69333b4f" />
-  <link rel="modulepreload" href="js/lobby-home.js?v=25b277f9" />
+  <link rel="modulepreload" href="js/lobby-home.js?v=8af24a35" />
   <link rel="modulepreload" href="js/home-lamp.js?v=bbe72945" />
 
 </head>
@@ -696,6 +696,6 @@
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=841eb436"></script>
+<script type="module" src="js/index-entry.js?v=8ab77a96"></script>
 </body>
 </html>

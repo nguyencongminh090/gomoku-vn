@@ -56,5 +56,10 @@
   // that this file and lobby.js cannot disagree about how many connections a
   // page gets. See the comment on SocketClient.shared() for what a second
   // connection actually does to the player.
-  window.SocketClient.shared();
+  const client = window.SocketClient.shared();
+  // #574: hold incoming events (notably on-connect `room:joined` on the lobby)
+  // until the page's deferred modules register their listeners and release them
+  // (lobby.js on index.html, room-socket.js on room.html). Idempotent with
+  // room-early-join.js's own call, and a no-op when no session opened a socket.
+  if (client && typeof client.holdEvents === 'function') client.holdEvents();
 })();
