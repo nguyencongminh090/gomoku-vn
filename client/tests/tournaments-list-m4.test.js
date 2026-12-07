@@ -386,22 +386,40 @@ describe('create form (kept from B210/#246/B460)', () => {
       return emit.mock.calls.find((c) => c[0] === 'tournament:create');
     };
 
-    it('defaults to scheduled: warning hidden, end date shown', async () => {
+    it('defaults to scheduled: warning hidden, end date and scheduling window shown', async () => {
       await boot();
       expect(document.getElementById('tpm-select').value).toBe('scheduled');
       expect(document.getElementById('t-play-mode-warning').hidden).toBe(true);
       expect(document.getElementById('t-ends-at-wrap').hidden).toBe(false);
-      expect(create()[1].ruleSet.playMode).toBe('scheduled');
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(false);
+      expect(create()[1].ruleSet).toMatchObject({ playMode: 'scheduled', schedulingWindowMs: 48 * 3600 * 1000 });
     });
 
-    it('auto: shows the tradeoff, hides the end date and never sends one', async () => {
+    it('auto: shows the tradeoff, hides end date + scheduling window and sends null for both', async () => {
       await boot();
       document.getElementById('t-ends-at').value = '2026-12-31';
+      document.getElementById('t-scheduling-hours').value = '24';
       set('tpm-select', 'autoQueue');
       expect(document.getElementById('t-play-mode-warning').hidden).toBe(false);
       expect(document.getElementById('t-play-mode-warning').textContent).toMatch(/10/);
       expect(document.getElementById('t-ends-at-wrap').hidden).toBe(true);
-      expect(create()[1].ruleSet).toMatchObject({ playMode: 'autoQueue', endsAt: null });
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(true);
+      expect(create()[1].ruleSet).toMatchObject({ playMode: 'autoQueue', endsAt: null, schedulingWindowMs: null });
+    });
+
+    it('switching from auto back to scheduled or team restores end date and scheduling window', async () => {
+      await boot();
+      set('tpm-select', 'autoQueue');
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(true);
+      expect(document.getElementById('t-ends-at-wrap').hidden).toBe(true);
+      set('tf-select', 'team');
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(false);
+      expect(document.getElementById('t-ends-at-wrap').hidden).toBe(false);
+      set('tf-select', 'swiss');
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(true);
+      set('tpm-select', 'scheduled');
+      expect(document.getElementById('t-scheduling-window-wrap').hidden).toBe(false);
+      expect(document.getElementById('t-ends-at-wrap').hidden).toBe(false);
     });
 
     it('auto round robin needs no end date (the #550 rule is for scheduled only)', async () => {

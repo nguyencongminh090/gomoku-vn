@@ -111,10 +111,21 @@ describe('#561 auto-queue tournament page', () => {
     expect(document.querySelector('[data-action="reschedule"]')).not.toBeNull();
   });
 
-  test('rules list the play mode', () => {
+  test('rules list the play mode and omit scheduling window for autoQueue', () => {
     setup('u1');
     detail(T());
     expect(document.body.textContent).toMatch(/tournaments\.play_mode_label/);
     expect(document.body.textContent).toMatch(/tournaments\.play_mode_auto/);
+    expect($('#rules-list').textContent).not.toMatch(/tdetail\.rule_window/);
+    detail(T({}, { playMode: 'scheduled' }));
+    expect($('#rules-list').textContent).toMatch(/tdetail\.rule_window/);
+  });
+
+  test('draft steps omit scheduling window and self-schedule copy for autoQueue', () => {
+    setup('u1');
+    detail(T({ status: 'draft', format: 'swiss', scheduleMode: 'rounds', entries: [E(1)] }));
+    expect($('#path-list').textContent).not.toMatch(/tdetail\.step_window/);
+    detail(T({ status: 'draft', format: 'round_robin', scheduleMode: 'open', entries: [E(1)] }));
+    expect($('#path-list').textContent).not.toMatch(/tdetail\.step_rr_open_t/);
   });
 });
