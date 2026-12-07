@@ -49,6 +49,8 @@ lila constants read: `ragequitTimeout = 10.seconds`, `disconnectTimeout = 30.sec
 3. A server restart never counts as abandonment (rooms are in memory).
 4. Repeat-leaver limits for members live in the DB; for guests per guest id, never per IP (CGNAT, #372).
 5. Fair-play data: per-game summary counters only, staff-only, bounded retention, players told.
+6. Present in a game = a socket attached to THAT board (`server/socket/attachments.js`, F572), not any live
+   socket. Leaving the page counts as absent (owner, 2026-12-07); only a real drop counts towards an outage.
 
 ## Do not use when
 Pure clock maths (`server-client-clock-sync.md`) or broadcast volume (`broadcast-fanout-perf.md`).

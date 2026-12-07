@@ -96,6 +96,7 @@ function makeSocket(io, userId, displayName, auth) {
     handshake: { auth: auth || {} },
     rooms: new Set(),
     _emitted: [],
+    leave: jest.fn(function (room) { this.rooms.delete(room); }),
     join: jest.fn(function (room) {
       this.rooms.add(room);
       if (!io.sockets.adapter.rooms.has(room)) io.sockets.adapter.rooms.set(room, new Set());
@@ -2051,6 +2052,67 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     // Re-subscribing is a no-op (no duplicate tmatch:resumed).
     fire(cached, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
     expect(cached._toEmitted[ROOM]).toHaveLength(1);
+  });
+
+  // F572: presence at a match = a socket on THIS match page, not any socket of the user.
+  describe('F572 attachment', () => {
+    const page = (io, auth) => {
+      const s = makeSocket(io, 'u1', 'Player One', auth);
+      TournamentMatchHandler.register(io, s);
+      return s;
+    };
+    test.each([
+      ['home / lobby page', { roomPage: false }, false],
+      ['room page', { roomPage: true, roomId: 'r1' }, false],
+      ['another match page', { roomPage: false, tmatchPairingId: 'p9' }, false],
+      ['this match page', { roomPage: false, tmatchPairingId: 'p1' }, true],
+      ['old client that cannot say where it is', {}, true],
+    ])('match socket drops while the other live socket is: %s', (_c, auth, running) => {
+      const { io, timer } = setup();
+      const s = page(io, { roomPage: false, tmatchPairingId: 'p1' });
+      mockFindSocketsByUserId.mockReturnValueOnce([page(io, auth)]);
+      fire(s, 'disconnect');
+      expect(timer.getSync().running).toBe(running);
+      expect(emitted(io, 'tmatch:interrupted')).toHaveLength(running ? 0 : 1);
+    });
+
+    test('unsubscribe = same grace as a drop, its later drop does not restart it, subscribe resumes', () => {
+      const { io, timer } = setup();
+      const s = page(io, { roomPage: false });
+      fire(s, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+      fire(s, 'tmatch:unsubscribe', { pairingId: 'p1' });
+      expect(s.rooms.has(ROOM)).toBe(false);
+      expect(timer.getSync().running).toBe(false);
+      expect(emitted(io, 'tmatch:interrupted').map((e) => e.data.secondsLeft)).toEqual([GRACE / 1000]);
+      jest.advanceTimersByTime(20_000);
+      fire(s, 'tmatch:unsubscribe', { pairingId: 'p1' }); // repeat: nothing
+      expect(emitted(io, 'tmatch:interrupted')).toHaveLength(1);
+
+      fire(s, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+      expect(timer.getSync().running).toBe(true);
+      expect(tournamentState.tournamentGameMap.get('p1').engine.absence.left.u1).toBe(GRACE - 20_000);
+
+      fire(s, 'tmatch:unsubscribe', { pairingId: 'p1' });
+      fire(s, 'disconnect');
+      jest.advanceTimersByTime(GRACE - 20_000);
+      expect(mockTournamentManager.recordPairingResult).toHaveBeenCalledWith('t1', 'p1', 'e2');
+    });
+
+    test.each([[undefined], [{}], [{ pairingId: 5 }], [{ pairingId: 'nope' }]])('unsubscribe with payload %j changes nothing', (payload) => {
+      const { io, timer } = setup();
+      fire(page(io, { roomPage: false, tmatchPairingId: 'p1' }), 'tmatch:unsubscribe', payload);
+      expect(timer.getSync().running).toBe(true);
+    });
+
+    test('a spectator unsubscribing leaves both rooms and pauses nothing', () => {
+      const { io, timer } = setup();
+      const spec = makeSocket(io, 'u9', 'Watcher', { roomPage: false });
+      TournamentMatchHandler.register(io, spec);
+      fire(spec, 'tmatch:subscribe', { tournamentId: 't1', pairingId: 'p1' });
+      fire(spec, 'tmatch:unsubscribe', { pairingId: 'p1' });
+      expect([...spec.rooms].filter((r) => r.includes('p1'))).toEqual([]);
+      expect(timer.getSync().running).toBe(true);
+    });
   });
 
   // #568: server-side enforcement — no moves or opening actions while any seated player is in grace.

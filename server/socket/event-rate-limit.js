@@ -28,6 +28,8 @@ const BUCKETS = Object.freeze({
   offer: { capacity: 5, perSec: 0.2 },
   // Creating rooms/tournaments.
   create: { capacity: 5, perSec: 0.2 },
+  // Leaving a board page (F572): each one tells the opponent, so no flapping; a person navigates far slower.
+  detach: { capacity: 10, perSec: 0.5 },
   // Everything else (room/seat actions, answers, subscriptions, tournament actions).
   default: { capacity: 20, perSec: 5 },
 });
@@ -38,6 +40,7 @@ const EVENT_BUCKET = Object.freeze({
   'tmatch:swap2_place': 'move', 'tmatch:swap2_choice': 'move',
   'game:draw_offer': 'offer', 'game:undo_request': 'offer', 'game:request_time': 'offer',
   'tmatch:draw_offer': 'offer',
+  'room:detach': 'detach', 'tmatch:unsubscribe': 'detach',
   'room:create': 'create', 'tournament:create': 'create',
 });
 

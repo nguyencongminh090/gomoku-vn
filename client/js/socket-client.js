@@ -84,6 +84,8 @@ class SocketClient {
     // #422: tells the server whether this page shows the room board. A player who pressed Back
     // mid-game lands on another page; the server then keeps the game paused and sends that page
     // room:joined (lobby.js navigates back into the room) instead of resuming it there.
+    // F572: these fields ARE the "enter" of this connection (server/socket/attachments.js): only a socket at
+    // the board keeps its player present there. enter()/detach() below change them while the socket lives.
     auth.roomPage = SocketClient.isRoomPage(window.location.pathname);
     // #492 (F3): a room page names its room from the first handshake (the URL), so the server treats a
     // returning member as watching at once instead of marking them away until room:join arrives.
@@ -489,6 +491,39 @@ class SocketClient {
       return;
     }
     this.socket.timeout(timeoutMs).emit(event, data, cb);
+  }
+
+  /**
+   * F572: this page now shows a board: `{ roomId }` or `{ tournamentId, pairingId }`. The handshake auth follows,
+   * so a later reconnect enters the same board again. A multi-page board is entered by its own page load; this
+   * is for a client that changes route on a live socket.
+   */
+  enter(place) {
+    if (!this.socket) return;
+    const now = this.socket.auth || {};
+    const sameBoard = place.roomId ? now.roomId === place.roomId : now.tmatchPairingId === place.pairingId;
+    if (!sameBoard) this.detach(); // leaving board A for board B; entering A twice must not read as an absence
+    if (place.roomId) {
+      Object.assign(this.socket.auth, { roomPage: true, roomId: place.roomId });
+      this.socket.emit('room:join', { roomId: place.roomId });
+    } else if (place.pairingId) {
+      this.socket.auth.tmatchPairingId = place.pairingId;
+      this.socket.emit('tmatch:subscribe', { tournamentId: place.tournamentId, pairingId: place.pairingId });
+    }
+  }
+
+  /**
+   * F572: the board is no longer shown but the socket stays. The server starts the same grace as for a dropped
+   * connection; `room:leave` remains the explicit exit. No-op when no board is shown.
+   */
+  detach() {
+    if (!this.socket) return;
+    const { roomPage, roomId, tmatchPairingId, ...rest } = this.socket.auth || {};
+    this.socket.auth = { ...rest, roomPage: false };
+    // Offline: the drop already started the grace, and the next handshake names no board.
+    if (!this.socket.connected) return;
+    if (roomPage || roomId) this.socket.emit('room:detach');
+    if (tmatchPairingId) this.socket.emit('tmatch:unsubscribe', { pairingId: tmatchPairingId });
   }
 
   /** Remove all registered listeners and disconnect. */

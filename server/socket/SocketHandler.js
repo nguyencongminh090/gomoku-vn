@@ -26,6 +26,7 @@ const chatManager        = require('../managers/ChatHandler'); // #396: was requ
 const { createTransportStats } = require('./transport-stats');
 const { metrics } = require('../utils/metrics'); // #526
 const { createEventLimiter } = require('./event-rate-limit'); // #528
+const attachments = require('./attachments'); // F572
 
 // #434: share of sockets on long-polling, logged every TRANSPORT_LOG_MS.
 const transportStats = createTransportStats();
@@ -55,6 +56,8 @@ const {
   buildRoomStatePayload,
   closeMatchRoom,
   disconnectTimers,
+  emptyRoomGraceTimers,
+  spectatorGraceTimers,
   leaveLobby,
   onRatingsChanged,
 } = require('./state');
@@ -372,18 +375,26 @@ function init(io) {
     // DisconnectHandler.js) before the reconnect/rejoin checks below run, so
     // a returning socket — e.g. room.html's fresh connection right after
     // index.html's navigated away — finds the room still there.
-    DisconnectHandler.cancelEmptyRoomGrace(user.userId);
-    // Same reasoning as above, for the spectator/non-ongoing-player grace
-    // window (TODO.md #39 / instruction.md §39) — must also run before the
-    // rejoin checks below.
-    DisconnectHandler.cancelSpectatorGrace(user.userId);
+    // F572: only a socket at that room ends its grace; a page elsewhere leaves it running.
+    const awayFrom = (graceMap) => {
+      const g = graceMap.get(user.userId);
+      return !!g && !attachments.atRoom(socket, g.roomId);
+    };
+    const awayFromSeat = awayFrom(emptyRoomGraceTimers) || awayFrom(spectatorGraceTimers);
+    if (!awayFromSeat) {
+      DisconnectHandler.cancelEmptyRoomGrace(user.userId);
+      // Same reasoning as above, for the spectator/non-ongoing-player grace
+      // window (TODO.md #39 / instruction.md §39) — must also run before the
+      // rejoin checks below.
+      DisconnectHandler.cancelSpectatorGrace(user.userId);
+    }
 
     // #422: a player who pressed Back mid-game is in the in-game grace and lands on another page
     // (lobby/home). Resuming here ran their clock on a page with no board. Instead fall through to
     // the existingRoom branch: its room:joined sends that page back into the room, and the room
-    // page's own connection resumes the game. `roomPage === false` is only sent by #422+ clients
-    // (socket-client.js); an older client (undefined) keeps the old resume-anywhere behaviour.
-    const awayFromGame = handshakeAuth.roomPage === false && disconnectTimers.has(user.userId);
+    // page's own connection resumes the game. An older client that cannot say which page it is
+    // keeps the old resume-anywhere behaviour (attachments.js `anywhere`).
+    const awayFromGame = awayFrom(disconnectTimers);
 
     // Check if this is a reconnect during a disconnect grace period
     if (!awayFromGame && DisconnectHandler.cancelDisconnectGrace(io, socket)) {
@@ -392,13 +403,14 @@ function init(io) {
       // Check if user was already in a room (normal page-refresh reconnect)
       const existingRoom = roomManager.getRoomByUser(user.userId);
       if (existingRoom) {
-        socket.join(existingRoom.roomId);
+        // F572: a page elsewhere is told about the room (lobby.js goes back into it) but does not get its traffic.
+        if (attachments.atRoom(socket, existingRoom.roomId)) socket.join(existingRoom.roomId);
         // #373: only the room page (auth.roomId, set by room-socket.js on room:joined) puts the member back
         // to watching. Any other page (lobby, home…) of a member who never left: present on the site, not
         // at the table — 'away', so the room's spectator list drops them. A fresh room-page load has no
         // auth.roomId yet; its room:join (LobbyHandler) marks it active right after.
-        const onRoomPage = handshakeAuth.roomId === existingRoom.roomId;
-        if (onRoomPage) (socket.data || (socket.data = {})).roomPageId = existingRoom.roomId;
+        const onRoomPage = attachments.isInRoom(socket, existingRoom.roomId);
+        if (onRoomPage) attachments.attachRoom(socket, existingRoom.roomId);
 
         // A fresh connection replacing one lost during an empty-room/spectator
         // grace window (see DisconnectHandler.js) left this user's own entry
@@ -406,7 +418,7 @@ function init(io) {
         // tell the room's other occupants before this reconnecter's own
         // `room:joined` payload is built, so it reflects 'active' too.
         const reconnectedUser = existingRoom.users.get(user.userId);
-        if (reconnectedUser && !awayFromGame) { // #422: still in grace — the room keeps showing "disconnected"
+        if (reconnectedUser && !awayFromGame && !awayFromSeat) { // #422: still in grace — the room keeps showing "disconnected"
           const next = onRoomPage ? (reconnectedUser.presence === 'disconnected' ? 'active' : reconnectedUser.presence) : 'away';
           if (next !== reconnectedUser.presence) {
             reconnectedUser.presence = next;
@@ -538,7 +550,7 @@ function rejoinOnReconnect(io, socket, roomId) {
   }
   leaveLobby(socket);
   socket.join(roomId);
-  (socket.data || (socket.data = {})).roomPageId = roomId; // #373
+  attachments.attachRoom(socket, roomId);
   socket.emit('room:joined', buildRoomStatePayload(result.room));
   broadcastRoomUpdate(io, result.room);
   broadcastLobbyUpdate(io, roomId);

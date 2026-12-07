@@ -1,5 +1,5 @@
 # F572 — Room attachment: explicit enter/detach/leave, absence per room
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-07 (branch `feature/room-attachment`, not merged)
 **Area:** `server/socket/SocketHandler.js`, `server/socket/state.js`, `server/socket/handlers/{DisconnectHandler,RoomHandler,LobbyHandler,TournamentMatchHandler}.js`, `client/js/{room-socket,socket-client,tournament-match}.js`
 **From:** features/v2-architecture (Owner Decision 2), 2026-12-07   **Depends:** —
 
@@ -27,3 +27,11 @@ Owner decision 2026-12-07: leaving the game page counts as absent. Rejected: use
 ## Done when
 - Tests: game socket closed while a non-attached socket lives → grace starts (rated, casual, tournament); detach = same grace; re-enter resumes; old client unchanged.
 - `npm test` green and a real-browser pass with two players.
+
+## Result
+- `server/socket/attachments.js` is the one source (per socket, built from the handshake on first use, so an own reconnect counts before its stale socket is evicted). Own module, not `state.js`: suites mock `state.js` whole. `socket.data.roomPageId` is gone.
+- Enter = existing handshake fields, `room:create`, `room:join`, `tmatch:subscribe`. New events: `room:detach`, `tmatch:unsubscribe` (own rate bucket). `SocketClient.enter()/detach()` are for the SPA; v1 pages never call them.
+- "Old client" = no boolean `auth.roomPage` (pre-#422): present anywhere, as before. Newer open v1 tabs already say where they are, so they get the new rule without a reload.
+- Changed in v1: opening the lobby in a second tab mid-game now starts the absence; a lobby page no longer cancels seat / empty-room grace. `room:leave` drops a pending grace.
+- No clock maths changed: `/diag` not affected.
+- Tests: `room-attachment.test.js` (real socket.io), `TournamentMatchHandler.test.js` F572 block, `socket-client-enter-detach.test.js`, `e2e/room-attachment.spec.ts` (casual, rated, tournament; two players, Chromium). Found on the way: #574.

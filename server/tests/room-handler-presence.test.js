@@ -67,13 +67,13 @@ describe('room presence follows the room page only (#373)', () => {
   afterAll(() => { state.sessions.clear(); state.awayUsers.clear(); });
 
   test.each([
-    // [case, socket.data, event, reported, room presence, site-wide away]
-    ['room page, visible', { roomPageId: 'r1' }, 'room:presence', 'active', 'active', false],
-    ['room page, hidden', { roomPageId: 'r1' }, 'presence:set', 'away', 'away', true],
+    // [case, handshake auth, event, reported, room presence, site-wide away]
+    ['room page, visible', { roomId: 'r1' }, 'room:presence', 'active', 'active', false],
+    ['room page, hidden', { roomId: 'r1' }, 'presence:set', 'away', 'away', true],
     ['lobby/home page, visible', undefined, 'presence:set', 'active', 'away', false],
-    ['room page of another room', { roomPageId: 'r9' }, 'room:presence', 'active', 'away', false],
-  ])('%s', (_c, data, ev, reported, roomPresence, siteAway) => {
-    const s = makeSocket('a'); if (data) s.data = data; register(io, s); state.sessions.set('a', s);
+    ['room page of another room', { roomId: 'r9' }, 'room:presence', 'active', 'away', false],
+  ])('%s', (_c, auth, ev, reported, roomPresence, siteAway) => {
+    const s = makeSocket('a'); s.handshake = { auth }; register(io, s); state.sessions.set('a', s);
     s.handlers[ev]({ presence: reported });
     expect(roomManager.setPresence).toHaveBeenCalledWith('a', roomPresence);
     expect(state.awayUsers.has('a')).toBe(siteAway);
@@ -87,7 +87,7 @@ describe('fair-play hook (#496)', () => {
   afterAll(() => state.sessions.clear());
 
   test('changed report → onPresence(game, user, table presence); a repeat report → nothing', () => {
-    const s = makeSocket('a'); s.data = { roomPageId: 'r1' }; register(io, s); state.sessions.set('a', s);
+    const s = makeSocket('a'); s.handshake = { auth: { roomId: 'r1' } }; register(io, s); state.sessions.set('a', s);
     mockRoom.gameState = { tag: 'game' };
     s.handlers['room:presence']({ presence: 'away' });
     expect(mockFairPlay.onPresence).toHaveBeenCalledWith(mockRoom.gameState, 'a', 'away');

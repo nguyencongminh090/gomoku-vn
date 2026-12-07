@@ -7,12 +7,13 @@
  *   lobby:subscribe   — {rule?}: join the lobby and that rule tab's channel (#439), receive its state
  *   lobby:unsubscribe — leave the lobby and its channel
  *   room:create       — create a new room and join it
- *   room:join         — join an existing room by ID
+ *   room:join         — join an existing room by ID; also how a detached page enters it again (F572)
  */
 
 const logger      = require('../../utils/logger');
 const roomManager = require('../../managers/RoomManager');
 const database    = require('../../db/database');
+const attachments = require('../attachments');
 const {
   timerMap,
   emptyRoomGraceTimers,
@@ -136,7 +137,7 @@ function register(io, socket) {
     }
     leaveLobby(socket);
     socket.join(room.roomId);
-    (socket.data || (socket.data = {})).roomPageId = room.roomId; // #373: this socket is the room page (RoomHandler onPresence reads it)
+    attachments.attachRoom(socket, room.roomId); // #373/F572: this socket is the room page
     socket.emit('room:joined', roomManager.serializeRoom(room));
     broadcastLobbyUpdate(io, room.roomId);
   });
@@ -162,7 +163,9 @@ function register(io, socket) {
     socket.join(room.roomId);
     // #373: the room page itself asked — a returning member (reload, back from another page) is watching
     // again, even if a non-room page had marked them away or their old socket left them 'disconnected'.
-    (socket.data || (socket.data = {})).roomPageId = room.roomId;
+    // F572: room:join is also how a detached page enters again, so it ends a grace and resumes the game here
+    // (before the payload below is built). A fresh page load already did both at connect: no-op.
+    require('./DisconnectHandler').enterRoom(io, socket, room.roomId);
     const me = room.users && room.users.get(user.userId);
     if (me) me.presence = 'active';
 
