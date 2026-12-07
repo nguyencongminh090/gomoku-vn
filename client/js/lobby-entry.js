@@ -5,7 +5,7 @@
 // checks document.readyState.
 import './lobby.js?v=5ff4cee6';
 import './private-chat.js?v=c8feee3d';
-import './tournaments.js?v=55a2769c';
+import './tournaments.js?v=fe20dcd3';
 import './room-rules-guide.js?v=69333b4f';
 import './lobby-home.js?v=25b277f9';
 import './home-lamp.js?v=bbe72945';
