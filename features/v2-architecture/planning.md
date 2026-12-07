@@ -101,7 +101,7 @@ A-lite stays. The owner confirmed these after a Claude/Gemini cross-review:
   The beacon script answered `cross-origin-resource-policy: cross-origin` on 2026-12-07 (headers only), so the "COEP blocks the beacon" comment in `server/config/csp.js` may be outdated; a real browser decides.
 - **Room attachment:** a socket is *attached* to a room, separately from being logged in. `enter` = attach; `detach` = route change, starts the same grace as a drop; `leave` = explicit exit, immediate. Disconnect checks ask "any socket attached to THIS room?", not "any socket of this user?".
 - **One controlling tab per game:** another tab on the same game is view-only with a "play here" takeover. Notifications and DMs reach all tabs; one tab plays the sound or follows an auto-redirect.
-- **EngineManager (client, outside Preact/React):** `idle → loading → ready → searching → ready → disposed`.
+- **EngineManager (client, outside Preact):** `idle → loading → ready → searching → ready → disposed`.
   - One engine per browser (Web Locks); another tab must ask to take it over. Components never create workers.
   - Threads: server rule today is cores − 1, max 8 (`threadsFor`); measure phones before choosing a lower cap.
   - Dispose on leaving the game/analysis route. Hidden tab: stop analysis, keep a running bot game.
@@ -123,11 +123,15 @@ A-lite stays. The owner confirmed these after a Claude/Gemini cross-review:
 ### Dropped
 - `synchronous=NORMAL`: already in effect. SQLite applies its WAL default at first access (`connection.js` measured = 1; both reviewers confirmed).
 
-### Still open (reviewer proposals, not decided)
-| Question | Proposal | Needed before |
+### Tooling (owner confirmed 2026-12-07)
+| Question | Decision | Why |
 |---|---|---|
-| Framework | Preact + Signals | step 3 |
-| Client tests | Vitest for the new client, Jest stays on the server | step 3 |
-| Merging `dev` into `feature/v2-spa` | weekly | step 3 |
-| Build | on the PC, artifact tied to the commit hash; the VPS only receives it | step 4 |
-| Freeze length and stop date | set from the prototype's measured effort | step 4 |
+| Framework (Q1) | **Preact + Signals** | Small bundle for phones, own UI/CSS so few React libraries needed, fits frequent realtime updates |
+| Client tests (Q6) | **Vitest** for the new client; Jest stays on the server | Shares the Vite config |
+| Branch sync (Q5) | Merge `dev` into `feature/v2-spa` **weekly** | `dev` moves fast |
+| Build | **On the PC**, artifact tied to the commit hash; the VPS only receives it | VPS has 2 GB RAM; avoids a stale `dist/` (#109) |
+
+The prototype must measure the real bundle size; library sizes quoted in review were estimates.
+
+### Still open
+- Freeze length and stop date: set from the prototype's measured effort, before step 4.
