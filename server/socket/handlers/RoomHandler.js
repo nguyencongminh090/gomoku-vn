@@ -5,6 +5,7 @@
  *
  * Events handled:
  *   room:leave    — leave the current room (resign first if in an active game)
+ *   room:detach   — the page left the room, the socket lives on: same grace as a drop (F572)
  *   room:sit      — take a player slot
  *   room:stand    — vacate a player slot
  *   room:settings — update room settings (host only)
@@ -21,6 +22,7 @@
 const logger      = require('../../utils/logger');
 const roomManager = require('../../managers/RoomManager');
 const fairPlay    = require('../../managers/FairPlayPresence');
+const attachments = require('../attachments');
 const {
   broadcastLobbyUpdate,
   broadcastRoomUpdate,
@@ -35,6 +37,7 @@ const {
 
 // Lazy-require GameHandler to avoid circular dependency at load time
 function getGameHandler() { return require('./GameHandler'); }
+function getDisconnectHandler() { return require('./DisconnectHandler'); }
 
 /**
  * Register room-domain event listeners on a socket.
@@ -82,7 +85,14 @@ function register(io, socket) {
       });
     }
 
+    getDisconnectHandler().dropGrace(user.userId, roomId);
     const result = roomManager.leaveRoom(user.userId);
+    for (const s of findSocketsByUserId(io, user.userId, socket.id)) {
+      if (!attachments.isInRoom(s, roomId)) continue;
+      attachments.detachRoom(s);
+      s.leave(roomId);
+    }
+    attachments.detachRoom(socket);
     socket.leave(roomId);
     socket.emit('room:left');
 
@@ -105,6 +115,8 @@ function register(io, socket) {
       broadcastLobbyUpdate(io, roomId);
     }
   });
+
+  socket.on('room:detach', () => getDisconnectHandler().handleDetach(io, socket));
 
   socket.on('room:sit', (payload = {}) => {
     const slot = parseInt(payload.slot, 10);
@@ -141,7 +153,7 @@ function register(io, socket) {
     setUserPresence(user.userId, presence);
     // #373: the room member is "watching" only while this (their single) socket is the room page of that
     // room. Any other page (lobby, home…) reports its own visibility, which says nothing about the table.
-    const onRoomPage = !!socket.data && socket.data.roomPageId === roomManager.getRoomIdByUser(user.userId);
+    const onRoomPage = attachments.isInRoom(socket, roomManager.getRoomIdByUser(user.userId));
     const result = roomManager.setPresence(user.userId, onRoomPage ? presence : 'away');
     if (result.error) return; // not in a room: the site-wide state above is all there is
     if (result.changed === false) return; // repeat report: no room-wide fan-out
@@ -216,6 +228,7 @@ function register(io, socket) {
 
     const kickedSockets = findSocketsByUserId(io, targetId);
     for (const s of kickedSockets) {
+      if (attachments.isInRoom(s, roomId)) attachments.detachRoom(s);
       s.leave(roomId);
       s.emit('room:kicked', { message: 'Bạn đã bị mời ra khỏi phòng.', code: 'KICKED' });
     }
