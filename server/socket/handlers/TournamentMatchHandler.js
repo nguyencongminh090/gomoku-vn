@@ -11,6 +11,7 @@
  * Events handled:
  *   tmatch:move / tmatch:swap2_place / tmatch:swap2_choice / tmatch:resign
  *   tmatch:draw_offer / tmatch:draw_accept / tmatch:draw_decline
+ *   tmatch:subscribe / tmatch:unsubscribe — enter / detach from a match page (F572)
  *   live_matches:subscribe / live_matches:unsubscribe — cross-tournament
  *     "what's live right now" discovery browser (TODO.md #60), separate from
  *     the per-match tmatch:* room above
@@ -37,6 +38,7 @@ const PortalGenerator = require('../../generators/PortalGenerator');
 const tournamentManager = require('../../managers/tournament/TournamentManager');
 const tournamentState = require('../tournamentState');
 const { findSocketsByUserId, drainState } = require('../state');
+const attachments = require('../attachments'); // F572
 const graceCore = require('../disconnect-grace-core');
 const MovedCodec = require('../../../client/js/moved-codec');
 const database = require('../../db/database');
@@ -370,8 +372,8 @@ function broadcastLiveMatchesUpdate(io) {
 }
 
 // ── Disconnect grace (#566, room parity with DisconnectHandler.startDisconnectGrace) ──────────────
-// A seated player's last socket drops -> the clock stops and the player's per-game budget (shared core,
-// #494) counts down; any socket of theirs coming back resumes it. Budget out = loss of that game (the room
+// A seated player's last socket AT THIS MATCH drops or detaches (F572) -> the clock stops and the player's
+// per-game budget (shared core, #494) counts down; a match page of theirs coming back resumes it (#567). Budget out = loss of that game (the room
 // cancels with no score; a tournament game needs a result). Slots stay colour-keyed (#565): only stop/start.
 
 function _graceKey(pairingId, userId) {
@@ -417,6 +419,15 @@ function _startGrace(io, pairingId, match, userId) {
     timerSync: timer ? timer.getSync() : null,
   });
   logger.debug(`[TournamentMatch] Grace started for ${player.displayName} in pairing ${pairingId} (${budgetMs} ms)`);
+}
+
+/**
+ * F572: one of the player's sockets stopped showing this match (dropped or tmatch:unsubscribe). Grace starts
+ * unless another of their sockets is at THIS match; a tab on any other page does not count.
+ */
+function _becomeAbsent(io, pairingId, match, userId, exceptSocketId) {
+  if (findSocketsByUserId(io, userId, exceptSocketId).some((s) => attachments.atMatch(s, pairingId))) return;
+  _startGrace(io, pairingId, match, userId);
 }
 
 function _graceExpired(io, pairingId, userId, engine) {
@@ -477,9 +488,9 @@ function resyncOnConnect(io, socket) {
   const userId = socket.user.userId;
   // #567: only a socket on tournament-match.html for that pairing resumes its grace (room #422 parity).
   // Other pages still join the match room below, leaving the clock stopped while the player is elsewhere.
-  const auth = (socket.handshake && socket.handshake.auth) || {};
-  const matchPairingId = typeof auth.tmatchPairingId === 'string' && auth.tmatchPairingId ? auth.tmatchPairingId : null;
-  if (matchPairingId) _resumeGrace(io, socket, userId, matchPairingId);
+  for (const pairingId of tournamentState.tournamentGameMap.keys()) {
+    if (attachments.isInMatch(socket, pairingId)) _resumeGrace(io, socket, userId, pairingId);
+  }
   for (const [pairingId, match] of tournamentState.tournamentGameMap) {
     if (!match.entryByUserId.has(userId)) continue;
     socket.join(matchRoom(pairingId));
@@ -716,6 +727,7 @@ function register(io, socket) {
 
     socket.join(matchRoom(payload.pairingId));
     if (match.entryByUserId.has(user.userId)) {
+      attachments.attachMatch(socket, payload.pairingId); // F572
       // #567: resume grace on subscribe too (covers cached clients without auth.tmatchPairingId and direct subscribe).
       _resumeGrace(io, socket, user.userId, payload.pairingId);
     } else {
@@ -735,6 +747,24 @@ function register(io, socket) {
       disconnected: _graceInfo(payload.pairingId), // #566
     });
     _broadcastPresence(io, payload.pairingId);
+  });
+
+  // ── tmatch:unsubscribe (F572) ───────────────────────────────────────────
+  // The page left the match but its socket lives on (SPA route change). For a seated player this is the same
+  // grace as a drop; tmatch:subscribe enters again.
+  socket.on('tmatch:unsubscribe', (payload = {}) => {
+    const { pairingId } = payload;
+    if (typeof pairingId !== 'string' || !pairingId) return;
+    const wasAt = attachments.atMatch(socket, pairingId);
+    attachments.detachMatch(socket, pairingId);
+    if (socket.rooms.has(matchRoom(pairingId))) {
+      socket.leave(matchRoom(pairingId));
+      socket.leave(matchSpectatorRoom(pairingId));
+      _broadcastPresence(io, pairingId);
+    }
+    if (!wasAt || (drainState && drainState.draining)) return;
+    const match = tournamentState.tournamentGameMap.get(pairingId);
+    if (match && match.entryByUserId.has(user.userId)) _becomeAbsent(io, pairingId, match, user.userId, socket.id);
   });
 
   // ── tmatch:chat_message ─────────────────────────────────────────────────
@@ -780,9 +810,8 @@ function register(io, socket) {
   // the user's other sockets (excluded explicitly too). Matches are found by user, not by socket.rooms.
   socket.on('disconnect', () => {
     if (drainState && drainState.draining) return;
-    if (findSocketsByUserId(io, user.userId, socket.id).length > 0) return;
     for (const [pairingId, match] of tournamentState.tournamentGameMap) {
-      if (match.entryByUserId.has(user.userId)) _startGrace(io, pairingId, match, user.userId);
+      if (match.entryByUserId.has(user.userId)) _becomeAbsent(io, pairingId, match, user.userId, socket.id);
     }
   });
 

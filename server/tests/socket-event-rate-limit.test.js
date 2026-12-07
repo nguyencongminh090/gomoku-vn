@@ -42,7 +42,7 @@ describe('createEventLimiter (token bucket)', () => {
   const clock = () => { let t = 1e6; const now = () => t; now.advance = (ms) => { t += ms; }; return now; };
 
   test.each(Object.entries(BUCKETS))('bucket %s: exactly `capacity` at once, then refused', (name, { capacity }) => {
-    const event = { move: 'game:move', offer: 'game:draw_offer', create: 'room:create', default: 'room:sit' }[name];
+    const event = { move: 'game:move', offer: 'game:draw_offer', create: 'room:create', detach: 'room:detach', default: 'room:sit' }[name];
     const lim = createEventLimiter({ now: clock() });
     for (let i = 0; i < capacity; i++) expect(lim.take(event)).toBeNull();
     expect(lim.take(event)).toBe(name);

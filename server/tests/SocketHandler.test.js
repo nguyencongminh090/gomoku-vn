@@ -521,7 +521,7 @@ describe('SocketHandler — connection with no surviving room (restart-hang)', (
     const a = makeSocket(io, 'sockA', 'u1', 'Alice', auth);
     connectSocket(io, a);
     expect(me.presence).toBe(after);
-    expect(!!(a.data && a.data.roomPageId === 'r1')).toBe(auth.roomId === 'r1');
+    expect(require('../socket/attachments').isInRoom(a, 'r1')).toBe(auth.roomId === 'r1');
   });
 
   test('a reconnect that resumes a disconnect-grace game is not told the room is gone', () => {

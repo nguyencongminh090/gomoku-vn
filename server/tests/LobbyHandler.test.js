@@ -45,6 +45,8 @@ const actualState = jest.requireActual('../socket/state');
 const mockState = {
   timerMap: new Map(),
   emptyRoomGraceTimers: new Map(),
+  spectatorGraceTimers: new Map(),
+  disconnectTimers: new Map(),
   broadcastLobbyUpdate: jest.fn(),
   broadcastRoomUpdate: jest.fn(),
   // The real one sends the full room list and seeds the delta baseline; here
@@ -433,7 +435,7 @@ describe('LobbyHandler — room:join', () => {
     handlers['room:join']({ roomId: 'room-abc' });
 
     expect(me.presence).toBe('active');
-    expect(socket.data.roomPageId).toBe('room-abc');
+    expect(require('../socket/attachments').isInRoom(socket, 'room-abc')).toBe(true);
   });
 
   test('emits room:error when joinRoom fails', () => {

@@ -39,7 +39,7 @@ function makeSocket(userId, roomId) {
   const sent = [];
   return {
     id: 's-' + userId + Math.random(), user: { userId, displayName: userId.toUpperCase(), isGuest: false },
-    data: roomId ? { roomPageId: roomId } : {}, sent,
+    handshake: { auth: roomId ? { roomId } : {} }, sent,
     emit: (event, data) => sent.push({ event, data }), join() {}, leave() {},
     to: () => ({ emit: (event, data) => sent.push({ event: 'to:' + event, data }) }),
   };
