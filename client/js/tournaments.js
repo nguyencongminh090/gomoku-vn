@@ -610,12 +610,12 @@ function readTournamentRuleSet() {
     };
   }
 
-  // #561: auto-queue has no end date (play runs until every match is done).
+  // #561: auto-queue has no per-match scheduling window or end date (play runs until every match is done).
   const playMode = tPick('tPlayMode') === 'autoQueue' ? 'autoQueue' : 'scheduled';
   return {
     boardSize, winningRule, ruleWall, rulePortal, ruleSwap2, openingRule,
     timerMode, timerSeconds, timerIncrementSeconds,
-    schedulingWindowMs: hours * 60 * 60 * 1000,
+    schedulingWindowMs: playMode === 'autoQueue' ? null : hours * 60 * 60 * 1000,
     playMode,
     startsAt,
     endsAt: playMode === 'autoQueue' ? null : (document.getElementById('t-ends-at').value || null),
@@ -759,17 +759,19 @@ modalConfirm.addEventListener('click', () => {
   sync();
 })();
 
-// #561: play mode — hidden for team (always scheduled); auto shows its tradeoff and hides the end date.
+// #561: play mode — hidden for team (always scheduled); auto shows its tradeoff and hides scheduling-only options.
 (function () {
   const row = document.getElementById('t-play-mode-row');
   const warn = document.getElementById('t-play-mode-warning');
   const ends = document.getElementById('t-ends-at-wrap');
+  const schedWin = document.getElementById('t-scheduling-window-wrap');
   const sync = () => {
     const isTeam = readTournamentFormat() === 'team';
     const auto = !isTeam && tPick('tPlayMode') === 'autoQueue';
     if (row) row.hidden = isTeam;
     if (warn) warn.hidden = !auto;
     if (ends) ends.hidden = auto;
+    if (schedWin) schedWin.hidden = auto;
   };
   document.querySelectorAll('select[name="tPlayMode"], select[name="tFormat"]').forEach((r) => r.addEventListener('change', sync));
   sync();
