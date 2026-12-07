@@ -3,9 +3,9 @@
 // import() when landing-gate.js found a believed session; index.html modulepreloads every file here.
 // None of these hooks DOMContentLoaded/load (that would miss it after an import()); private-chat.js
 // checks document.readyState.
-import './lobby.js?v=5ff4cee6';
-import './private-chat.js?v=c8feee3d';
-import './tournaments.js?v=fe20dcd3';
+import './lobby.js?v=d5db7da1';
+import './private-chat.js?v=07c7b07e';
+import './tournaments.js?v=f08810e6';
 import './room-rules-guide.js?v=69333b4f';
-import './lobby-home.js?v=25b277f9';
+import './lobby-home.js?v=8af24a35';
 import './home-lamp.js?v=bbe72945';

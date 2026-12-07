@@ -454,3 +454,4 @@
 | 2026-12-06 23:20 | #565 tournament room clock counted the wrong side (slots were seats, not stone colour; odd games/Swap2) -> slots follow colour, remap on opening | [detail](fix-log/2026-12-06-565-tournament-clock-side.md) |
 | 2026-12-07 | #565b Renju opening ending on swap2_place never remapped the clock slots to stone colour -> remap + timer_sync on done | [detail](fix-log/2026-12-07-565b-renju-opening-clock-remap.md) |
 | 2026-12-07 02:08 | #568 enforce tmatch grace pause server-side (MATCH_INTERRUPTED in move/swap2) + preserve sub-second carry in TimerManager.stop()/start(); 5 tests | [detail](fix-log/2026-12-07-568-tmatch-grace-pause-enforce.md) |
+| 2026-12-07 17:21 | #574 lobby missed on-connect room:joined on fast connect -> holdEvents() in socket-early.js, releaseEvents() at end of lobby.js (#549 guarded); 3 tests + browser pass | [detail](fix-log/2026-12-07-574-lobby-early-hold.md) |
