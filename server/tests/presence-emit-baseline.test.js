@@ -39,7 +39,7 @@ function makeSocket(userId, data) {
   return {
     id: `s-${userId}-${Math.random()}`,
     user: { userId, displayName: userId.toUpperCase(), isGuest: false },
-    data: data || {},
+    handshake: { auth: data || {} },
     handlers,
     sent,
     on: (ev, fn) => { handlers[ev] = fn; },
@@ -90,7 +90,7 @@ beforeEach(() => {
   state.timerMap.set(room.roomId, { stop: jest.fn(), start: jest.fn(), getSync: () => ({}), getTimers: () => ({}) });
 
   sockets = {};
-  for (const id of ['a', 'b', 'c']) { sockets[id] = makeSocket(id, { roomPageId: room.roomId }); connect(io, sockets[id]); }
+  for (const id of ['a', 'b', 'c']) { sockets[id] = makeSocket(id, { roomId: room.roomId }); connect(io, sockets[id]); }
   sockets.d = makeSocket('d'); connect(io, sockets.d);
   state.sendOnlineSnapshot(io, makeSocket('lobby-viewer'));
   settle();
@@ -152,7 +152,7 @@ describe('#486 presence emit baseline (today, before the refactor)', () => {
     disconnect(io, sockets.a);
     settle();
     io.log.length = 0;
-    const back = makeSocket('a', { roomPageId: room.roomId });
+    const back = makeSocket('a', { roomId: room.roomId });
     connect(io, back);
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     settle();
@@ -186,8 +186,8 @@ describe('#486 presence emit baseline (today, before the refactor)', () => {
 
   test('F3 fixed (#492): a fresh room-page load names its room at connect → stays watching, no room:updated', () => {
     // The handshake carries auth.roomId from the URL, so SocketHandler marks the socket as the room page at once
-    // (modelled here by roomPageId), and socket-client.js no longer reports presence on the room page.
-    const fresh = makeSocket('c', { roomPageId: room.roomId });
+    // (modelled here by the auth argument), and socket-client.js no longer reports presence on the room page.
+    const fresh = makeSocket('c', { roomId: room.roomId });
     connect(io, fresh);
     expect(room.users.get('c').presence).toBe('active');
     settle();
@@ -195,7 +195,7 @@ describe('#486 presence emit baseline (today, before the refactor)', () => {
   });
 
   test('old cached client (pre-#492) still works: its early presence:set reads away for one room:updated', () => {
-    const fresh = makeSocket('c'); // no roomPageId: an old page whose handshake had no roomId
+    const fresh = makeSocket('c'); // an old page whose handshake had no roomId
     connect(io, fresh);
     fresh.handlers['presence:set']({ presence: 'active' });
     expect(room.users.get('c').presence).toBe('away');

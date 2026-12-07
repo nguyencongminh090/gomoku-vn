@@ -5,6 +5,8 @@
  *
  * Exported:
  *   handleDisconnect(io, socket)      — called on socket 'disconnect'
+ *   handleDetach(io, socket)          — room:detach: the page left the room, the socket lives on (F572)
+ *   enterRoom(io, socket, roomId)     — attach + cancel this room's graces / resume its game (F572)
  *   cancelDisconnectGrace(io, socket) — called on new connection; returns true if
  *                                       player was in grace period and game resumed
  */
@@ -27,6 +29,7 @@ const {
   clearReadyState,
   sessions,
 } = require('../state');
+const attachments = require('../attachments');
 const { handleGameEnd } = require('./GameHandler');
 // #566: the per-game grace budget is shared with the tournament match (one implementation).
 const { absenceOf, graceBudgetMs, spendGraceBudget } = require('../disconnect-grace-core');
@@ -282,15 +285,37 @@ function handleDisconnect(io, socket) {
   // evicted tab (a newer socket took over) is not a drop.
   if (sessions && !sessions.has(user.userId)) noteDrop(user.userId, !!user.isGuest || String(user.userId).startsWith('guest_'));
   const roomId = roomManager.getRoomIdByUser(user.userId);
-  if (!roomId) return;
+  if (roomId) becomeAbsent(io, user, roomId);
+}
 
+/**
+ * F572 room:detach — the page left the room but its socket stays (SPA route change). Same grace as a drop,
+ * but not a drop: noteDrop (outage detection) never sees it.
+ */
+function handleDetach(io, socket) {
+  const user = socket.user;
+  const roomId = roomManager.getRoomIdByUser(user.userId);
+  if (!roomId || !attachments.atRoom(socket, roomId)) return;
+  attachments.detachRoom(socket);
+  socket.leave(roomId);
+  if (drainState && drainState.draining) return;
+  becomeAbsent(io, user, roomId);
+}
+
+/** F572: is any live socket of this user at this room? (A socket on another page does not count.) */
+function isAtRoom(io, userId, roomId) {
+  return findSocketsByUserId(io, userId).some((s) => attachments.atRoom(s, roomId));
+}
+
+/**
+ * One socket stopped showing the room (dropped or detached). If it was the user's last one there, start the
+ * grace that fits: in-game, empty room, or seat.
+ */
+function becomeAbsent(io, user, roomId) {
   const room = roomManager.getRoom(roomId);
 
-  // RACE CONDITION FIX: if the user still has another active socket (e.g. duplicate tab),
-  // skip leave / grace — only the last connection should trigger cleanup.
-  const activeSockets = findSocketsByUserId(io, user.userId);
-  if (activeSockets.length > 0) {
-    logger.debug(`[Disconnect] Stale socket closed for ${user.displayName}, active socket exists — skipping`);
+  if (isAtRoom(io, user.userId, roomId)) {
+    logger.debug(`[Disconnect] ${user.displayName} still has a socket at room ${roomId} — skipping`);
     return;
   }
 
@@ -308,6 +333,12 @@ function handleDisconnect(io, socket) {
       else startDisconnectGrace(io, room, user);
       return;
     }
+  }
+
+  // F572: a page elsewhere does not cancel these graces, so its closing must not restart (extend) them.
+  for (const m of [emptyRoomGraceTimers, spectatorGraceTimers]) {
+    const g = m.get(user.userId);
+    if (g && g.roomId === roomId) return;
   }
 
   // If this disconnecting user is the room's only occupant, destroying the
@@ -357,7 +388,7 @@ function handleDisconnect(io, socket) {
 function enterRestoredAbsence(io, room, user) {
   if (!room || !room.gameState || room.gameState.status !== 'ongoing') return false;
   if (!room.gameState.players.some((p) => p.userId === user.userId)) return false;
-  if (disconnectTimers.has(user.userId) || findSocketsByUserId(io, user.userId).length > 0) return false;
+  if (disconnectTimers.has(user.userId) || isAtRoom(io, user.userId, room.roomId)) return false;
   if (isRatedEngine(room.gameState)) startAbsence(io, room, user);
   else startDisconnectGrace(io, room, user);
   return true;
@@ -688,10 +719,9 @@ function cancelDisconnectGrace(io, socket) {
   // don't let a non-member rejoin the room socket or resume the game.
   if (!room.users.has(user.userId)) return false;
 
-  // #497: this socket resumes the game, so it is the room page (#422 keeps non-room pages out of here). Mark it
-  // as such (#373 roomPageId), or its next presence report reads as "on another page" and shows the player away.
-  const auth = (socket.handshake && socket.handshake.auth) || {};
-  if (auth.roomPage === true || auth.roomId === entry.roomId) (socket.data || (socket.data = {})).roomPageId = entry.roomId;
+  // #497: this socket resumes the game, so it is the room page (#422 keeps non-room pages out of here). Attach it,
+  // or its next presence report reads as "on another page" and shows the player away.
+  if (attachments.isRoomPageOf(socket, entry.roomId)) attachments.attachRoom(socket, entry.roomId);
 
   // #493: a rated game never paused — the returner just rejoins it (no waiting for the other player).
   if (entry.kind === 'absence') return returnFromAbsence(io, socket, entry, room);
@@ -770,7 +800,36 @@ function cancelDisconnectGrace(io, socket) {
   return true;
 }
 
+/**
+ * F572: the socket's page now shows this room. Ends whatever grace the user had for it and resumes their game.
+ * Idempotent: a page whose handshake already did this finds nothing pending.
+ * @returns {boolean} true if a game was resumed
+ */
+function enterRoom(io, socket, roomId) {
+  const uid = socket.user.userId;
+  attachments.attachRoom(socket, roomId);
+  const pendingHere = (m) => { const e = m.get(uid); return !!e && e.roomId === roomId; };
+  if (pendingHere(emptyRoomGraceTimers)) cancelEmptyRoomGrace(uid);
+  if (pendingHere(spectatorGraceTimers)) cancelSpectatorGrace(uid);
+  return pendingHere(disconnectTimers) && cancelDisconnectGrace(io, socket);
+}
+
+/**
+ * F572: room:leave — the user is out of the room for good, so no grace of theirs may fire later. Reachable
+ * since a detached (in grace) page can still send room:leave.
+ */
+function dropGrace(userId, roomId) {
+  for (const m of [disconnectTimers, emptyRoomGraceTimers, spectatorGraceTimers]) {
+    const e = m.get(userId);
+    if (!e || e.roomId !== roomId) continue;
+    clearTimeout(e.timeout);
+    clearInterval(e.countdown);
+    m.delete(userId);
+  }
+}
+
 module.exports = {
+  handleDetach, enterRoom, dropGrace,
   handleDisconnect, cancelDisconnectGrace, cancelEmptyRoomGrace, cancelSpectatorGrace, enterRestoredAbsence,
   absenceWindowMs, voidsClockTimeout, inOutage, ABORT_MS, BOTH_GONE_MS, _resetOutage,
 };

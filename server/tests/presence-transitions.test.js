@@ -17,6 +17,7 @@ const config = require('../config');
 const state = require('../socket/state');
 const roomManager = require('../managers/RoomManager');
 const RoomHandler = require('../socket/handlers/RoomHandler');
+const attachments = require('../socket/attachments');
 const DisconnectHandler = require('../socket/handlers/DisconnectHandler');
 const presence = require('../presence');
 
@@ -26,7 +27,7 @@ function makeSocket(userId, data) {
   const handlers = {};
   return {
     id: `s-${userId}-${Math.random()}`, user: { userId, displayName: userId, isGuest: false },
-    data: data || {}, handlers, on: (ev, fn) => { handlers[ev] = fn; },
+    handshake: { auth: data || {} }, handlers, on: (ev, fn) => { handlers[ev] = fn; },
     emit: () => {}, join: () => {}, leave: () => {}, to: () => ({ emit: () => {} }),
   };
 }
@@ -159,7 +160,7 @@ describe('user scope through the live stores', () => {
 describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   beforeEach(() => {
     seatGame();
-    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomPageId: room.roomId }));
+    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomId: room.roomId }));
   });
 
   test('U17 / problem 3: the waiting opponent reads "playing" while the other seat is in grace', () => {
@@ -195,7 +196,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
 
   test('U7/M7 back inside the grace: online, member active, no deadline', () => {
     disconnect(state.sessions.get('a'));
-    const back = connect(makeSocket('a', { roomPageId: room.roomId }));
+    const back = connect(makeSocket('a', { roomId: room.roomId }));
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     expect(presence.statusOf('a', 'friend').c).toBe('on');
     expect(room.users.get('a').presence).toBe('active');
@@ -220,7 +221,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('M4 the member\'s socket is another page → away at the table, still online on the site', () => {
-    const other = connect(makeSocket('v')); // lobby page, no roomPageId
+    const other = connect(makeSocket('v')); // lobby page: its handshake names no room
     other.handlers['presence:set']({ presence: 'active' });
     expect(room.users.get('v').presence).toBe('away');
     expect(presence.statusOf('v', 'public')).toEqual({ c: 'on' });
@@ -237,7 +238,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
 describe('#488 wire: room members in grace carry graceUntil', () => {
   beforeEach(() => {
     seatGame();
-    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomPageId: room.roomId }));
+    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomId: room.roomId }));
     roomManager.graceLookup = (id) => presence.graceUntil(id);
   });
   afterEach(() => { delete roomManager.graceLookup; });
@@ -248,7 +249,7 @@ describe('#488 wire: room members in grace carry graceUntil', () => {
     const t0 = Date.now();
     disconnect(state.sessions.get('a'));
     expect(member('a').graceUntil).toBe(t0 + config.DISCONNECT_GRACE_MS);
-    const back = connect(makeSocket('a', { roomPageId: room.roomId }));
+    const back = connect(makeSocket('a', { roomId: room.roomId }));
     DisconnectHandler.cancelDisconnectGrace(io, back);
     expect(member('a')).not.toHaveProperty('graceUntil');
   });
@@ -261,11 +262,11 @@ describe('#488 wire: room members in grace carry graceUntil', () => {
 });
 
 // #497 browser pass: after a mid-game return the next presence report marked the player 'away' — the resume path
-// never marked the new socket as the room page (#373 roomPageId), so onPresence read it as "another page".
+// never marked the new socket as the room page (#373), so onPresence read it as "another page".
 describe('#497 resume marks the returning socket as the room page', () => {
   beforeEach(() => {
     seatGame();
-    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomPageId: room.roomId }));
+    for (const id of ['a', 'b', 'v']) connect(makeSocket(id, { roomId: room.roomId }));
   });
 
   test.each([
@@ -273,12 +274,12 @@ describe('#497 resume marks the returning socket as the room page', () => {
     ['handshake naming this room', { roomPage: true, roomId: null }, 'active'],
   ])('%s → stays %s after the next report', (_c, auth, want) => {
     disconnect(state.sessions.get('a'));
-    const back = makeSocket('a'); // fresh socket: no roomPageId yet
+    const back = makeSocket('a'); // fresh socket
     back.handshake = { auth: { ...auth, roomId: auth.roomId === null ? room.roomId : auth.roomId } };
     connect(back);
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     back.handlers['room:presence']({ presence: 'active' });
     expect(room.users.get('a').presence).toBe(want);
-    expect(back.data.roomPageId).toBe(room.roomId);
+    expect(attachments.isInRoom(back, room.roomId)).toBe(true);
   });
 });
