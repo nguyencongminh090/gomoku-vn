@@ -397,18 +397,19 @@ class SocketClient {
   }
 
   /**
-   * Hold incoming events until the page's handlers exist (#393).
+   * Hold incoming events until the page's handlers exist (#393, #574).
    *
-   * room.html emits its join intent from <head> (room-early-join.js), so the
-   * reply — room:joined plus the on-connect pushes (game:init, timer:sync…) —
-   * can arrive before room-socket.js, the last deferred module, registers its
-   * handlers. socket.io delivers to whoever listens *now*, so those packets were
-   * lost. While held, every incoming event is recorded with the listeners that
-   * already received it live; `releaseEvents()` then hands each one, in arrival
-   * order, to the listeners registered since.
+   * `socket-early.js` opens the socket in `<head>` (and `room-early-join.js`
+   * emits the join intent there too), so server pushes on connect — `room:joined`,
+   * `game:init`, `timer:sync`… — can arrive before the page's deferred modules
+   * (`lobby.js` / `room-socket.js`) register their handlers. socket.io delivers
+   * to whoever listens *now*, so those packets were lost. While held, every
+   * incoming event is recorded with the listeners that already received it live;
+   * `releaseEvents()` then hands each one, in arrival order, to the listeners
+   * registered since.
    */
   holdEvents() {
-    if (!this.socket || this._held) return;
+    if (!this.socket || this._held || typeof this.socket.onAny !== 'function') return;
     this._held = [];
     this._onAnyHeld = (event, ...args) => {
       // onAny runs BEFORE the regular listeners (socket.io-client emitEvent),
@@ -425,7 +426,7 @@ class SocketClient {
     const held = this._held;
     if (!held) return;
     this._held = null;
-    if (this.socket) this.socket.offAny(this._onAnyHeld);
+    if (this.socket && typeof this.socket.offAny === 'function') this.socket.offAny(this._onAnyHeld);
     for (const { event, args, at, seen } of held) {
       if (!this.socket) return;
       const late = this.socket.listeners(event).filter((fn) => !seen.includes(fn));

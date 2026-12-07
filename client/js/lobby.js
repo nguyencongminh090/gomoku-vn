@@ -508,6 +508,10 @@ if (window.RoomsH && document.getElementById('panel-tables')) {
   renderOnlineCount();
 }
 
+// #574: every lobby listener is registered now — hand over events (notably
+// on-connect `room:joined`) that arrived while the deferred modules loaded.
+if (typeof client.releaseEvents === 'function') client.releaseEvents();
+
 // ---------------------------------------------------------------------------
 // Utility
 // ---------------------------------------------------------------------------
