@@ -14,3 +14,6 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
+- **#572.** Room attachment: explicit enter/detach/leave, absence per room `[Model: Opus]` — [detail](docs/todo/F572-room-attachment-enter-detach-leave.md)
+- **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](docs/todo/F573-same-session-multi-tab.md)
