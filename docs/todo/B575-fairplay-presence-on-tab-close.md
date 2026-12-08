@@ -1,5 +1,5 @@
 # B575 — Fair-play misses "away" when the visible room tab closes and an away one remains
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-08 (fix/fairplay-presence-on-tab-close → dev; 350 suites / 6,323 tests)
 **Area:** `server/socket/SocketHandler.js` (disconnect), `server/socket/handlers/DisconnectHandler.js` (`handleDetach`), `server/socket/handlers/RoomHandler.js` (`onPresence`)
 **From:** review of F573, 2026-12-08   **Depends:** F573
 
