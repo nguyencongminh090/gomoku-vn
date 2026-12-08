@@ -110,8 +110,8 @@ A-lite stays. The owner confirmed these after a Claude/Gemini cross-review:
 
 ### Order of work
 1. **`dev`:** [F572](../../docs/todo/F572-room-attachment-enter-detach-leave.md) room attachment, then [F573](../../docs/todo/F573-same-session-multi-tab.md) multi-tab. This order matters: multi-tab first would hide real absences.
-2. **`dev`, in parallel:** Zod at REST/socket boundaries + `checkJs`/JSDoc, in small parts. The server stays JS with no build step. Todos not created yet.
-3. **`feature/v2-spa` off `dev`:** prototype = shell + rankings + room + multi-thread engine. Needs step 1. Todo not created yet.
+2. **`dev`, in parallel:** Zod at REST/socket boundaries + `checkJs`/JSDoc, in small parts. The server stays JS with no build step. → [F579](../../docs/todo/F579-zod-boundaries-checkjs.md) (part 1).
+3. **`feature/v2-spa` off `dev`:** prototype = shell + rankings + room + multi-thread engine. Needs step 1. → [F580](../../docs/todo/F580-v2-spa-prototype.md).
 4. **If the prototype passes:** freeze features in `client/` only (backend work continues on `dev`), port the other pages, cut over. Keep the old `client/` and a switch back to it; DB migrations stay compatible with v1.
 
 ### Prototype pass criteria (fail = stop and rethink, no freeze)

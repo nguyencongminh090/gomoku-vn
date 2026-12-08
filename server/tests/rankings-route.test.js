@@ -246,3 +246,36 @@ describe('scope=club — "CLB của tôi" (B191)', () => {
     expect(await names('u1')).toEqual([[1, 'Bob'], [2, 'Alice']]); // not Bob's/u9's cached body
   });
 });
+
+describe('query validation (F579)', () => {
+  // F579 fix: no query accepted before F579 may now get a 400 (todo Don't); values = old route arithmetic.
+  it.each([
+    ['non-numeric page', '/api/rankings?page=abc', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['numeric-prefix page', '/api/rankings?page=2abc', { page: 2, limit: 50 }, 'freestyle', 'all', ''],
+    ['Infinity page', '/api/rankings?page=Infinity', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate page', '/api/rankings?page=1&page=2', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['non-numeric limit', '/api/rankings?limit=notanumber', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate category', '/api/rankings?category=freestyle&category=caro', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate scope', '/api/rankings?scope=vn&scope=club', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate q', '/api/rankings?q=a&q=b', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+  ])('answers 200 with the pre-F579 fallback on %s', async (_label, path, pagination, category, scope, q) => {
+    const r = await get(path);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ category, scope, q, pagination });
+  });
+
+  it('keeps existing defaults and clamps for blank/boundary query values', async () => {
+    const blank = await get('/api/rankings?category=&page=&limit=&q=&scope=');
+    expect(blank.status).toBe(200);
+    expect(blank.body).toMatchObject({ category: 'freestyle', scope: 'all', q: '', pagination: { page: 1, limit: 50 } });
+
+    const zeros = await get('/api/rankings?page=0&limit=0');
+    expect(zeros.status).toBe(200);
+    expect(zeros.body.pagination).toMatchObject({ page: 1, limit: 50 });
+
+    const clamped = await get(`/api/rankings?page=-3&limit=999&q=${'x'.repeat(45)}`);
+    expect(clamped.status).toBe(200);
+    expect(clamped.body.pagination).toMatchObject({ page: 1, limit: 100 });
+    expect(clamped.body.q).toBe('x'.repeat(30));
+  });
+});

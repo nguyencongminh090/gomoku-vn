@@ -1,5 +1,5 @@
 # F571 — V2 architecture: A-lite (Preact SPA + Vite + TS + Zod; keep Express + SQLite)
-**Status:** OPEN (parent; children F572, F573; more to create per step)
+**Status:** OPEN (parent; children F572 ✅, F573 ✅, F579 ✅, F580; F581–F585 = Zod follow-ups)
 **Area:** `client/**`, `server/index.js`, `server/routes/**`, `server/socket/**`, `ops/vps/update-gomoku.sh`, `package.json`, `vite.config.*`
 **From:** user request + [features/v2-architecture](../../features/v2-architecture/planning.md), 2026-12-07   **Depends:** F572, F573
 
