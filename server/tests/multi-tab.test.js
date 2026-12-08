@@ -1561,7 +1561,8 @@ describe('B578: slow-but-live sibling beyond TAB_LIMIT_PROBE_MS', () => {
 
     expect(got(tab6Retry, 'session:tab_limit')).toHaveLength(1);
     expect(got(tab7, 'session:tab_limit')).toHaveLength(1);
-    expect(elapsed).toBeLessThan(200);
+    // Two unshielded probes would wait >= 2 * 250 ms = 500 ms; shielded refusal finishes well under 400 ms.
+    expect(elapsed).toBeLessThan(400);
     expect(slow.connected).toBe(true);
     expect(slow.disconnectReasons).toHaveLength(1);
     expect(state.getActiveSockets('a')).toHaveLength(5);
@@ -1707,6 +1708,65 @@ describe('B578: slow-but-live sibling beyond TAB_LIMIT_PROBE_MS', () => {
     expect(got(slow, 'session:tab_limit')).toHaveLength(0);
     expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
     for (const t of live) expect(t.connected).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('aborted 6th tab + another sibling closes mid-probe → slow sibling is spared (not background-reaped under cap)', async () => {
+    const sid = 'sess-abort-under-cap';
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `au-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'au-slow' });
+    await sync(slow);
+    serverToClientDelayMs = 400;
+
+    // 6th tab starts probing then aborts at 30 ms; live[0] closes at 60 ms, dropping session under cap (4 < 5).
+    const aborting = connectClient(url, {
+      auth: { uid: 'a', sid, clientId: 'au-6' },
+      transports: ['websocket'], reconnection: false, forceNew: true,
+    });
+    clients.push(aborting);
+    setTimeout(() => aborting.disconnect(), 30);
+    setTimeout(() => live[0].disconnect(), 60);
+
+    await new Promise((r) => setTimeout(r, 700));
+    await sync(slow);
+    expect(slow.connected).toBe(true);
+    expect(slow.disconnectReasons).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(4);
+  });
+
+  test('aborted 6th tab sharing probe with concurrent 7th room reload does not pre-reap the room tab (no game:interrupted)', async () => {
+    const sid = 'sess-abort-concurrent-room';
+    const { room } = makeLiveGameRoom('a', 'b');
+    const bTab = await openClient(url, 'b', { sid: 'sess-b-acr', clientId: 'b-1', roomPage: true, roomId: room.roomId, reconnection: false });
+    const aRoomSlow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'acr-old', roomPage: true, roomId: room.roomId, reconnection: false });
+    const lobbies = [];
+    for (let i = 1; i <= 4; i++) {
+      lobbies.push(await openClient(url, 'a', { sid, clientId: `acr-lob-${i}`, roomPage: false, page: 'lobby', reconnection: false }));
+    }
+    await Promise.all([sync(bTab), sync(aRoomSlow), ...lobbies.map(sync)]);
+    serverToClientDelayMs = 400;
+
+    // 6th tab enters probe FIRST, then 7th (room reload) shares the in-flight probe, then 6th aborts at 40 ms.
+    const aborting = connectClient(url, {
+      auth: { uid: 'a', sid, clientId: 'acr-abort' },
+      transports: ['websocket'], reconnection: false, forceNew: true,
+    });
+    clients.push(aborting);
+    await new Promise((r) => setTimeout(r, 20));
+    setTimeout(() => aborting.disconnect(), 20);
+    const reload = await openClient(url, 'a', { sid, clientId: 'acr-new', roomPage: true, roomId: room.roomId, reconnection: false });
+    await sync(reload);
+    await sync(bTab);
+
+    expect(reload.connected).toBe(true);
+    expect(got(reload, 'session:tab_limit')).toHaveLength(0);
+    expect(state.disconnectTimers.has('a')).toBe(false);
+    expect(got(bTab, 'game:interrupted')).toHaveLength(0);
     expect(state.getActiveSockets('a')).toHaveLength(5);
   });
 });
