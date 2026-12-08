@@ -53,8 +53,9 @@ jest.mock('../managers/ChatHandler', () => ({ cleanupUser: jest.fn() }));
 // #367 rejoin path broadcasts a lobby update; keep home-feed (DB-backed) out of this unit test.
 jest.mock('../socket/home-feed', () => ({ register: jest.fn(), scheduleHomeUpdate: jest.fn() }));
 
-const { sessions, ONLINE_USERS_DEBOUNCE_MS } = require('../socket/state');
+const { trackSocket, getActiveSockets, hasActiveSocket, clearSockets, ONLINE_USERS_DEBOUNCE_MS } = require('../socket/state');
 const { init } = require('../socket/SocketHandler');
+const activeOf = (uid) => getActiveSockets(uid)[0];
 
 // ── Socket / IO factory helpers ────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ function sockEmit(socket, event) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  sessions.clear();
+  clearSockets();
   jest.useFakeTimers();
 });
 
@@ -227,7 +228,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
 
     const a = makeSocket(io, 'sockA', 'u1', 'Alice');
     connectSocket(io, a);
-    expect(sessions.get('u1')).toBe(a);
+    expect(activeOf('u1')).toBe(a);
 
     const b = makeSocket(io, 'sockB', 'u1', 'Alice');
     connectSocket(io, b);
@@ -235,12 +236,12 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
     // tracked — this mirrors production where socket.disconnect(true) only
     // fires 'disconnect' asynchronously, after the new connection's
     // synchronous setup has completed.
-    expect(sessions.get('u1')).toBe(b);
+    expect(activeOf('u1')).toBe(b);
 
     // Now simulate socket A's deferred 'disconnect' event finally arriving.
     fireDisconnect(a);
 
-    expect(sessions.get('u1')).toBe(b);
+    expect(activeOf('u1')).toBe(b);
   });
 
   test('lobby:online_patch is broadcast once when a user first connects, and again when they fully disconnect', () => {
@@ -255,7 +256,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
     fireDisconnect(a);
     jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS);
     expect((io._toEmitted['lobby'] || []).filter(e => e.event === 'lobby:online_patch')).toHaveLength(2);
-    expect(sessions.has('u1')).toBe(false);
+    expect(hasActiveSocket('u1')).toBe(false);
   });
 
   test('a burst of connects/disconnects within the debounce window collapses to one lobby:online_patch broadcast', () => {
@@ -324,7 +325,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
     expect(sockEmit(a, 'session:kicked')).toBeDefined();
     expect(a.disconnect).toHaveBeenCalledWith(true);
     expect(b.disconnect).not.toHaveBeenCalled();
-    expect(sessions.get('u1')).toBe(b);
+    expect(activeOf('u1')).toBe(b);
   });
 
   test('a reconnect of the same tab (auth.reconnect flag) evicts the stale socket silently, without a session:kicked notice', () => {
@@ -333,7 +334,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
 
     const a = makeSocket(io, 'sockA', 'u1', 'Alice');
     connectSocket(io, a);
-    expect(sessions.get('u1')).toBe(a);
+    expect(activeOf('u1')).toBe(a);
 
     // Same browser tab, socket.io internal reconnect after a transient
     // network drop (ping timeout / transport close) — the client flags this
@@ -343,7 +344,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
 
     expect(sockEmit(a, 'session:kicked')).toBeUndefined();
     expect(a.disconnect).toHaveBeenCalledWith(true);
-    expect(sessions.get('u1')).toBe(b);
+    expect(activeOf('u1')).toBe(b);
   });
 
   test('a genuine second-device login (no reconnect flag) still emits session:kicked to the first socket', () => {
@@ -364,7 +365,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
     for (let trial = 0; trial < 5; trial++) {
       const io = makeIo();
       init(io);
-      sessions.clear();
+      clearSockets();
 
       const a = makeSocket(io, `sockA${trial}`, 'u1', 'Alice');
       const b = makeSocket(io, `sockB${trial}`, 'u1', 'Alice');
@@ -377,7 +378,7 @@ describe('SocketHandler — single-device-per-token enforcement', () => {
 
       const kicked = [a, b].filter(s => s.disconnect.mock.calls.length > 0);
       expect(kicked).toHaveLength(1);
-      expect(sessions.get('u1')).toBe(kicked[0] === a ? b : a);
+      expect(activeOf('u1')).toBe(kicked[0] === a ? b : a);
     }
   });
 });
@@ -633,12 +634,12 @@ describe('presence hooks wiring (#372 review)', () => {
     friendHooks = f.mock.calls.at(-1)[0];
     c.mockRestore(); d.mockRestore(); f.mockRestore();
   });
-  beforeEach(() => { sessions.clear(); state.awayUsers.clear(); state.heartbeats.clear(); });
-  afterAll(() => { sessions.clear(); state.awayUsers.clear(); state.heartbeats.clear(); });
+  beforeEach(() => { clearSockets(); state.awayUsers.clear(); state.heartbeats.clear(); });
+  afterAll(() => { clearSockets(); state.awayUsers.clear(); state.heartbeats.clear(); });
   const u = { userId: 'p1', displayName: 'P1', isGuest: false };
 
   test('challenge seat check = has a socket: an AWAY room tab keeps its seat', () => {
-    sessions.set('p1', { user: u });
+    trackSocket({ id: 'sp1', user: u });
     state.awayUsers.add('p1');
     expect(challengeHooks.isOnline('p1')).toBe(true);
   });
@@ -651,7 +652,7 @@ describe('presence hooks wiring (#372 review)', () => {
   test('DM live-push = a visible socket: heartbeat-only or away recipient gets the bell entry', () => {
     state.heartbeats.set('p1', { at: Date.now(), away: false, user: u });
     expect(dmHooks.isOnline('p1')).toBe(false);
-    sessions.set('p1', { user: u });
+    trackSocket({ id: 'sp1', user: u });
     expect(dmHooks.isOnline('p1')).toBe(true);
     state.awayUsers.add('p1');
     expect(dmHooks.isOnline('p1')).toBe(false);
@@ -660,7 +661,7 @@ describe('presence hooks wiring (#372 review)', () => {
 
   test('#488 friends get the wire `st` from the one derivation (friend audience, hide-online respected)', () => {
     expect(friendHooks.statusOf('p1')).toEqual({ c: 'off' });
-    sessions.set('p1', { user: u });
+    trackSocket({ id: 'sp1', user: u });
     expect(friendHooks.statusOf('p1')).toEqual({ c: 'on', k: 'idle' });
     state.setHideOnline('p1', true);
     expect(friendHooks.statusOf('p1')).toEqual({ c: 'off' });

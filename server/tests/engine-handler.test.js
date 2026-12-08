@@ -121,6 +121,31 @@ describe('engine:request', () => {
     expect(EngineHandler.getService(a.leaseId)).toBeNull();
     expect(EngineHandler.getService(b.leaseId)).not.toBeNull();
   });
+
+  test('F573 multi-tab lease guard: second tab gets ENGINE_LEASE_HELD unless takeover:true, and rate limit is shared per user', async () => {
+    const tab1 = fakeSocket('u1');
+    const tab2 = fakeSocket('u1');
+    const a = await tab1.request({ purpose: 'analysis' });
+    expect(a.ok).toBe(true);
+
+    // Tab 2 cannot silently hijack Tab 1's active lease.
+    expect(await tab2.request({ purpose: 'analysis' })).toEqual({ ok: false, code: 'ENGINE_LEASE_HELD' });
+    expect(EngineHandler.getService(a.leaseId)).not.toBeNull();
+
+    // Explicit takeover:true replaces Tab 1's lease and emits engine:end replaced to Tab 1.
+    const b = await tab2.request({ purpose: 'analysis', takeover: true });
+    expect(b.ok).toBe(true);
+    expect(tab1.last('engine:end')).toEqual({ leaseId: a.leaseId, reason: 'replaced' });
+    expect(EngineHandler.getService(a.leaseId)).toBeNull();
+    expect(EngineHandler.getService(b.leaseId)).not.toBeNull();
+
+    // Shared per-user rate limit (6/min across all tabs): 3 requests already used above, 3 more allowed, 7th refused.
+    for (let i = 0; i < 3; i++) {
+      const target = i % 2 === 0 ? tab1 : tab2;
+      expect((await target.request({ purpose: 'analysis', takeover: true })).ok).toBe(true);
+    }
+    expect(await tab1.request({ purpose: 'analysis', takeover: true })).toEqual({ ok: false, code: 'ENGINE_RATE_LIMITED' });
+  });
 });
 
 async function readyLease(s, purpose = 'hint', gameId = 'g1') {

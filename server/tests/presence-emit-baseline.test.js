@@ -52,15 +52,15 @@ function makeSocket(userId, data) {
 
 /** Same three lines as SocketHandler's connect / disconnect blocks (session registry + online list). */
 function connect(io, socket) {
-  state.sessions.set(socket.user.userId, socket);
-  state.awayUsers.delete(socket.user.userId);
+  for (const prev of state.getActiveSockets(socket.user.userId)) state.untrackSocket(prev);
+  state.trackSocket(socket);
   state.broadcastOnlineUsers(io);
   RoomHandler.register(io, socket);
 }
 function disconnect(io, socket) {
-  if (state.sessions.get(socket.user.userId) === socket) {
-    state.sessions.delete(socket.user.userId);
-    state.awayUsers.delete(socket.user.userId);
+  const wasOnline = state.hasActiveSocket(socket.user.userId);
+  state.untrackSocket(socket);
+  if (wasOnline && !state.hasActiveSocket(socket.user.userId)) {
     state.broadcastOnlineUsers(io);
   }
   DisconnectHandler.handleDisconnect(io, socket);
@@ -106,7 +106,7 @@ afterEach(() => {
   state.timerMap.clear();
   for (const id of [...roomManager.rooms.keys()]) roomManager._destroyRoom(id);
   roomManager.userRoomMap.clear();
-  state.sessions.clear();
+  state.clearSockets();
   state.awayUsers.clear();
   state.setHideOnline('d', false);
   jest.clearAllTimers();

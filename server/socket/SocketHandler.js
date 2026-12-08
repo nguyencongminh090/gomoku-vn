@@ -27,6 +27,7 @@ const { createTransportStats } = require('./transport-stats');
 const { metrics } = require('../utils/metrics'); // #526
 const { createEventLimiter } = require('./event-rate-limit'); // #528
 const attachments = require('./attachments'); // F572
+const gameControl = require('./game-control'); // F573
 
 // #434: share of sockets on long-polling, logged every TRANSPORT_LOG_MS.
 const transportStats = createTransportStats();
@@ -42,9 +43,14 @@ roomManager.ratingLookup = require('../managers/seat-rating').seatRating;
 roomManager.clubIdsOf = require('../managers/club-ids-lookup').clubIdsOf;
 const {
   timerMap,
-  sessions,
   trackSocket,
+  evictSocket,
   untrackSocket,
+  getActiveSockets,
+  hasActiveSocket,
+  isSocketAway,
+  emitToUser,
+  pickPreferredSocket,
   broadcastLobbyUpdate,
   broadcastOnlineUsers,
   setHideOnline,
@@ -109,7 +115,8 @@ function init(io) {
     onSeated: (room, userIds) => {
       const payload = roomManager.serializeRoom(room);
       for (const uid of userIds) {
-        const s = sessions.get(uid);
+        // F573: redirect ONE preferred tab (active/visible first) so a second lobby tab isn't dragged in.
+        const s = pickPreferredSocket(uid);
         if (!s) continue;
         leaveLobby(s);
         s.join(room.roomId);
@@ -150,16 +157,26 @@ function init(io) {
   DmService.setHooks({ isOnline: (userId) => presence.canPushLive(userId), hasSocket: (userId) => presence.hasSocket(userId) });
   PrivateChatHandler.setStore(DmService);
 
-  // Live push for the bell (#198): one socket per user lives in `sessions`.
+  // Live push for the bell & REST DMs (#198, F573): fan out to every active tab of the user.
+  // For DMs across multiple tabs, only one preferred (visible) tab plays sound; siblings get `silent: true`.
   require('../managers/NotificationService').setEmitter((userId, event, payload) => {
-    const s = sessions.get(userId);
-    if (s) s.emit(event, payload);
+    if (event === 'private_message:receive') {
+      const socks = getActiveSockets(userId);
+      if (!socks.length) return;
+      const soundSock = socks.length > 1 ? pickPreferredSocket(userId) : socks[0];
+      for (const s of socks) {
+        s.emit(event, socks.length > 1 && s !== soundSock ? { ...payload, silent: true } : payload);
+      }
+      return;
+    }
+    emitToUser(userId, event, payload);
   });
 
   // Listen for idle room destructions and clean up
   roomManager.on('room_destroyed', (roomId) => {
     io.to(roomId).emit('room:destroyed', { message: 'Phòng đã tự động đóng do quá lâu không có hoạt động.', code: 'ROOM_AUTO_CLOSED' });
     io.in(roomId).socketsLeave(roomId);
+    gameControl.clearBoard(gameControl.roomKey(roomId));
     // Goes through the shared broadcast so the lobby gets a delta like every
     // other mutation. Emitting a full list straight to the lobby here (as this
     // did) both wasted the payload and left the delta baseline stale, so the
@@ -172,31 +189,30 @@ function init(io) {
     clearRoomUpdateSnapshot(roomId);
   });
 
-  // Socket event flood-protection middleware
-  //
-  // The window ticker is evaluated *lazily*, on the events themselves, rather
-  // than from a per-socket setInterval(1s) (TODO.md #148): one timer per
-  // connection means N timers waking the single event loop every second at
-  // idle, which taxes every player rather than just the flooder.
-  //
-  // The two-layer semantics are unchanged — discrete 1s windows, a soft
-  // in-window block (swallow the event, one RATE_LIMITED per window) and a
-  // hard disconnect after FLOOD_DISCONNECT_STREAK consecutive over-limit
-  // windows. Only *when* a boundary is evaluated moves: a boundary can only
-  // change anything if events happened, and a socket that has gone silent has
-  // no events to count, so a silent window's verdict ("clean, reset streak")
-  // is the same whether it is computed at the boundary or on the next event.
-  // The one behavioural difference: a socket that floods its final streak
-  // window and then goes permanently silent is disconnected on its next event
-  // instead of at the boundary. While silent it costs nothing and every event
-  // it sent past the limit was already swallowed, so nothing it could do in
-  // that gap is un-punished.
+  // F573: per-session flood state (when sessionId is present) + per-user event limiters so
+  // opening up to MAX_SOCKETS_PER_SESSION tabs cannot multiply rate limits.
+  const sessionFloods = new Map(); // sessionId → { windowStart, eventCount, violationStreak, refs }
+  const eventLimiters = new Map(); // userId → createEventLimiter()
+
   io.use((socket, next) => {
     const WINDOW_MS = 1000;
-    let windowStart = Date.now();
-    let eventCount = 0;
-    let warnedThisWindow = false;
-    let violationStreak = 0;
+    const sid = typeof socket.sessionId === 'string' && socket.sessionId ? socket.sessionId : null;
+    let bucket;
+    if (sid) {
+      bucket = sessionFloods.get(sid);
+      if (!bucket) {
+        bucket = { windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 0 };
+        sessionFloods.set(sid, bucket);
+      }
+      bucket.refs++;
+      socket.on('disconnect', () => {
+        bucket.refs--;
+        if (bucket.refs <= 0 && sessionFloods.get(sid) === bucket) sessionFloods.delete(sid);
+      });
+    } else {
+      bucket = { windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 1 };
+    }
+    let warnedWindowStart = -1;
 
     /**
      * Close out every window boundary that has passed since the last event and
@@ -204,37 +220,36 @@ function init(io) {
      * which case the caller must drop the event.
      */
     const rollWindows = (now) => {
-      const elapsed = Math.floor((now - windowStart) / WINDOW_MS);
+      const elapsed = Math.floor((now - bucket.windowStart) / WINDOW_MS);
       if (elapsed < 1) return false;
       // Only the most recently opened window ever recorded events; any further
       // elapsed window passed with the socket silent, by construction.
-      if (eventCount > config.MAX_EVENTS_PER_SECOND) {
-        violationStreak++;
-        if (violationStreak >= config.FLOOD_DISCONNECT_STREAK) {
+      if (bucket.eventCount > config.MAX_EVENTS_PER_SECOND) {
+        bucket.violationStreak++;
+        if (bucket.violationStreak >= config.FLOOD_DISCONNECT_STREAK) {
           socket.disconnect(true);
           return true;
         }
       } else {
-        violationStreak = 0;
+        bucket.violationStreak = 0;
       }
       // A silent window is a clean window, so any gap breaks the streak.
-      if (elapsed > 1) violationStreak = 0;
+      if (elapsed > 1) bucket.violationStreak = 0;
       // Advance on the original 1s grid, exactly where the interval would have
       // put it, instead of restarting the window at `now`.
-      windowStart += elapsed * WINDOW_MS;
-      eventCount = 0;
-      warnedThisWindow = false;
+      bucket.windowStart += elapsed * WINDOW_MS;
+      bucket.eventCount = 0;
       return false;
     };
 
     const origEmit = socket.onevent;
     socket.onevent = function(packet) {
       if (rollWindows(Date.now())) return;
-      eventCount++;
-      if (eventCount > config.MAX_EVENTS_PER_SECOND) {
-        if (!warnedThisWindow) {
+      bucket.eventCount++;
+      if (bucket.eventCount > config.MAX_EVENTS_PER_SECOND) {
+        if (warnedWindowStart !== bucket.windowStart) {
           socket.emit('room:error', { message: 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng chờ.', code: 'RATE_LIMITED' });
-          warnedThisWindow = true;
+          warnedWindowStart = bucket.windowStart;
         }
         return;
       }
@@ -243,60 +258,105 @@ function init(io) {
     next();
   });
 
+  const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
   io.on('connection', (socket) => {
     const user = socket.user;
     const { ip, geo } = clientInfoFromSocket(socket);
     const handshakeAuth = (socket.handshake && socket.handshake.auth) || {};
+    const clientId = typeof handshakeAuth.clientId === 'string' && CLIENT_ID_RE.test(handshakeAuth.clientId)
+      ? handshakeAuth.clientId : null;
+    socket.clientId = clientId;
+    const sid = typeof socket.sessionId === 'string' && socket.sessionId.length > 0 ? socket.sessionId : null;
+    const isOwnReconnect = !!handshakeAuth.reconnect;
+
     logger.info('[Socket] Connected', {
       user: user.displayName, uid: user.userId, sid: socket.id, ip, geo,
       ...(socket.data && socket.data.route === 'direct' ? { route: 'direct' } : {}), // #415
       // #367: tells a page load apart from the same page re-establishing its transport.
-      ...(handshakeAuth.reconnect ? { reconnect: 1 } : {}),
-      ...(handshakeAuth.reconnect && typeof handshakeAuth.roomId === 'string' ? { room: handshakeAuth.roomId } : {}),
+      ...(isOwnReconnect ? { reconnect: 1 } : {}),
+      ...(isOwnReconnect && typeof handshakeAuth.roomId === 'string' ? { room: handshakeAuth.roomId } : {}),
       // #434: websocket-first client landed on polling = its websocket handshake failed.
       ...(socket.conn && socket.conn.transport && socket.conn.transport.name === 'polling' ? { transport: 'polling' } : {}),
     });
+
+    // ── Session admission, multi-tab cap, and cross-device eviction (F573) ──
+    // Same sessionId → keep all tabs alive up to MAX_SOCKETS_PER_SESSION (5).
+    // Different sessionId → revoke other sessions in SQLite and kick EVERY socket of the old session (#68).
+    // Same sessionId + auth.reconnect + matching clientId → silently replace only that tab's stale socket
+    // and transfer any game-controller lock onto the new socket without disturbing sibling tabs.
+    const existing = getActiveSockets(user.userId, socket.id);
+    const sameSession = (s) => !!(sid && s.sessionId === sid);
+    const foreign = existing.filter((s) => !sameSession(s));
+    const siblings = existing.filter((s) => sameSession(s));
+    const replacedByReconnect = isOwnReconnect && clientId
+      ? siblings.filter((s) => s.clientId === clientId)
+      : [];
+    const liveSiblings = siblings.filter((s) => !replacedByReconnect.includes(s));
+
+    const maxTabs = config.MAX_SOCKETS_PER_SESSION || 5;
+    if (sid && liveSiblings.length >= maxTabs) {
+      socket.emit('session:tab_limit', {
+        message: `Bạn đang mở quá nhiều tab (tối đa ${maxTabs} tab). Hãy đóng bớt tab khác.`,
+        code: 'TOO_MANY_TABS',
+        limit: maxTabs,
+      });
+      socket.disconnect(true);
+      return;
+    }
+
     transportStats.track(socket);
 
-    // userId → sockets index (#383). Registered first, so it is already updated when the main
-    // 'disconnect' listener below asks DisconnectHandler "any other live socket?", and it is
-    // released even if the rest of this handler throws.
-    trackSocket(socket);
-    socket.on('disconnect', () => untrackSocket(socket));
+    // Capture whether the user was already online+active BEFORE mutating the socket index.
+    const wasOnlineAndActive = hasActiveSocket(user.userId) && !awayUsers.has(user.userId);
 
-    // ── Single-device-per-token enforcement ─────────────────────────────────
-    // Exactly one live session per userId is allowed. The `sessions` map IS
-    // the session registry (userId → live Socket), so finding the prior
-    // session for this user is a single O(1) Map.get — no need to scan
-    // io.sockets.sockets. Evict it first, before the disconnect-grace check
-    // and the existingRoom rejoin below, so a stale session can never race
-    // the new one back into a room.
-    //
-    // A connection flagged `auth.reconnect` (see socket-client.js's
-    // reconnect_attempt listener) is this SAME browser tab re-establishing
-    // its own dropped transport (ping timeout, brief wifi/proxy hiccup) —
-    // not a second device. Server-side disconnect detection lags the
-    // client's own (default pingTimeout ~20s), so the old socket can still
-    // be sitting in `sessions` when the reconnect arrives. Still evict it
-    // (it's dead or about to be), but skip the 'session:kicked' notice: that
-    // notice makes the client wipe its session and bounce to the login page,
-    // which is exactly the false "logged in on another device" symptom this
-    // guards against. A genuine second-device login never carries this flag.
-    const staleSocket = sessions.get(user.userId);
-    if (staleSocket) {
-      const isOwnReconnect = !!(socket.handshake && socket.handshake.auth && socket.handshake.auth.reconnect);
-      if (!isOwnReconnect) {
-        // Revoke BEFORE disconnecting (TODO.md #68). Disconnecting a socket
-        // only closes a transport — with server-side sessions the evicted
-        // device still holds a working session cookie, so without this it
-        // would simply reconnect and win the account straight back, and
-        // "signed in on another device" would be a message rather than an
-        // eviction. Scoped to this user's OTHER sessions; the one that just
-        // connected is spared by exceptSessionId.
+    // Mark evicted sockets AND track the incoming socket BEFORE firing s.disconnect(true):
+    // real Socket.IO runs 'disconnect' listeners synchronously inside disconnect(true), so any
+    // DisconnectHandler / F572 attachment check on the departing socket must already see the
+    // incoming socket in the active index (otherwise a same-tab room reconnect briefly triggers absence).
+    let shouldKickForeign = false;
+    if (foreign.length > 0) {
+      // Two distinct real server-side sessions are NEVER an "own reconnect", even if a client sets auth.reconnect.
+      const hasRealForeignSession = !!(sid && foreign.some((s) => typeof s.sessionId === 'string' && s.sessionId.length > 0));
+      shouldKickForeign = hasRealForeignSession || !isOwnReconnect;
+      if (shouldKickForeign) {
+        // Revoke BEFORE disconnecting (TODO.md #68) so no evicted tab can reconnect and win the account back.
         sessionManager.revokeOtherSessionsForUser(user.userId, socket.sessionId);
-        staleSocket.emit('session:kicked', { message: 'Tài khoản của bạn vừa đăng nhập ở một thiết bị khác.', code: 'SESSION_KICKED' });
+      } else {
+        for (const s of foreign) gameControl.transferOnReconnect(s, socket);
       }
-      staleSocket.disconnect(true);
+      for (const s of foreign) evictSocket(s);
+    }
+
+    for (const s of replacedByReconnect) {
+      gameControl.transferOnReconnect(s, socket);
+      evictSocket(s);
+    }
+
+    // userId → sockets index (#383, F573). Registered before any synchronous disconnect below, and
+    // before the other 'disconnect' listeners so they see the updated index.
+    trackSocket(socket);
+    let disconnectOnlineSnap = null;
+    socket.on('disconnect', () => {
+      const wasActive = hasActiveSocket(user.userId) && !awayUsers.has(user.userId);
+      const wasOnline = hasActiveSocket(user.userId);
+      untrackSocket(socket);
+      const nowOnline = hasActiveSocket(user.userId);
+      const nowActive = nowOnline && !awayUsers.has(user.userId);
+      disconnectOnlineSnap = { wasOnline, wasActive, nowOnline, nowActive };
+    });
+
+    if (foreign.length > 0) {
+      for (const s of foreign) {
+        if (shouldKickForeign) {
+          s.emit('session:kicked', { message: 'Tài khoản của bạn vừa đăng nhập ở một thiết bị khác.', code: 'SESSION_KICKED' });
+        }
+        s.disconnect(true);
+      }
+    }
+
+    for (const s of replacedByReconnect) {
+      s.disconnect(true);
     }
 
     // Wrap socket.on so every domain handler registered below is automatically:
@@ -312,9 +372,12 @@ function init(io) {
     // a network-driven reconnect apart from a deliberate disconnect.
     const origOn = socket.on.bind(socket);
     const RAW_PAYLOAD_EVENTS = new Set(['disconnect']);
-    // #528: per-event token buckets (event-rate-limit.js). Charged per listener call; every C→S
-    // event has exactly one listener, so that is one charge per packet.
-    const limiter = createEventLimiter();
+    // #528 / F573: per-event token buckets shared per userId so several tabs cannot multiply budgets.
+    let limiter = eventLimiters.get(user.userId);
+    if (!limiter) {
+      limiter = createEventLimiter();
+      eventLimiters.set(user.userId, limiter);
+    }
     const lastLimitNotice = new Map(); // bucket → ms of the last room:error / log line
     socket.on = function wrappedOn(event, listener) {
       if (typeof listener !== 'function') return origOn(event, listener);
@@ -359,15 +422,11 @@ function init(io) {
       isGuest: !!user.isGuest,
     });
 
-    // Track this connection as the user's active session (see eviction above)
-    const wasOnline = sessions.has(user.userId);
     if (!user.isGuest) {
       const prof = database.getProfileById(user.userId);
       setHideOnline(user.userId, !!(prof && prof.hide_online));
     }
-    sessions.set(user.userId, socket);
-    awayUsers.delete(user.userId); // fresh socket: present until its page reports otherwise (#372)
-    if (!wasOnline) {
+    if (!wasOnlineAndActive) {
       broadcastOnlineUsers(io);
     }
 
@@ -403,33 +462,51 @@ function init(io) {
       // Check if user was already in a room (normal page-refresh reconnect)
       const existingRoom = roomManager.getRoomByUser(user.userId);
       if (existingRoom) {
-        // F572: a page elsewhere is told about the room (lobby.js goes back into it) but does not get its traffic.
-        if (attachments.atRoom(socket, existingRoom.roomId)) socket.join(existingRoom.roomId);
-        // #373: only the room page (auth.roomId, set by room-socket.js on room:joined) puts the member back
-        // to watching. Any other page (lobby, home…) of a member who never left: present on the site, not
-        // at the table — 'away', so the room's spectator list drops them. A fresh room-page load has no
-        // auth.roomId yet; its room:join (LobbyHandler) marks it active right after.
-        const onRoomPage = attachments.isInRoom(socket, existingRoom.roomId);
-        if (onRoomPage) attachments.attachRoom(socket, existingRoom.roomId);
+        const thisAtRoom = attachments.atRoom(socket, existingRoom.roomId);
+        // F573: another tab is ALREADY showing this room → a second lobby/other tab must NOT be dragged into it.
+        const otherAtRoom = getActiveSockets(user.userId, socket.id).some((s) => attachments.atRoom(s, existingRoom.roomId));
+        if (thisAtRoom) {
+          socket.join(existingRoom.roomId);
+          // #373: only the room page (auth.roomId, set by room-socket.js on room:joined) puts the member back
+          // to watching. Any other page (lobby, home…) of a member who never left: present on the site, not
+          // at the table — 'away', so the room's spectator list drops them. A fresh room-page load has no
+          // auth.roomId yet; its room:join (LobbyHandler) marks it active right after.
+          const onRoomPage = attachments.isInRoom(socket, existingRoom.roomId);
+          if (onRoomPage) attachments.attachRoom(socket, existingRoom.roomId);
 
-        // A fresh connection replacing one lost during an empty-room/spectator
-        // grace window (see DisconnectHandler.js) left this user's own entry
-        // marked 'disconnected' — clear it now that they're actually back, and
-        // tell the room's other occupants before this reconnecter's own
-        // `room:joined` payload is built, so it reflects 'active' too.
-        const reconnectedUser = existingRoom.users.get(user.userId);
-        if (reconnectedUser && !awayFromGame && !awayFromSeat) { // #422: still in grace — the room keeps showing "disconnected"
-          const next = onRoomPage ? (reconnectedUser.presence === 'disconnected' ? 'active' : reconnectedUser.presence) : 'away';
-          if (next !== reconnectedUser.presence) {
-            reconnectedUser.presence = next;
+          // A fresh connection replacing one lost during an empty-room/spectator
+          // grace window (see DisconnectHandler.js) left this user's own entry
+          // marked 'disconnected' — clear it now that they're actually back, and
+          // tell the room's other occupants before this reconnecter's own
+          // `room:joined` payload is built, so it reflects 'active' too.
+          const reconnectedUser = existingRoom.users.get(user.userId);
+          if (reconnectedUser && !awayFromGame && !awayFromSeat) { // #422: still in grace — the room keeps showing "disconnected"
+            const next = onRoomPage
+              ? (reconnectedUser.presence === 'disconnected' ? 'active' : reconnectedUser.presence)
+              : (otherAtRoom ? reconnectedUser.presence : 'away');
+            if (next !== reconnectedUser.presence) {
+              reconnectedUser.presence = next;
+              broadcastRoomUpdate(io, existingRoom);
+            }
+          }
+
+          const controlling = gameControl.ensureController(gameControl.roomKey(existingRoom.roomId), user.userId, socket);
+          // Shared with game:resync (TODO.md #152) so both rebuild paths hand
+          // the client byte-identical state — see buildRoomStatePayload().
+          socket.emit('room:joined', buildRoomStatePayload(existingRoom));
+          gameControl.emitRoomControl(socket, existingRoom.roomId, controlling);
+          logger.debug(`[Socket] ${user.displayName} reconnected to room ${existingRoom.roomId}`);
+        } else if (!otherAtRoom) {
+          // #422 / F572: no tab is showing the room (e.g. Back pressed mid-game) — tell this lobby tab
+          // about the room so lobby.js navigates back into it, without joining room traffic.
+          const reconnectedUser = existingRoom.users.get(user.userId);
+          if (reconnectedUser && !awayFromGame && !awayFromSeat && reconnectedUser.presence !== 'away') {
+            reconnectedUser.presence = 'away';
             broadcastRoomUpdate(io, existingRoom);
           }
+          socket.emit('room:joined', buildRoomStatePayload(existingRoom));
+          logger.debug(`[Socket] ${user.displayName} redirected back to room ${existingRoom.roomId}`);
         }
-
-        // Shared with game:resync (TODO.md #152) so both rebuild paths hand
-        // the client byte-identical state — see buildRoomStatePayload().
-        socket.emit('room:joined', buildRoomStatePayload(existingRoom));
-        logger.debug(`[Socket] ${user.displayName} reconnected to room ${existingRoom.roomId}`);
       } else if (handshakeAuth.reconnect && rejoinOnReconnect(io, socket, handshakeAuth.roomId)) {
         // #367: a room page whose user lost their place (grace ran out, server
         // restart kept the room) silently rejoins the room it is showing.
@@ -482,19 +559,38 @@ function init(io) {
         user: user.displayName, uid: user.userId, sid: socket.id, ip, geo, reason,
       });
 
-      // Only clear the session entry if it still points at THIS socket — a
-      // kicked/stale socket's disconnect must not erase the newer session
-      // that already replaced it in the registry (see eviction above).
-      if (sessions.get(user.userId) === socket) {
-        sessions.delete(user.userId);
-        awayUsers.delete(user.userId);
+      // F573: broadcast online-list change only when this disconnect actually changed the user's
+      // online or active-away state (last socket gone, OR last active socket gone while an away tab remains).
+      if (disconnectOnlineSnap && (disconnectOnlineSnap.wasOnline !== disconnectOnlineSnap.nowOnline
+          || disconnectOnlineSnap.wasActive !== disconnectOnlineSnap.nowActive)) {
         broadcastOnlineUsers(io);
+      }
+
+      // F573: if this socket was controlling any board, promote another attached tab of the same user.
+      const remaining = getActiveSockets(user.userId);
+      for (const { boardKey, promoted } of gameControl.releaseAllForSocket(socket, remaining, isSocketAway)) {
+        gameControl.emitPromotion(boardKey, promoted);
+      }
+
+      // F573: if an active room tab closed while an away tab on the same room remains, recompute room presence.
+      const roomId = roomManager.getRoomIdByUser(user.userId);
+      if (roomId) {
+        const roomSocks = remaining.filter((s) => attachments.isInRoom(s, roomId));
+        if (roomSocks.length > 0 && typeof roomManager.setPresence === 'function') {
+          const nextPresence = roomSocks.some((s) => !isSocketAway(s)) ? 'active' : 'away';
+          const res = roomManager.setPresence(user.userId, nextPresence);
+          if (res && !res.error && res.changed !== false && res.room) broadcastRoomUpdate(io, res.room);
+        }
       }
 
       DisconnectHandler.handleDisconnect(io, socket);
 
-      // Clean up user's chat state
-      chatManager.cleanupUser(user.userId);
+      // Clean up per-user state only after the user's LAST active socket is gone (F573).
+      if (!hasActiveSocket(user.userId)) {
+        eventLimiters.delete(user.userId);
+        chatManager.cleanupUser(user.userId);
+        if (typeof LobbyHandler.cleanupUser === 'function') LobbyHandler.cleanupUser(user.userId);
+      }
       PrivateChatHandler.cleanupUser(io, user.userId);
     });
 
@@ -551,7 +647,9 @@ function rejoinOnReconnect(io, socket, roomId) {
   leaveLobby(socket);
   socket.join(roomId);
   attachments.attachRoom(socket, roomId);
+  const controlling = gameControl.ensureController(gameControl.roomKey(roomId), user.userId, socket);
   socket.emit('room:joined', buildRoomStatePayload(result.room));
+  gameControl.emitRoomControl(socket, roomId, controlling);
   broadcastRoomUpdate(io, result.room);
   broadcastLobbyUpdate(io, roomId);
   logger.debug(`[Socket] ${user.displayName} rejoined room ${roomId} on reconnect (as viewer)`);

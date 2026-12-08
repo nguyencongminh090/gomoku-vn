@@ -2,13 +2,13 @@
 jest.mock('../socket/home-feed', () => ({ scheduleHomeUpdate: () => {}, register: () => {} })); // keep the DB-backed Home feed out
 const state = require('../socket/state');
 
-const sock = (id) => ({ user: { userId: id, displayName: id.toUpperCase(), isGuest: false } });
+const sock = (id) => ({ id: 'sock-' + id, user: { userId: id, displayName: id.toUpperCase(), isGuest: false } });
 
 describe('site-wide presence (#372)', () => {
-  beforeEach(() => { state.sessions.clear(); state.awayUsers.clear(); });
+  beforeEach(() => { state.clearSockets(); state.awayUsers.clear(); });
 
   test('connected + no report = present; away = not present, not in online list', () => {
-    state.sessions.set('a', sock('a'));
+    state.trackSocket(sock('a'));
     expect(state.isPresent('a')).toBe(true);
     expect(state.getOnlineUsersList().map(u => u.userId)).toEqual(['a']);
     expect(state.setUserPresence('a', 'away')).toBe(true);
@@ -18,7 +18,7 @@ describe('site-wide presence (#372)', () => {
   });
 
   test('back to active restores; repeat report is not a change', () => {
-    state.sessions.set('a', sock('a'));
+    state.trackSocket(sock('a'));
     state.setUserPresence('a', 'away');
     expect(state.setUserPresence('a', 'away')).toBe(false);
     expect(state.setUserPresence('a', 'active')).toBe(true);
@@ -31,7 +31,7 @@ describe('site-wide presence (#372)', () => {
 });
 
 describe('HTTP heartbeat (#372)', () => {
-  beforeEach(() => { state.sessions.clear(); state.awayUsers.clear(); state.heartbeats.clear(); });
+  beforeEach(() => { state.clearSockets(); state.awayUsers.clear(); state.heartbeats.clear(); });
   const u = { userId: 'h', displayName: 'H', isGuest: false };
 
   test('socket-less member with a fresh active beat is present and listed', () => {
@@ -52,7 +52,7 @@ describe('HTTP heartbeat (#372)', () => {
   });
 
   test('union: away socket + active beat = present, listed once', () => {
-    state.sessions.set('h', { user: u });
+    state.trackSocket({ id: 'sock-h', user: u });
     state.setUserPresence('h', 'away');
     state.touchHeartbeat(u, 'active');
     expect(state.isPresent('h')).toBe(true);
@@ -73,14 +73,14 @@ describe('presence review (#372)', () => {
   let io, emitted;
   beforeEach(() => {
     jest.useFakeTimers();
-    state.sessions.clear(); state.awayUsers.clear(); state.heartbeats.clear();
+    state.clearSockets(); state.awayUsers.clear(); state.heartbeats.clear();
     emitted = [];
     io = { to: () => ({ emit: (ev, data) => emitted.push({ ev, data }) }) };
     state.broadcastOnlineUsers(io); // registers io as the broadcast target
     jest.advanceTimersByTime(state.ONLINE_USERS_DEBOUNCE_MS + 1);
     emitted = [];
   });
-  afterEach(() => { state.setHideOnline('h', false); state.heartbeats.clear(); state.sessions.clear(); state.awayUsers.clear(); flush(); jest.useRealTimers(); });
+  afterEach(() => { state.setHideOnline('h', false); state.heartbeats.clear(); state.clearSockets(); state.awayUsers.clear(); flush(); jest.useRealTimers(); });
   const flush = () => jest.advanceTimersByTime(state.ONLINE_USERS_DEBOUNCE_MS + 1);
   const left = () => emitted.filter(e => e.ev === 'lobby:online_patch').flatMap(e => e.data.left);
 
@@ -108,7 +108,7 @@ describe('presence review (#372)', () => {
     state.touchHeartbeat(u, 'active');
     expect(state.isPresent('h')).toBe(true);
     expect(state.hasPresentSocket('h')).toBe(false); // no socket to push a DM to → bell entry needed
-    state.sessions.set('h', { user: u });
+    state.trackSocket({ id: 'sock-h', user: u });
     expect(state.hasPresentSocket('h')).toBe(true);
     state.setUserPresence('h', 'away');
     expect(state.hasPresentSocket('h')).toBe(false);

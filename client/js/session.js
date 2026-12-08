@@ -220,14 +220,21 @@
   }
 
   /**
-   * #561/#562 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
-   * the URL of the check-in (?ready=), or null when the page already is that check-in / this tab was
-   * already sent to the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
+   * #561/#562/#573 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
+   * the URL of the check-in (?ready=), or null when the page already is that check-in / any tab of this
+   * browser was already sent to the pairing. Shared by the socket path (SocketClient) and the HTTP beat
+   * (platform-shell). Defaults to localStorage (fallback sessionStorage) so multi-tab sessions redirect once.
    */
-  const ASSIGNED_KEY = 'gvn_aq_assigned'; // pairingIds this tab was already sent to
+  const ASSIGNED_KEY = 'gvn_aq_assigned'; // pairingIds this browser was already sent to
+  function _defaultAssignStore() {
+    try {
+      if (global.localStorage) return global.localStorage;
+    } catch (_) { /* storage blocked */ }
+    return global.sessionStorage;
+  }
   function assignedMatchUrl(a, loc, store) {
     loc = loc || global.location;
-    store = store || global.sessionStorage;
+    store = store || _defaultAssignStore();
     if (!a || typeof a.tournamentId !== 'string' || typeof a.pairingId !== 'string') return null;
     let seen = [];
     try { seen = JSON.parse(store.getItem(ASSIGNED_KEY) || '[]'); } catch (_) { seen = []; }

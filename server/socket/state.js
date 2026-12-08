@@ -54,17 +54,19 @@ const readyTimers = new Map();
 const READY_WINDOW_MS = 15_000;
 
 /**
- * Session registry: userId → live Socket.
+ * Multi-socket index (F573): every live connection of a user/session.
  *
- * A "session" is exactly one authenticated Socket.io connection for a given
- * userId. The socket stored here for a userId IS that user's one active
- * session, by definition — this map is the single source of truth, not a
- * cache of ids that still needs a lookup elsewhere. Single-device-per-token
- * enforcement means a userId has at most one live socket, so no count is
- * needed and eviction is a plain Map.get/set (O(1), no scan of
- * io.sockets.sockets required).
+ *   _userSockets    : userId → Set<socket>    (all connected sockets until 'disconnect')
+ *   _sessionSockets : sessionId → Set<socket> (active, non-evicted sockets of one browser session)
+ *   _awaySockets    : WeakSet<socket>         (individual sockets whose tab reported 'away')
+ *
+ * A socket evicted by another session/lock/logout is marked `_evicted = true` and removed from
+ * `_sessionSockets` and `_awaySockets` at once (so presence/DM/notifications/online-list stop
+ * seeing it immediately), while remaining in `_userSockets` until its async 'disconnect' runs.
  */
-const sessions = new Map();
+const _userSockets = new Map();
+const _sessionSockets = new Map();
+const _awaySockets = new WeakSet();
 
 // ---------------------------------------------------------------------------
 // Helper functions
@@ -84,24 +86,56 @@ function setHideOnline(userId, hidden) {
   const had = hiddenOnline.has(userId);
   if (hidden) hiddenOnline.add(userId); else hiddenOnline.delete(userId);
   // A heartbeat-only user (settings.html has no socket) is listed too — re-broadcast for them as well.
-  if (had !== !!hidden && (sessions.has(userId) || _freshBeat(userId)) && _lastIo) broadcastOnlineUsers(_lastIo);
+  if (had !== !!hidden && (hasActiveSocket(userId) || _freshBeat(userId)) && _lastIo) broadcastOnlineUsers(_lastIo);
 }
 
 /**
- * Site-wide presence (#372). ONE rule for every page: a user is "online" only while they are present
- * on the site — connected AND the tab visible+focused. A tab in the background / another window in
- * front = 'away' (treated like offline for online lists, counts, DM push, challenge picker).
- * Reported by the client on any page (`presence:set`, `room:presence`); absent entry = 'active'
- * (a fresh socket is presumed present until its page says otherwise). Cleared with the session.
+ * Site-wide presence (#372, multi-tab F573). ONE rule for every page: a user is "online" only while
+ * present on at least one surface — at least one live socket is visible+focused, or a fresh non-away
+ * heartbeat exists. `awayUsers` holds users who have ≥1 active socket and ALL of them are away.
  */
 const awayUsers = new Set();
+
+/** Recompute `awayUsers` for one userId from their active sockets' per-socket away flags. */
+function _syncUserAway(userId) {
+  const active = getActiveSockets(userId);
+  if (active.length === 0) {
+    awayUsers.delete(userId);
+    return;
+  }
+  if (active.every((s) => _awaySockets.has(s))) awayUsers.add(userId);
+  else awayUsers.delete(userId);
+}
+
+/** Whether a single socket has reported 'away'. */
+function isSocketAway(socket) {
+  return !!socket && _awaySockets.has(socket);
+}
+
+/** Update one socket's away state (F573); user is away only when ALL active sockets are away. */
+function setSocketPresence(socket, presence) {
+  if (!isSocketActive(socket)) return false;
+  const userId = socket.user.userId;
+  const had = awayUsers.has(userId);
+  if (presence === 'away') _awaySockets.add(socket); else _awaySockets.delete(socket);
+  _syncUserAway(userId);
+  const changed = had !== awayUsers.has(userId);
+  if (changed && hasActiveSocket(userId) && _lastIo) broadcastOnlineUsers(_lastIo);
+  return changed;
+}
 
 /** @param {string} userId @param {'active'|'away'} presence @returns {boolean} true if it changed */
 function setUserPresence(userId, presence) {
   const had = awayUsers.has(userId);
-  if (presence === 'away') awayUsers.add(userId); else awayUsers.delete(userId);
-  const changed = had !== (presence === 'away');
-  if (changed && sessions.has(userId) && _lastIo) broadcastOnlineUsers(_lastIo);
+  const active = getActiveSockets(userId);
+  for (const s of active) {
+    if (presence === 'away') _awaySockets.add(s); else _awaySockets.delete(s);
+  }
+  if (active.length > 0) _syncUserAway(userId);
+  else if (presence === 'away') awayUsers.add(userId);
+  else awayUsers.delete(userId);
+  const changed = had !== awayUsers.has(userId);
+  if (changed && hasActiveSocket(userId) && _lastIo) broadcastOnlineUsers(_lastIo);
   return changed;
 }
 
@@ -188,7 +222,7 @@ function hasPresentSocket(userId) {
 /** #487: the facts presence-core derives from — the only place state.js reads its presence stores together. */
 function _presenceFacts(userId) {
   return {
-    hasSocket: sessions.has(userId),
+    hasSocket: hasActiveSocket(userId),
     socketAway: awayUsers.has(userId),
     beat: heartbeats.get(userId) || null,
     hidden: hiddenOnline.has(userId),
@@ -218,7 +252,12 @@ function isVisiblyOnline(userId) {
 /** The visibly-online users' raw identities (no DB work) — shared by the list and the count. */
 function _visibleOnlineUsers() {
   const byId = new Map();
-  for (const s of sessions.values()) if (!awayUsers.has(s.user.userId)) byId.set(s.user.userId, s.user);
+  for (const [userId, set] of _userSockets) {
+    if (awayUsers.has(userId)) continue;
+    let latestUser = null;
+    for (const s of set) if (!s._evicted && s.user) latestUser = s.user;
+    if (latestUser) byId.set(userId, latestUser);
+  }
   const now = Date.now();
   for (const [id, b] of heartbeats) if (!byId.has(id) && b.user && _beatActive(id, now)) byId.set(id, b.user);
   return Array.from(byId.values()).filter(u => !hiddenOnline.has(u.userId));
@@ -1165,37 +1204,74 @@ function clearRoomUpdateSnapshot(roomId) {
 }
 
 /**
- * userId → Set<socket>: every live socket of a user (#383). `sessions` holds only the NEWEST one;
- * a user briefly has two while the old socket drains after a reconnect / second login, and
- * DisconnectHandler must still see the other one. Maintained by SocketHandler at connect and at
- * the socket's 'disconnect' — the same lifetime as io.sockets.sockets, without the scan.
+ * Register a connected socket in the multi-socket indexes (F573).
+ * Starts active (not away, not evicted).
+ * @param {import('socket.io').Socket} socket
  */
-const _userSockets = new Map();
-
-/** @param {import('socket.io').Socket} socket */
 function trackSocket(socket) {
   const userId = socket && socket.user && socket.user.userId;
   if (!userId) return;
+  socket._evicted = false;
+  _awaySockets.delete(socket);
   let set = _userSockets.get(userId);
   if (!set) { set = new Set(); _userSockets.set(userId, set); }
   set.add(socket);
+  const sid = typeof socket.sessionId === 'string' && socket.sessionId ? socket.sessionId : null;
+  if (sid) {
+    let sset = _sessionSockets.get(sid);
+    if (!sset) { sset = new Set(); _sessionSockets.set(sid, sset); }
+    sset.add(socket);
+  }
+  _syncUserAway(userId);
+}
+
+/**
+ * Mark a socket evicted before its async 'disconnect' event arrives: it immediately disappears from
+ * active session lookups, online list, DM/notif fan-out, and presence reports, while `_userSockets`
+ * keeps it until `untrackSocket` runs on 'disconnect' (#383 draining-socket invariant).
+ * @param {import('socket.io').Socket} socket
+ */
+function evictSocket(socket) {
+  if (!socket) return;
+  socket._evicted = true;
+  _awaySockets.delete(socket);
+  const sid = typeof socket.sessionId === 'string' && socket.sessionId ? socket.sessionId : null;
+  if (sid) {
+    const sset = _sessionSockets.get(sid);
+    if (sset) {
+      sset.delete(socket);
+      if (sset.size === 0) _sessionSockets.delete(sid);
+    }
+  }
+  const userId = socket.user && socket.user.userId;
+  if (userId) _syncUserAway(userId);
 }
 
 /** @param {import('socket.io').Socket} socket */
 function untrackSocket(socket) {
   const userId = socket && socket.user && socket.user.userId;
+  _awaySockets.delete(socket);
+  const sid = typeof socket?.sessionId === 'string' && socket.sessionId ? socket.sessionId : null;
+  if (sid) {
+    const sset = _sessionSockets.get(sid);
+    if (sset) {
+      sset.delete(socket);
+      if (sset.size === 0) _sessionSockets.delete(sid);
+    }
+  }
   const set = userId && _userSockets.get(userId);
-  if (!set) return;
-  set.delete(socket);
-  if (set.size === 0) _userSockets.delete(userId);
+  if (set) {
+    set.delete(socket);
+    if (set.size === 0) _userSockets.delete(userId);
+  }
+  if (userId) _syncUserAway(userId);
 }
 
 /**
- * Find all active Socket.io sockets belonging to a given userId — O(that user's sockets), from
- * the index above (it used to scan io.sockets.sockets: O(n) per disconnect / kick, #383).
+ * Find all connected sockets (including draining evicted ones until 'disconnect') for a userId (#383).
  * @param {import('socket.io').Server} _io — unused, kept for the call sites' signature
  * @param {string} userId
- * @param {string} [excludeSocketId] — skip this socket.id (e.g. the caller's own new connection)
+ * @param {string} [excludeSocketId]
  * @returns {import('socket.io').Socket[]} a fresh array
  */
 function findSocketsByUserId(_io, userId, excludeSocketId = null) {
@@ -1204,6 +1280,102 @@ function findSocketsByUserId(_io, userId, excludeSocketId = null) {
   const results = [];
   for (const s of set) if (s.id !== excludeSocketId) results.push(s);
   return results;
+}
+
+/** Active (non-evicted) sockets of a user. */
+function getActiveSockets(userId, excludeSocketId = null) {
+  const set = _userSockets.get(userId);
+  if (!set) return [];
+  const results = [];
+  for (const s of set) if (!s._evicted && s.id !== excludeSocketId) results.push(s);
+  return results;
+}
+
+/** Active (non-evicted) sockets belonging to one browser sessionId. */
+function getSocketsBySessionId(sessionId) {
+  const set = sessionId && _sessionSockets.get(sessionId);
+  if (!set) return [];
+  const results = [];
+  for (const s of set) if (!s._evicted) results.push(s);
+  return results;
+}
+
+/** True if `userId` has at least one active (non-evicted) socket. */
+function hasActiveSocket(userId) {
+  const set = _userSockets.get(userId);
+  if (!set) return false;
+  for (const s of set) if (!s._evicted) return true;
+  return false;
+}
+
+/** True if this exact socket is currently registered and not evicted. */
+function isSocketActive(socket) {
+  const userId = socket && socket.user && socket.user.userId;
+  if (!userId || socket._evicted) return false;
+  const set = _userSockets.get(userId);
+  return !!(set && set.has(socket));
+}
+
+/** Number of distinct users with ≥1 active socket (outage detection denominator). */
+function liveUserCount() {
+  let n = 0;
+  for (const set of _userSockets.values()) {
+    for (const s of set) { if (!s._evicted) { n++; break; } }
+  }
+  return n;
+}
+
+/** Emit an event to every active socket of `userId`. Returns how many sockets received it. */
+function emitToUser(userId, event, payload) {
+  const socks = getActiveSockets(userId);
+  for (const s of socks) s.emit(event, payload);
+  return socks.length;
+}
+
+/**
+ * Pick one preferred active socket of `userId` (e.g. for sound, challenge redirect, or match assignment).
+ * Prefers matching `predicate` (when supplied), then visible/active (non-away), then most recently connected.
+ */
+function pickPreferredSocket(userId, predicate = null) {
+  const socks = getActiveSockets(userId);
+  if (!socks.length) return null;
+  const rev = socks.slice().reverse();
+  if (typeof predicate === 'function') {
+    return rev.find((s) => predicate(s) && !_awaySockets.has(s))
+      || rev.find(predicate)
+      || rev.find((s) => !_awaySockets.has(s))
+      || rev[0];
+  }
+  return rev.find((s) => !_awaySockets.has(s)) || rev[0];
+}
+
+/** Close every active socket of `userId` (account lock). Optionally emits a final event first. */
+function closeUserSockets(userId, event, payload) {
+  const socks = getActiveSockets(userId);
+  for (const s of socks) {
+    evictSocket(s);
+    if (event) s.emit(event, payload);
+    s.disconnect(true);
+  }
+  return socks.length;
+}
+
+/** Close every active socket of `sessionId` (logout). Optionally emits a final event first. */
+function closeSessionSockets(sessionId, event, payload) {
+  const socks = getSocketsBySessionId(sessionId);
+  for (const s of socks) {
+    evictSocket(s);
+    if (event) s.emit(event, payload);
+    s.disconnect(true);
+  }
+  return socks.length;
+}
+
+/** Test helper: clear all socket/session/away indexes. */
+function clearSockets() {
+  _userSockets.clear();
+  _sessionSockets.clear();
+  awayUsers.clear();
 }
 
 /** Stop and destroy the TimerManager for a room, then remove it from the map. */
@@ -1384,7 +1556,6 @@ module.exports = {
   emptyRoomGraceTimers,
   spectatorGraceTimers,
   readyTimers,
-  sessions,
   getOnlineUsersList,
   getOnlineUsersSorted,
   getOnlineUsersCount,
@@ -1395,6 +1566,8 @@ module.exports = {
   hasPresentSocket,
   dropHeartbeat,
   setUserPresence,
+  setSocketPresence,
+  isSocketAway,
   awayUsers,
   touchHeartbeat,
   pruneHeartbeats,
@@ -1421,9 +1594,21 @@ module.exports = {
   ONLINE_PAGE_SIZE,
   ONLINE_PAGE_CACHE_MS,
   findSocketsByUserId,
+  getActiveSockets,
+  getSocketsBySessionId,
+  hasActiveSocket,
+  isSocketActive,
+  liveUserCount,
+  emitToUser,
+  pickPreferredSocket,
+  closeUserSockets,
+  closeSessionSockets,
   trackSocket,
+  evictSocket,
   untrackSocket,
+  clearSockets,
   _userSockets,
+  _sessionSockets,
   cleanupRoomTimer,
   cleanupReadyTimer,
   clearReadyState,

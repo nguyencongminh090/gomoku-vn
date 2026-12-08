@@ -25,6 +25,7 @@
   'use strict';
 
   const S = () => global.RoomState;
+  const isControlling = (st) => !st || st.controlling !== false;
 
   // ── DOM refs (stable refs set on first initBoard call) ────────────────────
   const boardArea = document.getElementById('board-area');
@@ -249,7 +250,9 @@
         boardSize: boardSize,
         clickMode: st.clickMode,
         onCellClick: (x, y) => {
-          const gs = S().gameState;
+          const cur = S();
+          if (!isControlling(cur)) return;
+          const gs = cur.gameState;
           // Swap2 opening: route placements to opening handler
           if (gs && gs.swap2 && gs.swap2.enabled && gs.swap2.openingPhase !== 'play') {
             const RX = global.RenjuOpeningUI;
@@ -304,10 +307,12 @@
       });
       const gc = document.getElementById('game-controls');
       if (gc) { gc.innerHTML = ''; gc.__html = undefined; }
+      renderControlPrompt();
       renderMoves();
     } else {
       const myPlayer = st.gameState.players.find(p => p.userId === st.myUser.userId);
       const myColorStr = myPlayer ? myPlayer.color : null;
+      const canControl = isControlling(st);
 
       st.boardRenderer.setState({
         boardSize: st.gameState.boardSize,
@@ -317,8 +322,8 @@
         firstMoveZones: st.gameState.firstMoveZones,
         showZones: st.gameState.walls.length > 0 && st.gameState.moveCount === 0,
         myColor:     myColorStr,
-        interactive: !!myColorStr && st.gameState.status === 'ongoing',
-        peek:        !myColorStr, // viewers: tap/hover highlights a cell locally, sends nothing
+        interactive: !!myColorStr && canControl && st.gameState.status === 'ongoing',
+        peek:        !myColorStr || !canControl, // viewers & non-controlling tabs: tap/hover highlights locally, sends nothing
         displayMode: st.boardDisplayMode,
         moveHistory: st.gameState.moveHistory || [],
       });
@@ -350,6 +355,7 @@
     if (!st.boardRenderer || !st.gameState) return;
 
     const myPlayer = st.gameState.players.find(p => p.userId === st.myUser.userId);
+    const canControl = isControlling(st);
 
     let lm = null;
     if (st.gameState.moveHistory && st.gameState.moveHistory.length > 0) {
@@ -360,10 +366,10 @@
     st.boardRenderer.setState({
       board:       st.gameState.board,
       lastMove:    lm,
-      isMyTurn:    st.gameState.currentTurn === st.myUser.userId && st.gameState.status === 'ongoing',
+      isMyTurn:    canControl && st.gameState.currentTurn === st.myUser.userId && st.gameState.status === 'ongoing',
       showZones:   st.gameState.walls.length > 0 && st.gameState.moveCount === 0,
-      interactive: !!myPlayer && st.gameState.status === 'ongoing',
-      peek:        !myPlayer,
+      interactive: !!myPlayer && canControl && st.gameState.status === 'ongoing',
+      peek:        !myPlayer || !canControl,
       winLine:     st.gameState.result ? st.gameState.result.winLine : null,
       forbidden:   forbiddenCells(st, myPlayer),
       offers:      [], // Renju opening offers vanish once White picks (#427)
@@ -586,10 +592,13 @@
     if (!el) return;
 
     const myPlayer = st.gameState ? st.gameState.players.find(p => p.userId === st.myUser.userId) : null;
+    renderControlPrompt();
 
-    if (!st.gameState || st.gameState.status !== 'ongoing' || !myPlayer) {
+    if (!st.gameState || st.gameState.status !== 'ongoing' || !myPlayer || !isControlling(st)) {
       disarm(false);
       renderDrawPrompt();
+      renderTimePrompt();
+      renderUndoPrompt();
       setControlsHtml(el, '');
       return;
     }
@@ -687,7 +696,8 @@
     const st = S();
     if (!st.boardRenderer || !st.gameState || !st.gameState.swap2) return;
 
-    const mine   = (st.gameState.currentTurn === st.myUser.userId);
+    const canControl = isControlling(st);
+    const mine   = canControl && (st.gameState.currentTurn === st.myUser.userId);
     const phase  = st.gameState.swap2.openingPhase;
     // Renju Taraguchi-10 / Yamaguchi (#427): the step comes from swap2 itself (reconnect-safe).
     const RX = global.RenjuOpeningUI;
@@ -704,6 +714,7 @@
       board:       st.gameState.board,
       interactive: mine && placing,
       isMyTurn:    mine && placing,
+      peek:        !canControl,
       myColor:     previewColor,
       lastMove:    st.gameState._lastStone || null,
       firstMoveZones: rx ? zone : st.gameState.firstMoveZones,
@@ -720,12 +731,20 @@
     if (global.RoomUI && global.RoomUI.renderPlayerCards) global.RoomUI.renderPlayerCards();
     renderTimers();
 
+    renderControlPrompt();
     renderDrawPrompt();
     renderTimePrompt();
     renderUndoPrompt();
 
     const el = document.getElementById('game-controls');
     if (!el) return;
+
+    if (!canControl) {
+      el.innerHTML = '';
+      el.__html = undefined;
+      requestAnimationFrame(() => { if (S().boardRenderer) S().boardRenderer.resize(); });
+      return;
+    }
 
     const isSecond = st.gameState.swap2.secondPlayerId === st.myUser.userId;
     const isFirst  = st.gameState.swap2.firstPlayerId  === st.myUser.userId;
@@ -786,7 +805,25 @@
       el.innerHTML = gtoast(icon, t(waitingKey));
       return;
     }
-    el.innerHTML = gtoast(icon, t(offerKey, offerVars), { actions: answerButtons(acceptAction, declineAction) });
+    el.innerHTML = gtoast(icon, t(offerKey, offerVars), {
+      actions: isControlling(st) ? answerButtons(acceptAction, declineAction) : '',
+    });
+  }
+
+  /** F573: view-only banner + "Play here" takeover button when another tab controls this game. */
+  function renderControlPrompt() {
+    const st = S();
+    const el = document.getElementById('control-prompt-area');
+    if (!el) return;
+    const gs = st.gameState;
+    const myPlayer = gs && st.myUser ? gs.players.find(p => p.userId === st.myUser.userId) : null;
+    const activeGame = gs && (gs.status === 'ongoing' || gs.status === 'interrupted');
+    if (!myPlayer || !activeGame || isControlling(st)) {
+      el.innerHTML = '';
+      return;
+    }
+    const btn = `<button class="gtoast__btn gtoast__btn--ok gtoast__btn--text" type="button" data-action="takeControl">${_esc(t('room.btn_play_here'))}</button>`;
+    el.innerHTML = gtoast('eye', _esc(t('room.view_only_tab')), { actions: btn });
   }
 
   function renderDrawPrompt() {
@@ -833,6 +870,10 @@
   global.doUndoAccept  = () => global.RoomClient.emit('game:undo_accept');
   global.doUndoDecline = () => global.RoomClient.emit('game:undo_decline');
   global.swap2Choose   = (c) => global.RoomClient.emit('game:swap2_choice', { choice: c });
+  global.takeControl   = () => {
+    const r = S().roomData;
+    if (r && r.roomId) global.RoomClient.emit('room:take_control', { roomId: r.roomId });
+  };
   // Yamaguchi: the first player declares how many 5th moves they will offer (#427).
   global.rxDeclare     = () => {
     const sel = document.querySelector('#game-controls .rx-declare-n');
@@ -849,6 +890,7 @@
     if (!st.gameState) return;
     renderSwap2();
     renderGameControls();
+    renderControlPrompt();
   });
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -866,6 +908,7 @@
     effectiveTurnColor,
     renderTurnLabel,
     renderGameControls,
+    renderControlPrompt,
     renderSwap2,
     renderMoves,
     renderDrawPrompt,

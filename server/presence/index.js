@@ -3,7 +3,7 @@
 /**
  * presence/index.js — reads the live stores and answers status questions through presence-core (#487).
  *
- * Stores stay where they are (state.js: sessions, awayUsers, heartbeats, hiddenOnline, grace timers;
+ * Stores stay where they are (state.js: _userSockets, awayUsers, heartbeats, hiddenOnline, grace timers;
  * RoomManager: rooms; MatchHandler: queue; tournamentState: live matches). Required lazily, because
  * state.js itself delegates its presence predicates to presence-core and is loaded first.
  */
@@ -21,7 +21,7 @@ function setHooks(h = {}) { hooks = { ...hooks, ...h }; }
 function facts(userId) {
   const st = _state();
   return {
-    hasSocket: st.sessions.has(userId),
+    hasSocket: st.hasActiveSocket(userId),
     socketAway: st.awayUsers.has(userId),
     beat: st.heartbeats.get(userId) || null,
     hidden: st.isHiddenOnline(userId),
@@ -30,7 +30,7 @@ function facts(userId) {
 }
 
 /** A socket is registered — the challenge seat check's "did they connect?" (#372 review). */
-function hasSocket(userId) { return _state().sessions.has(userId); }
+function hasSocket(userId) { return _state().hasActiveSocket(userId); }
 
 /** A live push (DM, bell) can land without a bell entry (#372 review). */
 function canPushLive(userId) { return core.hasPresentSocket(facts(userId)); }

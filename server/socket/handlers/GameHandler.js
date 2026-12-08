@@ -39,7 +39,10 @@ const movedEmit       = require('../moved-emit'); // #522
 const { metrics }     = require('../../utils/metrics'); // #526
 const MovedCodec      = require('../../../client/js/moved-codec');
 const moveLag         = require('../../utils/move-lag'); // TEMP — TODO.md #167 measurement harness
+const attachments     = require('../attachments');
+const gameControl     = require('../game-control');
 const FORBIDDEN_CODE = { overline: 'GAME_FORBIDDEN_OVERLINE', double_three: 'GAME_FORBIDDEN_DOUBLE_THREE', double_four: 'GAME_FORBIDDEN_DOUBLE_FOUR' }; // #425
+const NOT_CTRL_MSG = 'Ván đấu đang được điều khiển ở tab khác.';
 const {
   timerMap,
   broadcastLobbyUpdate,
@@ -48,6 +51,7 @@ const {
   cleanupReadyTimer,
   buildRoomStatePayload,
   openMatchDecision,
+  getActiveSockets,
 } = require('../state');
 
 /**
@@ -62,6 +66,12 @@ function register(io, socket) {
   // TEMP (TODO.md #167): server-side half-RTT probe on this socket's engine.io
   // connection. No-op unless LOG_MOVE_LAG is set.
   moveLag.attachHalfRttProbe(socket);
+
+  function requireControl(room, failFn) {
+    if (gameControl.canAct(gameControl.roomKey(room.roomId), user.userId, socket, io)) return true;
+    failFn(NOT_CTRL_MSG, 'NOT_CONTROLLING_TAB');
+    return false;
+  }
 
   // ── game:move ────────────────────────────────────────────────────────────
 
@@ -93,6 +103,7 @@ function register(io, socket) {
       fail('Không có ván đấu đang diễn ra.', 'NO_ACTIVE_GAME');
       return;
     }
+    if (!requireControl(room, fail)) return;
 
     // Idempotency key, client-generated (TODO.md #152). The dangerous case is
     // a move that *reached* the server and was applied, whose ack was lost on
@@ -247,6 +258,10 @@ function register(io, socket) {
     // either — a stale timer firing after the player left is expected.
     if (!room) return;
     socket.emit('room:joined', buildRoomStatePayload(room));
+    if (attachments.atRoom(socket, room.roomId)) {
+      const ctrl = gameControl.getController(gameControl.roomKey(room.roomId), user.userId, io);
+      gameControl.emitRoomControl(socket, room.roomId, !ctrl || ctrl === socket);
+    }
   });
 
   // ── game:swap2_place ─────────────────────────────────────────────────────
@@ -257,6 +272,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const x = parseInt(payload.x, 10);
     const y = parseInt(payload.y, 10);
@@ -308,6 +324,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const engine = room.gameState;
     const hadOwnUndoOffer = !!(engine.undoOffer && engine.undoOffer.from === user.userId);
@@ -348,6 +365,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const result = room.gameState.resign(user.userId);
     if (result.error) {
@@ -375,6 +393,7 @@ function register(io, socket) {
   socket.on('game:draw_offer', () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const result = room.gameState.offerDraw(user.userId);
     if (result.error) {
@@ -396,6 +415,7 @@ function register(io, socket) {
   socket.on('game:draw_accept', () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const result = room.gameState.acceptDraw(user.userId);
     if (result.error) {
@@ -423,6 +443,7 @@ function register(io, socket) {
   socket.on('game:draw_decline', () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const result = room.gameState.declineDraw(user.userId);
     if (result.error) {
@@ -450,6 +471,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
     if (room.gameState.isRated()) {
       socket.emit('game:error', { message: 'Chỉ ván giao hữu (không tính điểm) mới được xin đi lại.', code: 'FRIENDLY_ONLY' });
       return;
@@ -475,6 +497,7 @@ function register(io, socket) {
   socket.on('game:undo_accept', () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const engine = room.gameState;
     const requesterId = engine.undoOffer ? engine.undoOffer.from : null;
@@ -536,6 +559,7 @@ function register(io, socket) {
   socket.on('game:undo_decline', () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const result = room.gameState.declineUndo(user.userId);
     if (result.error) {
@@ -560,6 +584,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     const engine = room.gameState;
     const player = engine.players.find(p => p.userId === user.userId);
@@ -632,6 +657,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Bạn không phải người chơi.', code: 'NOT_A_PLAYER' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     if (!room._timeRequestPending) {
       socket.emit('game:error', { message: 'Không có yêu cầu xin thời gian.', code: 'NO_TIME_REQUEST' });
@@ -676,6 +702,7 @@ function register(io, socket) {
       socket.emit('game:error', { message: 'Bạn không phải người chơi.', code: 'NOT_A_PLAYER' });
       return;
     }
+    if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
 
     if (!room._timeRequestPending) {
       socket.emit('game:error', { message: 'Không có yêu cầu xin thời gian.', code: 'NO_TIME_REQUEST' });
@@ -964,6 +991,7 @@ function startGame(io, room) {
       timer: timer.getTimers(),
       timerSync: timer.getSync(),
     });
+    _syncRoomControllers(io, roomId, [blackPlayer.userId, whitePlayer.userId]);
     broadcastRoomUpdate(io, room);
     broadcastLobbyUpdate(io, room.roomId);
     io.to(roomId).emit('chat:message', {
@@ -1008,6 +1036,7 @@ function startGame(io, room) {
     timer: timer.getTimers(),
     timerSync: timer.getSync(),
   });
+  _syncRoomControllers(io, roomId, [blackPlayer.userId, whitePlayer.userId]);
   broadcastRoomUpdate(io, room);
   broadcastLobbyUpdate(io, room.roomId);
   io.to(roomId).emit('chat:message', {
@@ -1017,6 +1046,19 @@ function startGame(io, room) {
     timestamp: Date.now(), isSystem: true,
   });
   logger.info(`[Game] Game started in room ${roomId}`);
+}
+
+/** F573: confirm which attached tab controls each player's seat at game start. */
+function _syncRoomControllers(io, roomId, playerIds) {
+  if (typeof getActiveSockets !== 'function') return;
+  const key = gameControl.roomKey(roomId);
+  for (const uid of playerIds) {
+    for (const s of getActiveSockets(uid)) {
+      if (!attachments.atRoom(s, roomId)) continue;
+      const controlling = gameControl.ensureController(key, uid, s, io);
+      gameControl.emitRoomControl(s, roomId, controlling);
+    }
+  }
 }
 
 /** #368: how many finished games a room remembers for the phone "Tỉ số" tab. */

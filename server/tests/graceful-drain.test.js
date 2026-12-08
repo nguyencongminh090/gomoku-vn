@@ -348,9 +348,10 @@ describe('drain → restart → restore', () => {
   test('a grace / absence running at SIGTERM cannot end (save, rate) the saved game in the dying process', () => {
     const io = makeIo();
     setupRoom({ moves: 2, ranked: true }); // a to move
-    state.sessions.set('a', makeSocket('a'));
-    state.sessions.delete('a');
-    DisconnectHandler.handleDisconnect(io, makeSocket('a')); // rated absence on a's own turn
+    const s = makeSocket('a');
+    state.trackSocket(s);
+    state.untrackSocket(s);
+    DisconnectHandler.handleDisconnect(io, s); // rated absence on a's own turn
     expect(state.disconnectTimers.has('a')).toBe(true);
     drain.drainForShutdown(io, { file });
     expect(state.disconnectTimers.size).toBe(0);

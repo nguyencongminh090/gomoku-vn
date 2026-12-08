@@ -67,18 +67,23 @@ for (const ranked of [false, true]) {
     await expect.poll(() => seen('game:resumed'), { timeout: 15_000 }).toBe(2);
     expect(await seen(absentEvent)).toBe(2);
 
-    // 4. The lobby in a second tab evicts the room tab (until F573): a live socket, but not at the board → absent.
+    // 4. F573: opening the lobby in a second tab of the same session keeps A.page live (no kick, no absence).
+    // Closing the room tab while only the lobby tab remains live → absent (F572: a lobby socket is not at the board).
     const roomUrl = A.page.url();
     const second = await A.ctx.newPage();
     await second.goto('/index.html');
+    await second.waitForTimeout(800);
+    expect(await seen(absentEvent)).toBe(2);
+    expect(A.page.url()).toContain('room.html');
+
+    await A.page.close();
     await expect.poll(() => seen(absentEvent), { timeout: 15_000 }).toBe(3);
-    // The board in that tab ends the absence.
+    // Navigating the lobby tab to the board ends the absence.
     await second.goto(roomUrl);
     await expect.poll(() => seen('game:resumed'), { timeout: 15_000 }).toBe(3);
     expect(await seen(absentEvent)).toBe(3);
     await expect.poll(() => status(second)).toBe('ongoing');
     await expect.poll(() => status(B.page)).toBe('ongoing');
-    await A.page.waitForURL(/login\.html/);
   });
 }
 
@@ -146,8 +151,13 @@ test('tournament match: detach pauses the clock, re-enter resumes, the lobby in 
   await A.page.evaluate((x) => (window as any).__client.enter(x), { tournamentId, pairingId });
   await expect.poll(() => seen(B.page, 'tmatch:resumed')).toBe(base.back + 1);
 
+  // F573: opening a second tab on the lobby keeps the match tab live; closing the match tab while
+  // only the lobby tab stays open pauses the clock (F572), and entering the match on it resumes.
   const second = await A.ctx.newPage();
   await second.goto('/index.html');
+  await second.waitForTimeout(800);
+  expect(await seen(B.page, 'tmatch:interrupted')).toBe(base.out + 1);
+  await A.page.close();
   await expect.poll(() => seen(B.page, 'tmatch:interrupted')).toBe(base.out + 2);
   await second.goto(matchUrl);
   await expect.poll(() => seen(B.page, 'tmatch:resumed')).toBe(base.back + 2);

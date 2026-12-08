@@ -35,7 +35,7 @@ router.post('/', express.json({ limit: '1kb' }), (req, res, next) => {
   try {
     const u = req.user;
     // A beat-only user never passed the socket handshake that loads "hide online" — load it on first beat.
-    if (!state.heartbeats.has(u.userId) && !state.sessions.has(u.userId)) {
+    if (!state.heartbeats.has(u.userId) && !state.hasActiveSocket(u.userId)) {
       const prof = database.getProfileById(u.userId);
       state.setHideOnline(u.userId, !!(prof && prof.hide_online));
     }

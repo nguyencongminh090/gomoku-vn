@@ -32,18 +32,16 @@ function makeSocket(userId, data) {
   };
 }
 function connect(socket) {
-  state.sessions.set(socket.user.userId, socket);
-  state.awayUsers.delete(socket.user.userId);
+  for (const prev of state.getActiveSockets(socket.user.userId)) state.evictSocket(prev);
+  state.trackSocket(socket);
   RoomHandler.register(io, socket);
   return socket;
 }
 function disconnect(socket) {
-  if (state.sessions.get(socket.user.userId) === socket) {
-    state.sessions.delete(socket.user.userId);
-    state.awayUsers.delete(socket.user.userId);
-  }
+  state.untrackSocket(socket);
   DisconnectHandler.handleDisconnect(io, socket);
 }
+const liveSock = (id) => state.getActiveSockets(id)[0];
 
 let room;
 function seatGame() {
@@ -65,7 +63,7 @@ afterEach(() => {
   state.timerMap.clear();
   for (const id of [...roomManager.rooms.keys()]) roomManager._destroyRoom(id);
   roomManager.userRoomMap.clear();
-  state.sessions.clear(); state.awayUsers.clear(); state.heartbeats.clear();
+  state.clearSockets(); state.awayUsers.clear(); state.heartbeats.clear();
   for (const id of ['a', 'b', 'v', 'h']) state.setHideOnline(id, false);
   presence.setHooks({ isQueued: () => false, inTournament: () => false });
   jest.clearAllTimers();
@@ -151,7 +149,7 @@ describe('user scope through the live stores', () => {
     jest.isolateModules(() => {
       const fresh = require('../presence');
       expect(fresh.statusOf('a', 'self')).toEqual({ c: 'off' });
-      require('../socket/state').sessions.set('a', makeSocket('a'));
+      require('../socket/state').trackSocket(makeSocket('a'));
       expect(fresh.statusOf('a', 'self')).toEqual({ c: 'on', k: 'idle' });
     });
   });
@@ -164,29 +162,29 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('U17 / problem 3: the waiting opponent reads "playing" while the other seat is in grace', () => {
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     expect(room.state).toBe('interrupted');
     expect(presence.statusOf('b', 'friend')).toEqual({ c: 'on', k: 'play', r: room.roomId, t: 7 });
   });
 
   test('U6/M5 the dropped player is reconnecting (not offline) with a grace deadline', () => {
     const t0 = Date.now();
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     expect(presence.statusOf('a', 'friend')).toEqual({ c: 're', k: 'play', r: room.roomId, t: 7 });
     expect(presence.graceUntil('a')).toBe(t0 + config.DISCONNECT_GRACE_MS);
     expect(room.users.get('a').presence).toBe('disconnected');
   });
 
   test('M9 a late report during the grace does not overwrite "disconnected"', () => {
-    const s = state.sessions.get('a');
+    const s = liveSock('a');
     disconnect(s);
-    state.sessions.set('a', s); // pretend a stray report from it still arrives and passes the registry check
+    state.trackSocket(s); // pretend a stray report from it still arrives and passes the registry check
     s.handlers['room:presence']({ presence: 'active' });
     expect(room.users.get('a').presence).toBe('disconnected');
   });
 
   test('M6 a page bounce during the grace keeps the deadline (#422)', () => {
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     const until = presence.graceUntil('a');
     jest.advanceTimersByTime(10_000);
     const lobbyPage = connect(makeSocket('a')); // a non-room page that never resumed the game
@@ -195,7 +193,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('U7/M7 back inside the grace: online, member active, no deadline', () => {
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     const back = connect(makeSocket('a', { roomId: room.roomId }));
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     expect(presence.statusOf('a', 'friend').c).toBe('on');
@@ -204,7 +202,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('U8/M8 grace expires: offline, seat released, stays as viewer (#367)', () => {
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     jest.advanceTimersByTime(config.DISCONNECT_GRACE_MS + 10);
     expect(presence.statusOf('a', 'friend')).toEqual({ c: 'off' });
     expect(room.users.get('a').slot).toBeNull();
@@ -212,7 +210,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('M2/M3 room page hidden / visible', () => {
-    const s = state.sessions.get('v');
+    const s = liveSock('v');
     s.handlers['room:presence']({ presence: 'away' });
     expect(room.users.get('v').presence).toBe('away');
     expect(presence.statusOf('v', 'friend')).toEqual({ c: 'on', a: 1, k: 'watch', r: room.roomId });
@@ -228,7 +226,7 @@ describe('seated game: drop, grace, return (U5-U8, M5-M9)', () => {
   });
 
   test('M5/M10 a viewer who drops has no deadline and is not counted as watching', () => {
-    disconnect(state.sessions.get('v'));
+    disconnect(liveSock('v'));
     expect(presence.graceUntil('v')).toBeNull();
     expect(presence.statusOf('v', 'friend')).toEqual({ c: 'off' });
     expect(roomManager.lobbyStat(room).userCount).toBe(2); // ghost viewer excluded (#158)
@@ -247,7 +245,7 @@ describe('#488 wire: room members in grace carry graceUntil', () => {
   test('absent while connected; the deadline while in grace; gone again after the return', () => {
     expect(member('a')).not.toHaveProperty('graceUntil');
     const t0 = Date.now();
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     expect(member('a').graceUntil).toBe(t0 + config.DISCONNECT_GRACE_MS);
     const back = connect(makeSocket('a', { roomId: room.roomId }));
     DisconnectHandler.cancelDisconnectGrace(io, back);
@@ -255,7 +253,7 @@ describe('#488 wire: room members in grace carry graceUntil', () => {
   });
 
   test('a ghost viewer (no timeout, #115) carries no deadline', () => {
-    disconnect(state.sessions.get('v'));
+    disconnect(liveSock('v'));
     expect(member('v').presence).toBe('disconnected');
     expect(member('v')).not.toHaveProperty('graceUntil');
   });
@@ -273,7 +271,7 @@ describe('#497 resume marks the returning socket as the room page', () => {
     ['room page handshake (roomPage true)', { roomPage: true }, 'active'],
     ['handshake naming this room', { roomPage: true, roomId: null }, 'active'],
   ])('%s → stays %s after the next report', (_c, auth, want) => {
-    disconnect(state.sessions.get('a'));
+    disconnect(liveSock('a'));
     const back = makeSocket('a'); // fresh socket
     back.handshake = { auth: { ...auth, roomId: auth.roomId === null ? room.roomId : auth.roomId } };
     connect(back);

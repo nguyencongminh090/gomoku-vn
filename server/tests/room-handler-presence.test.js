@@ -24,35 +24,35 @@ const { register } = require('../socket/handlers/RoomHandler');
 
 function makeSocket(userId) {
   const handlers = {};
-  return { user: { userId, displayName: userId, isGuest: false }, handlers, on: (ev, fn) => { handlers[ev] = fn; }, emit: jest.fn() };
+  return { id: 'sock-' + userId + '-' + Math.random(), user: { userId, displayName: userId, isGuest: false }, handlers, on: (ev, fn) => { handlers[ev] = fn; }, emit: jest.fn() };
 }
 
 describe('presence:set handler (#372 review)', () => {
   const io = { to: () => ({ emit: jest.fn() }) };
   beforeEach(() => {
-    state.sessions.clear(); state.awayUsers.clear();
+    state.clearSockets(); state.awayUsers.clear();
     state.broadcastRoomUpdate.mockClear(); roomManager.setPresence.mockClear();
     mockChanged = true;
   });
-  afterAll(() => { state.sessions.clear(); state.awayUsers.clear(); });
+  afterAll(() => { state.clearSockets(); state.awayUsers.clear(); });
 
   test('the live socket reports away → site-wide away + room broadcast', () => {
-    const s = makeSocket('a'); register(io, s); state.sessions.set('a', s);
+    const s = makeSocket('a'); register(io, s); state.trackSocket(s);
     s.handlers['presence:set']({ presence: 'away' });
     expect(state.awayUsers.has('a')).toBe(true);
     expect(state.broadcastRoomUpdate).toHaveBeenCalledTimes(1);
   });
 
-  test('an evicted socket (no longer the registered one) is ignored', () => {
-    const old = makeSocket('a'); register(io, old);
-    const live = makeSocket('a'); register(io, live); state.sessions.set('a', live);
+  test('an evicted socket (no longer active) is ignored', () => {
+    const old = makeSocket('a'); register(io, old); state.trackSocket(old); state.evictSocket(old);
+    const live = makeSocket('a'); register(io, live); state.trackSocket(live);
     old.handlers['room:presence']({ presence: 'away' });
     expect(state.awayUsers.has('a')).toBe(false);
     expect(roomManager.setPresence).not.toHaveBeenCalled();
   });
 
   test('a repeat report (room presence unchanged) does not re-broadcast the room', () => {
-    const s = makeSocket('a'); register(io, s); state.sessions.set('a', s);
+    const s = makeSocket('a'); register(io, s); state.trackSocket(s);
     mockChanged = false;
     s.handlers['presence:set']({ presence: 'active' });
     expect(roomManager.setPresence).toHaveBeenCalledTimes(1);
@@ -63,8 +63,8 @@ describe('presence:set handler (#372 review)', () => {
 // #373: the room member is "watching" only while their socket is the room page of that room.
 describe('room presence follows the room page only (#373)', () => {
   const io = { to: () => ({ emit: jest.fn() }) };
-  beforeEach(() => { state.sessions.clear(); state.awayUsers.clear(); roomManager.setPresence.mockClear(); });
-  afterAll(() => { state.sessions.clear(); state.awayUsers.clear(); });
+  beforeEach(() => { state.clearSockets(); state.awayUsers.clear(); roomManager.setPresence.mockClear(); });
+  afterAll(() => { state.clearSockets(); state.awayUsers.clear(); });
 
   test.each([
     // [case, handshake auth, event, reported, room presence, site-wide away]
@@ -73,7 +73,7 @@ describe('room presence follows the room page only (#373)', () => {
     ['lobby/home page, visible', undefined, 'presence:set', 'active', 'away', false],
     ['room page of another room', { roomId: 'r9' }, 'room:presence', 'active', 'away', false],
   ])('%s', (_c, auth, ev, reported, roomPresence, siteAway) => {
-    const s = makeSocket('a'); s.handshake = { auth }; register(io, s); state.sessions.set('a', s);
+    const s = makeSocket('a'); s.handshake = { auth }; register(io, s); state.trackSocket(s);
     s.handlers[ev]({ presence: reported });
     expect(roomManager.setPresence).toHaveBeenCalledWith('a', roomPresence);
     expect(state.awayUsers.has('a')).toBe(siteAway);
@@ -83,11 +83,11 @@ describe('room presence follows the room page only (#373)', () => {
 // #496: a changed table presence feeds the fair-play summary with the room's game (the module ignores casual games).
 describe('fair-play hook (#496)', () => {
   const io = { to: () => ({ emit: jest.fn() }) };
-  beforeEach(() => { state.sessions.clear(); mockFairPlay.onPresence.mockClear(); mockChanged = true; });
-  afterAll(() => state.sessions.clear());
+  beforeEach(() => { state.clearSockets(); mockFairPlay.onPresence.mockClear(); mockChanged = true; });
+  afterAll(() => state.clearSockets());
 
   test('changed report → onPresence(game, user, table presence); a repeat report → nothing', () => {
-    const s = makeSocket('a'); s.handshake = { auth: { roomId: 'r1' } }; register(io, s); state.sessions.set('a', s);
+    const s = makeSocket('a'); s.handshake = { auth: { roomId: 'r1' } }; register(io, s); state.trackSocket(s);
     mockRoom.gameState = { tag: 'game' };
     s.handlers['room:presence']({ presence: 'away' });
     expect(mockFairPlay.onPresence).toHaveBeenCalledWith(mockRoom.gameState, 'a', 'away');

@@ -375,6 +375,10 @@ body.arena-room .gtoast__btn {
 }
 body.arena-room .gtoast__btn--ok { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
 body.arena-room .gtoast__btn .icon { width: 20px; height: 20px; }
+body.arena-room .gtoast__btn--text {
+  width: auto; padding: 0 12px;
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
 
 /* Action tiles: equal width, icon over one short label */
 body.arena-room .game-controls {
