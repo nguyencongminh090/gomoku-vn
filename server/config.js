@@ -167,6 +167,9 @@ const SESSION_COOKIE_NAME  = 'gvn_session';
 const SESSION_SWEEP_INTERVAL_MS = 60 * 60 * 1000;      // hourly
 // F573: max simultaneous socket connections (tabs) sharing one browser sessionId.
 const MAX_SOCKETS_PER_SESSION   = parseInt(process.env.MAX_SOCKETS_PER_SESSION, 10) || 5;
+// B576: wait window for active Engine.IO ping of existing siblings when a session hits the tab cap.
+// Stays below SocketClient.DIRECT_TIMEOUT_MS (4000 ms) so direct-route handshakes never time out.
+const TAB_LIMIT_PROBE_MS        = parseInt(process.env.TAB_LIMIT_PROBE_MS, 10) || 2500;
 
 // Guest name generation moved into auth.js (TODO.md #163) — names are now
 // `guest` + 4 digits, so the adjective/noun word lists are gone.
@@ -328,6 +331,7 @@ module.exports = {
   SESSION_COOKIE_NAME,
   SESSION_SWEEP_INTERVAL_MS,
   MAX_SOCKETS_PER_SESSION,
+  TAB_LIMIT_PROBE_MS,
   BCRYPT_ROUNDS,
   HTTP_PORT,
   LISTEN_BACKLOG,

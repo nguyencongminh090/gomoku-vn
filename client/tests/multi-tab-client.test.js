@@ -24,22 +24,23 @@ const ROOM_SOCKET_SRC = JS('room-socket.js');
 function makeMockSocket() {
   const handlers = {};
   const ioHandlers = {};
-  return {
+  const sock = {
     connected: true,
     auth: {},
     handlers,
     ioHandlers,
     on: jest.fn((ev, cb) => { (handlers[ev] = handlers[ev] || []).push(cb); }),
-    off: jest.fn(),
+    off: jest.fn((ev, cb) => { if (handlers[ev]) handlers[ev] = handlers[ev].filter((fn) => fn !== cb); }),
     emit: jest.fn(),
     emitAck: jest.fn(),
-    connect: jest.fn(),
-    disconnect: jest.fn(),
+    connect: jest.fn(() => { sock.connected = true; }),
+    disconnect: jest.fn(() => { sock.connected = false; }),
     timeout: jest.fn(() => ({ emit: jest.fn() })),
     io: { on: jest.fn((ev, cb) => { (ioHandlers[ev] = ioHandlers[ev] || []).push(cb); }) },
     fire(ev, ...args) { for (const fn of (handlers[ev] || []).slice()) fn(...args); },
     fireIo(ev, ...args) { for (const fn of (ioHandlers[ev] || []).slice()) fn(...args); },
   };
+  return sock;
 }
 
 describe('F573 SocketClient multi-tab lifecycle', () => {
@@ -98,21 +99,25 @@ describe('F573 SocketClient multi-tab lifecycle', () => {
     expect(c.socket).toBeNull();
   });
 
-  test('session:tab_limit stops reconnecting, renders banner (even if bound later), does NOT clear session or redirect', () => {
+  test('session:tab_limit renders banner (even if bound later), retries on bounded backoff, then destroys permanently without clearing session', () => {
+    jest.useFakeTimers();
+    const randSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
     const sock = makeMockSocket();
     let ioCalls = 0;
-    window.io = () => { ioCalls++; return sock; };
+    window.io = (opts) => { ioCalls++; sock.auth = opts.auth; return sock; };
     const shared = window.SocketClient.shared();
     const tabLimitEv = jest.fn();
     window.addEventListener('gvn:tab_limit', tabLimitEv);
 
     sock.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+    // Server's disconnect arrives right after: must NOT trigger the #227 1-5 s reconnect loop.
+    sock.fire('disconnect', 'io server disconnect');
 
     expect(tabLimitEv).toHaveBeenCalledTimes(1);
     expect(replaceSpy).not.toHaveBeenCalled();
     expect(window.GvnSession.getUser()).not.toBeNull();
-    expect(shared.socket).toBeNull();
-    // Late script calling SocketClient.shared() gets the same stopped instance (no reconnect storm).
+    expect(sock.disconnect).toHaveBeenCalledTimes(1);
+    // Same SocketClient stays in the shared slot (no duplicate io() connection).
     expect(window.SocketClient.shared()).toBe(shared);
     expect(ioCalls).toBe(1);
 
@@ -121,7 +126,133 @@ describe('F573 SocketClient multi-tab lifecycle', () => {
     shared.bindStatusBanner(banner);
     expect(banner.classList.contains('visible')).toBe(true);
     expect(banner.textContent).toBe('conn.too_many_tabs:5');
+
+    // Waiting 5 s does NOT trigger #227 io-server-disconnect retry.
+    jest.advanceTimersByTime(5000);
+    expect(sock.connect).toHaveBeenCalledTimes(0);
+
+    // Walks through the exact bounded retry schedule, never setting auth.reconnect on an
+    // unadmitted tab and never flickering the banner or re-emitting gvn:tab_limit.
+    const delays = window.SocketClient.TAB_LIMIT_RETRY_DELAYS_MS;
+    expect(delays.length).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < delays.length; i++) {
+      jest.advanceTimersByTime(i === 0 ? delays[0] - 5000 : delays[i]);
+      expect(sock.connect).toHaveBeenCalledTimes(i + 1);
+      expect(sock.auth.reconnect).toBeUndefined();
+      // Server accepts socket then immediately refuses again.
+      sock.fire('connect');
+      expect(banner.classList.contains('visible')).toBe(true);
+      sock.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+      sock.fire('disconnect', 'io server disconnect');
+    }
+
+    // After all bounded retries fail, client destroys permanently — zero reconnect storm.
+    expect(shared.socket).toBeNull();
+    expect(tabLimitEv).toHaveBeenCalledTimes(1);
+    expect(window.SocketClient.shared()).toBe(shared);
+    jest.advanceTimersByTime(60 * 60 * 1000);
+    expect(sock.connect).toHaveBeenCalledTimes(delays.length);
+    expect(ioCalls).toBe(1);
+
     window.removeEventListener('gvn:tab_limit', tabLimitEv);
+    randSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  test('B576: tab_limit retry succeeds on session:me → hides banner, preserves page listeners, resumes presence', () => {
+    jest.useFakeTimers();
+    const randSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+    const focusSpy = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const sock = makeMockSocket();
+    window.io = (opts) => { sock.auth = opts.auth; return sock; };
+    const c = new window.SocketClient();
+    const banner = document.createElement('div');
+    c.bindStatusBanner(banner);
+    const onLobby = jest.fn();
+    c.on('lobby:update', onLobby);
+
+    sock.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+    sock.fire('disconnect', 'io server disconnect');
+    expect(banner.classList.contains('visible')).toBe(true);
+
+    // Retry #1 fires and is admitted by the server (connect + session:me).
+    jest.advanceTimersByTime(window.SocketClient.TAB_LIMIT_RETRY_DELAYS_MS[0]);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    sock.fire('connect');
+    // Still waiting for session:me before hiding the banner.
+    expect(banner.classList.contains('visible')).toBe(true);
+
+    sock.fire('session:me', { userId: 'u1', displayName: 'Alice', isGuest: false });
+    expect(c._tabLimit).toBeNull();
+    expect(banner.classList.contains('visible')).toBe(false);
+    expect(sock.emit).toHaveBeenCalledWith('presence:set', { presence: 'active' });
+
+    // Page listeners registered before tab_limit remain attached on the same socket.
+    sock.fire('lobby:update', { rooms: [] });
+    expect(onLobby).toHaveBeenCalledWith({ rooms: [] });
+
+    c.destroy();
+    focusSpy.mockRestore();
+    randSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  test('B576: hidden tab defers matured tab_limit retry until visible (no background churn or visibility storm)', () => {
+    jest.useFakeTimers();
+    const randSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+    const sock = makeMockSocket();
+    window.io = (opts) => { sock.auth = opts.auth; return sock; };
+    const c = new window.SocketClient();
+
+    const hiddenSpy = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    sock.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+
+    // Even well past the first delay, a hidden tab does not retry in the background.
+    jest.advanceTimersByTime(window.SocketClient.TAB_LIMIT_RETRY_DELAYS_MS[0] + 60_000);
+    expect(sock.connect).toHaveBeenCalledTimes(0);
+
+    // Returning to the tab triggers the deferred retry once; repeated visibility flips do not storm.
+    hiddenSpy.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+
+    c.destroy();
+    hiddenSpy.mockRestore();
+    randSpy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  test('B576: transport connect_error during tab_limit retry stays bounded; AUTH_INVALID still redirects to login', () => {
+    jest.useFakeTimers();
+    const randSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+    const sock = makeMockSocket();
+    window.io = (opts) => { sock.auth = opts.auth; return sock; };
+    const c = new window.SocketClient();
+
+    sock.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+    const delays = window.SocketClient.TAB_LIMIT_RETRY_DELAYS_MS;
+    for (let i = 0; i < delays.length; i++) {
+      jest.advanceTimersByTime(delays[i]);
+      sock.fire('connect_error', new Error('xhr poll error'));
+    }
+    expect(c.socket).toBeNull();
+    expect(replaceSpy).not.toHaveBeenCalled();
+
+    // Separate client: AUTH_INVALID while in tab_limit still clears session and bounces to login.
+    const sock2 = makeMockSocket();
+    window.io = (opts) => { sock2.auth = opts.auth; return sock2; };
+    const c2 = new window.SocketClient();
+    sock2.fire('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+    jest.advanceTimersByTime(delays[0]);
+    sock2.fire('connect_error', new Error('AUTH_INVALID'));
+    expect(replaceSpy).toHaveBeenCalledWith('login.html');
+    expect(window.GvnSession.getUser()).toBeNull();
+    c2.destroy();
+
+    randSpy.mockRestore();
+    jest.useRealTimers();
   });
 });
 

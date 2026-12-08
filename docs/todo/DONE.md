@@ -1,3 +1,4 @@
+- ✅ **#576.** Half-open sockets count toward the 5-tab cap; the refused tab never retries `[Model: Opus]` — [detail](B576-half-open-sockets-tab-cap.md)
 - ✅ **#575.** Fair-play misses "away" when the visible room tab closes and an away one remains `[Model: Sonnet]` — [detail](B575-fairplay-presence-on-tab-close.md)
 - ✅ **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](F573-same-session-multi-tab.md)
 - ✅ **#574.** Lobby misses `room:joined` on a fast connect: no return to the running game `[Model: Sonnet]` — [detail](B574-lobby-misses-room-joined.md)
