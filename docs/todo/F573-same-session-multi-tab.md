@@ -1,5 +1,5 @@
 # F573 — Several tabs of one browser session without kicking each other
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-08 (branch `feature/573-same-session-multi-tab`, not merged)
 **Area:** `server/socket/SocketHandler.js`, `server/socket/state.js`, `server/presence/`, `server/socket/handlers/PrivateChatHandler.js`, `server/managers/AdminUserService.js`, `client/js/socket-client.js`, i18n
 **From:** features/v2-architecture (Owner Decision 2), 2026-12-07   **Depends:** F572
 
@@ -29,3 +29,10 @@ Owner decision 2026-12-07. Rejected: sockets only on lobby/room/tournament (a se
 ## Done when
 - Tests: same session → both live; other session → all old sockets kicked and revoked; takeover; DM to all tabs; offline only after the last tab; lock closes all.
 - `e2e/session-eviction.spec.ts` still green, plus a two-tab case; `npm test` and a real-browser pass.
+
+## Result
+- Replaced single-socket `state.sessions` with `_userSockets` / `_sessionSockets` / `_awaySockets` (`MAX_SOCKETS_PER_SESSION = 5`). Same `sessionId` (members & guests) stays live up to cap (`session:tab_limit` / `TOO_MANY_TABS`); same-tab reconnect uses in-memory `auth.clientId` (not `sessionStorage`, which Duplicate Tab clones) and tracks the new socket before firing old-socket disconnects; foreign `sessionId` revokes & kicks ALL old sockets even if `auth.reconnect` is forged. Grounded in `docs/knowledge/{auth-session-oauth,presence-and-abandonment,realtime-reliability-resync,i18n-and-server-message-codes}.md`.
+- Added `server/socket/game-control.js` (one controlling tab per room/tmatch per player; `NOT_CONTROLLING_TAB` enforced server-side; `room:take_control` / `tmatch:take_control`; auto-promote on close/detach; view-only `room:leave` detaches without forfeiting). Client shows `.gtoast` view-only banner + "Play here" button (VI/EN) and silences non-controlling game audio.
+- Presence: away = all tabs away; offline = last socket gone. Lobby tab on connect no longer hijacked when another tab is at the room; `ChallengeService.onSeated` and `tournament:match_assigned` pick one preferred tab (+ `localStorage` dedup in `GvnSession.assignedMatchUrl`). DMs/notifications fan out to all tabs (`silent: true` on non-preferred sibling). Lock (`closeUserSockets`) and `POST /api/auth/logout` (`closeSessionSockets` → `session:logout`) close every socket.
+- Shared per-session flood cap, per-user `#528` event buckets, per-user lobby query throttles, and per-user engine request limiter; `LeaseManager` refuses different socket on same `userId+purpose` (`ENGINE_LEASE_HELD`) unless `takeover: true`. No clock maths changed (`/diag` unaffected).
+- Verified: `npm test` (350 suites / 6,262 tests, incl. `multi-tab.test.js`, `multi-tab-client.test.js`, `TournamentMatchHandler`, `engine-lease`, `engine-handler`, `auth-session-routes`), `node scripts/cache-bust.js` OK, real-Chromium Playwright pass (`e2e/session-eviction.spec.ts` + `e2e/room-attachment.spec.ts`, 6/6 green against throwaway DB).

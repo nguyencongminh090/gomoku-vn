@@ -40,7 +40,7 @@ jest.mock('../db/database', () => ({
 }));
 
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
-jest.mock('../socket/state', () => ({ dropHeartbeat: jest.fn() })); // logout drops the HTTP presence beat (#372)
+jest.mock('../socket/state', () => ({ dropHeartbeat: jest.fn(), closeSessionSockets: jest.fn() })); // logout drops HTTP beat (#372) and closes every tab of the session (F573)
 
 const express = require('express');
 const http    = require('http');
@@ -225,6 +225,14 @@ describe('POST /api/auth/logout', () => {
 
     expect(res.status).toBe(204);
     expect(db.revokeSession).not.toHaveBeenCalled();
+  });
+
+  test('closes every live socket belonging to that session with session:logout (F573)', async () => {
+    const { closeSessionSockets } = require('../socket/state');
+    closeSessionSockets.mockClear();
+    const res = await post('/api/auth/logout', { headers: { cookie: 'gvn_session=sess-42' } });
+    expect(res.status).toBe(204);
+    expect(closeSessionSockets).toHaveBeenCalledWith('sess-42', 'session:logout', { code: 'SESSION_LOGGED_OUT' });
   });
 
   test('sets Cache-Control: no-store like the rest of /api/auth', async () => {

@@ -18,6 +18,7 @@ function boot(reply) {
   jest.resetModules();
   jest.useFakeTimers();
   sessionStorage.clear();
+  localStorage.clear();
   document.body.innerHTML = '<div id="pl-shell"></div>';
   window.t = (k) => k;
   window.eval(SESSION_SRC);

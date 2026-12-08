@@ -556,8 +556,8 @@ describe('TournamentHandler — init(io) event wiring', () => {
     expect(mockTournamentMatchHandler.startMatch).toHaveBeenCalledWith(io, 't1', 'p1');
   });
 
-  // #561 auto-queue: an assignment reaches every socket of both players, on any page.
-  test('pairing_assigned emits tournament:match_assigned to each player\'s sockets', () => {
+  // #561 / F573 auto-queue: an assignment redirects ONE tab per player (never every open tab).
+  test('pairing_assigned emits tournament:match_assigned to one tab per player', () => {
     const io = makeIo();
     TournamentHandler.init(io);
     const pairing = { pairingId: 'p9', tournamentId: 't1' };
@@ -567,11 +567,16 @@ describe('TournamentHandler — init(io) event wiring', () => {
     const sa1 = makeSocket('ua'); const sa2 = makeSocket('ua'); const sb = makeSocket('ub');
     mockState.findSocketsByUserId.mockImplementation((_io, uid) => (uid === 'ua' ? [sa1, sa2] : [sb]));
 
-    _handlers['pairing_assigned']({ tournamentId: 't1', pairingId: 'p9' });
-
-    for (const [s, e] of [[sa1, 'e1'], [sa2, 'e1'], [sb, 'e2']]) {
-      expect(s._emitted).toContainEqual({ event: 'tournament:match_assigned', data: { pairingId: 'p9', me: e } });
+    try {
+      _handlers['pairing_assigned']({ tournamentId: 't1', pairingId: 'p9' });
+    } finally {
+      mockState.findSocketsByUserId.mockReset();
+      mockState.findSocketsByUserId.mockReturnValue([]);
     }
+
+    const uaEmits = [...sa1._emitted, ...sa2._emitted].filter((e) => e.event === 'tournament:match_assigned');
+    expect(uaEmits).toEqual([{ event: 'tournament:match_assigned', data: { pairingId: 'p9', me: 'e1' } }]);
+    expect(sb._emitted).toContainEqual({ event: 'tournament:match_assigned', data: { pairingId: 'p9', me: 'e2' } });
   });
 
   test('register re-sends pending auto-queue assignments to the connecting user', () => {

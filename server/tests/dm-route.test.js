@@ -31,7 +31,7 @@ const dmRouter = require('../routes/dm');
 const notif = require('../managers/NotificationService');
 const dm = require('../managers/DmService');
 const dmText = require('../managers/DmText');
-const { sessions } = require('../socket/state');
+const { trackSocket, hasActiveSocket, clearSockets } = require('../socket/state');
 const PrivateChatHandler = require('../socket/handlers/PrivateChatHandler');
 const svc = require('../managers/FriendService');
 
@@ -94,11 +94,11 @@ afterAll(() => new Promise((r) => server.close(r)));
 beforeEach(() => {
   db.prepare('DELETE FROM direct_messages').run();
   db.prepare('DELETE FROM notifications').run();
-  sessions.clear();
+  clearSockets();
   for (const id of Object.values(U)) dmText.forget(id);
   live = [];
   notif.setEmitter((userId, event, payload) => live.push({ userId, event, payload }));
-  dm.setHooks({ isOnline: (id) => sessions.has(id) });
+  dm.setHooks({ isOnline: (id) => hasActiveSocket(id) });
 });
 
 describe('REST send / thread', () => {
@@ -169,7 +169,7 @@ describe('unread, conversations, bell', () => {
     expect(c[0]).toMatchObject({ with: { username: 'ann' }, unread: 2, last: { text: 'two', mine: false } });
     expect(live.filter((e) => e.event === 'private_message:receive')).toHaveLength(0);
 
-    sessions.set(U.bob, fakeSocket(U.bob, 'BOB'));
+    trackSocket(fakeSocket(U.bob, 'BOB'));
     live.length = 0;
     await post('ann', 'bob', 'three');
     const rx = live.find((e) => e.event === 'private_message:receive');
@@ -178,8 +178,8 @@ describe('unread, conversations, bell', () => {
   });
 
   it('#372 away recipient (socket, tab hidden): bell entry AND live push — same as the socket send path', async () => {
-    dm.setHooks({ isOnline: () => false, hasSocket: (id) => sessions.has(id) });
-    sessions.set(U.bob, fakeSocket(U.bob, 'BOB'));
+    dm.setHooks({ isOnline: () => false, hasSocket: (id) => hasActiveSocket(id) });
+    trackSocket(fakeSocket(U.bob, 'BOB'));
     await post('ann', 'bob', 'while away');
     expect(bellTypes(U.bob)).toEqual(['dm']);
     expect(live.filter((e) => e.event === 'private_message:receive')).toHaveLength(1);
@@ -202,7 +202,7 @@ describe('unread, conversations, bell', () => {
 describe('socket handler persistence', () => {
   it('member→member via socket is stored; offline recipient is no longer an error and gets a bell entry', () => {
     const a = fakeSocket(U.ann, 'ANN');
-    sessions.set(U.ann, a);
+    trackSocket(a);
     PrivateChatHandler.register({}, a);
     a.fire('private_message:send', { toUserId: U.bob, text: 'hello' });
     expect(a.emit.mock.calls.filter((c) => c[0] === 'private_message:error')).toHaveLength(0);
@@ -216,7 +216,7 @@ describe('socket handler persistence', () => {
   it('online recipient gets the live event and no bell entry; guest recipient stays ephemeral (offline = error)', () => {
     const a = fakeSocket(U.ann, 'ANN');
     const b = fakeSocket(U.bob, 'BOB');
-    sessions.set(U.ann, a); sessions.set(U.bob, b);
+    trackSocket(a); trackSocket(b);
     PrivateChatHandler.register({}, a);
     a.fire('private_message:send', { toUserId: U.bob, text: 'hey' });
     expect(b.emit.mock.calls.find((c) => c[0] === 'private_message:receive')[1].text).toBe('hey');
@@ -231,7 +231,7 @@ describe('socket handler persistence', () => {
   it('a guest sender is never persisted', () => {
     const g = fakeSocket('guest-1', 'Guest', true);
     const b = fakeSocket(U.bob, 'BOB');
-    sessions.set('guest-1', g); sessions.set(U.bob, b);
+    trackSocket(g); trackSocket(b);
     PrivateChatHandler.register({}, g);
     g.fire('private_message:send', { toUserId: U.bob, text: 'psst' });
     expect(b.emit.mock.calls.find((c) => c[0] === 'private_message:receive')[1].text).toBe('psst');

@@ -2184,4 +2184,57 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     expect(sockEmit(back2, 'tmatch:error').data).toMatchObject({ code: 'MATCH_INTERRUPTED' });
     expect(match.engine.openingPhase).toBe('p2choice');
   });
+
+  describe('F573 multi-tab match control', () => {
+    test('second tab on same match is view-only (NOT_CONTROLLING_TAB), tmatch:take_control transfers control, unsubscribe promotes sibling', () => {
+      setupTournamentAndPairing();
+      const io = makeIo();
+      const s1a = makeSocket(io, 'u1', 'Player One', { tmatchPairingId: 'p1' });
+      const s1b = makeSocket(io, 'u1', 'Player One', { tmatchPairingId: 'p1' });
+      const s2 = makeSocket(io, 'u2', 'Player Two', { tmatchPairingId: 'p1' });
+      mockFindSocketsByUserId.mockImplementation((_io, uid, excludeId) => {
+        const list = uid === 'u1' ? [s1a, s1b] : uid === 'u2' ? [s2] : [];
+        return excludeId ? list.filter((s) => s.id !== excludeId) : list;
+      });
+      TournamentMatchHandler.register(io, s1a);
+      TournamentMatchHandler.register(io, s1b);
+      TournamentMatchHandler.register(io, s2);
+      TournamentMatchHandler.startMatch(io, 't1', 'p1');
+
+      // s1a got control; s1b is view-only.
+      expect(s1a._emitted).toContainEqual({ event: 'tmatch:control', data: { pairingId: 'p1', controlling: true } });
+      expect(s1b._emitted).toContainEqual({ event: 'tmatch:control', data: { pairingId: 'p1', controlling: false } });
+
+      // View-only tab cannot move, resign, or offer draw.
+      const ackRefused = jest.fn();
+      fire(s1b, 'tmatch:move2', [7, 7, 'm1', 'p1'], ackRefused);
+      expect(ackRefused).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' }));
+      fire(s1b, 'tmatch:resign', { tournamentId: 't1', pairingId: 'p1' });
+      expect(sockEmit(s1b, 'tmatch:error').data).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+      s1b._emitted.length = 0;
+      fire(s1b, 'tmatch:draw_offer', { tournamentId: 't1', pairingId: 'p1' });
+      expect(sockEmit(s1b, 'tmatch:error').data).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+
+      // Takeover transfers control to s1b and demotes s1a.
+      s1a._emitted.length = 0;
+      s1b._emitted.length = 0;
+      fire(s1b, 'tmatch:take_control', { tournamentId: 't1', pairingId: 'p1' });
+      expect(s1a._emitted).toContainEqual({ event: 'tmatch:control', data: { pairingId: 'p1', controlling: false } });
+      expect(s1b._emitted).toContainEqual({ event: 'tmatch:control', data: { pairingId: 'p1', controlling: true } });
+
+      // Now s1b can move and s1a is refused.
+      const ackOk = jest.fn();
+      fire(s1b, 'tmatch:move2', [7, 7, 'm2', 'p1'], ackOk);
+      expect(ackOk).toHaveBeenCalledWith(expect.objectContaining({ ok: true, moveCount: 1 }));
+      const ackA = jest.fn();
+      fire(s1a, 'tmatch:move2', [8, 8, 'm3', 'p1'], ackA);
+      expect(ackA).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' }));
+
+      // Unsubscribing controlling s1b auto-promotes s1a without starting disconnect grace.
+      s1a._emitted.length = 0;
+      fire(s1b, 'tmatch:unsubscribe', { pairingId: 'p1' });
+      expect(s1a._emitted).toContainEqual({ event: 'tmatch:control', data: { pairingId: 'p1', controlling: true } });
+      expect(tournamentState.tournamentGraceTimers.size).toBe(0);
+    });
+  });
 });

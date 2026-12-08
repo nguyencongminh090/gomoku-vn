@@ -275,15 +275,19 @@ function init(io) {
     getTournamentMatchHandler().startMatch(io, tournamentId, pairingId);
   });
 
-  // #561 auto-queue: the server just handed both players a match — tell every socket of each
-  // player (any page; the client opens the match room).
+  // #561 / F573 auto-queue: the server just handed both players a match — redirect ONE preferred
+  // tab per player (preferring a tab already on that pairing or visible/active), never every tab.
   tournamentManager.on('pairing_assigned', ({ pairingId }) => {
     const pairing = tournamentManager.getPairing(pairingId);
     if (!pairing) return;
+    const st = getState();
     for (const { entryId, userId } of tournamentManager.pairingUserIds(pairing)) {
       const payload = tournamentManager.assignmentPayload(pairing, entryId);
       if (!payload) continue;
-      for (const s of getState().findSocketsByUserId(io, userId)) s.emit('tournament:match_assigned', payload);
+      const target = typeof st.pickPreferredSocket === 'function'
+        ? st.pickPreferredSocket(userId, (s) => !!(s.handshake && s.handshake.auth && s.handshake.auth.tmatchPairingId === pairingId))
+        : st.findSocketsByUserId(io, userId)[0];
+      if (target) target.emit('tournament:match_assigned', payload);
     }
   });
 
@@ -301,10 +305,18 @@ function init(io) {
 function register(io, socket) {
   const user = socket.user;
 
-  // #561: re-send matches assigned while this user had no socket (restart, reload, other page).
+  // #561 / F573: re-send matches assigned while this user had no live socket (restart, reload,
+  // other page). Skipped when another active tab of this user is already connected so opening a
+  // second tab does not hijack-redirect it.
   if (user && user.userId) {
-    for (const payload of tournamentManager.pendingAssignmentsFor(user.userId)) {
-      socket.emit('tournament:match_assigned', payload);
+    const st = getState();
+    const others = typeof st.getActiveSockets === 'function'
+      ? st.getActiveSockets(user.userId, socket.id)
+      : st.findSocketsByUserId(io, user.userId, socket.id);
+    if (others.length === 0) {
+      for (const payload of tournamentManager.pendingAssignmentsFor(user.userId)) {
+        socket.emit('tournament:match_assigned', payload);
+      }
     }
   }
 

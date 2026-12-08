@@ -3,14 +3,14 @@
 /**
  * PrivateChatHandler.test.js — 1-on-1 private lobby chat (#159).
  *
- * Uses the real state.sessions map + real sanitize/profanity filter; only the
+ * Uses the real state multi-socket registry + real sanitize/profanity filter; only the
  * logger is mocked. Sockets are lightweight fakes recording .emit() calls.
  */
 
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 
 const config = require('../config');
-const { sessions } = require('../socket/state');
+const { trackSocket, untrackSocket, clearSockets } = require('../socket/state');
 const PrivateChatHandler = require('../socket/handlers/PrivateChatHandler');
 
 function makeSocket(userId, displayName, isGuest = false) {
@@ -40,14 +40,14 @@ describe('PrivateChatHandler', () => {
   let alice, bob;
 
   beforeEach(() => {
-    sessions.clear();
+    clearSockets();
     // Clear module-level rate-limit + activePeers state left by prior tests.
     ['alice', 'bob', 'carol', 'g1'].forEach(id => PrivateChatHandler.cleanupUser(io, id));
     jest.useFakeTimers();
     alice = makeSocket('alice', 'Alice');
     bob = makeSocket('bob', 'Bob');
-    sessions.set('alice', alice);
-    sessions.set('bob', bob);
+    trackSocket(alice);
+    trackSocket(bob);
     register(alice);
     register(bob);
     config.PRIVATE_CHAT_ALLOW_GUESTS = true;
@@ -56,7 +56,7 @@ describe('PrivateChatHandler', () => {
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
-    sessions.clear();
+    clearSockets();
   });
 
   test('valid message reaches recipient and echoes to sender with same messageId', () => {
@@ -75,7 +75,7 @@ describe('PrivateChatHandler', () => {
 
   test('does not leak to any third party / shared room', () => {
     const carol = makeSocket('carol', 'Carol');
-    sessions.set('carol', carol);
+    trackSocket(carol);
     register(carol);
     alice._fire('private_message:send', { toUserId: 'bob', text: 'private' });
     expect(carol.emit).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('PrivateChatHandler', () => {
   });
 
   test('reports RECIPIENT_OFFLINE when target has no session', () => {
-    sessions.delete('bob');
+    untrackSocket(bob);
     alice._fire('private_message:send', { toUserId: 'bob', text: 'anyone?' });
     expect(lastEmit(alice, 'private_message:error')).toEqual({ code: 'RECIPIENT_OFFLINE' });
   });
@@ -149,7 +149,7 @@ describe('PrivateChatHandler', () => {
   test('guest is blocked when PRIVATE_CHAT_ALLOW_GUESTS is false', () => {
     config.PRIVATE_CHAT_ALLOW_GUESTS = false;
     const guest = makeSocket('g1', 'Guest', true);
-    sessions.set('g1', guest);
+    trackSocket(guest);
     register(guest);
 
     guest._fire('private_message:send', { toUserId: 'bob', text: 'hey' });
@@ -166,7 +166,7 @@ describe('PrivateChatHandler', () => {
     alice._fire('private_message:send', { toUserId: 'bob', text: 'hi' });
     bob.emit.mockClear();
 
-    sessions.delete('alice');
+    untrackSocket(alice);
     PrivateChatHandler.cleanupUser(io, 'alice');
 
     expect(lastEmit(bob, 'user:status')).toEqual({ userId: 'alice', status: 'offline' });

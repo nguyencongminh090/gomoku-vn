@@ -15,4 +15,3 @@ in the detail file / fix-log).
 
 ## Open
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
-- **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](docs/todo/F573-same-session-multi-tab.md)

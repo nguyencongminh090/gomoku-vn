@@ -11,7 +11,7 @@ jest.mock('better-sqlite3', () => {
   return function MockedDatabase() { return new Actual(':memory:'); };
 });
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
-jest.mock('../socket/state', () => ({ sessions: new Map(), dropHeartbeat: jest.fn() }));
+jest.mock('../socket/state', () => ({ closeUserSockets: jest.fn(), closeSessionSockets: jest.fn(), dropHeartbeat: jest.fn() }));
 
 const express = require('express');
 const http = require('http');

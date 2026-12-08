@@ -488,6 +488,7 @@ describe('LobbyHandler — room:join', () => {
 describe('LobbyHandler — lobby:online_query', () => {
   function setup() {
     const socket = makeSocket();
+    LobbyHandler.cleanupUser(socket.user.userId);
     const handlers = {};
     socket.on = jest.fn((event, fn) => { handlers[event] = fn; });
     LobbyHandler.register(makeIo(), socket);
@@ -548,6 +549,7 @@ describe('LobbyHandler — lobby:online_query', () => {
 describe('LobbyHandler — lobby:rooms_query', () => {
   function setup() {
     const socket = makeSocket();
+    LobbyHandler.cleanupUser(socket.user.userId);
     const handlers = {};
     socket.on = jest.fn((event, fn) => { handlers[event] = fn; });
     LobbyHandler.register(makeIo(), socket);

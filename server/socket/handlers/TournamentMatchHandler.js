@@ -37,8 +37,10 @@ const WallGenerator = require('../../generators/WallGenerator');
 const PortalGenerator = require('../../generators/PortalGenerator');
 const tournamentManager = require('../../managers/tournament/TournamentManager');
 const tournamentState = require('../tournamentState');
-const { findSocketsByUserId, drainState } = require('../state');
+const { findSocketsByUserId, getActiveSockets, isSocketAway, drainState } = require('../state');
 const attachments = require('../attachments'); // F572
+const gameControl = require('../game-control'); // F573
+const NOT_CTRL_MSG = 'Ván đấu đang được điều khiển ở tab khác.';
 const graceCore = require('../disconnect-grace-core');
 const MovedCodec = require('../../../client/js/moved-codec');
 const database = require('../../db/database');
@@ -271,7 +273,10 @@ function startMatch(io, tournamentId, pairingId) {
   });
 
   for (const userId of [entry1.userId, entry2.userId]) {
-    for (const sock of findSocketsByUserId(io, userId)) sock.join(matchRoom(pairingId));
+    const socks = typeof getActiveSockets === 'function'
+      ? getActiveSockets(userId)
+      : findSocketsByUserId(io, userId).filter((s) => !s._evicted);
+    for (const sock of socks) sock.join(matchRoom(pairingId));
   }
 
   const timer = tournamentState.tournamentTimerMap.get(pairingId);
@@ -306,6 +311,14 @@ function startMatch(io, tournamentId, pairingId) {
     // here keeps one event instead of two doing the same job.
     series: _seriesInfo(tournament, pairing),
   });
+  for (const userId of [entry1.userId, entry2.userId]) {
+    const socks = findSocketsByUserId(io, userId).filter((s) => !s._evicted);
+    for (const sock of socks) {
+      if (!attachments.atMatch(sock, pairingId)) continue;
+      const controlling = gameControl.ensureController(gameControl.matchKey(pairingId), userId, sock, io);
+      gameControl.emitMatchControl(sock, pairingId, controlling);
+    }
+  }
   _broadcastPresence(io, pairingId);
   broadcastLiveMatchesUpdate(io);
   logger.info(`[TournamentMatch] Match started for pairing ${pairingId} (game ${gameIndex + 1})`);
@@ -426,7 +439,10 @@ function _startGrace(io, pairingId, match, userId) {
  * unless another of their sockets is at THIS match; a tab on any other page does not count.
  */
 function _becomeAbsent(io, pairingId, match, userId, exceptSocketId) {
-  if (findSocketsByUserId(io, userId, exceptSocketId).some((s) => attachments.atMatch(s, pairingId))) return;
+  const socks = typeof getActiveSockets === 'function'
+    ? getActiveSockets(userId, exceptSocketId)
+    : findSocketsByUserId(io, userId, exceptSocketId).filter((s) => !s._evicted);
+  if (socks.some((s) => attachments.atMatch(s, pairingId))) return;
   _startGrace(io, pairingId, match, userId);
 }
 
@@ -506,6 +522,10 @@ function resyncOnConnect(io, socket) {
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,
       disconnected: _graceInfo(pairingId), // #566
     });
+    if (attachments.atMatch(socket, pairingId)) {
+      const controlling = gameControl.ensureController(gameControl.matchKey(pairingId), userId, socket, io);
+      gameControl.emitMatchControl(socket, pairingId, controlling);
+    }
     return;
   }
 }
@@ -573,6 +593,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
   const outcome = engineResult.winner === 'draw' ? 'draw' : match.entryByUserId.get(engineResult.winner);
   tournamentState.tournamentGameMap.delete(pairingId);
   _clearGrace(pairingId); // #566: a grace left running must not end the series' next game
+  gameControl.clearBoard(gameControl.matchKey(pairingId));
 
   // seriesComplete stays true (not just "truthy") for anything that isn't
   // the explicit "loop back to Ready for the next game" signal —
@@ -640,6 +661,7 @@ function forceCancelMatch(io, tournamentId, pairingId, reason = 'tournament_canc
   if (!match) return;
   tournamentState.tournamentGameMap.delete(pairingId);
   _clearGrace(pairingId); // #566
+  gameControl.clearBoard(gameControl.matchKey(pairingId));
 
   io.to(matchRoom(pairingId)).emit('tmatch:ended', {
     tournamentId,
@@ -726,10 +748,12 @@ function register(io, socket) {
     }
 
     socket.join(matchRoom(payload.pairingId));
+    let controlling = null;
     if (match.entryByUserId.has(user.userId)) {
       attachments.attachMatch(socket, payload.pairingId); // F572
       // #567: resume grace on subscribe too (covers cached clients without auth.tmatchPairingId and direct subscribe).
       _resumeGrace(io, socket, user.userId, payload.pairingId);
+      controlling = gameControl.ensureController(gameControl.matchKey(payload.pairingId), user.userId, socket, io);
     } else {
       // #570: spectators also join the spectator-only chat room.
       socket.join(matchSpectatorRoom(payload.pairingId));
@@ -746,6 +770,7 @@ function register(io, socket) {
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,
       disconnected: _graceInfo(payload.pairingId), // #566
     });
+    if (controlling !== null) gameControl.emitMatchControl(socket, payload.pairingId, controlling);
     _broadcastPresence(io, payload.pairingId);
   });
 
@@ -762,9 +787,31 @@ function register(io, socket) {
       socket.leave(matchSpectatorRoom(pairingId));
       _broadcastPresence(io, pairingId);
     }
+    const remaining = findSocketsByUserId(io, user.userId, socket.id).filter((s) => !s._evicted);
+    const promoted = gameControl.releaseSocket(gameControl.matchKey(pairingId), user.userId, socket, remaining, isSocketAway);
+    if (promoted) gameControl.emitMatchControl(promoted, pairingId, true);
     if (!wasAt || (drainState && drainState.draining)) return;
     const match = tournamentState.tournamentGameMap.get(pairingId);
     if (match && match.entryByUserId.has(user.userId)) _becomeAbsent(io, pairingId, match, user.userId, socket.id);
+  });
+
+  // ── tmatch:take_control (F573) ──────────────────────────────────────────
+  socket.on('tmatch:take_control', (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const pairingId = payload.pairingId;
+    const match = tournamentState.tournamentGameMap.get(pairingId);
+    if (!match || !match.entryByUserId.has(user.userId)
+        || (payload.tournamentId && match.tournamentId !== payload.tournamentId)) {
+      return reply({ ok: false, code: 'NO_ACTIVE_MATCH' });
+    }
+    const res = gameControl.takeOver(gameControl.matchKey(pairingId), user.userId, socket);
+    if (!res.ok) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
+      return reply({ ok: false, code: 'NOT_CONTROLLING_TAB' });
+    }
+    if (res.prev) gameControl.emitMatchControl(res.prev, pairingId, false);
+    gameControl.emitMatchControl(socket, pairingId, true);
+    return reply({ ok: true, pairingId });
   });
 
   // ── tmatch:chat_message ─────────────────────────────────────────────────
@@ -838,6 +885,10 @@ function register(io, socket) {
       fail('Không có ván đấu đang diễn ra.', 'NO_ACTIVE_MATCH');
       return;
     }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      fail(NOT_CTRL_MSG, 'NOT_CONTROLLING_TAB');
+      return;
+    }
 
     const moveId = typeof payload.moveId === 'string' && payload.moveId ? payload.moveId : null;
     if (moveId && match._moveAcks && match._moveAcks.has(moveId)) {
@@ -903,6 +954,10 @@ function register(io, socket) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
       return;
     }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
+      return;
+    }
     if (_graceEntriesOf(payload.pairingId).length > 0) {
       socket.emit('tmatch:error', { message: 'Ván đấu đang tạm dừng chờ đối thủ kết nối lại.', code: 'MATCH_INTERRUPTED' });
       return;
@@ -958,6 +1013,10 @@ function register(io, socket) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
       return;
     }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
+      return;
+    }
     if (_graceEntriesOf(payload.pairingId).length > 0) {
       socket.emit('tmatch:error', { message: 'Ván đấu đang tạm dừng chờ đối thủ kết nối lại.', code: 'MATCH_INTERRUPTED' });
       return;
@@ -1007,6 +1066,10 @@ function register(io, socket) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
       return;
     }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
+      return;
+    }
 
     const result = match.engine.resign(user.userId);
     if (result.error) {
@@ -1026,6 +1089,10 @@ function register(io, socket) {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
+      return;
+    }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
       return;
     }
 
@@ -1052,6 +1119,10 @@ function register(io, socket) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
       return;
     }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
+      return;
+    }
 
     const result = match.engine.acceptDraw(user.userId);
     if (result.error) {
@@ -1072,6 +1143,10 @@ function register(io, socket) {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
+      return;
+    }
+    if (!gameControl.canAct(gameControl.matchKey(payload.pairingId), user.userId, socket, io)) {
+      socket.emit('tmatch:error', { message: NOT_CTRL_MSG, code: 'NOT_CONTROLLING_TAB' });
       return;
     }
 
