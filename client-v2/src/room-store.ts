@@ -178,7 +178,7 @@ function onMoved(d: Moved): void {
   clock.predict(null);
   clock.set(d.timer);
   clock.sync(d.timerSync);
-  if (d.gameOver) { gs.status = 'finished'; gs.result = d.result ?? gs.result; }
+  if (d.gameOver) { gs.status = 'finished'; gs.result = d.result ?? gs.result; clock.stop(); }
   applied();
   if (offers.value.draw || (d.undoCancelled && offers.value.undo)) {
     offers.value = { ...offers.value, draw: undefined, ...(d.undoCancelled ? { undo: undefined } : {}) };
@@ -256,8 +256,8 @@ export function createRoom(settings: object): void {
 export function leaveRoom(): void { emit('room:leave'); }
 
 /** The room is gone or refused: forget it without a detach, then go home. */
-function lost(message: string): void {
-  elsewhere.value = null;
+function lost(message: string, opts: { keepElsewhere?: boolean } = {}): void {
+  if (!opts.keepElsewhere) elsewhere.value = null;
   notice.value = message;
   getClient()?.detach();
   current = null;
@@ -319,7 +319,7 @@ function onJoined(d: RoomData): void {
   batch(() => {
     room.value = data;
     if (typeof d.controlling === 'boolean') controlling.value = d.controlling;
-    offers.value = { ...offers.value, undo: gs?.undoOffer ?? undefined };
+    offers.value = { undo: gs?.undoOffer ?? undefined };
     publish();
   });
   clock.set(timer);
@@ -391,7 +391,7 @@ onClient((c) => {
   c.on('room:destroyed', (d: Coded) => { elsewhere.value = null; if (current) lost(serverMessage(d)); });
   c.on('room:error', (d: Coded) => {
     if (creating) { creating = false; notice.value = serverMessage(d); }
-    else if (current && !room.value) lost(serverMessage(d));
+    else if (current && !room.value) lost(serverMessage(d), { keepElsewhere: d?.code === 'ALREADY_IN_ANOTHER_ROOM' || (!!elsewhere.value && elsewhere.value !== current) });
     else say(serverMessage(d));
   });
 

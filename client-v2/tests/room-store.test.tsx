@@ -371,3 +371,42 @@ test('reconnect room:joined with a live game stops an auto-resumed engine', asyn
   expect(engine.active).toBe(false);
   expect(engine.stopReason.value).toBe('game');
 });
+
+test('room:error ALREADY_IN_ANOTHER_ROOM while entering #BBB preserves elsewhere pointing to #AAA', () => {
+  navigate(roomPath('#BBB'));
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.room.value).toBeNull();
+
+  h.fire('room:error', { code: 'ALREADY_IN_ANOTHER_ROOM', message: 'already in another room' });
+  expect(route.value.name).toBe('home');
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.notice.value).toBe('already in another room');
+});
+
+test('room:joined resync clears stale draw/time offers while keeping server undoOffer', () => {
+  h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });
+  h.fire('game:time_offered', { from: 'opp', fromName: 'Opp', bonus: 60 });
+  expect(store.offers.value.draw).toBeDefined();
+  expect(store.offers.value.time).toBeDefined();
+
+  const undoOffer = { from: 'opp', fromName: 'Opp' };
+  h.fire('room:joined', joined({ gameState: gameState({ undoOffer }), timerSync: sync('black') }));
+  expect(store.offers.value).toEqual({ undo: undoOffer });
+
+  // Without undoOffer on resync, all offers are cleared.
+  h.fire('room:joined', joined({ gameState: gameState({ undoOffer: null }), timerSync: sync('black') }));
+  expect(store.offers.value).toEqual({ undo: undefined });
+});
+
+test('onMoved stops the clock when d.gameOver is true', async () => {
+  const before = document.querySelector('[data-testid=clock-white]')!.textContent;
+  h.fire('game:moved2', encode({
+    x: 7, y: 7, color: 'BLACK', nextTurn: 'opp', moveCount: 1,
+    gameOver: true, result: { winner: 'me' }, timerSync: sync('white'),
+  }));
+  expect(store.currentGame()!.status).toBe('finished');
+  const afterMove = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(afterMove);
+  expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe(before);
+});
