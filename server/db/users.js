@@ -62,7 +62,7 @@ function getUserByOAuthId(provider, oauthId) {
 /**
  * Look up a user by ID.
  * @param {string} id
- * @returns {{ id, username, password_hash, display_name, created_at } | undefined}
+ * @returns {{ id: string, username: string, password_hash: string, display_name: string, created_at: string, avatar_v?: number } | undefined}
  */
 function getUserById(id) {
   return stmt('SELECT * FROM users WHERE id = ?').get(id);

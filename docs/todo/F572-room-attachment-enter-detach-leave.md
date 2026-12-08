@@ -1,5 +1,5 @@
 # F572 — Room attachment: explicit enter/detach/leave, absence per room
-**Status:** ✅ DONE 2026-12-07 (branch `feature/room-attachment`, not merged)
+**Status:** ✅ DONE 2026-12-07 (merged to dev 0dc24231, not pushed)
 **Area:** `server/socket/SocketHandler.js`, `server/socket/state.js`, `server/socket/handlers/{DisconnectHandler,RoomHandler,LobbyHandler,TournamentMatchHandler}.js`, `client/js/{room-socket,socket-client,tournament-match}.js`
 **From:** features/v2-architecture (Owner Decision 2), 2026-12-07   **Depends:** —
 
