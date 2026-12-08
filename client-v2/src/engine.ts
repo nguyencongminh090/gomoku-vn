@@ -30,6 +30,7 @@ const stop = (reason: StopReason) => { resume = false; engine.dispose(reason); }
 /** Start the engine if needed, then analyse. `gameId` = a saved (finished) game, or LAB. */
 export async function runEngine(gameId: string, takeover = false): Promise<void> {
   target = gameId;
+  if (engine.active && engine.targetGameId !== gameId) engine.dispose('route');
   if (!engine.active && !(await engine.start(gameId, takeover))) return;
   const r = await engine.analyze();
   if (r) engineRun.value = { variant: r.variant, threads: r.threads, nps: r.stats?.nps ?? 0, depth: r.best?.depth ?? 0, loadMs: engine.loadMs };

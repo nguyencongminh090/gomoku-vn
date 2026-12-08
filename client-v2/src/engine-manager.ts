@@ -16,6 +16,7 @@ import type { Cell } from './types';
 export type EngineState = 'idle' | 'loading' | 'ready' | 'searching' | 'disposed';
 export type StopReason = 'route' | 'user' | 'hidden' | 'stolen' | 'socket' | 'server' | 'game';
 export interface AnalysisResult {
+  gameId?: string;
   ply: number; variant: string; threads: number;
   best: { line: Cell[]; depth: number; winrateBlack: number | null; mateIn: number | null } | null;
   stats: { totalNodes?: number; timeMs?: number; nps?: number } | null;
@@ -44,16 +45,18 @@ export class EngineManager {
   readonly error = signal<string | null>(null);
   readonly stopReason = signal<StopReason | null>(null);
   readonly result = signal<AnalysisResult | null>(null);
+  readonly gameId = signal<string | null>(null);
   loadMs = 0;
   private host: Host | null = null;
   private run = 0;                     // one per start(); a stale one must not touch anything
   private releaseLock: (() => void) | null = null;
-  private target: string | null = null;
+  private lockDone: Promise<void> = Promise.resolve();
 
   constructor(private deps: EngineDeps) {}
 
   get active(): boolean { return this.state.value === 'loading' || this.state.value === 'ready' || this.state.value === 'searching'; }
   get variant(): string | null { return this.host?.variant ?? null; }
+  get targetGameId(): string | null { return this.gameId.value; }
 
   /** → true when the engine is ready for `gameId`. */
   async start(gameId: string, takeover = false): Promise<boolean> {
@@ -63,7 +66,7 @@ export class EngineManager {
     this.error.value = null;
     this.stopReason.value = null;
     this.result.value = null;
-    this.target = gameId;
+    this.gameId.value = gameId;
     this.state.value = 'loading';
     if (!(await this.lock(run, takeover))) return this.fail(run, OTHER_TAB);
     if (run !== this.run) return false;
@@ -90,18 +93,23 @@ export class EngineManager {
     this.state.value = 'searching';
     let r: any;
     try {
-      r = await this.deps.request('v2:analyze', { leaseId: this.host.leaseId, gameId: this.target, ply }, ANALYZE_TIMEOUT_MS);
+      r = await this.deps.request('v2:analyze', { leaseId: this.host.leaseId, gameId: this.gameId.value, ply }, ANALYZE_TIMEOUT_MS);
     } catch { r = { ok: false, code: 'ENGINE_TIMEOUT' }; }
     if (run !== this.run || this.state.value !== 'searching') return null;
     this.state.value = 'ready';
     if (!r?.ok) { this.error.value = r?.code ?? 'ENGINE_ERROR'; return null; }
     this.error.value = null;
-    this.result.value = r;
-    return r;
+    const res: AnalysisResult = { ...r, gameId: this.gameId.value ?? undefined };
+    this.result.value = res;
+    return res;
   }
 
   /** Free the worker, the lease and the lock. Safe in any state, any number of times. */
   dispose(reason: StopReason): void {
+    if (reason === 'route' || reason === 'game') {
+      this.result.value = null;
+      this.error.value = null;
+    }
     if (!this.active) return;
     this.run++;
     this.stopReason.value = reason;
@@ -134,11 +142,13 @@ export class EngineManager {
   }
 
   /** Resolves once the lock is ours (or false). The lock itself is held until releaseLock(). */
-  private lock(run: number, steal: boolean): Promise<boolean> {
+  private async lock(run: number, steal: boolean): Promise<boolean> {
     const locks = this.deps.locks;
-    if (!locks) return Promise.resolve(true); // the server still refuses a second tab (ENGINE_LEASE_HELD)
+    if (!locks) return true; // the server still refuses a second tab (ENGINE_LEASE_HELD)
+    await this.lockDone;
+    if (run !== this.run) return false;
     return new Promise((resolve) => {
-      locks.request(ENGINE_LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
+      const done = locks.request(ENGINE_LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
         if (!lock) { resolve(false); return undefined; }
         if (run !== this.run) { resolve(true); return undefined; } // disposed while waiting: let it go at once
         return new Promise<void>((release) => { this.releaseLock = release; resolve(true); });
@@ -146,6 +156,7 @@ export class EngineManager {
         resolve(false);
         if (run === this.run) this.dispose('stolen');
       });
+      this.lockDone = done.then(() => {}, () => {});
     });
   }
 }
