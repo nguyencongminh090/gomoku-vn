@@ -173,8 +173,8 @@ const TAB_LIMIT_PROBE_MS        = parseInt(process.env.TAB_LIMIT_PROBE_MS, 10) |
 // B578: how long a sibling reaped by the tab-cap probe can reclaim its slot on reconnect (same
 // sessionId + clientId) and evict the tab that displaced it. Matches DISCONNECT_GRACE_MS (60 s).
 const TAB_LIMIT_RECLAIM_MS      = parseInt(process.env.TAB_LIMIT_RECLAIM_MS, 10) || 60 * 1000;
-// B578: probe exemption window after a tab reclaims its slot so a displaced tab's bounded retries
-// ([10s, 20s, 30s] + jitter, ≤ 66 s) cannot re-reap a persistently slow tab into a ping-pong loop.
+// B578: probe exemption window after a tab reclaims its slot, against any new tab. The tab it evicted is
+// exempted for good (SocketHandler `_reclaimedFrom`), so no retry schedule has to fit in this window.
 // Engine.IO's own heartbeat (~45 s) still reaps a genuinely half-open socket regardless of this shield.
 const TAB_LIMIT_RECLAIM_SHIELD_MS = parseInt(process.env.TAB_LIMIT_RECLAIM_SHIELD_MS, 10) || 70 * 1000;
 
