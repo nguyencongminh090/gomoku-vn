@@ -86,12 +86,52 @@ test('Login renders safely when sessionStorage throws SecurityError', async () =
 
 test('session:me falls back to server payload when GvnSession.getUser() returns null (blocked localStorage)', () => {
   h.setStoredUser(null);
-  connect();
-  const payload: User = { userId: 'u42', displayName: 'BlockedStorageUser', isGuest: false };
+  h.setBelieved(false);
+  const initial: User = { userId: 'u42', displayName: 'BlockedStorageUser', isGuest: false };
+  me.value = initial;
+  // Even if GvnSession.hasBelievedSession() is false, connect() must open the socket once me.value is set.
+  expect(connect()).not.toBeNull();
+  const payload: User = { userId: 'u42', displayName: 'RefreshedName', isGuest: false };
   h.fire('session:me', payload);
 
   expect(me.value).toEqual(payload);
   expect(online.value).toBe(true);
+});
+
+test('wrapped real GvnSession keeps in-memory user and believed session when localStorage throws SecurityError', async () => {
+  const realSession = (window as any).GvnSession;
+  const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  const remSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  try {
+    realSession.clearUser();
+    expect(realSession.hasBelievedSession()).toBe(false);
+    expect(realSession.getUser()).toBeNull();
+
+    const u: User = { userId: 'u99', displayName: 'PrivateTab', isGuest: false, expiresAt: new Date(Date.now() + 60_000).toISOString() };
+    realSession.setUser(u);
+    expect(realSession.hasBelievedSession()).toBe(true);
+    expect(realSession.getUser()).toEqual(u);
+
+    realSession.applyServerIdentity({ userId: 'u99', displayName: 'PrivateTab2', isGuest: false });
+    expect(realSession.getUser()).toMatchObject({ userId: 'u99', displayName: 'PrivateTab2', expiresAt: u.expiresAt });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: true } as any);
+    expect(await realSession.logout()).toBe(true);
+    fetchSpy.mockRestore();
+    expect(realSession.hasBelievedSession()).toBe(false);
+    expect(realSession.getUser()).toBeNull();
+  } finally {
+    getSpy.mockRestore();
+    setSpy.mockRestore();
+    remSpy.mockRestore();
+  }
 });
 
 test('engine fails cleanly when signed out (no socket) instead of throwing TypeError', async () => {

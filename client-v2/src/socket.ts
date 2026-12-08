@@ -28,7 +28,7 @@ export function onDisconnect(cb: () => void): void {
 /** Open the socket if this browser believes it is signed in. Idempotent. */
 export function connect(): SocketClientApi | null {
   if (client) return client;
-  if (!GvnSession.hasBelievedSession()) return null;
+  if (!me.value && !GvnSession.hasBelievedSession()) return null;
   client = SocketClient.shared();
   const s = client.socket;
   if (!s) { client = null; return null; }
