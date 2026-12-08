@@ -463,3 +463,4 @@
 | 2026-12-08 11:44 | #573 the controlling tab keeps control for the next game of a series; state dropped when the series ends | [detail](fix-log/2026-12-08-573-series-control-kept.md) |
 | 2026-12-08 12:24 | #573 challenge onSeated on an existing room.html tab now calls attachRoom + ensureController + emitRoomControl (keeps presence active & moves allowed) | [detail](fix-log/2026-12-08-573-seated-room-tab-attach.md) |
 | 2026-12-08 12:24 | #573 EngineHandler.requestLimiters now prunes expired 60s windows in O(1) amortized + cleanupUser on last disconnect (keeps active window across reconnect) | [detail](fix-log/2026-12-08-573-engine-limiter-prune.md) |
+| 2026-12-08 13:42 | #575 consolidate room presence aggregation into syncRoomPresence so tab close/detach also notifies FairPlayPresence (no double-count on last tab) | [detail](fix-log/2026-12-08-b575-fairplay-presence-on-tab-close.md) |

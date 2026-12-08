@@ -21,18 +21,16 @@
 
 const logger      = require('../../utils/logger');
 const roomManager = require('../../managers/RoomManager');
-const fairPlay    = require('../../managers/FairPlayPresence');
 const attachments = require('../attachments');
 const gameControl = require('../game-control');
+const { syncRoomPresence } = require('../room-presence');
 const {
   broadcastLobbyUpdate,
   broadcastRoomUpdate,
   cleanupRoomTimer,
   cleanupReadyTimer,
   findSocketsByUserId,
-  getActiveSockets,
   isSocketActive,
-  isSocketAway,
   clearReadyState,
   handleReadyClick,
   setSocketPresence,
@@ -187,15 +185,8 @@ function register(io, socket) {
     setSocketPresence(socket, presence);
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId) return; // not in a room: the site-wide state above is all there is
-    // #373 / F573: aggregate across all active tabs showing THIS room; a lobby tab never marks the table away.
-    const roomSocks = getActiveSockets(user.userId).filter((s) => attachments.isInRoom(s, roomId));
-    const roomPresence = roomSocks.some((s) => !isSocketAway(s)) ? 'active' : 'away';
-    const result = roomManager.setPresence(user.userId, roomPresence);
-    if (result.error) return;
-    if (result.changed === false) return; // repeat report: no room-wide fan-out
-    // #496: a seated player's away stretches in a rated game feed the staff-only fair-play summary.
-    fairPlay.onPresence(result.room.gameState, user.userId, roomPresence);
-    broadcastRoomUpdate(io, result.room);
+    // #373 / F573 / B575: aggregate across all active tabs showing THIS room; a lobby tab never marks the table away.
+    syncRoomPresence(io, user.userId, roomId);
   };
   socket.on('room:presence', onPresence);
   socket.on('presence:set', onPresence);

@@ -28,6 +28,7 @@ const { metrics } = require('../utils/metrics'); // #526
 const { createEventLimiter } = require('./event-rate-limit'); // #528
 const attachments = require('./attachments'); // F572
 const gameControl = require('./game-control'); // F573
+const { syncRoomPresence } = require('./room-presence'); // B575
 
 // #434: share of sockets on long-polling, logged every TRANSPORT_LOG_MS.
 const transportStats = createTransportStats();
@@ -586,16 +587,9 @@ function init(io) {
         gameControl.emitPromotion(boardKey, promoted);
       }
 
-      // F573: if an active room tab closed while an away tab on the same room remains, recompute room presence.
+      // F573 / B575: if an active room tab closed while an away tab on the same room remains, recompute room presence.
       const roomId = roomManager.getRoomIdByUser(user.userId);
-      if (roomId) {
-        const roomSocks = remaining.filter((s) => attachments.isInRoom(s, roomId));
-        if (roomSocks.length > 0 && typeof roomManager.setPresence === 'function') {
-          const nextPresence = roomSocks.some((s) => !isSocketAway(s)) ? 'active' : 'away';
-          const res = roomManager.setPresence(user.userId, nextPresence);
-          if (res && !res.error && res.changed !== false && res.room) broadcastRoomUpdate(io, res.room);
-        }
-      }
+      if (roomId) syncRoomPresence(io, user.userId, roomId, { sockets: remaining, skipIfEmpty: true });
 
       DisconnectHandler.handleDisconnect(io, socket);
 
