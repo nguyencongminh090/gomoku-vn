@@ -1,0 +1,137 @@
+import { render } from 'preact';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { User } from '../src/types';
+
+const h = vi.hoisted(() => {
+  let handlers = new Map<string, Array<(...a: any[]) => void>>();
+  let storedUser: User | null = null;
+  let believed = true;
+  const makeClient = () => {
+    const map = new Map<string, Array<(...a: any[]) => void>>();
+    const c = {
+      socket: null as any,
+      emit: vi.fn(),
+      acks: [] as Array<{ ev: string; data: any; cb: (e: Error | null, r?: any) => void }>,
+      on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
+      emitAck(ev: string, data: any, _ms: number, cb: any) { c.acks.push({ ev, data, cb }); },
+      enter: vi.fn(), detach: vi.fn(), destroy: vi.fn(), bindStatusBanner() {}, _reportPresence: vi.fn(),
+    };
+    c.socket = { on: c.on, auth: {} };
+    handlers = map;
+    return c;
+  };
+  let client = makeClient();
+  return {
+    get client() { return client; },
+    setStoredUser(u: User | null) { storedUser = u; },
+    getStoredUser() { return storedUser; },
+    setBelieved(b: boolean) { believed = b; },
+    getBelieved() { return believed; },
+    shared() { client = makeClient(); return client; },
+    fire(ev: string, d?: unknown) { (handlers.get(ev) ?? []).forEach((f) => f(d)); },
+  };
+});
+
+vi.mock('../src/v1', async (orig) => {
+  const real = await orig<typeof import('../src/v1')>();
+  return {
+    ...real,
+    GvnSession: {
+      getUser: () => h.getStoredUser(),
+      setUser: () => {},
+      hasBelievedSession: () => h.getBelieved(),
+      logout: async () => true,
+    },
+    SocketClient: { shared: () => h.shared() },
+  };
+});
+
+const { connect, disconnect, me, online } = await import('../src/socket');
+const { engine, LAB, runEngine } = await import('../src/engine');
+const { Login } = await import('../src/pages/login');
+const { default: Lab } = await import('../src/pages/lab');
+
+const flush = () => new Promise((r) => setTimeout(r, 20));
+
+beforeEach(() => {
+  document.body.innerHTML = '<div id="app"></div>';
+  disconnect();
+  me.value = null;
+  h.setStoredUser(null);
+  h.setBelieved(true);
+});
+
+afterEach(() => {
+  render(null, document.getElementById('app')!);
+  disconnect();
+  vi.restoreAllMocks();
+});
+
+test('Login renders safely when sessionStorage throws SecurityError', async () => {
+  const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  const remSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+
+  expect(() => render(<Login />, document.getElementById('app')!)).not.toThrow();
+  await flush();
+  expect(document.querySelector('form button[type=submit]')).not.toBeNull();
+  expect(document.querySelector('.v2-error')).toBeNull();
+
+  getSpy.mockRestore();
+  remSpy.mockRestore();
+});
+
+test('session:me falls back to server payload when GvnSession.getUser() returns null (blocked localStorage)', () => {
+  h.setStoredUser(null);
+  connect();
+  const payload: User = { userId: 'u42', displayName: 'BlockedStorageUser', isGuest: false };
+  h.fire('session:me', payload);
+
+  expect(me.value).toEqual(payload);
+  expect(online.value).toBe(true);
+});
+
+test('engine fails cleanly when signed out (no socket) instead of throwing TypeError', async () => {
+  await expect(runEngine(LAB)).resolves.toBeUndefined();
+  expect(engine.state.value).toBe('idle');
+  expect(engine.error.value).toBe('ENGINE_LOAD_FAILED');
+});
+
+test('/v2/lab hides Ping and EnginePanel when signed out, and prevents overlapping Ping loops or post-unmount updates', async () => {
+  // Signed out: hides EnginePanel and Ping, shows login link.
+  me.value = null;
+  render(<Lab />, document.getElementById('app')!);
+  await flush();
+  expect(document.querySelector('[data-testid=engine]')).toBeNull();
+  expect(document.querySelector('[data-testid=ping]')).toBeNull();
+  expect(document.querySelector('[data-testid=lab-login] a')).not.toBeNull();
+
+  // Signed in: clicking Ping ×20 disables the button (no overlapping loops) and aborts on unmount.
+  const u: User = { userId: 'u1', displayName: 'Tester', isGuest: true };
+  h.setStoredUser(u);
+  me.value = u;
+  connect();
+  render(<Lab />, document.getElementById('app')!);
+  await flush();
+
+  const pingBtn = document.querySelector('[data-testid=ping]') as HTMLButtonElement;
+  expect(pingBtn).not.toBeNull();
+  expect(document.querySelector('[data-testid=engine]')).not.toBeNull();
+
+  pingBtn.click();
+  await flush();
+  expect(pingBtn.disabled).toBe(true);
+  // Second click while running must not start a parallel ping loop.
+  pingBtn.click();
+  expect(h.client.acks.filter((a) => a.ev === 'net:ping')).toHaveLength(1);
+
+  // Unmount while the first ping is still pending, then resolve it: must NOT issue a 2nd ping.
+  render(null, document.getElementById('app')!);
+  await flush();
+  h.client.acks[0]!.cb(null, { ok: true });
+  await flush();
+  expect(h.client.acks.filter((a) => a.ev === 'net:ping')).toHaveLength(1);
+});

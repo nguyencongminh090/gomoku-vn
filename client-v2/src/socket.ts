@@ -32,7 +32,7 @@ export function connect(): SocketClientApi | null {
   client = SocketClient.shared();
   const s = client.socket;
   if (!s) { client = null; return null; }
-  s.on('session:me', () => { me.value = GvnSession.getUser(); online.value = true; });
+  s.on('session:me', (u?: User | null) => { me.value = GvnSession.getUser() ?? u ?? null; online.value = true; });
   s.on('disconnect', () => { online.value = false; });
   for (const b of binders) b(client);
   // The server reads `page` from the handshake only: keep it right for the next reconnect.

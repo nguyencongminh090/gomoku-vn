@@ -11,9 +11,13 @@ const CODES: Record<string, string> = {
 
 /** Why this tab was sent here (SocketClient leaves it in sessionStorage); read once. */
 function kickedNotice(): string {
-  const why = sessionStorage.getItem('gvn_kicked_notice');
-  sessionStorage.removeItem('gvn_kicked_notice');
-  return why ? t(why === 'locked' ? 'login.err_account_locked' : 'login.session_kicked') : '';
+  try {
+    const why = sessionStorage.getItem('gvn_kicked_notice');
+    sessionStorage.removeItem('gvn_kicked_notice');
+    return why ? t(why === 'locked' ? 'login.err_account_locked' : 'login.session_kicked') : '';
+  } catch {
+    return '';
+  }
 }
 
 /** Also shown in place of /room?id= for a signed-out visitor: signing in then opens that room. */
