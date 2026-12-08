@@ -34,6 +34,7 @@ const {
 } = require('../state');
 const attachments = require('../attachments');
 const gameControl = require('../game-control');
+const { syncRoomPresence } = require('../room-presence');
 const { handleGameEnd } = require('./GameHandler');
 // #566: the per-game grace budget is shared with the tournament match (one implementation).
 const { absenceOf, graceBudgetMs, spendGraceBudget } = require('../disconnect-grace-core');
@@ -313,12 +314,7 @@ function handleDetach(io, socket) {
   const promoted = gameControl.releaseSocket(gameControl.roomKey(roomId), user.userId, socket, remaining, isSocketAway);
   if (promoted) gameControl.emitRoomControl(promoted, roomId, true);
   // If another room tab remains, refresh room presence (e.g. active tab detached leaving an away tab).
-  const roomSocks = remaining.filter((s) => attachments.isInRoom(s, roomId));
-  if (roomSocks.length > 0 && typeof roomManager.setPresence === 'function') {
-    const nextPresence = roomSocks.some((s) => !(typeof isSocketAway === 'function' && isSocketAway(s))) ? 'active' : 'away';
-    const res = roomManager.setPresence(user.userId, nextPresence);
-    if (res && !res.error && res.changed !== false && res.room) broadcastRoomUpdate(io, res.room);
-  }
+  syncRoomPresence(io, user.userId, roomId, { sockets: remaining, skipIfEmpty: true });
   if (drainState && drainState.draining) return;
   becomeAbsent(io, user, roomId);
 }

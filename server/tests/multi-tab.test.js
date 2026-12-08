@@ -853,3 +853,110 @@ describe('the one chosen tab must be a page that handles the event', () => {
     expect(got(lobby, 'private_message:receive')[0].data.silent).toBeUndefined();
   });
 });
+
+describe('fair-play presence on room tab close / detach (B575)', () => {
+  test.each(['close', 'detach'])(
+    'rated game: %s of visible tab with an away tab left records one away stretch and ends it when shown again',
+    async (action) => {
+      const { room, engine } = makeLiveGameRoom('a', 'b');
+      engine.ranked = true;
+      expect(engine.isRated()).toBe(true);
+
+      const aAway = await openTab('a', { clientId: 'a-away', roomPage: true, roomId: room.roomId });
+      const aVis  = await openTab('a', { clientId: 'a-vis',  roomPage: true, roomId: room.roomId });
+      const bTab  = await openTab('b', { clientId: 'b-1',    roomPage: true, roomId: room.roomId });
+      await Promise.all([sync(aAway), sync(aVis), sync(bTab)]);
+
+      // Mark aAway hidden while aVis stays visible → still active at table, no away stretch.
+      aAway.emit('room:presence', { presence: 'away' });
+      await sync(aAway);
+      expect(room.users.get('a').presence).toBe('active');
+      expect(engine.fairPlay && engine.fairPlay.players.a).toBeFalsy();
+
+      // Close or detach the visible tab → only the away tab remains on the room.
+      if (action === 'close') {
+        aVis.disconnect();
+        await until(() => state.getActiveSockets('a').length === 1);
+      } else {
+        aVis.emit('room:detach');
+        await sync(aVis);
+      }
+      await sync(bTab);
+
+      expect(room.users.get('a').presence).toBe('away');
+      const fp = engine.fairPlay && engine.fairPlay.players.a;
+      expect(fp).toBeDefined();
+      expect(fp.awayCount).toBe(1);
+      expect(typeof fp.awaySince).toBe('number');
+      expect(fp.disconnects).toBe(0);
+
+      // Showing the remaining tab closes the stretch without adding another.
+      aAway.emit('room:presence', { presence: 'active' });
+      await sync(aAway);
+      expect(room.users.get('a').presence).toBe('active');
+      expect(fp.awayCount).toBe(1);
+      expect(fp.awaySince).toBeNull();
+      expect(fp.awayMs).toBeGreaterThanOrEqual(0);
+    },
+  );
+
+  test.each(['close', 'detach'])(
+    'rated game: %s of the LAST room tab (even with a lobby tab open) reports absence only, not away + disconnect',
+    async (action) => {
+      const { room, engine } = makeLiveGameRoom('a', 'b');
+      engine.ranked = true;
+
+      const aRoom  = await openTab('a', { clientId: 'a-room',  roomPage: true,  roomId: room.roomId });
+      const aLobby = await openTab('a', { clientId: 'a-lobby', roomPage: false, page: 'lobby' });
+      const bTab   = await openTab('b', { clientId: 'b-1',     roomPage: true,  roomId: room.roomId });
+      await Promise.all([sync(aRoom), sync(aLobby), sync(bTab)]);
+
+      if (action === 'close') {
+        aRoom.disconnect();
+        await until(() => state.getActiveSockets('a').length === 1);
+      } else {
+        aRoom.emit('room:detach');
+        await sync(aRoom);
+      }
+      await sync(bTab);
+
+      expect(room.users.get('a').presence).toBe('disconnected');
+      const fp = engine.fairPlay && engine.fairPlay.players.a;
+      expect(fp).toBeDefined();
+      expect(fp.disconnects).toBe(1);
+      expect(typeof fp.discSince).toBe('number');
+      expect(fp.awayCount).toBe(0);
+      expect(fp.awaySince).toBeNull();
+    },
+  );
+
+  test('rated game: closing one of two away tabs does not double-count; closing one of two active tabs records nothing', async () => {
+    const { room, engine } = makeLiveGameRoom('a', 'b');
+    engine.ranked = true;
+
+    const a1 = await openTab('a', { clientId: 'a-1', roomPage: true, roomId: room.roomId });
+    const a2 = await openTab('a', { clientId: 'a-2', roomPage: true, roomId: room.roomId });
+    const a3 = await openTab('a', { clientId: 'a-3', roomPage: true, roomId: room.roomId });
+    await Promise.all([sync(a1), sync(a2), sync(a3)]);
+
+    // Closing one active tab while two remain active → no away stretch.
+    a3.disconnect();
+    await until(() => state.getActiveSockets('a').length === 2);
+    expect(room.users.get('a').presence).toBe('active');
+    expect(engine.fairPlay && engine.fairPlay.players.a).toBeFalsy();
+
+    // Both remaining tabs go away → 1 away stretch.
+    a1.emit('room:presence', { presence: 'away' });
+    a2.emit('room:presence', { presence: 'away' });
+    await Promise.all([sync(a1), sync(a2)]);
+    expect(room.users.get('a').presence).toBe('away');
+    expect(engine.fairPlay.players.a.awayCount).toBe(1);
+
+    // Closing one of the two away tabs → still the same single open stretch.
+    a2.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    expect(room.users.get('a').presence).toBe('away');
+    expect(engine.fairPlay.players.a.awayCount).toBe(1);
+    expect(typeof engine.fairPlay.players.a.awaySince).toBe('number');
+  });
+});
