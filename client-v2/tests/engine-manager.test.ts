@@ -182,4 +182,30 @@ describe('EngineManager', () => {
     expect(await p).toBe(true);
     expect(m.state.value).toBe('ready');
   });
+
+  test('route/game/socket dispose clears stale hidden/stolen/user state even when already inactive', async () => {
+    // Hidden stop leaves disposed/'hidden' on the current route, then leaving the route resets to clean idle.
+    const a = tab();
+    await a.up();
+    a.m.dispose('hidden');
+    expect([a.m.state.value, a.m.stopReason.value, a.m.targetGameId]).toEqual(['disposed', 'hidden', 'g']);
+    a.m.dispose('route');
+    expect([a.m.state.value, a.m.stopReason.value, a.m.targetGameId]).toEqual(['idle', null, null]);
+
+    // Stolen stop followed by logout (socket dispose) resets state so another account never sees stale stolen notice.
+    const b = tab();
+    const c = tab();
+    await b.up();
+    await c.up(true);
+    expect([b.m.state.value, b.m.stopReason.value, b.m.targetGameId]).toEqual(['disposed', 'stolen', 'g']);
+    b.m.dispose('socket');
+    expect([b.m.state.value, b.m.stopReason.value, b.m.targetGameId]).toEqual(['idle', null, null]);
+
+    // User stop keeps result on the same page, then logout (socket dispose) clears result/error/gameId.
+    await c.m.analyze(1);
+    c.m.dispose('user');
+    expect(c.m.result.value?.gameId).toBe('g');
+    c.m.dispose('socket');
+    expect([c.m.state.value, c.m.stopReason.value, c.m.targetGameId, c.m.result.value, c.m.error.value]).toEqual(['idle', null, null, null, null]);
+  });
 });
