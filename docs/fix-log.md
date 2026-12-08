@@ -468,3 +468,4 @@
 | 2026-12-08 20:25 | #577 recheck conn and session after the tab-cap probe wait: revoked session gets AUTH_INVALID, closed tab no longer leaks a flood ref | [detail](fix-log/2026-12-08-b577-tab-cap-probe-stale-session.md) |
 | 2026-12-08 21:59 | #578 let probe-reaped slow tabs reclaim their slot on reconnect (transport close, seniority, 70s shield) and stop unneeded late reaps | [detail](fix-log/2026-12-08-b578-tab-cap-probe-slow-live-tab.md) |
 | 2026-12-08 22:08 | #578 follow-up: defer aborted-probe background reaps and skip when a concurrent live waiter owns the probe or the session is under cap | [detail](fix-log/2026-12-08-b578-abort-probe-waiters.md) |
+| 2026-12-08 22:37 | #578 review follow-up: a reclaiming slow tab no longer evicts a live game, loops with the evicted tab, or evicts a senior tab | [detail](fix-log/2026-12-08-b578-reclaim-live-board.md) |
