@@ -19,6 +19,7 @@ export default function Lab() {
   const [copied, setCopied] = useState(false);
   const [pings, setPings] = useState<number[]>([]);
   const [pinging, setPinging] = useState(false);
+  const pingingRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -50,7 +51,8 @@ export default function Lab() {
     } catch { /* refused: the list is selectable text */ }
   }
   async function ping() {
-    if (pinging || !me.value) return;
+    if (pingingRef.current || !me.value) return;
+    pingingRef.current = true;
     setPinging(true);
     const out: number[] = [];
     try {
@@ -62,6 +64,7 @@ export default function Lab() {
         setPings([...out]);
       }
     } finally {
+      pingingRef.current = false;
       if (mounted.current) setPinging(false);
     }
   }

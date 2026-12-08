@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { navigate, roomPath, route } from '../router';
 import { connect, disconnect, getClient, me, refreshDirectRoute } from '../socket';
@@ -26,25 +26,48 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => { setError(kickedNotice()); }, []);
+  const mounted = useRef(true);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    setError(kickedNotice());
+    return () => { mounted.current = false; };
+  }, []);
 
   async function auth(path: string, body: object, fallback: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError('');
+    const startRoute = route.value;
+    const returnRoomId = startRoute.name === 'room' ? startRoute.query.get('id') : null;
     try {
       const res = await fetch(`/api/auth/${path}`, {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const data = await res.json() as { user?: User; code?: string };
-      if (!res.ok || !data.user) { setError(t(CODES[data.code ?? ''] ?? fallback)); return; }
+      if (!res.ok || !data.user) {
+        if (mounted.current) setError(t(CODES[data.code ?? ''] ?? fallback));
+        return;
+      }
       if (getClient()) disconnect();
+      if (me.value || GvnSession.getUser()) {
+        GvnSession.clearUser();
+        me.value = null;
+      }
       await refreshDirectRoute();
       GvnSession.setUser(data.user);
       me.value = data.user;
       connect();
-      const id = route.value.name === 'room' ? route.value.query.get('id') : null;
-      navigate(id ? roomPath(id) : '/', { replace: true });
-    } catch { setError(t('login.err_network')); } finally { setBusy(false); }
+      const sameRoute = route.value.name === startRoute.name
+        && (startRoute.name !== 'room' || route.value.query.get('id') === returnRoomId);
+      if (mounted.current && sameRoute) navigate(returnRoomId ? roomPath(returnRoomId) : '/', { replace: true });
+    } catch {
+      if (mounted.current) setError(t('login.err_network'));
+    } finally {
+      busyRef.current = false;
+      if (mounted.current) setBusy(false);
+    }
   }
 
   return (

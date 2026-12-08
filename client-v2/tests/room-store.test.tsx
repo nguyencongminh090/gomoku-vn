@@ -54,6 +54,7 @@ vi.mock('../src/v1', async (orig) => {
     GvnSession: {
       getUser: () => h.user,
       setUser(u: any) { h.setUser(u); },
+      clearUser() {},
       hasBelievedSession: () => true,
       logout: async () => true,
     },

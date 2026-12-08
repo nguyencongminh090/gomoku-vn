@@ -38,7 +38,8 @@ vi.mock('../src/v1', async (orig) => {
     ...real,
     GvnSession: {
       getUser: () => h.getStoredUser(),
-      setUser: () => {},
+      setUser: (u: User) => h.setStoredUser(u),
+      clearUser: () => h.setStoredUser(null),
       hasBelievedSession: () => h.getBelieved(),
       logout: async () => true,
     },
@@ -48,6 +49,7 @@ vi.mock('../src/v1', async (orig) => {
 
 const { connect, disconnect, me, online } = await import('../src/socket');
 const { App } = await import('../src/app');
+const { navigate, route } = await import('../src/router');
 const { engine, LAB, runEngine } = await import('../src/engine');
 const { Login } = await import('../src/pages/login');
 const { default: Lab } = await import('../src/pages/lab');
@@ -231,4 +233,62 @@ test('disconnect clears #status-banner and neutralizes destroyed SocketClient la
   window.dispatchEvent(new Event('langchange'));
   expect(banner.classList.contains('visible')).toBe(false);
   expect(banner.textContent).toBe('');
+});
+
+test('Login clears old account identity before awaiting /v2/direct-route and skips navigate if unmounted', async () => {
+  vi.stubGlobal('scrollTo', () => {});
+  const userA: User = { userId: 'uA', displayName: 'User A', isGuest: false };
+  const userB: User = { userId: 'uB', displayName: 'User B', isGuest: false };
+  h.setStoredUser(userA);
+  me.value = userA;
+  connect();
+  navigate('/login');
+
+  let releaseDirect!: () => void;
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
+    const s = String(url);
+    if (s === '/api/auth/guest') {
+      return Promise.resolve({ ok: true, json: async () => ({ user: userB }) } as any);
+    }
+    return new Promise((resolve) => {
+      releaseDirect = () => resolve({ ok: true, status: 204 } as any);
+    });
+  });
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=guest]') as HTMLButtonElement).click();
+  await flush();
+
+  // While /v2/direct-route is still pending, Account A must already be cleared so Nav Logout cannot revoke Account B.
+  expect(me.value).toBeNull();
+  expect(h.getStoredUser()).toBeNull();
+
+  // User navigates away and unmounts Login before /v2/direct-route finishes: must NOT hijack route back to '/'.
+  render(null, document.getElementById('app')!);
+  navigate('/rankings');
+  expect(route.value.name).toBe('rankings');
+
+  releaseDirect();
+  await flush();
+  fetchSpy.mockRestore();
+
+  expect(me.value).toEqual(userB);
+  expect(route.value.name).toBe('rankings');
+});
+
+test('/v2/lab Ping ×20 ignores same-tick double-clicks before re-render disables the button', async () => {
+  const u: User = { userId: 'u1', displayName: 'Tester', isGuest: true };
+  h.setStoredUser(u);
+  me.value = u;
+  connect();
+  render(<Lab />, document.getElementById('app')!);
+  await flush();
+
+  const pingBtn = document.querySelector('[data-testid=ping]') as HTMLButtonElement;
+  // Two synchronous clicks in the same tick before Preact re-renders disabled={true}.
+  pingBtn.click();
+  pingBtn.click();
+  await flush();
+  expect(h.client.acks.filter((a) => a.ev === 'net:ping')).toHaveLength(1);
 });
