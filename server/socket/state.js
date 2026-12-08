@@ -1349,26 +1349,28 @@ function pickPreferredSocket(userId, predicate = null) {
   return rev.find((s) => !_awaySockets.has(s)) || rev[0];
 }
 
-/** Close every active socket of `userId` (account lock). Optionally emits a final event first. */
-function closeUserSockets(userId, event, payload) {
-  const socks = getActiveSockets(userId);
+/**
+ * Evict and close `socks`. Eviction is what takes the user off the online list; their 'disconnect' handlers then
+ * compare offline with offline and stay quiet, so the list change is broadcast here (a diff: no-op if unchanged).
+ */
+function _closeSockets(socks, event, payload) {
   for (const s of socks) {
     evictSocket(s);
     if (event) s.emit(event, payload);
     s.disconnect(true);
   }
+  if (socks.length > 0 && _lastIo) broadcastOnlineUsers(_lastIo);
   return socks.length;
+}
+
+/** Close every active socket of `userId` (account lock). Optionally emits a final event first. */
+function closeUserSockets(userId, event, payload) {
+  return _closeSockets(getActiveSockets(userId), event, payload);
 }
 
 /** Close every active socket of `sessionId` (logout). Optionally emits a final event first. */
 function closeSessionSockets(sessionId, event, payload) {
-  const socks = getSocketsBySessionId(sessionId);
-  for (const s of socks) {
-    evictSocket(s);
-    if (event) s.emit(event, payload);
-    s.disconnect(true);
-  }
-  return socks.length;
+  return _closeSockets(getSocketsBySessionId(sessionId), event, payload);
 }
 
 /** Test helper: clear all socket/session/away indexes. */

@@ -50,7 +50,7 @@ const mockTournamentManager = {
 };
 jest.mock('../managers/tournament/TournamentManager', () => mockTournamentManager);
 
-const mockTournamentMatchHandler = { startMatch: jest.fn() };
+const mockTournamentMatchHandler = { releasePairing: jest.fn(), startMatch: jest.fn() };
 jest.mock('../socket/handlers/TournamentMatchHandler', () => mockTournamentMatchHandler);
 
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
@@ -478,6 +478,19 @@ describe('TournamentHandler — init(io) event wiring', () => {
       event: 'tournament:pairings_patch',
       data: { tournamentId: 't1', pairings: [{ pairingId: 'p1', state: 'Ready' }] },
     });
+  });
+
+  // F573: a series can end between two games, when there is no live match whose teardown would drop its control state.
+  test.each([
+    ['Ready', false], ['InProgress', false], ['Negotiating', false],
+    ['Completed', true], ['Walkover', true], ['DoubleNoShow', true], ['OrganizerAdjusted', true], ['Cancelled', true],
+  ])('pairing_changed to %s: releases the pairing\'s control state = %s', (pairingState, released) => {
+    mockTournamentMatchHandler.releasePairing.mockClear();
+    mockTournamentManager.getPairing.mockReturnValue({ pairingId: 'p1', state: pairingState });
+    TournamentHandler.init(makeIo());
+    _handlers['pairing_changed']({ tournamentId: 't1', pairingId: 'p1' });
+    expect(mockTournamentMatchHandler.releasePairing.mock.calls).toEqual(released ? [['p1']] : []);
+    jest.runAllTimers();
   });
 
   test('pairing_changed for a since-vanished pairing is a safe no-op', () => {

@@ -41,7 +41,7 @@ const state = {
   authorizer: null,
   purposes: defaultRegistry(),
   sessions: new Map(),            // leaseId → { lease, socket, transport, service }
-  requestLimiters: new Map(),     // F573: userId → fixed-window counter for engine:request
+  requestLimiters: new Map(),     // F573: userId → { start, n } (oldest window first, pruned on expiry)
   readyHooks: new Set(),
   serviceOpts: {},
 };
@@ -83,15 +83,39 @@ function makeLimiter(now = Date.now) {
   };
 }
 
+/** Drop expired per-user request-limit windows from the front of the Map (O(1) amortized). */
+function _pruneRequestLimiters(now) {
+  for (const [k, h] of state.requestLimiters) {
+    if (now - h.start < RATE.request.windowMs) break;
+    state.requestLimiters.delete(k);
+  }
+}
+
+/** Shared per-user fixed-window limiter for `engine:request` (survives reconnect within window, pruned after). */
+function allowRequestFor(uid, now = Date.now()) {
+  _pruneRequestLimiters(now);
+  let h = state.requestLimiters.get(uid);
+  if (!h || now - h.start >= RATE.request.windowMs) {
+    state.requestLimiters.delete(uid); // refresh insertion order so oldest windows stay at the front
+    h = { start: now, n: 0 };
+    state.requestLimiters.set(uid, h);
+  }
+  h.n++;
+  return h.n <= RATE.request.limit;
+}
+
+/** F573: prune expired request-limit entries when a user's last socket disconnects (keeps active windows). */
+function cleanupUser(userId) {
+  const now = Date.now();
+  _pruneRequestLimiters(now);
+  const h = state.requestLimiters.get(userId);
+  if (h && now - h.start >= RATE.request.windowMs) state.requestLimiters.delete(userId);
+}
+
 function register(io, socket) {
   const user = socket.user;
   const allowOutput = makeLimiter();
-  const allowRequest = () => {
-    const uid = (user && user.userId) || socket.id;
-    let lim = state.requestLimiters.get(uid);
-    if (!lim) { lim = makeLimiter(); state.requestLimiters.set(uid, lim); }
-    return lim('request');
-  };
+  const allowRequest = () => allowRequestFor((user && user.userId) || socket.id);
   const ackOf = (ack) => (typeof ack === 'function' ? ack : () => {});
 
   const strike = (s, code) => {
@@ -222,6 +246,6 @@ function _reset() {
 }
 
 module.exports = {
-  register, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
-  ENGINE_RATE: RATE, _configure, _reset,
+  register, cleanupUser, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
+  ENGINE_RATE: RATE, _configure, _reset, _requestLimiterCount: () => state.requestLimiters.size,
 };

@@ -102,6 +102,9 @@ class SocketClient {
     // F572: these fields ARE the "enter" of this connection (server/socket/attachments.js): only a socket at
     // the board keeps its player present there. enter()/detach() below change them while the socket lives.
     auth.roomPage = SocketClient.isRoomPage(window.location.pathname);
+    // F573: with several tabs open the server sends a DM sound or a challenge redirect to ONE of them; it must
+    // be a page that handles it.
+    auth.page = SocketClient.pageType(window.location.pathname);
     // #492 (F3): a room page names its room from the first handshake (the URL), so the server treats a
     // returning member as watching at once instead of marking them away until room:join arrives.
     if (auth.roomPage) {
@@ -328,8 +331,8 @@ class SocketClient {
   }
 
   /**
-   * #561/#573: where to send a player for an assigned match, or null when this tab is already there or
-   * any tab of this browser was already sent once (the server re-sends pending assignments on every connect;
+   * #561/#573: where to send a player for an assigned match, or null when this tab is already there, was
+   * already sent once, or was open when another tab of this browser was sent (the server re-sends pending assignments on every connect;
    * after the first redirect the player may browse other pages freely). The target is the tournament page with
    * ?ready=: it owns the check-in of a Ready pairing and enters the match room once both are ready
    * (tournament-match.html only serves a live game).
@@ -360,6 +363,16 @@ class SocketClient {
   /** #567: true on the tournament match page (`/tournament-match.html`, or `/tournament-match`). */
   static isTournamentMatchPage(pathname) {
     return /\/tournament-match(\.html)?$/.test(String(pathname || ''));
+  }
+
+  /** F573: page type in the handshake (server/socket/attachments.js `page`). Only four
+   *  pages open a socket; the lobby is the rest because it has many URLs (`/`, `/index.html`, `/en`, `/en/`…). */
+  static pageType(pathname) {
+    const p = String(pathname || '');
+    if (SocketClient.isRoomPage(p)) return 'room';
+    if (SocketClient.isTournamentMatchPage(p)) return 'tmatch';
+    if (/\/tournament(\.html)?$/.test(p)) return 'tournament';
+    return 'lobby';
   }
 
   // ---------------------------------------------------------------------------

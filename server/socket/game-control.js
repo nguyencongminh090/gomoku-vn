@@ -5,20 +5,26 @@
  *
  * Own module (not in state.js, same lesson as attachments.js) so handler tests that mock state.js still
  * exercise real controller enforcement. Keyed by boardKey ('room:<roomId>' | 'tmatch:<pairingId>') →
- * Map<userId, socket>.
+ * Map<userId, { socket, claims }>.
  *
  *   - First attached socket of a player on a board holds control (`controlling: true`).
  *   - Additional tabs of the same player on that board are view-only (`controlling: false`) until they
  *     take over (`room:take_control` / `tmatch:take_control`).
  *   - Same-tab reconnect transfers control from the replaced socket to the new one.
  *   - Controller disconnect/detach auto-promotes another attached active socket (preferring non-away),
- *     or clears the slot when none remain (F572 absence grace takes over).
+ *     or leaves the slot empty when none remain (F572 absence grace takes over).
+ *   - A controller that DROPPED keeps a claim (its tab's clientId + sessionId): the promoted sibling only
+ *     stands in, and the tab gets control back when it reconnects. Claims are ordered, oldest first, because
+ *     an outage drops every tab and they return in any order. "Play here" (takeOver) voids all claims.
  */
 
 const attachments = require('./attachments');
 
-/** boardKey → Map<userId, Socket> */
+/** boardKey → Map<userId, { socket: Socket|null, claims: Array<{ clientId, sessionId }> }> */
 const _boards = new Map();
+
+/** Every reload of a controlling tab leaves a claim nobody can use (clientId is per page load): keep the newest. */
+const MAX_CLAIMS = 8;
 
 const roomKey = (roomId) => `room:${roomId}`;
 const matchKey = (pairingId) => `tmatch:${pairingId}`;
@@ -51,30 +57,44 @@ function _boardMap(boardKey, create = false) {
   return m || null;
 }
 
+function _record(boardKey, userId) {
+  const m = _boardMap(boardKey, true);
+  let rec = m.get(userId);
+  if (!rec) {
+    rec = { socket: null, claims: [] };
+    m.set(userId, rec);
+  }
+  return rec;
+}
+
+function _claimIndex(rec, socket) {
+  if (!socket.clientId) return -1;
+  return rec.claims.findIndex((c) => c.clientId === socket.clientId && c.sessionId === socket.sessionId);
+}
+
 /** Return the current live, attached controller socket for `(boardKey, userId)`, or null. */
 function getController(boardKey, userId, io = null) {
   const m = _boardMap(boardKey);
-  if (!m) return null;
-  const cur = m.get(userId);
-  if (!cur) return null;
-  if (_isLiveAt(boardKey, cur, io)) return cur;
-  m.delete(userId);
-  if (m.size === 0) _boards.delete(boardKey);
-  return null;
+  const rec = m && m.get(userId);
+  return rec && _isLiveAt(boardKey, rec.socket, io) ? rec.socket : null;
 }
 
 /**
- * Assign `socket` as controller if none is currently live on `boardKey` for `userId`.
+ * Assign `socket` as controller if none is currently live on `boardKey` for `userId`, or if its tab held
+ * control when it dropped: then the tab standing in for it is told `controlling: false` here.
  * @returns {boolean} true if `socket` is now the controller, false if another tab holds control
  */
 function ensureController(boardKey, userId, socket, io = null) {
   if (!boardKey || !userId || !_isLiveAt(boardKey, socket, io)) return false;
   const cur = getController(boardKey, userId, io);
-  if (!cur || cur === socket) {
-    _boardMap(boardKey, true).set(userId, socket);
-    return true;
-  }
-  return false;
+  if (cur === socket) return true;
+  const rec = _record(boardKey, userId);
+  const claim = _claimIndex(rec, socket);
+  if (cur && claim < 0) return false;
+  if (claim >= 0) rec.claims.length = claim; // later claims belong to tabs that only stood in for this one
+  rec.socket = socket;
+  if (cur) emitControl(boardKey, cur, false);
+  return true;
 }
 
 /**
@@ -101,7 +121,9 @@ function hasOtherController(boardKey, userId, socket, io = null) {
 function takeOver(boardKey, userId, socket) {
   if (!boardKey || !userId || !_isLiveAt(boardKey, socket)) return { ok: false, prev: null };
   const prev = getController(boardKey, userId);
-  _boardMap(boardKey, true).set(userId, socket);
+  const rec = _record(boardKey, userId);
+  rec.socket = socket;
+  rec.claims = [];
   return { ok: true, prev: prev && prev !== socket ? prev : null };
 }
 
@@ -110,7 +132,8 @@ function transferOnReconnect(oldSocket, newSocket) {
   if (!oldSocket || !newSocket || !oldSocket.user) return;
   const userId = oldSocket.user.userId;
   for (const m of _boards.values()) {
-    if (m.get(userId) === oldSocket) m.set(userId, newSocket);
+    const rec = m.get(userId);
+    if (rec && rec.socket === oldSocket) rec.socket = newSocket;
   }
 }
 
@@ -118,20 +141,21 @@ function transferOnReconnect(oldSocket, newSocket) {
  * Release control held by `socket` on `boardKey` (disconnect or detach).
  * If another live attached socket of `userId` remains in `candidates`, promotes one (preferring
  * non-away when `isAway` is supplied) and returns it.
+ * `dropped`: the connection was lost (not a detach), so the tab keeps a claim for when it reconnects.
  */
-function releaseSocket(boardKey, userId, socket, candidates = [], isAway = null) {
+function releaseSocket(boardKey, userId, socket, candidates = [], isAway = null, dropped = false) {
   const m = _boardMap(boardKey);
-  if (!m || m.get(userId) !== socket) return null;
-  m.delete(userId);
-  const eligible = candidates.filter((s) => s !== socket && _isLiveAt(boardKey, s));
-  let promoted = null;
-  if (eligible.length > 0) {
-    const rev = eligible.slice().reverse();
-    promoted = (typeof isAway === 'function' && rev.find((s) => !isAway(s))) || rev[0];
-    m.set(userId, promoted);
-  } else if (m.size === 0) {
-    _boards.delete(boardKey);
+  const rec = m && m.get(userId);
+  if (!rec || rec.socket !== socket) return null;
+  if (dropped && socket.clientId && _isAttached(boardKey, socket)) {
+    rec.claims.push({ clientId: socket.clientId, sessionId: socket.sessionId });
+    if (rec.claims.length > MAX_CLAIMS) rec.claims.shift();
   }
+  const eligible = candidates.filter((s) => s !== socket && _isLiveAt(boardKey, s));
+  const rev = eligible.reverse();
+  const promoted = (typeof isAway === 'function' && rev.find((s) => !isAway(s))) || rev[0] || null;
+  rec.socket = promoted;
+  if (!promoted && rec.claims.length === 0) clearUserFromBoard(boardKey, userId);
   return promoted;
 }
 
@@ -144,7 +168,7 @@ function releaseAllForSocket(socket, candidates = [], isAway = null) {
   const userId = socket.user.userId;
   const promotions = [];
   for (const boardKey of [..._boards.keys()]) {
-    const promoted = releaseSocket(boardKey, userId, socket, candidates, isAway);
+    const promoted = releaseSocket(boardKey, userId, socket, candidates, isAway, true);
     if (promoted) promotions.push({ boardKey, promoted });
   }
   return promotions;
@@ -173,10 +197,14 @@ function emitMatchControl(socket, pairingId, controlling) {
   }
 }
 
-/** Emit control event for a promoted boardKey (room or tmatch). */
+/** Emit the control event that fits boardKey (room or tmatch). */
+function emitControl(boardKey, socket, controlling) {
+  if (boardKey.startsWith('room:')) emitRoomControl(socket, boardKey.slice(5), controlling);
+  else if (boardKey.startsWith('tmatch:')) emitMatchControl(socket, boardKey.slice(7), controlling);
+}
+
 function emitPromotion(boardKey, socket) {
-  if (boardKey.startsWith('room:')) emitRoomControl(socket, boardKey.slice(5), true);
-  else if (boardKey.startsWith('tmatch:')) emitMatchControl(socket, boardKey.slice(7), true);
+  emitControl(boardKey, socket, true);
 }
 
 function _reset() {

@@ -26,6 +26,7 @@ const config = require('../../config');
 const logger = require('../../utils/logger');
 const dmText = require('../../managers/DmText');
 const privacyGate = require('../../managers/PrivacyGate');
+const attachments = require('../attachments');
 const {
   getActiveSockets,
   hasActiveSocket,
@@ -50,6 +51,16 @@ function linkPeers(a, b) {
   if (!activePeers.has(b)) activePeers.set(b, new Set());
   activePeers.get(a).add(b);
   activePeers.get(b).add(a);
+}
+
+/**
+ * Send one incoming DM to every tab of its recipient (F573). One tab plays the sound: the visible one among the
+ * pages that can show a DM; the others get `silent: true`. Also used by the REST path (SocketHandler emitter).
+ */
+function deliverToRecipient(userId, msg) {
+  const socks = getActiveSockets(userId);
+  const soundSock = socks.length > 1 ? pickPreferredSocket(userId, attachments.showsDm) : socks[0];
+  for (const s of socks) s.emit('private_message:receive', s === soundSock ? msg : { ...msg, silent: true });
 }
 
 /**
@@ -106,14 +117,7 @@ function register(io, socket) {
     // of view, so the client can key the message into the right window without
     // guessing. Same messageId both ways (dedup + DOM key only).
     // F573: fan out to ALL tabs of both participants; only ONE preferred recipient tab plays sound.
-    if (recipientSockets.length > 0) {
-      const soundSock = recipientSockets.length > 1 ? pickPreferredSocket(toUserId) : recipientSockets[0];
-      for (const s of recipientSockets) {
-        const msg = { ...base, conversationWith: user.userId };
-        if (recipientSockets.length > 1 && s !== soundSock) msg.silent = true;
-        s.emit('private_message:receive', msg);
-      }
-    }
+    deliverToRecipient(toUserId, { ...base, conversationWith: user.userId });
     const senderSockets = getActiveSockets(user.userId);
     if (senderSockets.length > 0) {
       for (const s of senderSockets) s.emit('private_message:receive', { ...base, conversationWith: toUserId });
@@ -156,4 +160,4 @@ function cleanupUser(io, userId) {
   }
 }
 
-module.exports = { register, cleanupUser, setStore };
+module.exports = { register, cleanupUser, setStore, deliverToRecipient };

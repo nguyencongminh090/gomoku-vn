@@ -157,6 +157,13 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await tab3.waitForTimeout(1500);
     expect(tab3.url()).toContain('index.html');
 
+    // Tab 1 loses its connection: Tab 2 stands in, then Tab 1 reconnects and gets control back.
+    await tab1.evaluate(() => (window as any).RoomClient.socket.io.engine.close());
+    await expect(tab2.locator('#control-prompt-area')).toBeEmpty({ timeout: 10000 });
+    await expect(tab2.locator('#control-prompt-area [data-action="takeControl"]')).toBeVisible({ timeout: 15000 });
+    await expect(tab1.locator('#control-prompt-area')).toBeEmpty();
+    await expect(tab1.locator('#game-controls')).not.toBeEmpty();
+
     // Click "Chơi ở đây" on Tab 2 → Tab 2 takes control, Tab 1 flips to view-only!
     await tab2.click('#control-prompt-area [data-action="takeControl"]');
     await expect(tab2.locator('#control-prompt-area')).toBeEmpty({ timeout: 10000 });

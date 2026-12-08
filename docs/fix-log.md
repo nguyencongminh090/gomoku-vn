@@ -455,3 +455,11 @@
 | 2026-12-07 | #565b Renju opening ending on swap2_place never remapped the clock slots to stone colour -> remap + timer_sync on done | [detail](fix-log/2026-12-07-565b-renju-opening-clock-remap.md) |
 | 2026-12-07 02:08 | #568 enforce tmatch grace pause server-side (MATCH_INTERRUPTED in move/swap2) + preserve sub-second carry in TimerManager.stop()/start(); 5 tests | [detail](fix-log/2026-12-07-568-tmatch-grace-pause-enforce.md) |
 | 2026-12-07 17:21 | #574 lobby missed on-connect room:joined on fast connect -> holdEvents() in socket-early.js, releaseEvents() at end of lobby.js (#549 guarded); 3 tests + browser pass | [detail](fix-log/2026-12-07-574-lobby-early-hold.md) |
+| 2026-12-08 11:44 | #573 a controlling tab that drops gets control back on reconnect (ordered claims per board + user); "Play here" wins | [detail](fix-log/2026-12-08-573-control-after-reconnect.md) |
+| 2026-12-08 11:44 | #573 a reopened tab is sent to the check-in again; tabs open together still redirect once | [detail](fix-log/2026-12-08-573-assigned-redirect-reopened-tab.md) |
+| 2026-12-08 11:44 | #573 logout / account lock now broadcasts the online-list change (eviction hid it from the disconnect snapshot) | [detail](fix-log/2026-12-08-573-online-list-after-logout.md) |
+| 2026-12-08 11:44 | #573 flood cut hits the tab that flooded and resets the shared bucket; siblings and new tabs keep working | [detail](fix-log/2026-12-08-573-flood-cut-shared-bucket.md) |
+| 2026-12-08 11:44 | #573 DM sound and challenge redirect go to a tab whose page handles them (auth.page in the handshake) | [detail](fix-log/2026-12-08-573-dm-sound-page-type.md) |
+| 2026-12-08 11:44 | #573 the controlling tab keeps control for the next game of a series; state dropped when the series ends | [detail](fix-log/2026-12-08-573-series-control-kept.md) |
+| 2026-12-08 12:24 | #573 challenge onSeated on an existing room.html tab now calls attachRoom + ensureController + emitRoomControl (keeps presence active & moves allowed) | [detail](fix-log/2026-12-08-573-seated-room-tab-attach.md) |
+| 2026-12-08 12:24 | #573 EngineHandler.requestLimiters now prunes expired 60s windows in O(1) amortized + cleanupUser on last disconnect (keeps active window across reconnect) | [detail](fix-log/2026-12-08-573-engine-limiter-prune.md) |
