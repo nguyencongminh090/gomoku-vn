@@ -1769,4 +1769,136 @@ describe('B578: slow-but-live sibling beyond TAB_LIMIT_PROBE_MS', () => {
     expect(got(bTab, 'game:interrupted')).toHaveLength(0);
     expect(state.getActiveSockets('a')).toHaveLength(5);
   });
+
+  describe('who a reclaiming tab may evict, and who may probe it again', () => {
+    const LOBBY = { roomPage: false, page: 'lobby', reconnection: false };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    /** 4 fast lobby tabs + 1 tab behind the delay proxy, which is slow from here on. */
+    async function fourLiveOneSlow(sid, slowPlace = LOBBY, slowReconnects = true) {
+      const live = [];
+      for (let i = 1; i <= 4; i++) {
+        const t = await openClient(url, 'a', { sid, clientId: `live-${i}`, ...LOBBY });
+        await sync(t);
+        live.push(t);
+      }
+      const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'slow', ...slowPlace, reconnection: slowReconnects });
+      await sync(slow);
+      serverToClientDelayMs = 400;
+      return { live, slow };
+    }
+
+    test.each(['room', 'tmatch'])('slow lobby tab never evicts the 6th tab playing a live game (%s)', async (kind) => {
+      let place; let key;
+      if (kind === 'room') {
+        const { room } = makeLiveGameRoom('a', 'b');
+        place = { roomPage: true, page: 'room', roomId: room.roomId };
+        key = gameControl.roomKey(room.roomId);
+      } else {
+        makeLiveMatch().start();
+        place = { roomPage: false, page: 'tmatch', tmatchPairingId: 'p1' };
+        key = gameControl.matchKey('p1');
+      }
+      const bTab = await openClient(url, 'b', { sid: 'sess-b', clientId: 'b-1', ...place, reconnection: false });
+      const { live, slow } = await fourLiveOneSlow('sess-rank-live');
+      const playing = await openClient(url, 'a', { sid: 'sess-rank-live', clientId: 'playing', ...place, reconnection: false });
+      if (kind === 'tmatch') playing.emit('tmatch:subscribe', MATCH);
+      await sync(playing);
+      expect(gameControl.getController(key, 'a').clientId).toBe('playing');
+      bTab.log.length = 0;
+
+      await until(() => got(slow, 'session:tab_limit').length === 1, 500);
+      await sync(playing);
+      await sync(bTab);
+      expect(playing.connected).toBe(true);
+      expect(got(playing, 'session:tab_limit')).toHaveLength(0);
+      expect(got(bTab, 'game:interrupted')).toHaveLength(0);
+      expect(state.disconnectTimers.has('a')).toBe(false);
+      expect(tournamentState.tournamentGraceTimers.size).toBe(0);
+      for (const t of live) expect(t.connected).toBe(true);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+    });
+
+    test('slow spectator board tab does not evict the 6th tab playing a live game', async () => {
+      const { room } = makeLiveGameRoom('a', 'b');
+      const { slow } = await fourLiveOneSlow('sess-rank-watch', { roomPage: false, page: 'tmatch', tmatchPairingId: 'watched' });
+      const playing = await openClient(url, 'a', {
+        sid: 'sess-rank-watch', clientId: 'playing', roomPage: true, page: 'room', roomId: room.roomId, reconnection: false,
+      });
+      await sync(playing);
+      await until(() => got(slow, 'session:tab_limit').length === 1, 500);
+      expect(playing.connected).toBe(true);
+      expect(state.disconnectTimers.has('a')).toBe(false);
+    });
+
+    test('a refused reclaim keeps its lease: once the board tab is replaced by a lobby tab, the slow tab gets in', async () => {
+      const sid = 'sess-rank-retry';
+      const { room } = makeLiveGameRoom('a', 'b');
+      await fourLiveOneSlow(sid, LOBBY, false);
+      const playing = await openClient(url, 'a', { sid, clientId: 'playing', roomPage: true, page: 'room', roomId: room.roomId, reconnection: false });
+      await sync(playing);
+      const refused = await openClient(url, 'a', { sid, clientId: 'slow', reconnect: true, ...LOBBY });
+      await until(() => !refused.connected);
+      playing.disconnect();
+      await until(() => state.getActiveSockets('a').length === 4);
+      const newer = await openClient(url, 'a', { sid, clientId: 'newer', ...LOBBY });
+      await sync(newer);
+      const back = await openClient(url, 'a', { sid, clientId: 'slow', reconnect: true, ...LOBBY });
+      await until(() => !newer.connected);
+      await sync(back);
+      expect(back.connected).toBe(true);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+    });
+
+    test('the evicted tab retries after the shield ran out: the still-slow tab is not reaped again', async () => {
+      const sid = 'sess-no-loop';
+      config.TAB_LIMIT_RECLAIM_SHIELD_MS = 50;
+      const { slow } = await fourLiveOneSlow(sid);
+      const tab6 = await openClient(url, 'a', { sid, clientId: 'tab-6', ...LOBBY });
+      await until(() => slow.connectCount >= 2 && slow.connected && !tab6.connected, 600);
+      await wait(100);
+
+      for (let i = 0; i < 2; i++) {
+        const retry = await openClient(url, 'a', { sid, clientId: 'tab-6', reconnect: true, ...LOBBY });
+        await until(() => !retry.connected);
+        expect(got(retry, 'session:me')).toHaveLength(0); // never admitted, so the client's retry count is not reset
+        expect(got(retry, 'session:tab_limit')).toHaveLength(1);
+      }
+      await wait(500); // a wrong reap would reach the slow tab by now
+      expect(slow.disconnectReasons).toHaveLength(1);
+      expect(slow.connected).toBe(true);
+
+      // An ordinary drop and return keeps that exemption.
+      slow.io.engine.close();
+      await until(() => slow.connectCount >= 3 && slow.connected, 600);
+      const late = await openClient(url, 'a', { sid, clientId: 'tab-6', reconnect: true, ...LOBBY });
+      await until(() => !late.connected);
+      expect(got(late, 'session:me')).toHaveLength(0);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+    });
+
+    test('a senior tab that dropped and returned is still senior: the newer tab is evicted', async () => {
+      const sid = 'sess-senior-blip';
+      const { live } = await fourLiveOneSlow(sid, LOBBY, false);
+      const tab6 = await openClient(url, 'a', { sid, clientId: 'tab-6', ...LOBBY });
+      await sync(tab6);
+      tab6.disconnect();
+      await until(() => state.getActiveSockets('a').length === 4);
+      const newer = await openClient(url, 'a', { sid, clientId: 'newer', ...LOBBY });
+      await sync(newer);
+      live[0].io.engine.close();
+      await until(() => state.getActiveSockets('a').length === 4);
+      const senior = await openClient(url, 'a', { sid, clientId: 'live-1', reconnect: true, ...LOBBY });
+      await sync(senior);
+
+      const back = await openClient(url, 'a', { sid, clientId: 'slow', reconnect: true, ...LOBBY });
+      await until(() => !newer.connected);
+      await sync(back);
+      await sync(senior);
+      expect(senior.connected).toBe(true);
+      expect(got(senior, 'session:tab_limit')).toHaveLength(0);
+      expect(got(newer, 'session:tab_limit')).toHaveLength(1);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+    });
+  });
 });
