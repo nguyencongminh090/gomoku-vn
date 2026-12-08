@@ -233,7 +233,8 @@ function follow(id: string | null): void {
   }
   const left = current;
   if (left) {
-    elsewhere.value = playing() ? left : null;
+    if (playing()) elsewhere.value = left;
+    else if (elsewhere.value === left) elsewhere.value = null;
     reset();
   }
   current = id;
