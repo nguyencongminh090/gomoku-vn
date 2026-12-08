@@ -208,6 +208,7 @@ function init(io) {
   // (pre-middleware or mid-probe) never fires 'disconnect', so both middlewares refuse closed
   // connections before the flood middleware counts them (B577).
   const inFlightProbes = new WeakMap(); // sibling socket → Promise<'alive' | 'closed' | 'timeout'>
+  const probeWaiters = new WeakMap();   // sibling socket → active unsettled probeSiblingsAtCap callers
   // B578: short-lived reclaim leases for probe-reaped siblings, so a slow-but-live tab whose pong
   // missed TAB_LIMIT_PROBE_MS can reclaim its slot on reconnect (same sessionId + clientId) and
   // evict the tab that displaced it with session:tab_limit.
@@ -388,6 +389,9 @@ function init(io) {
 
   function probeSiblingsAtCap(siblings, maxTabs, timeoutMs, incomingSocket) {
     if (!siblings.length) return Promise.resolve([]);
+    for (const s of siblings) {
+      probeWaiters.set(s, (probeWaiters.get(s) || 0) + 1);
+    }
     return new Promise((resolve) => {
       let alive = 0;
       let closedCount = 0;
@@ -401,6 +405,11 @@ function init(io) {
         if (settled) return;
         settled = true;
         settledByAbort = aborted;
+        for (const s of siblings) {
+          const left = (probeWaiters.get(s) || 0) - 1;
+          if (left > 0) probeWaiters.set(s, left);
+          else probeWaiters.delete(s);
+        }
         if (incomingConn && typeof incomingConn.removeListener === 'function') {
           incomingConn.removeListener('close', onAbort);
         }
@@ -416,10 +425,20 @@ function init(io) {
         probeSibling(s, timeoutMs).then((res) => {
           if (settled) {
             // B578: only reap late timeouts when the incoming tab aborted mid-probe (background
-            // zombie cleanup, B576/B577). Once the decision already settled (5 live confirmed or
-            // another sibling already closed and freed a slot), do NOT disconnect slow siblings
-            // whose slot was not needed.
-            if (settledByAbort && res !== 'alive') reapDeadSiblings([s]);
+            // zombie cleanup, B576/B577). Defer to setImmediate so any concurrent live waiter's
+            // io.on('connection') handoff runs first (keeping trackSocket before disconnect and
+            // preserving displacer attribution), and skip if another waiter still owns the probe
+            // or the session already dropped under cap.
+            if (settledByAbort && res !== 'alive') {
+              setImmediate(() => {
+                if ((probeWaiters.get(s) || 0) > 0 || !isSocketActive(s)) return;
+                const uid = s.user && s.user.userId;
+                const sSid = s.sessionId;
+                const stillAtCap = !uid || !sSid
+                  || getActiveSockets(uid).filter((x) => x.sessionId === sSid).length >= maxTabs;
+                if (stillAtCap) reapDeadSiblings([s]);
+              });
+            }
             return;
           }
           pending--;
