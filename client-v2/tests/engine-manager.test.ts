@@ -164,4 +164,22 @@ describe('EngineManager', () => {
     m.dispose('game');
     expect([m.state.value, m.stopReason.value, m.result.value]).toEqual(['disposed', 'game', null]);
   });
+
+  test('Web Locks SecurityError falls back to server lease enforcement instead of misreporting stolen', async () => {
+    const hosts: FakeHost[] = [];
+    const blockedLocks = { request: vi.fn(() => Promise.reject(new DOMException('blocked', 'SecurityError'))) };
+    const m = new EngineManager({
+      createHost: (f) => { const h = new FakeHost(f); hosts.push(h); return h; },
+      emit: vi.fn(),
+      request: vi.fn(async (): Promise<any> => ({ ok: true, ply: 1, variant: 'multi', threads: 4, best: null, stats: null })),
+      locks: blockedLocks as any,
+    });
+    const p = m.start('g');
+    await flush();
+    expect(m.stopReason.value).toBeNull();
+    expect(hosts).toHaveLength(1);
+    hosts[0]!.settle({ ok: true });
+    expect(await p).toBe(true);
+    expect(m.state.value).toBe('ready');
+  });
 });
