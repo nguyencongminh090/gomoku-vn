@@ -15,14 +15,16 @@ const binders: Array<(c: SocketClientApi) => void> = [];
 const cleanups: Array<() => void> = [];
 
 /** Register listeners. They are attached in the same tick the socket is created, so no packet is missed (#393, #574). */
-export function onClient(bind: (c: SocketClientApi) => void): void {
+export function onClient(bind: (c: SocketClientApi) => void): () => void {
   binders.push(bind);
   if (client) bind(client);
+  return () => { const i = binders.indexOf(bind); if (i >= 0) binders.splice(i, 1); };
 }
 
 /** Register cleanup run whenever the socket is torn down (logout or re-login as another account). */
-export function onDisconnect(cb: () => void): void {
+export function onDisconnect(cb: () => void): () => void {
   cleanups.push(cb);
+  return () => { const i = cleanups.indexOf(cb); if (i >= 0) cleanups.splice(i, 1); };
 }
 
 /** Open the socket if this browser believes it is signed in. Idempotent. */
@@ -68,6 +70,16 @@ export function disconnect(): void {
   client = null;
   online.value = false;
   c?.destroy();
+  if (c) {
+    // v1 SocketClient.destroy() assumes a page reload and leaves its banner timer + window 'langchange'
+    // listener attached; clear its banner state so a destroyed client can never overwrite #status-banner.
+    const raw = c as any;
+    clearTimeout(raw._bannerTimer);
+    raw._bannerTimer = null;
+    raw._statusEl = null;
+    raw._tabLimit = null;
+    raw._lastStatus = null;
+  }
   if (c && (window as any).__gvnSharedClient === c) (window as any).__gvnSharedClient = null;
   clearDirectRouteCookie();
   for (const cb of cleanups) cb();
