@@ -421,3 +421,32 @@ test('onMoved stops the clock when d.gameOver is true', async () => {
   expect(store.clock.values).toEqual(afterMove);
   expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe(before);
 });
+
+test('Offers only show to seated players in ongoing games and hide answer buttons on view-only tabs', async () => {
+  // Controlling seated player in ongoing game sees offer and both Accept/Decline buttons.
+  h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });
+  await flush();
+  const offer = document.querySelector('[data-testid=offer-draw]');
+  expect(offer).not.toBeNull();
+  expect(offer!.querySelectorAll('button')).toHaveLength(2);
+
+  // View-only sibling tab sees the offer notice without Accept/Decline buttons.
+  h.fire('room:control', { roomId: ID, controlling: false });
+  await flush();
+  const viewOnlyOffer = document.querySelector('[data-testid=offer-draw]');
+  expect(viewOnlyOffer).not.toBeNull();
+  expect(viewOnlyOffer!.querySelectorAll('button')).toHaveLength(0);
+
+  // Interrupted game hides offers even for controlling player.
+  h.fire('room:control', { roomId: ID, controlling: true });
+  h.fire('game:interrupted', { playerName: 'Opp', secondsLeft: 60 });
+  await flush();
+  expect(document.querySelector('[data-testid=offer-draw]')).toBeNull();
+
+  // Spectator in ongoing game never sees offer prompts or buttons.
+  const otherPlayers = [{ userId: 'p1', displayName: 'P1', color: 'BLACK' as const }, { userId: 'p2', displayName: 'P2', color: 'WHITE' as const }];
+  h.fire('room:joined', joined({ users: [user('p1', 1), user('p2', 2)], gameState: gameState({ players: otherPlayers, currentTurn: 'p1' }), timerSync: sync('black') }));
+  h.fire('game:draw_offered', { from: 'p1', fromName: 'P1' });
+  await flush();
+  expect(document.querySelector('[data-testid=offer-draw]')).toBeNull();
+});

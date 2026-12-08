@@ -62,7 +62,7 @@ function StartBox({ seats }: { seats: Array<RoomUser | undefined> }) {
   );
 }
 
-function Offers() {
+function Offers({ canAnswer }: { canAnswer: boolean }) {
   const all = store.offers.value;
   return (
     <>
@@ -71,12 +71,14 @@ function Offers() {
         if (!o) return null;
         if (o.from === me.value?.userId) return <p key={kind} class="v2-box">{t(`game.${kind}_waiting`)}</p>;
         return (
-          <div key={kind} class="v2-box" role="alert">
+          <div key={kind} class="v2-box" role="alert" data-testid={`offer-${kind}`}>
             <p>{t(`game.${kind}_offer`, { name: o.fromName ?? t('game.opponent_generic'), bonus: o.bonus ?? 10 })}</p>
-            <div class="v2-row">
-              <button type="button" class="pbtn pbtn--primary" onClick={() => store.answer(kind, true)}>{t('game.btn_accept')}</button>
-              <button type="button" class="pbtn" onClick={() => store.answer(kind, false)}>{t('game.btn_decline')}</button>
-            </div>
+            {canAnswer && (
+              <div class="v2-row">
+                <button type="button" class="pbtn pbtn--primary" onClick={() => store.answer(kind, true)}>{t('game.btn_accept')}</button>
+                <button type="button" class="pbtn" onClick={() => store.answer(kind, false)}>{t('game.btn_decline')}</button>
+              </div>
+            )}
           </div>
         );
       })}
@@ -109,7 +111,7 @@ export default function Room() {
             <div class="v2-box" role="alert"><p>{t('room.view_only_tab')}</p>
               <button type="button" class="pbtn pbtn--primary" data-testid="take-control" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
           )}
-          {live && <Offers />}
+          {g?.status === 'ongoing' && player && <Offers canAnswer={store.controlling.value} />}
           {live && player && store.controlling.value && (
             <button type="button" class="pbtn" data-testid="resign" onClick={() => { if (confirm(t('game.confirm_resign'))) store.resign(); }}>{t('game.btn_resign')}</button>
           )}
