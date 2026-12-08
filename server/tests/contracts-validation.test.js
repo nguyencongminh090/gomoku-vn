@@ -263,21 +263,23 @@ describe('contracts/rankings — rankingsQuerySchema', () => {
     expect(parsed.data).toEqual(expected);
   });
 
+  // F579 fix: queries accepted before F579 must not start failing (todo Don't); each case = old route arithmetic.
+  const D = { category: 'freestyle', page: 1, limit: 50, q: '', scope: 'all' };
   test.each([
-    ['non-numeric page', { page: 'abc' }, 'page'],
-    ['Infinity page', { page: 'Infinity' }, 'page'],
-    ['array page', { page: ['1', '2'] }, 'page'],
-    ['single-element array page', { page: ['1'] }, 'page'],
-    ['non-numeric limit', { limit: 'xyz' }, 'limit'],
-    ['object limit', { limit: { a: '10' } }, 'limit'],
-    ['boolean limit', { limit: true }, 'limit'],
-    ['array category', { category: ['freestyle', 'caro'] }, 'category'],
-    ['array scope', { scope: ['vn', 'club'] }, 'scope'],
-    ['array q', { q: ['a', 'b'] }, 'q'],
-  ])('invalid: %s', (_label, input, expectedPath) => {
+    ['non-numeric page → 1', { page: 'abc' }, { ...D }],
+    ['numeric-prefix page parsed like parseInt', { page: '2abc' }, { ...D, page: 2 }],
+    ['Infinity page → 1', { page: 'Infinity' }, { ...D }],
+    ['array page → first element', { page: ['3', '2'] }, { ...D, page: 3 }],
+    ['non-numeric limit → 50', { limit: 'xyz' }, { ...D }],
+    ['object limit → 50', { limit: { a: '10' } }, { ...D }],
+    ['boolean limit → 50', { limit: true }, { ...D }],
+    ['array category → default', { category: ['freestyle', 'caro'] }, { ...D }],
+    ['array scope → all', { scope: ['vn', 'club'] }, { ...D }],
+    ['array q → empty', { q: ['a', 'b'] }, { ...D }],
+  ])('never rejects, falls back like pre-F579: %s', (_label, input, expected) => {
     const parsed = rankingsQuerySchema.safeParse(input);
-    expect(parsed.success).toBe(false);
-    expect(parsed.error.issues[0].path.map(String).join('.')).toBe(expectedPath);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual(expected);
   });
 });
 

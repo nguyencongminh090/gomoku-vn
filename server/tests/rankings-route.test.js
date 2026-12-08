@@ -248,22 +248,20 @@ describe('scope=club — "CLB của tôi" (B191)', () => {
 });
 
 describe('query validation (F579)', () => {
+  // F579 fix: no query accepted before F579 may now get a 400 (todo Don't); values = old route arithmetic.
   it.each([
-    ['non-numeric page', '/api/rankings?page=abc', 'page'],
-    ['Infinity page', '/api/rankings?page=Infinity', 'page'],
-    ['duplicate page array', '/api/rankings?page=1&page=2', 'page'],
-    ['non-numeric limit', '/api/rankings?limit=notanumber', 'limit'],
-    ['duplicate category array', '/api/rankings?category=freestyle&category=caro', 'category'],
-    ['duplicate scope array', '/api/rankings?scope=vn&scope=club', 'scope'],
-    ['duplicate q array', '/api/rankings?q=a&q=b', 'q'],
-  ])('returns 400 with stable BODY_INVALID error shape on %s', async (_label, path, expectedPath) => {
+    ['non-numeric page', '/api/rankings?page=abc', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['numeric-prefix page', '/api/rankings?page=2abc', { page: 2, limit: 50 }, 'freestyle', 'all', ''],
+    ['Infinity page', '/api/rankings?page=Infinity', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate page', '/api/rankings?page=1&page=2', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['non-numeric limit', '/api/rankings?limit=notanumber', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate category', '/api/rankings?category=freestyle&category=caro', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate scope', '/api/rankings?scope=vn&scope=club', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+    ['duplicate q', '/api/rankings?q=a&q=b', { page: 1, limit: 50 }, 'freestyle', 'all', ''],
+  ])('answers 200 with the pre-F579 fallback on %s', async (_label, path, pagination, category, scope, q) => {
     const r = await get(path);
-    expect(r.status).toBe(400);
-    expect(r.body).toEqual({
-      error: 'Dữ liệu gửi lên không hợp lệ.',
-      code: 'BODY_INVALID',
-      issues: [expect.objectContaining({ path: expectedPath, message: expect.any(String) })],
-    });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ category, scope, q, pagination });
   });
 
   it('keeps existing defaults and clamps for blank/boundary query values', async () => {
