@@ -312,12 +312,12 @@ function startMatch(io, tournamentId, pairingId) {
     series: _seriesInfo(tournament, pairing),
   });
   for (const userId of [entry1.userId, entry2.userId]) {
-    const socks = findSocketsByUserId(io, userId).filter((s) => !s._evicted);
-    for (const sock of socks) {
-      if (!attachments.atMatch(sock, pairingId)) continue;
-      const controlling = gameControl.ensureController(gameControl.matchKey(pairingId), userId, sock, io);
-      gameControl.emitMatchControl(sock, pairingId, controlling);
-    }
+    const key = gameControl.matchKey(pairingId);
+    const socks = findSocketsByUserId(io, userId).filter((s) => !s._evicted && attachments.atMatch(s, pairingId));
+    // Settle first, then tell each tab: one that reconnected between two games may claim control back here.
+    for (const sock of socks) gameControl.ensureController(key, userId, sock, io);
+    const controller = gameControl.getController(key, userId, io);
+    for (const sock of socks) gameControl.emitMatchControl(sock, pairingId, sock === controller);
   }
   _broadcastPresence(io, pairingId);
   broadcastLiveMatchesUpdate(io);
@@ -593,7 +593,6 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
   const outcome = engineResult.winner === 'draw' ? 'draw' : match.entryByUserId.get(engineResult.winner);
   tournamentState.tournamentGameMap.delete(pairingId);
   _clearGrace(pairingId); // #566: a grace left running must not end the series' next game
-  gameControl.clearBoard(gameControl.matchKey(pairingId));
 
   // seriesComplete stays true (not just "truthy") for anything that isn't
   // the explicit "loop back to Ready for the next game" signal —
@@ -629,14 +628,25 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
   });
 
   if (!seriesInfo || seriesInfo.seriesComplete) {
+    gameControl.clearBoard(gameControl.matchKey(pairingId));
     io.in(matchRoom(pairingId)).socketsLeave(matchRoom(pairingId));
     io.in(matchSpectatorRoom(pairingId)).socketsLeave(matchSpectatorRoom(pairingId));
   }
   // else: series continues — players/spectators stay in the match room so
   // they receive the next game's tmatch:init once both players re-check-in,
-  // without having to re-navigate or re-subscribe.
+  // without having to re-navigate or re-subscribe. The controlling tab keeps control for that game (F573);
+  // a series that ends without another game is cleaned up by releasePairing().
 
   broadcastLiveMatchesUpdate(io);
+}
+
+/**
+ * F573: a pairing reached a terminal state (walkover, no-show, cancel, organizer result…). Between two games of
+ * a series no live match is left to tear down, so its control state is dropped here. While a match is live it
+ * must stay (without it a view-only tab could act); _endMatch / forceCancelMatch drop it then.
+ */
+function releasePairing(pairingId) {
+  if (!tournamentState.tournamentGameMap.has(pairingId)) gameControl.clearBoard(gameControl.matchKey(pairingId));
 }
 
 /**
@@ -1167,6 +1177,6 @@ function register(io, socket) {
 }
 
 module.exports = {
-  register, startMatch, resyncOnConnect, matchRoom, matchSpectatorRoom, forceCancelMatch, listLiveMatches,
+  register, startMatch, resyncOnConnect, matchRoom, matchSpectatorRoom, forceCancelMatch, releasePairing, listLiveMatches,
   broadcastLiveMatchesUpdate,
 };

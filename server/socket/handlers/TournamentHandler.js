@@ -29,6 +29,7 @@
 
 const logger = require('../../utils/logger');
 const tournamentManager = require('../../managers/tournament/TournamentManager');
+const { TERMINAL_STATES } = require('../../managers/tournament/PairingLifecycle');
 const { buildTournamentDetail } = require('../../managers/tournament/detail-payload');
 // Lazy-require to mirror RoomHandler.js's getGameHandler() pattern — avoids
 // a load-time circular require if TournamentMatchHandler.js ever needs to
@@ -263,6 +264,7 @@ function init(io) {
   tournamentManager.on('pairing_changed', ({ tournamentId, pairingId }) => {
     const pairing = tournamentManager.getPairing(pairingId);
     if (!pairing) return;
+    if (TERMINAL_STATES.has(pairing.state)) getTournamentMatchHandler().releasePairing(pairingId); // F573
     _queuePairingChanged(io, tournamentId, tournamentManager.serializePairing(pairing));
   });
 

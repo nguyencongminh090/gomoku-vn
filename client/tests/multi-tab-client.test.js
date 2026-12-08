@@ -1,7 +1,8 @@
 /**
  * multi-tab-client.test.js — F573 client-side tests (jsdom):
  *   - SocketClient: in-memory clientId preserved across reconnects, session:logout, session:tab_limit
- *   - GvnSession.assignedMatchUrl: localStorage dedup across sibling tabs
+ *   - GvnSession.assignedMatchUrl: one redirect for tabs open together, again for a reopened tab
+ *   - SocketClient: auth.page names the page type
  *   - private-chat.js: silent:true appends message without sound
  *   - game-ui.js + room-socket.js: room:control view-only banner, board lock, takeover emit, sound gating
  *
@@ -124,20 +125,95 @@ describe('F573 SocketClient multi-tab lifecycle', () => {
   });
 });
 
-describe('F573 GvnSession.assignedMatchUrl cross-tab localStorage dedup', () => {
+describe('F573 GvnSession.assignedMatchUrl: once per tab, once for the tabs open together', () => {
+  const A = { tournamentId: 't1', pairingId: 'p1' };
+  const URL_P1 = 'tournament.html?id=t1&ready=p1';
+  const loc = { pathname: '/index.html', search: '' };
+  let now;
+
+  /** A browser tab = its own sessionStorage (kept across page loads) + the shared localStorage. */
+  function makeTab() {
+    const own = {};
+    const load = () => {
+      sessionStorage.clear();
+      for (const [k, v] of Object.entries(own)) sessionStorage.setItem(k, v);
+      window.eval(SESSION_SRC); // a page load in this tab
+    };
+    const save = () => {
+      for (const k of Object.keys(own)) delete own[k];
+      for (let i = 0; i < sessionStorage.length; i++) own[sessionStorage.key(i)] = sessionStorage.getItem(sessionStorage.key(i));
+    };
+    const tab = { assigned: (a = A, l = loc) => { load(); const url = window.GvnSession.assignedMatchUrl(a, l); save(); return url; } };
+    load(); save();
+    return tab;
+  }
+
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    window.eval(SESSION_SRC);
+    now = 1_800_000_000_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+  });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test('tabs open together redirect once, however late the others hear of the assignment', () => {
+    const t1 = makeTab();
+    const t2 = makeTab();
+    const t3 = makeTab();
+    now += 60_000;
+    expect(t1.assigned()).toBe(URL_P1);
+    expect(t1.assigned()).toBeNull();
+    expect(t2.assigned()).toBeNull();
+    now += 10 * 60_000; // a hidden tab gets no assignments from the HTTP beat until it is shown
+    expect(t2.assigned()).toBeNull();
+    expect(t3.assigned()).toBeNull();
   });
 
-  test('default store is localStorage so a second tab does not redirect to the same pairing', () => {
-    const A = { tournamentId: 't1', pairingId: 'p1' };
-    const loc = { pathname: '/index.html', search: '' };
-    expect(window.GvnSession.assignedMatchUrl(A, loc)).toBe('tournament.html?id=t1&ready=p1');
-    // Second tab has fresh sessionStorage, same localStorage -> returns null.
-    sessionStorage.clear();
-    expect(window.GvnSession.assignedMatchUrl(A, loc)).toBeNull();
+  test.each([[1000], [60 * 60_000]])('tab closed, site reopened %i ms later: redirected again, once', (gap) => {
+    const t1 = makeTab();
+    now += 5000;
+    expect(t1.assigned()).toBe(URL_P1);
+    now += gap;
+    const reopened = makeTab();
+    now += 3000;
+    expect(reopened.assigned()).toBe(URL_P1);
+    expect(reopened.assigned()).toBeNull();
+  });
+
+  test('a tab already on the check-in page counts as the one redirect', () => {
+    const t1 = makeTab();
+    const t2 = makeTab();
+    expect(t1.assigned(A, { pathname: '/tournament.html', search: '?id=t1' })).toBeNull();
+    expect(t2.assigned()).toBeNull();
+    expect(t2.assigned({ ...A, pairingId: 'p2' })).toBe('tournament.html?id=t1&ready=p2');
+  });
+
+  test('broken shared value: still redirects', () => {
+    const t1 = makeTab();
+    for (const bad of ['{', 'null', '[]', '5']) {
+      localStorage.setItem('gvn_aq_assigned_at', bad);
+      expect(t1.assigned({ ...A, pairingId: `p-${bad}` })).not.toBeNull();
+    }
+  });
+});
+
+describe('F573 handshake names the page type', () => {
+  test.each([
+    ['/', 'lobby'], ['/index.html', 'lobby'], ['/en/', 'lobby'], ['/en/index.html', 'lobby'],
+    ['/room.html', 'room'], ['/room', 'room'],
+    ['/tournament.html', 'tournament'], ['/tournament-match.html', 'tmatch'],
+    ['/en', 'lobby'], ['/en/room.html', 'room'], ['/en/tournament.html', 'tournament'],
+  ])('%s → %s', (pathname, page) => {
+    let auth;
+    delete window.location;
+    window.location = { pathname, search: '', origin: 'http://localhost', replace: jest.fn(), assign: jest.fn() };
+    window.eval(SESSION_SRC);
+    window.GvnSession.setUser({ userId: 'u1', displayName: 'Alice', isGuest: false });
+    window.eval(SOCKET_CLIENT_SRC);
+    window.io = (opts) => { auth = opts.auth; return makeMockSocket(); };
+    const c = new window.SocketClient();
+    expect(auth.page).toBe(page);
+    c.destroy();
   });
 });
 

@@ -130,7 +130,6 @@ function startAbsence(io, room, user) {
   const roomId = room.roomId;
   const engine = room.gameState;
   const uid = user.userId;
-  gameControl.clearUserFromBoard(gameControl.roomKey(roomId), uid);
   const now = Date.now();
   const roomUser = room.users.get(uid);
   if (roomUser) roomUser.presence = 'disconnected';
@@ -335,6 +334,7 @@ function isAtRoom(io, userId, roomId) {
 /**
  * One socket stopped showing the room (dropped or detached). If it was the user's last one there, start the
  * grace that fits: in-game, empty room, or seat.
+ * F573: game control was released by the caller; its claims must survive the grace (which tab plays on return).
  */
 function becomeAbsent(io, user, roomId) {
   const room = roomManager.getRoom(roomId);
@@ -649,7 +649,6 @@ function cancelSpectatorGrace(userId) {
  */
 function startDisconnectGrace(io, room, user) {
   const roomId = room.roomId;
-  gameControl.clearUserFromBoard(gameControl.roomKey(roomId), user.userId);
   // #494 (Q3 A): one cumulative grace budget per player per game — returning does not refill it, so
   // repeated drops cannot buy unlimited paused thinking time (problem 2 for casual games).
   const budgetMs = room.gameState ? graceBudgetMs(room.gameState, user.userId) : config.DISCONNECT_GRACE_MS;

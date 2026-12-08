@@ -116,11 +116,20 @@ function init(io) {
       const payload = roomManager.serializeRoom(room);
       for (const uid of userIds) {
         // F573: redirect ONE preferred tab (active/visible first) so a second lobby tab isn't dragged in.
-        const s = pickPreferredSocket(uid);
-        if (!s) continue;
+        // Only a page that acts on room:joined: a tournament page would swallow it.
+        const s = pickPreferredSocket(uid, attachments.opensRooms);
+        if (!s || !attachments.opensRooms(s)) continue;
         leaveLobby(s);
         s.join(room.roomId);
-        s.emit('room:joined', payload);
+        if (attachments.isRoomPage(s)) {
+          // room-socket.js renders room:joined in-place (no reload / room:join), so attach & claim control here.
+          attachments.attachRoom(s, room.roomId);
+          const controlling = gameControl.ensureController(gameControl.roomKey(room.roomId), uid, s);
+          s.emit('room:joined', payload);
+          gameControl.emitRoomControl(s, room.roomId, controlling);
+        } else {
+          s.emit('room:joined', payload);
+        }
       }
       broadcastRoomUpdate(io, room);
       broadcastLobbyUpdate(io, room.roomId);
@@ -158,15 +167,9 @@ function init(io) {
   PrivateChatHandler.setStore(DmService);
 
   // Live push for the bell & REST DMs (#198, F573): fan out to every active tab of the user.
-  // For DMs across multiple tabs, only one preferred (visible) tab plays sound; siblings get `silent: true`.
   require('../managers/NotificationService').setEmitter((userId, event, payload) => {
     if (event === 'private_message:receive') {
-      const socks = getActiveSockets(userId);
-      if (!socks.length) return;
-      const soundSock = socks.length > 1 ? pickPreferredSocket(userId) : socks[0];
-      for (const s of socks) {
-        s.emit(event, socks.length > 1 && s !== soundSock ? { ...payload, silent: true } : payload);
-      }
+      PrivateChatHandler.deliverToRecipient(userId, payload);
       return;
     }
     emitToUser(userId, event, payload);
@@ -191,8 +194,12 @@ function init(io) {
 
   // F573: per-session flood state (when sessionId is present) + per-user event limiters so
   // opening up to MAX_SOCKETS_PER_SESSION tabs cannot multiply rate limits.
-  const sessionFloods = new Map(); // sessionId → { windowStart, eventCount, violationStreak, refs }
+  const sessionFloods = new Map(); // sessionId → bucket (newBucket)
   const eventLimiters = new Map(); // userId → createEventLimiter()
+
+  // `counts`: events per socket in the open window. The bucket is shared, so the tab whose event closes a bad
+  // window is not necessarily the one that flooded it.
+  const newBucket = () => ({ windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 0, counts: new Map() });
 
   io.use((socket, next) => {
     const WINDOW_MS = 1000;
@@ -201,7 +208,7 @@ function init(io) {
     if (sid) {
       bucket = sessionFloods.get(sid);
       if (!bucket) {
-        bucket = { windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 0 };
+        bucket = newBucket();
         sessionFloods.set(sid, bucket);
       }
       bucket.refs++;
@@ -210,25 +217,29 @@ function init(io) {
         if (bucket.refs <= 0 && sessionFloods.get(sid) === bucket) sessionFloods.delete(sid);
       });
     } else {
-      bucket = { windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 1 };
+      bucket = newBucket();
     }
     let warnedWindowStart = -1;
 
     /**
      * Close out every window boundary that has passed since the last event and
-     * open the current one. Returns true if the socket was disconnected, in
+     * open the current one. Returns true if this socket was disconnected, in
      * which case the caller must drop the event.
+     *
+     * F573: the streak cuts the tab that sent most of the last bad window, then starts from zero: the
+     * bucket outlives that tab, and left as it was it would cut every sibling and new tab in turn.
      */
     const rollWindows = (now) => {
       const elapsed = Math.floor((now - bucket.windowStart) / WINDOW_MS);
       if (elapsed < 1) return false;
+      let flooder = null;
       // Only the most recently opened window ever recorded events; any further
       // elapsed window passed with the socket silent, by construction.
       if (bucket.eventCount > config.MAX_EVENTS_PER_SECOND) {
         bucket.violationStreak++;
         if (bucket.violationStreak >= config.FLOOD_DISCONNECT_STREAK) {
-          socket.disconnect(true);
-          return true;
+          for (const [s, n] of bucket.counts) if (!flooder || n > bucket.counts.get(flooder)) flooder = s;
+          bucket.violationStreak = 0;
         }
       } else {
         bucket.violationStreak = 0;
@@ -239,13 +250,16 @@ function init(io) {
       // put it, instead of restarting the window at `now`.
       bucket.windowStart += elapsed * WINDOW_MS;
       bucket.eventCount = 0;
-      return false;
+      bucket.counts.clear();
+      if (flooder) flooder.disconnect(true); // no-op if it already left
+      return flooder === socket;
     };
 
     const origEmit = socket.onevent;
     socket.onevent = function(packet) {
       if (rollWindows(Date.now())) return;
       bucket.eventCount++;
+      bucket.counts.set(socket, (bucket.counts.get(socket) || 0) + 1);
       if (bucket.eventCount > config.MAX_EVENTS_PER_SECOND) {
         if (warnedWindowStart !== bucket.windowStart) {
           socket.emit('room:error', { message: 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng chờ.', code: 'RATE_LIMITED' });
@@ -590,6 +604,7 @@ function init(io) {
         eventLimiters.delete(user.userId);
         chatManager.cleanupUser(user.userId);
         if (typeof LobbyHandler.cleanupUser === 'function') LobbyHandler.cleanupUser(user.userId);
+        if (typeof EngineHandler.cleanupUser === 'function') EngineHandler.cleanupUser(user.userId);
       }
       PrivateChatHandler.cleanupUser(io, user.userId);
     });

@@ -146,6 +146,42 @@ describe('engine:request', () => {
     }
     expect(await tab1.request({ purpose: 'analysis', takeover: true })).toEqual({ ok: false, code: 'ENGINE_RATE_LIMITED' });
   });
+
+  test('F573 requestLimiters: active window survives disconnect/cleanupUser, expired windows are pruned', async () => {
+    let now = 1_800_000_000_000;
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const s1 = fakeSocket('u1');
+      for (let i = 0; i < 6; i++) expect((await s1.request({ purpose: 'analysis' })).ok).toBe(true);
+      expect(EngineHandler._requestLimiterCount()).toBe(1);
+
+      // Disconnecting + cleanupUser mid-window must NOT reset an active 60s rate limit.
+      s1.client('disconnect');
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(1);
+      const s1Re = fakeSocket('u1');
+      expect(await s1Re.request({ purpose: 'analysis' })).toEqual({ ok: false, code: 'ENGINE_RATE_LIMITED' });
+
+      // Ephemeral guests at t0 + 10s
+      now += 10_000;
+      for (let i = 0; i < 5; i++) await fakeSocket(`guest_${i}`).request({ purpose: 'analysis' });
+      expect(EngineHandler._requestLimiterCount()).toBe(6);
+
+      // Past u1's 60s window (still inside guests' window): pruning drops u1 only.
+      now += 55_000;
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(5);
+      expect((await s1Re.request({ purpose: 'analysis' })).ok).toBe(true);
+      expect(EngineHandler._requestLimiterCount()).toBe(6);
+
+      // Past guests' window: next cleanup prunes all expired entries.
+      now += 65_000;
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 async function readyLease(s, purpose = 'hint', gameId = 'g1') {
