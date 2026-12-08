@@ -3,7 +3,7 @@ import { effect, untracked } from '@preact/signals';
 import { EngineManager, type StopReason } from './engine-manager';
 import { engineRun } from './metrics';
 import { route } from './router';
-import { getClient, onClient, request } from './socket';
+import { getClient, onClient, onDisconnect, request } from './socket';
 
 export const engine = new EngineManager({
   // Loaded on first use: no page pays for the engine until it is asked for. The worker keeps its v1 URL, the only
@@ -46,6 +46,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 
 /** A live game of mine started: the server ends the lease too. */
 export const stopForGame = (): void => stop('game');
+
+onDisconnect(() => {
+  target = null;
+  stop('socket');
+});
 
 onClient((c) => {
   c.on('disconnect', () => { if (engine.active) { engine.dispose('socket'); resume = true; } });

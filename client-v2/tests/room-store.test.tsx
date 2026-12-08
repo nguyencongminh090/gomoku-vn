@@ -4,27 +4,54 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { GameState } from '../src/types';
 
 const h = vi.hoisted(() => {
-  const handlers = new Map<string, Array<(...a: any[]) => void>>();
-  const client = {
-    socket: null as any, emit: vi.fn(), acks: [] as Array<{ data: any; cb: (e: Error | null, r?: any) => void }>,
-    on(ev: string, cb: (...a: any[]) => void) { handlers.set(ev, [...(handlers.get(ev) ?? []), cb]); return client; },
-    emitAck(_ev: string, data: any, _ms: number, cb: any) { client.acks.push({ data, cb }); },
-    enter: vi.fn(), detach: vi.fn(), destroy: vi.fn(), bindStatusBanner() {}, _reportPresence: vi.fn(),
+  let handlers = new Map<string, Array<(...a: any[]) => void>>();
+  let user = { userId: 'me', displayName: 'Me', isGuest: true };
+  const makeClient = () => {
+    const map = new Map<string, Array<(...a: any[]) => void>>();
+    const c = {
+      socket: null as any, emit: vi.fn(), acks: [] as Array<{ data: any; cb: (e: Error | null, r?: any) => void }>,
+      on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
+      emitAck(_ev: string, data: any, _ms: number, cb: any) { c.acks.push({ data, cb }); },
+      enter: vi.fn(), detach: vi.fn(), destroy: vi.fn(), bindStatusBanner() {}, _reportPresence: vi.fn(),
+    };
+    c.socket = { on: c.on, auth: {} as Record<string, unknown> };
+    handlers = map;
+    return c;
   };
-  client.socket = { on: client.on, auth: {} };
-  return { client, fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)) };
+  let client = makeClient();
+  let sharedCount = 0;
+  return {
+    get client() { return client; },
+    get user() { return user; },
+    setUser(u: typeof user) { user = u; },
+    shared() {
+      sharedCount++;
+      if (sharedCount > 1) client = makeClient();
+      return client;
+    },
+    fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)),
+  };
 });
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
-  const me = { userId: 'me', displayName: 'Me', isGuest: true };
-  return { ...real, GvnSession: { getUser: () => me, setUser() {}, hasBelievedSession: () => true, logout: async () => true }, SocketClient: { shared: () => h.client } };
+  return {
+    ...real,
+    GvnSession: {
+      getUser: () => h.user,
+      setUser(u: any) { h.setUser(u); },
+      hasBelievedSession: () => true,
+      logout: async () => true,
+    },
+    SocketClient: { shared: () => h.shared() },
+  };
 });
 
 const store = await import('../src/room-store');
-const { connect } = await import('../src/socket');
+const { connect, getClient, logout, me } = await import('../src/socket');
 const { navigate, roomPath, route } = await import('../src/router');
 const { MovedCodec } = await import('../src/v1');
 const { default: Room } = await import('../src/pages/room');
+const { Login } = await import('../src/pages/login');
 const encode = (MovedCodec as any).encode as (p: object) => unknown[];
 
 const ID = '#AAA';
@@ -49,7 +76,10 @@ beforeEach(async () => {
   vi.stubGlobal('scrollTo', () => {});
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   document.body.innerHTML = '<div id="app"></div>';
+  h.setUser({ userId: 'me', displayName: 'Me', isGuest: true });
+  me.value = h.user;
   if (!started) { connect(); store.startRoomStore(); started = true; }
+  else if (!getClient()) { connect(); }
   navigate(roomPath(ID));
   h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
   render(<Room />, document.getElementById('app')!);
@@ -164,4 +194,71 @@ test('a join refused by the tab limit is sent again when admitted', () => {
   h.fire('session:me'); expect(h.client.enter).not.toHaveBeenCalled();
   h.fire('session:tab_limit'); h.fire('session:me');
   expect(h.client.enter).toHaveBeenCalledTimes(1);
+});
+
+test('logout in an active room clears state, stops timers, and re-entering after re-login joins again', async () => {
+  // Arm opponent turn watchdog + running clock + elsewhere banner.
+  h.fire('room:joined', joined({ gameState: gameState({ currentTurn: 'opp' }), timerSync: sync('white') }));
+  store.elsewhere.value = '#OTHER';
+  const oldClient = h.client;
+
+  expect(await logout()).toBe(true);
+  navigate('/login');
+
+  expect(oldClient.destroy).toHaveBeenCalledTimes(1);
+  expect(getClient()).toBeNull();
+  expect(store.room.value).toBeNull();
+  expect(store.game.value).toBeNull();
+  expect(store.currentGame()).toBeNull();
+  expect(store.elsewhere.value).toBeNull();
+  expect(store.clock.deadline).toBeNull();
+
+  // Advancing timers must not tick the stopped clock or fire the old turn watchdog.
+  const tickBefore = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(90_000);
+  expect(store.clock.values).toEqual(tickBefore);
+  expect(oldClient.emit).not.toHaveBeenCalledWith('game:resync', expect.anything());
+
+  // Re-login and open the same roomId: must emit enter() (room:join) on the new socket,
+  // and only one route→auth.page effect must remain active.
+  h.setUser({ userId: 'u2', displayName: 'User 2', isGuest: false });
+  me.value = h.user;
+  const newClient = connect()!;
+  expect(newClient).not.toBe(oldClient);
+
+  let authWrites = 0;
+  let authVal = newClient.socket!.auth;
+  Object.defineProperty(newClient.socket!, 'auth', {
+    get: () => authVal,
+    set: (v) => { authWrites++; authVal = v; },
+    configurable: true,
+  });
+
+  navigate(roomPath(ID));
+  expect(newClient.enter).toHaveBeenCalledWith({ roomId: ID });
+  expect(authWrites).toBe(1);
+});
+
+test('re-login as a different user destroys the old client and opens a new socket', async () => {
+  const oldClient = h.client;
+  store.elsewhere.value = ID;
+  navigate('/login');
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ user: { userId: 'userB', displayName: 'User B', isGuest: false } }),
+  } as any);
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  const guestBtn = document.querySelector('[data-testid=guest]') as HTMLButtonElement;
+  guestBtn.click();
+  await flush();
+
+  fetchSpy.mockRestore();
+  expect(oldClient.destroy).toHaveBeenCalledTimes(1);
+  expect(getClient()).not.toBeNull();
+  expect(getClient()).not.toBe(oldClient);
+  expect(me.value?.userId).toBe('userB');
+  expect(store.room.value).toBeNull();
+  expect(store.elsewhere.value).toBeNull();
 });

@@ -45,7 +45,7 @@ function Nav() {
 /** SocketClient writes the text and toggles .visible itself. */
 function StatusBanner() {
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => onClient((c) => c.bindStatusBanner(el.current!)), []);
+  useEffect(() => onClient((c) => { if (el.current) c.bindStatusBanner(el.current); }), []);
   return <div ref={el} id="status-banner" class="status-banner" aria-live="polite" />;
 }
 
