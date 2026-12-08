@@ -14,7 +14,7 @@ import { stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
 import { markReady, moveAckMs, movePaintMs } from './metrics';
 import { navigate, roomPath, route } from './router';
-import { getClient, me, onClient } from './socket';
+import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, MovedCodec } from './v1';
 import type { BoardApi, Coded, Color, GameResult, GameState, Moved, Offer, Player, RoomData, RoomPatch, Side, TimerSync } from './types';
 
@@ -227,7 +227,10 @@ const playing = () => !!mine() && !!gs && gs.status !== 'finished';
 function follow(id: string | null): void {
   if (id === current) return;
   const c = getClient();
-  if (!c) return; // signed out: the login page comes first
+  if (!c) {
+    if (current !== null) { current = null; reset(); }
+    return; // signed out: the login page comes first
+  }
   const left = current;
   if (left) {
     elsewhere.value = playing() ? left : null;
@@ -447,6 +450,16 @@ onClient((c) => {
     if (tabLimited && current && !room.value) c.enter({ roomId: current });
     tabLimited = false;
   });
+});
+
+onDisconnect(() => {
+  current = null;
+  creating = false;
+  tabLimited = false;
+  sentAway = null;
+  elsewhere.value = null;
+  notice.value = '';
+  reset();
 });
 
 /** Start following the route. After connect(), so a deep link to a room joins at once. */
