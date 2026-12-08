@@ -22,6 +22,6 @@ export function Link({ to, children, ...rest }: { to: string; children: Componen
 export function Avatar({ url, name, small }: { url: string | null; name: string; small?: boolean }) {
   const cls = `pav${small ? ' pav--sm' : ''}`;
   return url
-    ? <span class={cls}><img src={url} alt="" loading="lazy" /></span>
+    ? <span class={cls} aria-hidden="true"><img src={url} alt="" loading="lazy" /></span>
     : <span class={cls} aria-hidden="true">{name.trim().slice(0, 2).toUpperCase()}</span>;
 }

@@ -140,7 +140,7 @@ export default function Rankings() {
               </ol>
             )}
             {rows.length > 0 && (
-              <div class="ptbl-wrap">
+              <div class="ptbl-wrap" id="rk-wrap">
                 <table class="ptbl">
                   <thead><tr>
                     <th scope="col">#</th><th scope="col">{t('rankings.col_player')}</th><th scope="col" class="num">{t('rankings.col_rating')}</th>
