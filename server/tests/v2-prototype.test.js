@@ -122,7 +122,8 @@ describe('engine access', () => {
     jest.spyOn(database, 'getGameById').mockImplementation((id) => (
       id === 'g1' ? row
         : id === 'renju1' ? { ...row, winning_rule: 'renju' }
-          : id === 'open' ? { ...row, ended_at: null } : undefined
+          : id === 'badsize' ? { ...row, board_size: 99 }
+            : id === 'open' ? { ...row, ended_at: null } : undefined
     ));
     const leases = { owned: (id, sid) => (id === 'L' && sid === 's1' ? lease : null), list: () => [lease], revoke: (id) => revoked.push(id) };
     jest.spyOn(EngineHandler, 'getLeaseManager').mockReturnValue(leases);
@@ -168,14 +169,50 @@ describe('engine access', () => {
     access.release(socket(), { leaseId: 'L' });
     expect(revoked).toEqual(['L']);
   });
-  test('authorize rejects unsupported winning rule (renju) up front', () => {
+  test('authorize rejects unsupported winning rule (renju) and invalid saved board state up front', () => {
     expect(ask('renju1')).toBe('ENGINE_RULE_UNSUPPORTED');
+    expect(ask('badsize')).toBe('ENGINE_BAD_STATE');
   });
   test('analyze rejects with ENGINE_BUSY while transport.inFlight is set without reading DB or submitting', async () => {
     transport.inFlight = 'job-1';
     const dbSpy = jest.spyOn(database, 'getGameById');
     dbSpy.mockClear();
     expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: 'ENGINE_BUSY' });
+    expect(dbSpy).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test('analyze rejects same-tick concurrent burst before EngineService microtask sets transport.inFlight', async () => {
+    const { EngineService } = require('../engine/EngineService');
+    const { ClientWasmTransport } = require('../engine/transports/ClientWasmTransport');
+    const sent = [];
+    const realTransport = new ClientWasmTransport({
+      leaseId: 'L', variant: 'multi',
+      emit: (ev, data) => sent.push({ ev, data }),
+    });
+    realTransport.setReady({ cores: 4 });
+    const realService = new EngineService({ transport: realTransport });
+    EngineHandler.getService.mockReturnValue(realService);
+    const dbSpy = jest.spyOn(database, 'getGameById');
+    dbSpy.mockClear();
+
+    const sock = socket();
+    // Fire two identical analyze calls synchronously in the same tick (transport.inFlight is still null!).
+    const p1 = access.analyze(sock, { leaseId: 'L', gameId: 'g1', ply: 1 });
+    const p2 = access.analyze(sock, { leaseId: 'L', gameId: 'g1', ply: 1 });
+    expect(await p2).toEqual({ ok: false, code: 'ENGINE_BUSY' });
+    expect(dbSpy).toHaveBeenCalledTimes(1);
+
+    // Finish the first job and verify the lease accepts a new analyze afterwards.
+    await new Promise((r) => setImmediate(r));
+    expect(sent).toHaveLength(1);
+    realTransport.deliverDone(sent[0].data.jobId, '7,7');
+    expect(await p1).toMatchObject({ ok: true, ply: 1 });
+  });
+  test('analyze rejects with ENGINE_NOT_READY when transport.ready is false without reading DB', async () => {
+    transport.ready = false;
+    const dbSpy = jest.spyOn(database, 'getGameById');
+    dbSpy.mockClear();
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: 'ENGINE_NOT_READY' });
     expect(dbSpy).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
   });
