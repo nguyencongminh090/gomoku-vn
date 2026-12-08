@@ -127,6 +127,7 @@ function sweep() {
 function wire(io) {
   EngineHandler.setAuthorizer(authorize);
   io.on('connection', (socket) => {
+    if (socket.connected === false || socket.disconnected) return;
     socket.on('v2:analyze', (payload, ack) => {
       if (typeof ack !== 'function') return;
       analyze(socket, payload).then(ack, (e) => {

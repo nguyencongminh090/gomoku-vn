@@ -451,3 +451,25 @@ test('Offers only show to seated players in ongoing games and hide answer button
   await flush();
   expect(document.querySelector('[data-testid=offer-draw]')).toBeNull();
 });
+
+test('room:kicked clears elsewhere when away on another route, and game:swap2_state clears cancelled undo offer', () => {
+  // game:swap2_state with undoCancelled clears pending undo offer.
+  h.fire('game:undo_offered', { from: 'opp', fromName: 'Opp' });
+  expect(store.offers.value.undo).toBeDefined();
+  h.fire('game:swap2_state', {
+    board: store.currentGame()!.board,
+    currentTurn: 'me',
+    moveCount: 0,
+    swap2: { enabled: true, openingPhase: 'place3' },
+    players: store.currentGame()!.players,
+    undoCancelled: true,
+  });
+  expect(store.offers.value.undo).toBeUndefined();
+
+  // Leaving to another route sets elsewhere; room:kicked arriving while away must clear elsewhere.
+  navigate('/rankings');
+  expect(store.elsewhere.value).toBe(ID);
+  h.fire('room:kicked', { code: 'KICKED', message: 'kicked' });
+  expect(store.elsewhere.value).toBeNull();
+  expect(route.value.name).toBe('rankings');
+});

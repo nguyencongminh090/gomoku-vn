@@ -239,6 +239,12 @@ describe('engine access', () => {
       submit.mockRejectedValueOnce(new Error('unexpected'));
       const r2 = await new Promise((resolve) => sock.emit('v2:analyze', { leaseId: 'L', gameId: 'g1' }, resolve));
       expect(r2).toEqual({ ok: false, code: ERR.ENGINE_ERROR });
+
+      // Already-disconnected socket (e.g. rejected by session:tab_limit in SocketHandler) gets no v2 listeners.
+      const dead = Object.assign(socket('dead'), { connected: false, disconnected: true });
+      io.emit('connection', dead);
+      expect(dead.listenerCount('v2:analyze')).toBe(0);
+      expect(dead.listenerCount('v2:engine_release')).toBe(0);
     } finally {
       stop();
     }
