@@ -33,14 +33,15 @@ const player = (rank: number, overrides: object = {}) => ({
 const flush = () => vi.advanceTimersByTimeAsync(20);
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: 1_000_000 });
   vi.stubGlobal('scrollTo', () => {});
   document.body.innerHTML = '<div id="app"></div>';
   me.value = null;
 });
 
-afterEach(() => {
+afterEach(async () => {
   render(null, document.getElementById('app')!);
+  await flush();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -77,4 +78,113 @@ test('Rankings table wrapper has id="rk-wrap" for LED-board and mobile CSS parit
   expect(wrap).not.toBeNull();
   expect(wrap!.classList.contains('ptbl-wrap')).toBe(true);
   expect(wrap!.querySelector('table.ptbl tbody tr')).not.toBeNull();
+});
+
+test('search input debounces fetch and history.replaceState by 250 ms', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      category: 'freestyle', scope: 'all', minGames: 5,
+      players: [player(1)], pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    }),
+  } as any);
+  const replaceSpy = vi.spyOn(history, 'replaceState');
+
+  navigate('/rankings');
+  render(<Rankings />, document.getElementById('app')!);
+  await flush();
+  fetchSpy.mockClear();
+  replaceSpy.mockClear();
+
+  const input = document.querySelector('input[type=search]') as HTMLInputElement;
+  for (const val of ['a', 'al', 'ali']) {
+    input.value = val;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  // Still inside the 250 ms debounce window after the last keystroke.
+  expect(fetchSpy).not.toHaveBeenCalled();
+  expect(replaceSpy).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(170);
+  expect(replaceSpy).toHaveBeenCalledTimes(1);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(fetchSpy.mock.calls[0]![0]).toBe('/api/rankings?category=freestyle&q=ali');
+});
+
+test('signed-out visitor opening ?scope=friends falls back to scope=all and selects the all tab', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      category: 'freestyle', scope: 'all', minGames: 5,
+      players: [player(1)], pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    }),
+  } as any);
+
+  navigate('/rankings?scope=friends');
+  render(<Rankings />, document.getElementById('app')!);
+  await flush();
+
+  expect(fetchSpy.mock.calls.map(([u]) => u)).toEqual(['/api/rankings?category=freestyle']);
+  const scopeTabs = [...document.querySelectorAll('.ptabs [role=tab]')];
+  expect(scopeTabs).toHaveLength(1);
+  expect(scopeTabs[0]!.getAttribute('aria-selected')).toBe('true');
+});
+
+test('clubless member opening ?scope=club clamps to scope=all after /api/clubs/mine settles', async () => {
+  me.value = { userId: 'u1', displayName: 'Alice', isGuest: false };
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    if (s === '/api/rankings/me') return { ok: true, json: async () => ({ userId: 'u1', minGames: 5, ratings: {} }) } as any;
+    if (s === '/api/clubs/mine') return { ok: true, json: async () => ({ clubs: [] }) } as any;
+    return {
+      ok: true,
+      json: async () => ({
+        category: 'freestyle', scope: 'all', minGames: 5,
+        players: [player(1)], pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+      }),
+    } as any;
+  });
+
+  navigate('/rankings?scope=club');
+  render(<Rankings />, document.getElementById('app')!);
+  await flush();
+  await flush();
+
+  const rankingCalls = fetchSpy.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith('/api/rankings?'));
+  expect(rankingCalls).toEqual(['/api/rankings?category=freestyle']);
+  const allTab = document.querySelector('.ptabs [role=tab]');
+  expect(allTab?.getAttribute('aria-selected')).toBe('true');
+});
+
+test('Flag caches Intl.DisplayNames per language instead of constructing per row', async () => {
+  const { lang } = await import('../src/i18n');
+  lang.value = 'en';
+  const RealDisplayNames = Intl.DisplayNames;
+  let constructed = 0;
+  class CountingDisplayNames extends RealDisplayNames {
+    constructor(locales: Intl.LocalesArgument, options: Intl.DisplayNamesOptions) {
+      super(locales, options);
+      constructed++;
+    }
+  }
+  vi.stubGlobal('Intl', { ...Intl, DisplayNames: CountingDisplayNames });
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      category: 'freestyle', scope: 'all', minGames: 5,
+      players: [player(1, { country: 'VN' }), player(2, { country: 'US' }), player(3, { country: 'JP' }), player(4, { country: 'KR' }), player(5, { country: 'DE' })],
+      pagination: { page: 1, limit: 50, total: 5, totalPages: 1 },
+    }),
+  } as any);
+
+  navigate('/rankings');
+  render(<Rankings />, document.getElementById('app')!);
+  await flush();
+
+  expect(document.querySelectorAll('.rk-flag')).toHaveLength(5);
+  expect(constructed).toBe(1);
+  vi.unstubAllGlobals();
+  lang.value = 'vi';
 });
