@@ -49,6 +49,7 @@ const {
   untrackSocket,
   getActiveSockets,
   hasActiveSocket,
+  isSocketActive,
   isSocketAway,
   emitToUser,
   pickPreferredSocket,
@@ -198,6 +199,163 @@ function init(io) {
   const sessionFloods = new Map(); // sessionId → bucket (newBucket)
   const eventLimiters = new Map(); // userId → createEventLimiter()
 
+  const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+  // B576: active Engine.IO v4 liveness probe for existing same-session siblings when a new tab
+  // hits MAX_SOCKETS_PER_SESSION. Runs in io.use() BEFORE the flood middleware (so an incoming
+  // tab that aborts mid-probe never leaks bucket.refs) and BEFORE _doConnect sends Socket.IO
+  // CONNECT (so the client does not emit room:join / lobby:subscribe while we wait).
+  const inFlightProbes = new WeakMap(); // sibling socket → Promise<'alive' | 'dead'>
+
+  function probeSibling(sibling, timeoutMs) {
+    if (!sibling || sibling._evicted || sibling.disconnected || sibling.connected === false) {
+      return Promise.resolve('dead');
+    }
+    const conn = sibling.conn;
+    if (!conn || typeof conn.sendPacket !== 'function' || typeof conn.on !== 'function') {
+      // Lightweight test double without a real Engine.IO socket: assume live.
+      return Promise.resolve('alive');
+    }
+    if (conn.readyState === 'closed' || conn.readyState === 'closing') {
+      return Promise.resolve('dead');
+    }
+    if (conn.protocol === 3) {
+      return Promise.resolve('alive');
+    }
+    const existing = inFlightProbes.get(sibling);
+    if (existing) return existing;
+
+    const p = new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        conn.removeListener('packet', onAlive);
+        conn.removeListener('heartbeat', onAlive);
+        conn.removeListener('upgrade', onAlive);
+        conn.removeListener('close', onDead);
+        sibling.removeListener('disconnect', onDead);
+        inFlightProbes.delete(sibling);
+        resolve(result);
+      };
+      const onAlive = () => finish('alive');
+      const onDead = () => finish('dead');
+      conn.on('packet', onAlive);
+      conn.on('heartbeat', onAlive);
+      conn.on('upgrade', onAlive);
+      conn.on('close', onDead);
+      sibling.on('disconnect', onDead);
+      const timer = setTimeout(() => finish('dead'), timeoutMs);
+      if (typeof timer.unref === 'function') timer.unref();
+      try {
+        conn.sendPacket('ping');
+      } catch (_) {
+        finish('dead');
+      }
+    });
+    inFlightProbes.set(sibling, p);
+    return p;
+  }
+
+  function disconnectDeadSibling(s) {
+    s.disconnect(true);
+    // Discard half-open Engine.IO transport immediately (avoids a 30 s Polling closeTimeout
+    // when a dead polling socket is no longer writable).
+    if (s.conn && typeof s.conn.close === 'function') {
+      try { s.conn.close(true); } catch (_) { /* already closed */ }
+    }
+  }
+
+  function reapDeadSiblings(dead) {
+    for (const s of dead) {
+      if (!isSocketActive(s)) continue;
+      logger.info('[Socket] Reaped half-open sibling on tab-cap probe', {
+        uid: s.user && s.user.userId, sid: s.id,
+      });
+      disconnectDeadSibling(s);
+    }
+  }
+
+  function probeSiblingsAtCap(siblings, maxTabs, timeoutMs, incomingSocket) {
+    if (!siblings.length) return Promise.resolve([]);
+    return new Promise((resolve) => {
+      let alive = 0;
+      let pending = siblings.length;
+      const dead = [];
+      let settled = false;
+
+      const incomingConn = incomingSocket && incomingSocket.conn;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (incomingConn && typeof incomingConn.removeListener === 'function') {
+          incomingConn.removeListener('close', done);
+        }
+        resolve(dead);
+      };
+
+      if (incomingConn && typeof incomingConn.on === 'function') {
+        incomingConn.on('close', done);
+      }
+
+      for (const s of siblings) {
+        probeSibling(s, timeoutMs).then((res) => {
+          if (settled) {
+            if (res === 'dead') reapDeadSiblings([s]);
+            return;
+          }
+          pending--;
+          if (res === 'alive') alive++;
+          else dead.push(s);
+          if (alive >= maxTabs || alive + pending < maxTabs || pending === 0) {
+            done();
+          }
+        });
+      }
+    });
+  }
+
+  io.use((socket, next) => {
+    const user = socket.user;
+    const sid = typeof socket.sessionId === 'string' && socket.sessionId.length > 0 ? socket.sessionId : null;
+    if (!user || !sid) return next();
+    const handshakeAuth = (socket.handshake && socket.handshake.auth) || {};
+    const clientId = typeof handshakeAuth.clientId === 'string' && CLIENT_ID_RE.test(handshakeAuth.clientId)
+      ? handshakeAuth.clientId : null;
+    const isOwnReconnect = !!handshakeAuth.reconnect;
+    const existing = getActiveSockets(user.userId, socket.id);
+    const siblings = existing.filter((s) => s.sessionId === sid);
+    const replacedByReconnect = isOwnReconnect && clientId
+      ? siblings.filter((s) => s.clientId === clientId)
+      : [];
+    const liveSiblings = siblings.filter((s) => !replacedByReconnect.includes(s));
+    const maxTabs = config.MAX_SOCKETS_PER_SESSION || 5;
+    if (liveSiblings.length < maxTabs) return next();
+
+    const timeoutMs = config.TAB_LIMIT_PROBE_MS || 2500;
+    probeSiblingsAtCap(liveSiblings, maxTabs, timeoutMs, socket).then((dead) => {
+      if (dead.length > 0) {
+        const incomingOpen = !socket.conn || socket.conn.readyState === 'open';
+        if (incomingOpen) {
+          // Hand off to io.on('connection') so trackSocket(incoming) runs BEFORE the dead
+          // siblings' synchronous 'disconnect' fires (prevents false absence on room reload).
+          socket._reapDeadSiblings = dead;
+          setImmediate(() => {
+            if (socket._reapDeadSiblings) {
+              const leftover = socket._reapDeadSiblings;
+              socket._reapDeadSiblings = null;
+              reapDeadSiblings(leftover);
+            }
+          });
+        } else {
+          reapDeadSiblings(dead);
+        }
+      }
+      next();
+    });
+  });
+
   // `counts`: events per socket in the open window. The bucket is shared, so the tab whose event closes a bad
   // window is not necessarily the one that flooded it.
   const newBucket = () => ({ windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 0, counts: new Map() });
@@ -273,8 +431,6 @@ function init(io) {
     next();
   });
 
-  const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-
   io.on('connection', (socket) => {
     const user = socket.user;
     const { ip, geo } = clientInfoFromSocket(socket);
@@ -295,11 +451,15 @@ function init(io) {
       ...(socket.conn && socket.conn.transport && socket.conn.transport.name === 'polling' ? { transport: 'polling' } : {}),
     });
 
-    // ── Session admission, multi-tab cap, and cross-device eviction (F573) ──
+    // ── Session admission, multi-tab cap, and cross-device eviction (F573 / B576) ──
     // Same sessionId → keep all tabs alive up to MAX_SOCKETS_PER_SESSION (5).
     // Different sessionId → revoke other sessions in SQLite and kick EVERY socket of the old session (#68).
     // Same sessionId + auth.reconnect + matching clientId → silently replace only that tab's stale socket
     // and transfer any game-controller lock onto the new socket without disturbing sibling tabs.
+    const deadFromProbe = Array.isArray(socket._reapDeadSiblings) ? socket._reapDeadSiblings : [];
+    socket._reapDeadSiblings = null;
+    const deadSet = new Set(deadFromProbe.filter((s) => isSocketActive(s)));
+
     const existing = getActiveSockets(user.userId, socket.id);
     const sameSession = (s) => !!(sid && s.sessionId === sid);
     const foreign = existing.filter((s) => !sameSession(s));
@@ -307,10 +467,12 @@ function init(io) {
     const replacedByReconnect = isOwnReconnect && clientId
       ? siblings.filter((s) => s.clientId === clientId)
       : [];
-    const liveSiblings = siblings.filter((s) => !replacedByReconnect.includes(s));
+    const deadSiblings = siblings.filter((s) => deadSet.has(s) && !replacedByReconnect.includes(s));
+    const liveSiblings = siblings.filter((s) => !replacedByReconnect.includes(s) && !deadSet.has(s));
 
     const maxTabs = config.MAX_SOCKETS_PER_SESSION || 5;
     if (sid && liveSiblings.length >= maxTabs) {
+      if (deadSiblings.length > 0) reapDeadSiblings(deadSiblings);
       socket.emit('session:tab_limit', {
         message: `Bạn đang mở quá nhiều tab (tối đa ${maxTabs} tab). Hãy đóng bớt tab khác.`,
         code: 'TOO_MANY_TABS',
@@ -347,6 +509,9 @@ function init(io) {
       gameControl.transferOnReconnect(s, socket);
       evictSocket(s);
     }
+    for (const s of deadSiblings) {
+      evictSocket(s);
+    }
 
     // userId → sockets index (#383, F573). Registered before any synchronous disconnect below, and
     // before the other 'disconnect' listeners so they see the updated index.
@@ -372,6 +537,12 @@ function init(io) {
 
     for (const s of replacedByReconnect) {
       s.disconnect(true);
+    }
+    for (const s of deadSiblings) {
+      logger.info('[Socket] Reaped half-open sibling on tab-cap admission', {
+        uid: user.userId, sid: s.id, incomingSid: socket.id,
+      });
+      disconnectDeadSibling(s);
     }
 
     // Wrap socket.on so every domain handler registered below is automatically:

@@ -31,6 +31,10 @@ class SocketClient {
     // Preserved across same-tab reconnects so the server replaces only this tab's stale socket.
     this._clientId = SocketClient._newClientId();
     this._tabLimit = null;
+    this._tabLimitAttempts = 0;
+    this._tabLimitTimer = null;
+    this._tabLimitDeferred = false;
+    this._everAdmitted = false;
 
     // Initial data arrives over the socket: keep the lag overlay up until 'connect'.
     window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connecting' }));
@@ -188,22 +192,45 @@ class SocketClient {
 
     // ── Connection lifecycle ──────────────────────────────────────────
     this.socket.on('connect', () => {
+      // B576: during a tab_limit retry, wait for `session:me` before clearing the banner
+      // or treating the socket as admitted (server emits `session:tab_limit` right after connect).
+      if (this._tabLimit) return;
       this._setStatus('connected');
       this._reportPresence(true);
       this._scheduleReupgrade(); // #434
     });
     this._bindPresence();
     this._bindLiveness();
+    this._bindTabLimitVisibility();
 
     // The server states who this connection belongs to (TODO.md #68). With an
     // HttpOnly credential the client has no way to work this out for itself,
     // and the server was always the authority anyway — the old local JWT
     // decode just happened to agree with it.
     this.socket.on('session:me', (me) => {
+      this._everAdmitted = true;
+      if (this._tabLimit) {
+        this._tabLimit = null;
+        this._tabLimitAttempts = 0;
+        this._tabLimitDeferred = false;
+        clearTimeout(this._tabLimitTimer);
+        this._tabLimitTimer = null;
+        this._setStatus('connected');
+        this._reportPresence(true);
+        this._scheduleReupgrade(); // #434
+      }
       window.GvnSession.applyServerIdentity(me);
     });
 
     this.socket.on('disconnect', (reason) => {
+      // B576: while waiting on bounded tab_limit retries, keep the too_many_tabs banner
+      // and do NOT fall into the #227 1-5s io-server-disconnect reconnect loop.
+      if (this._tabLimit) {
+        if (reason !== 'io client disconnect' && reason !== 'io server disconnect') {
+          this._scheduleTabLimitRetry();
+        }
+        return;
+      }
       this._setStatus('disconnected', reason);
       // #227: socket.io never auto-retries `io server disconnect` (the server
       // called disconnect(), e.g. gracefulShutdown on a deploy restart), so
@@ -213,7 +240,7 @@ class SocketClient {
       if (reason === 'io server disconnect' && this.socket) {
         const sock = this.socket;
         setTimeout(() => {
-          if (this.socket !== sock || sock.connected) return;
+          if (this.socket !== sock || sock.connected || this._tabLimit) return;
           sock.auth = Object.assign({}, sock.auth, { reconnect: true });
           sock.connect();
         }, 1000 + Math.random() * 4000);
@@ -236,6 +263,7 @@ class SocketClient {
     // for these never fires. Both listeners below (status banner + the
     // reconnect auth flag) target the Manager for that reason.
     this.socket.io.on('reconnect_attempt', (attempt) => {
+      if (this._tabLimit) return;
       this._setStatus('reconnecting', attempt);
       // Flag every attempt after the first connect as a reconnect, in the
       // auth payload the server reads on connection. The server needs this
@@ -247,6 +275,7 @@ class SocketClient {
     });
 
     this.socket.io.on('reconnect', () => {
+      if (this._tabLimit) return;
       this._setStatus('connected');
     });
 
@@ -259,9 +288,16 @@ class SocketClient {
     // it. AUTH_ORIGIN means the handshake was refused as cross-site (CSWSH
     // defence); it is not a session problem, so it is not treated as one.
     this.socket.on('connect_error', (err) => {
-      if (err.message === 'AUTH_REQUIRED' || err.message === 'AUTH_INVALID') {
+      const msg = err && err.message;
+      if (msg === 'AUTH_REQUIRED' || msg === 'AUTH_INVALID') {
         window.GvnSession.clearUser();
         window.location.replace('login.html');
+        return;
+      }
+      // B576: a transport failure during a tab_limit retry must stay on the bounded schedule
+      // rather than falling back into socket.io's unbounded reconnect loop.
+      if (this._tabLimit && msg !== 'AUTH_TICKET') {
+        this._scheduleTabLimitRetry();
       }
     });
 
@@ -307,27 +343,84 @@ class SocketClient {
       window.location.replace('login.html');
     });
 
-    // F573: this browser session already has MAX_SOCKETS_PER_SESSION open live tabs — stop
-    // reconnecting and inform the user without disturbing their existing tabs or clearing session.
+    // F573 / B576: this browser session already has MAX_SOCKETS_PER_SESSION open live tabs —
+    // inform the user without clearing session, and retry on a bounded backoff in case a
+    // half-open sibling times out or another tab closes, then stop permanently.
     this.socket.on('session:tab_limit', (info) => {
       const limit = (info && Number.isFinite(info.limit)) ? info.limit : 5;
+      const firstNotice = !this._tabLimit;
       this._tabLimit = limit;
       this._lastStatus = 'tab_limit';
       this._lastDetail = limit;
       clearTimeout(this._bannerTimer);
       this._bannerTimer = null;
+      clearTimeout(this._reupTimer);
+      this._reupTimer = null;
       if (this._statusEl) {
         this._renderBanner();
         this._statusEl.classList.add('visible');
-      } else if (typeof window.t === 'function') {
+      } else if (firstNotice && typeof window.t === 'function') {
         const text = window.t('conn.too_many_tabs', { max: limit });
         if (window.PlatformShell && window.PlatformShell.toast) window.PlatformShell.toast(text);
         else if (typeof window.showToast === 'function') window.showToast(text, 'error');
       }
-      window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connected' }));
-      window.dispatchEvent(new CustomEvent('gvn:tab_limit', { detail: { limit } }));
-      this.destroy();
+      if (firstNotice) {
+        window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connected' }));
+        window.dispatchEvent(new CustomEvent('gvn:tab_limit', { detail: { limit } }));
+      }
+      this._scheduleTabLimitRetry();
     });
+  }
+
+  _bindTabLimitVisibility() {
+    if (this._onTabLimitVis) return;
+    this._onTabLimitVis = () => {
+      if (!document.hidden && this._tabLimit && this._tabLimitDeferred && !this._tabLimitTimer) {
+        this._attemptTabLimitReconnect();
+      }
+    };
+    document.addEventListener('visibilitychange', this._onTabLimitVis);
+  }
+
+  _scheduleTabLimitRetry() {
+    clearTimeout(this._tabLimitTimer);
+    this._tabLimitTimer = null;
+    this._tabLimitDeferred = false;
+    const delays = SocketClient.TAB_LIMIT_RETRY_DELAYS_MS || [];
+    const step = this._tabLimitAttempts || 0;
+    if (step >= delays.length) {
+      this.destroy();
+      return;
+    }
+    this._tabLimitAttempts = step + 1;
+    const sock = this.socket;
+    if (!sock) return;
+    // Keep the same Socket + listeners intact, but stop socket.io's own reconnect loop.
+    sock.disconnect();
+    const jitter = Math.random() * (SocketClient.TAB_LIMIT_RETRY_JITTER_MS || 0);
+    this._tabLimitTimer = setTimeout(() => {
+      this._tabLimitTimer = null;
+      if (!this._tabLimit || this.socket !== sock) return;
+      if (document.hidden) {
+        this._tabLimitDeferred = true;
+        return;
+      }
+      this._attemptTabLimitReconnect();
+    }, delays[step] + jitter);
+  }
+
+  _attemptTabLimitReconnect() {
+    const sock = this.socket;
+    if (!sock || !this._tabLimit || sock.connected) return;
+    this._tabLimitDeferred = false;
+    // An initial connect refused by tab_limit must not carry auth.reconnect=true, or a fresh
+    // room page with no existingRoom would receive ROOM_GONE (#367).
+    if (!this._everAdmitted && sock.auth && sock.auth.reconnect) {
+      const nextAuth = Object.assign({}, sock.auth);
+      delete nextAuth.reconnect;
+      sock.auth = nextAuth;
+    }
+    sock.connect();
   }
 
   /**
@@ -587,6 +680,13 @@ class SocketClient {
 
   /** Remove all registered listeners and disconnect. */
   destroy() {
+    clearTimeout(this._tabLimitTimer);
+    this._tabLimitTimer = null;
+    this._tabLimitDeferred = false;
+    if (this._onTabLimitVis) {
+      document.removeEventListener('visibilitychange', this._onTabLimitVis);
+      this._onTabLimitVis = null;
+    }
     if (!this.socket) return;
     for (const { event, callback } of this._listeners) {
       this.socket.off(event, callback);
@@ -684,7 +784,7 @@ class SocketClient {
 
   _probeLiveness() {
     const sock = this.socket;
-    if (!sock || !sock.connected || document.hidden || this._probing) return;
+    if (!sock || !sock.connected || this._tabLimit || document.hidden || this._probing) return;
     const engine = sock.io && sock.io.engine;
     if (!engine || typeof sock.timeout !== 'function') return;
     this._probing = true;
@@ -747,7 +847,7 @@ class SocketClient {
   }
 
   _reportPresence(force) {
-    if (!this.socket || !this.socket.connected) return;
+    if (!this.socket || !this.socket.connected || this._tabLimit) return;
     // #492: on the room page room-socket.js is the one reporter (room:presence, sent once room:joined says
     // which room this page shows). Reporting here too sent every edge twice, and the forced report on
     // connect arrived before room:join and marked the member away for one room:updated (F3).
@@ -816,6 +916,9 @@ SocketClient.LIVENESS_ACK_MS = 6000;
 SocketClient.REUPGRADE_DELAYS_MS = [30 * 1000, 2 * 60 * 1000, 10 * 60 * 1000];
 /** #434: recheck cadence while the moment isn't quiet (hidden tab, own game running). */
 SocketClient.REUPGRADE_RECHECK_MS = 15 * 1000;
+/** B576: bounded retry delays after session:tab_limit (covers ~45 s engine.io timeout & tab close, then stops). */
+SocketClient.TAB_LIMIT_RETRY_DELAYS_MS = [10 * 1000, 20 * 1000, 30 * 1000];
+SocketClient.TAB_LIMIT_RETRY_JITTER_MS = 2 * 1000;
 
 // Expose to global scope for ESM module usage
 window.SocketClient = SocketClient;

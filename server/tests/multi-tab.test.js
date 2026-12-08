@@ -43,6 +43,7 @@ jest.mock('../socket/handlers/TournamentHandler', () => ({ init: jest.fn(), regi
 jest.mock('../socket/handlers/EngineHandler', () => ({ register: jest.fn() }));
 
 const http = require('http');
+const net = require('net');
 const { Server } = require('socket.io');
 const { io: connectClient } = require('socket.io-client');
 const config = require('../config');
@@ -958,5 +959,245 @@ describe('fair-play presence on room tab close / detach (B575)', () => {
     expect(room.users.get('a').presence).toBe('away');
     expect(engine.fairPlay.players.a.awayCount).toBe(1);
     expect(typeof engine.fairPlay.players.a.awaySince).toBe('number');
+  });
+});
+
+describe('B576: half-open sockets at MAX_SOCKETS_PER_SESSION (5)', () => {
+  let proxy;
+  let proxyUrl;
+  let proxyPairs;
+  let proxyBlackholed;
+  let origProbeMs;
+
+  beforeEach(async () => {
+    origProbeMs = config.TAB_LIMIT_PROBE_MS;
+    config.TAB_LIMIT_PROBE_MS = 250;
+    proxyPairs = [];
+    proxyBlackholed = false;
+    const srvPort = server.address().port;
+    proxy = net.createServer((cSock) => {
+      if (proxyBlackholed) {
+        // Dead network: any follow-up polling TCP connection also drops silently.
+        proxyPairs.push({ cSock, sSock: null });
+        cSock.on('error', () => {});
+        return;
+      }
+      const sSock = net.connect(srvPort, '127.0.0.1');
+      const pair = { cSock, sSock };
+      proxyPairs.push(pair);
+      cSock.on('data', (d) => { if (!proxyBlackholed) sSock.write(d); });
+      sSock.on('data', (d) => { if (!proxyBlackholed) cSock.write(d); });
+      cSock.on('end', () => { if (!proxyBlackholed) sSock.end(); });
+      sSock.on('end', () => { if (!proxyBlackholed) cSock.end(); });
+      cSock.on('error', () => { if (!proxyBlackholed) sSock.destroy(); });
+      sSock.on('error', () => { if (!proxyBlackholed) cSock.destroy(); });
+    });
+    await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
+    proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+  });
+
+  afterEach(async () => {
+    config.TAB_LIMIT_PROBE_MS = origProbeMs;
+    for (const p of proxyPairs) {
+      if (p.cSock) p.cSock.destroy();
+      if (p.sSock) p.sSock.destroy();
+    }
+    await new Promise((r) => proxy.close(r));
+  });
+
+  async function openVia(targetUrl, uid, { sid = `sess-${uid}`, clientId = null, transports = ['websocket'], ...rest } = {}) {
+    const auth = { uid, sid, ...rest };
+    if (clientId) auth.clientId = clientId;
+    const c = connectClient(targetUrl, { auth, transports, reconnection: false, forceNew: true });
+    c.log = [];
+    c.onAny((ev, data) => c.log.push({ ev, data }));
+    clients.push(c);
+    await new Promise((resolve, reject) => {
+      c.once('connect', resolve);
+      c.once('connect_error', reject);
+    });
+    return c;
+  }
+
+  /** Freeze all proxied connections (and any follow-up polling attempts): server TCP socket stays open, peer vanishes silently. */
+  function blackholeProxySockets() {
+    proxyBlackholed = true;
+    for (const p of proxyPairs) {
+      if (p.cSock) p.cSock.destroy();
+    }
+  }
+
+  test('5 sockets with 1 half-open → new tab (fresh clientId) gets in without reload; 4 live siblings untouched', async () => {
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openVia(url, 'a', { sid: 'sess-ho1', clientId: `live-${i}` });
+      await sync(t);
+      live.push(t);
+    }
+    const ghost = await openVia(proxyUrl, 'a', { sid: 'sess-ho1', clientId: 'ghost-5' });
+    await sync(ghost);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    blackholeProxySockets();
+    // Server still thinks all 5 are open (engine.io ping timeout is ~45 s).
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // New/reloaded tab with a brand-new clientId connects → server probes siblings, reaps ghost, admits tab 6.
+    const tab6 = await openVia(url, 'a', { sid: 'sess-ho1', clientId: 'reload-6' });
+    await sync(tab6);
+    expect(tab6.connected).toBe(true);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(0);
+    expect(got(tab6, 'session:me')).toHaveLength(1);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+    // Every live sibling stayed connected and responsive.
+    for (const t of live) {
+      expect(t.connected).toBe(true);
+      await sync(t);
+    }
+  });
+
+  test('all 5 sockets half-open → reloaded tab reaps all 5 ghosts and gets in; subsequent tabs connect at once', async () => {
+    for (let i = 1; i <= 5; i++) {
+      const g = await openVia(proxyUrl, 'a', { sid: 'sess-ho-all', clientId: `g-${i}` });
+      await sync(g);
+    }
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    blackholeProxySockets();
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    const fresh1 = await openVia(url, 'a', { sid: 'sess-ho-all', clientId: 'fresh-1' });
+    await sync(fresh1);
+    expect(fresh1.connected).toBe(true);
+    expect(got(fresh1, 'session:tab_limit')).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(1);
+
+    const fresh2 = await openVia(url, 'a', { sid: 'sess-ho-all', clientId: 'fresh-2' });
+    await sync(fresh2);
+    expect(fresh2.connected).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(2);
+  });
+
+  test('5 LIVE sockets → 6th tab is still refused fast (early exit on pong) and zero live siblings are kicked', async () => {
+    // Use a long probe timeout so waiting it out would clearly exceed the fast-refusal bound.
+    config.TAB_LIMIT_PROBE_MS = 2000;
+    const live = [];
+    for (let i = 1; i <= 5; i++) {
+      const t = await openVia(url, 'a', { sid: 'sess-live5', clientId: `l-${i}` });
+      await sync(t);
+      live.push(t);
+    }
+
+    const t0 = Date.now();
+    const tab6 = await openVia(url, 'a', { sid: 'sess-live5', clientId: 'l-6' });
+    await until(() => !tab6.connected);
+    const elapsed = Date.now() - t0;
+
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    expect(got(tab6, 'session:tab_limit')[0].data).toMatchObject({ code: 'TOO_MANY_TABS', limit: 5 });
+    expect(elapsed).toBeLessThan(1200);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+    for (const t of live) {
+      expect(t.connected).toBe(true);
+      await sync(t);
+    }
+  });
+
+  test('concurrent 6th and 7th tabs with 4 live + 1 half-open → cap stays 5 (exactly one admitted, one refused)', async () => {
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openVia(url, 'a', { sid: 'sess-race', clientId: `r-${i}` });
+      await sync(t);
+      live.push(t);
+    }
+    const ghost = await openVia(proxyUrl, 'a', { sid: 'sess-race', clientId: 'r-ghost' });
+    await sync(ghost);
+    blackholeProxySockets();
+
+    const [t6, t7] = await Promise.all([
+      openVia(url, 'a', { sid: 'sess-race', clientId: 'r-6' }),
+      openVia(url, 'a', { sid: 'sess-race', clientId: 'r-7' }),
+    ]);
+    await until(() => [t6, t7].filter((t) => !t.connected).length === 1);
+    const winner = t6.connected ? t6 : t7;
+    const loser = t6.connected ? t7 : t6;
+    await sync(winner);
+
+    expect(got(winner, 'session:tab_limit')).toHaveLength(0);
+    expect(got(loser, 'session:tab_limit')).toHaveLength(1);
+    expect(live.every((t) => t.connected)).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('half-open room tab at 5/5 reloaded on same room → admitted without spurious game:interrupted flash', async () => {
+    const { room } = makeLiveGameRoom('a', 'b');
+    const bTab = await openVia(url, 'b', { sid: 'sess-b', clientId: 'b-1', roomPage: true, roomId: room.roomId });
+    const aRoomGhost = await openVia(proxyUrl, 'a', { sid: 'sess-room-ho', clientId: 'a-room-old', roomPage: true, roomId: room.roomId });
+    const aLobbies = [];
+    for (let i = 1; i <= 4; i++) {
+      const l = await openVia(url, 'a', { sid: 'sess-room-ho', clientId: `a-lob-${i}`, roomPage: false, page: 'lobby' });
+      aLobbies.push(l);
+    }
+    await Promise.all([sync(bTab), sync(aRoomGhost), ...aLobbies.map(sync)]);
+    blackholeProxySockets();
+
+    // Reload the room tab with a fresh clientId while 4 live lobbies + 1 half-open room tab sit in the index.
+    const aRoomReload = await openVia(url, 'a', { sid: 'sess-room-ho', clientId: 'a-room-new', roomPage: true, roomId: room.roomId });
+    await sync(aRoomReload);
+    await sync(bTab);
+
+    expect(aRoomReload.connected).toBe(true);
+    expect(got(aRoomReload, 'session:tab_limit')).toHaveLength(0);
+    expect(got(aRoomReload, 'room:joined').length).toBeGreaterThanOrEqual(1);
+    expect(state.disconnectTimers.has('a')).toBe(false);
+    expect(got(bTab, 'game:interrupted')).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('incoming tab aborts mid-probe → half-open sibling is still reaped in the background', async () => {
+    for (let i = 1; i <= 4; i++) {
+      const t = await openVia(url, 'a', { sid: 'sess-abort', clientId: `ab-${i}` });
+      await sync(t);
+    }
+    const ghost = await openVia(proxyUrl, 'a', { sid: 'sess-abort', clientId: 'ab-ghost' });
+    await sync(ghost);
+    blackholeProxySockets();
+
+    // Start connecting tab 6, then drop it before the 250 ms probe finishes.
+    const aborting = connectClient(url, {
+      auth: { uid: 'a', sid: 'sess-abort', clientId: 'ab-6' },
+      transports: ['websocket'],
+      reconnection: false,
+      forceNew: true,
+    });
+    clients.push(aborting);
+    setTimeout(() => aborting.disconnect(), 40);
+
+    await until(() => state.getActiveSockets('a').length === 4, 300);
+    expect(state.getActiveSockets('a')).toHaveLength(4);
+  });
+
+  test('long-polling transport: half-open polling socket is reaped; 5 live polling tabs still refuse 6th', async () => {
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openVia(url, 'a', { sid: 'sess-poll', clientId: `p-${i}`, transports: ['polling'] });
+      await sync(t);
+      live.push(t);
+    }
+    const ghost = await openVia(proxyUrl, 'a', { sid: 'sess-poll', clientId: 'p-ghost', transports: ['polling'] });
+    await sync(ghost);
+    blackholeProxySockets();
+
+    const p5 = await openVia(url, 'a', { sid: 'sess-poll', clientId: 'p-5', transports: ['polling'] });
+    await sync(p5);
+    expect(p5.connected).toBe(true);
+    expect(got(p5, 'session:tab_limit')).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // Now all 5 polling tabs are genuinely live → 6th is refused.
+    const p6 = await openVia(url, 'a', { sid: 'sess-poll', clientId: 'p-6', transports: ['polling'] });
+    await until(() => !p6.connected);
+    expect(got(p6, 'session:tab_limit')).toHaveLength(1);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
   });
 });

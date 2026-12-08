@@ -464,3 +464,4 @@
 | 2026-12-08 12:24 | #573 challenge onSeated on an existing room.html tab now calls attachRoom + ensureController + emitRoomControl (keeps presence active & moves allowed) | [detail](fix-log/2026-12-08-573-seated-room-tab-attach.md) |
 | 2026-12-08 12:24 | #573 EngineHandler.requestLimiters now prunes expired 60s windows in O(1) amortized + cleanupUser on last disconnect (keeps active window across reconnect) | [detail](fix-log/2026-12-08-573-engine-limiter-prune.md) |
 | 2026-12-08 13:42 | #575 consolidate room presence aggregation into syncRoomPresence so tab close/detach also notifies FairPlayPresence (no double-count on last tab) | [detail](fix-log/2026-12-08-b575-fairplay-presence-on-tab-close.md) |
+| 2026-12-08 14:35 | #576 probe same-session siblings via Engine.IO ping before enforcing 5-tab cap and add bounded client retries on session:tab_limit | [detail](fix-log/2026-12-08-b576-half-open-sockets-tab-cap.md) |
