@@ -1375,3 +1375,338 @@ describe('B576: half-open sockets at MAX_SOCKETS_PER_SESSION (5)', () => {
     });
   });
 });
+
+describe('B578: slow-but-live sibling beyond TAB_LIMIT_PROBE_MS', () => {
+  let delayProxy;
+  let delayProxyUrl;
+  let delayPairs;
+  let delayTimers;
+  let serverToClientDelayMs;
+  let origProbeMs;
+  let origReclaimMs;
+  let origShieldMs;
+
+  beforeEach(async () => {
+    origProbeMs = config.TAB_LIMIT_PROBE_MS;
+    origReclaimMs = config.TAB_LIMIT_RECLAIM_MS;
+    origShieldMs = config.TAB_LIMIT_RECLAIM_SHIELD_MS;
+    config.TAB_LIMIT_PROBE_MS = 250;
+    config.TAB_LIMIT_RECLAIM_MS = 10_000;
+    config.TAB_LIMIT_RECLAIM_SHIELD_MS = 10_000;
+
+    delayPairs = [];
+    delayTimers = new Set();
+    serverToClientDelayMs = 0;
+
+    const srvPort = server.address().port;
+    delayProxy = net.createServer((cSock) => {
+      const sSock = net.connect(srvPort, '127.0.0.1');
+      delayPairs.push({ cSock, sSock });
+      let lastDeliverAt = 0;
+      const toClient = (fn) => {
+        if (serverToClientDelayMs <= 0) {
+          if (!cSock.destroyed) fn();
+          return;
+        }
+        const now = Date.now();
+        const at = Math.max(lastDeliverAt, now + serverToClientDelayMs);
+        lastDeliverAt = at;
+        const t = setTimeout(() => {
+          delayTimers.delete(t);
+          if (!cSock.destroyed) fn();
+        }, at - now);
+        delayTimers.add(t);
+      };
+      cSock.on('data', (d) => { if (!sSock.destroyed) sSock.write(d); });
+      cSock.on('end', () => { if (!sSock.destroyed) sSock.end(); });
+      cSock.on('error', () => { if (!sSock.destroyed) sSock.destroy(); });
+      cSock.on('close', () => { if (!sSock.destroyed) sSock.destroy(); });
+      sSock.on('data', (d) => toClient(() => cSock.write(d)));
+      sSock.on('end', () => toClient(() => cSock.end()));
+      sSock.on('error', () => { if (!cSock.destroyed) cSock.destroy(); });
+    });
+    await new Promise((r) => delayProxy.listen(0, '127.0.0.1', r));
+    delayProxyUrl = `http://127.0.0.1:${delayProxy.address().port}`;
+  });
+
+  afterEach(async () => {
+    config.TAB_LIMIT_PROBE_MS = origProbeMs;
+    config.TAB_LIMIT_RECLAIM_MS = origReclaimMs;
+    config.TAB_LIMIT_RECLAIM_SHIELD_MS = origShieldMs;
+    // Disconnect clients with 0 proxy delay BEFORE tearing down delayProxy, so slow polling
+    // tabs (still connected through the proxy at test end) deliver their 41 DISCONNECT cleanly.
+    serverToClientDelayMs = 0;
+    for (const c of clients) c.disconnect();
+    await until(() => state._userSockets.size === 0);
+    for (const t of delayTimers) clearTimeout(t);
+    delayTimers.clear();
+    for (const p of delayPairs) {
+      if (p.cSock) p.cSock.destroy();
+      if (p.sSock) p.sSock.destroy();
+    }
+    await new Promise((r) => delayProxy.close(r));
+  });
+
+  /** Client mirroring SocketClient: auto-reconnects on transport close and sets auth.reconnect=true on retry. */
+  async function openClient(targetUrl, uid, {
+    sid, clientId, transports = ['websocket'], reconnection = true, ...rest
+  } = {}) {
+    const auth = { uid, sid, ...rest };
+    if (clientId) auth.clientId = clientId;
+    const c = connectClient(targetUrl, {
+      auth,
+      transports,
+      reconnection,
+      reconnectionDelay: 20,
+      reconnectionDelayMax: 40,
+      forceNew: true,
+    });
+    c.log = [];
+    c.disconnectReasons = [];
+    c.connectCount = 0;
+    c.onAny((ev, data) => c.log.push({ ev, data }));
+    c.on('disconnect', (reason) => c.disconnectReasons.push(reason));
+    c.on('connect', () => { c.connectCount++; });
+    c.io.on('reconnect_attempt', () => {
+      c.auth = Object.assign({}, c.auth, { reconnect: true });
+    });
+    clients.push(c);
+    await new Promise((resolve, reject) => {
+      c.once('connect', resolve);
+      c.once('connect_error', reject);
+    });
+    return c;
+  }
+
+  test('4 live + 1 slow-but-live sibling (400 ms delay > 250 ms probe), 6th tab opens → slow tab reclaims without reload and 6th gets tab_limit', async () => {
+    const sid = 'sess-slow-1';
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `sl-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'slow-5' });
+    await sync(slow);
+    serverToClientDelayMs = 400;
+
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'new-6', reconnection: false });
+    // Slow tab receives transport close (not io server disconnect), auto-reconnects, and reclaims its slot.
+    await until(() => slow.connectCount >= 2 && slow.connected && !tab6.connected, 500);
+    await sync(slow);
+
+    expect(slow.connected).toBe(true);
+    expect(slow.disconnectReasons).toEqual(['transport close']);
+    expect(got(slow, 'session:tab_limit')).toHaveLength(0);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    expect(got(tab6, 'session:tab_limit')[0].data).toMatchObject({ code: 'TOO_MANY_TABS', limit: 5 });
+    for (const t of live) {
+      expect(t.connected).toBe(true);
+      expect(t.disconnectReasons).toHaveLength(0);
+      await sync(t);
+    }
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('slow board tab in a live game reclaims its slot, cancels disconnect grace, and regains game control', async () => {
+    const sid = 'sess-slow-board';
+    const { room } = makeLiveGameRoom('a', 'b');
+    const bTab = await openClient(url, 'b', { sid: 'sess-b-slow', clientId: 'b-1', roomPage: true, roomId: room.roomId, reconnection: false });
+    const aBoard = await openClient(delayProxyUrl, 'a', { sid, clientId: 'board-slow', roomPage: true, roomId: room.roomId });
+    const lobbies = [];
+    for (let i = 1; i <= 4; i++) {
+      lobbies.push(await openClient(url, 'a', { sid, clientId: `lob-${i}`, roomPage: false, page: 'lobby', reconnection: false }));
+    }
+    await Promise.all([sync(bTab), sync(aBoard), ...lobbies.map(sync)]);
+    serverToClientDelayMs = 400;
+
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'lob-6', roomPage: false, page: 'lobby', reconnection: false });
+    await until(() => aBoard.connectCount >= 2 && aBoard.connected && !tab6.connected, 500);
+    await sync(aBoard);
+    await sync(bTab);
+
+    expect(aBoard.connected).toBe(true);
+    expect(got(aBoard, 'session:tab_limit')).toHaveLength(0);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    expect(state.disconnectTimers.has('a')).toBe(false);
+    const ctrl = gameControl.getController(gameControl.roomKey(room.roomId), 'a');
+    expect(ctrl && ctrl.clientId).toBe('board-slow');
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('persistently slow tab that reclaimed is shielded from displaced tab retries (no ping-pong loop)', async () => {
+    const sid = 'sess-slow-shield';
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `sh-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'sh-slow' });
+    await sync(slow);
+    serverToClientDelayMs = 400;
+
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'sh-6', reconnection: false });
+    await until(() => slow.connectCount >= 2 && slow.connected && !tab6.connected, 500);
+    await sync(slow);
+
+    // Link is STILL slow (400 ms > 250 ms probe). Displaced tab retries and a 7th tab tries to open:
+    // both must be refused fast without kicking slow a second time.
+    const t0 = Date.now();
+    const tab6Retry = await openClient(url, 'a', { sid, clientId: 'sh-6', reconnection: false });
+    await until(() => !tab6Retry.connected);
+    const tab7 = await openClient(url, 'a', { sid, clientId: 'sh-7', reconnection: false });
+    await until(() => !tab7.connected);
+    const elapsed = Date.now() - t0;
+
+    expect(got(tab6Retry, 'session:tab_limit')).toHaveLength(1);
+    expect(got(tab7, 'session:tab_limit')).toHaveLength(1);
+    expect(elapsed).toBeLessThan(200);
+    expect(slow.connected).toBe(true);
+    expect(slow.disconnectReasons).toHaveLength(1);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('no late reap when another sibling closes mid-probe: slow sibling is never disconnected', async () => {
+    const sid = 'sess-no-late-reap';
+    const live = [];
+    for (let i = 1; i <= 3; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `nlr-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    // Both closingTab and slow sit behind the delay proxy so neither answers ping before closingTab closes.
+    const closingTab = await openClient(delayProxyUrl, 'a', { sid, clientId: 'nlr-closing', reconnection: false });
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'nlr-slow' });
+    await Promise.all([sync(closingTab), sync(slow)]);
+    serverToClientDelayMs = 400;
+
+    // 6th tab starts probing; 50 ms later closingTab closes cleanly, freeing the needed slot early.
+    setTimeout(() => closingTab.disconnect(), 50);
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'nlr-6', reconnection: false });
+    await sync(tab6);
+
+    // Wait well past TAB_LIMIT_PROBE_MS (250 ms) + serverToClientDelayMs (400 ms): slow must stay untouched.
+    await new Promise((r) => setTimeout(r, 700));
+    await sync(slow);
+    expect(tab6.connected).toBe(true);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(0);
+    expect(slow.connected).toBe(true);
+    expect(slow.disconnectReasons).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('fast sibling closes after answering alive while slow sibling is still probing → slow sibling is spared', async () => {
+    const sid = 'sess-spare-under-cap';
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `sp-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'sp-slow' });
+    await sync(slow);
+    serverToClientDelayMs = 400;
+
+    // Close one of the 4 fast tabs after it already answered alive (~5 ms) but before slow times out (250 ms).
+    setTimeout(() => live[0].disconnect(), 50);
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'sp-6', reconnection: false });
+    await sync(tab6);
+
+    await new Promise((r) => setTimeout(r, 500));
+    await sync(slow);
+    expect(tab6.connected).toBe(true);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(0);
+    expect(slow.connected).toBe(true);
+    expect(slow.disconnectReasons).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('two slow siblings reaped and two newer tabs fill slots → both slow tabs reclaim without kicking original siblings', async () => {
+    const sid = 'sess-two-slow';
+    const live = [];
+    for (let i = 1; i <= 3; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `ts-${i}`, reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow4 = await openClient(delayProxyUrl, 'a', { sid, clientId: 'ts-slow-4' });
+    const slow5 = await openClient(delayProxyUrl, 'a', { sid, clientId: 'ts-slow-5' });
+    await Promise.all([sync(slow4), sync(slow5)]);
+    serverToClientDelayMs = 400;
+
+    // tab6 triggers probe; both slow4 and slow5 time out and are reaped (leaving 4 active).
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'ts-6', reconnection: false });
+    await sync(tab6);
+    // Before slow4/slow5 receive their delayed close frames (~650 ms), tab7 takes the 5th slot.
+    const tab7 = await openClient(url, 'a', { sid, clientId: 'ts-7', reconnection: false });
+    await sync(tab7);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // Both slow tabs auto-reconnect and reclaim: both tab6 and tab7 are evicted; original 3 stay untouched.
+    await until(() => slow4.connectCount >= 2 && slow5.connectCount >= 2 && !tab6.connected && !tab7.connected, 600);
+    await Promise.all([sync(slow4), sync(slow5)]);
+
+    expect(slow4.connected).toBe(true);
+    expect(slow5.connected).toBe(true);
+    expect(got(slow4, 'session:tab_limit')).toHaveLength(0);
+    expect(got(slow5, 'session:tab_limit')).toHaveLength(0);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    expect(got(tab7, 'session:tab_limit')).toHaveLength(1);
+    for (const t of live) {
+      expect(t.connected).toBe(true);
+      expect(t.disconnectReasons).toHaveLength(0);
+    }
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('reclaim lease expires after TAB_LIMIT_RECLAIM_MS → late reconnect is refused and cap stays 5', async () => {
+    const sid = 'sess-reclaim-expire';
+    config.TAB_LIMIT_PROBE_MS = 120;
+    config.TAB_LIMIT_RECLAIM_MS = 100;
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `ex-${i}`, reconnection: false });
+      await sync(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'ex-slow', reconnection: false });
+    await sync(slow);
+    serverToClientDelayMs = 250;
+
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'ex-6', reconnection: false });
+    await sync(tab6);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // Wait past TAB_LIMIT_RECLAIM_MS (100 ms), then attempt a manual reconnect with the old clientId.
+    await new Promise((r) => setTimeout(r, 160));
+    serverToClientDelayMs = 0;
+    const lateReconnect = await openClient(url, 'a', { sid, clientId: 'ex-slow', reconnect: true, reconnection: false });
+    await until(() => !lateReconnect.connected);
+
+    expect(got(lateReconnect, 'session:tab_limit')).toHaveLength(1);
+    expect(tab6.connected).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('long-polling transport: slow-but-live polling tab reclaims its slot without reload', async () => {
+    const sid = 'sess-slow-poll';
+    const live = [];
+    for (let i = 1; i <= 4; i++) {
+      const t = await openClient(url, 'a', { sid, clientId: `spoll-${i}`, transports: ['polling'], reconnection: false });
+      await sync(t);
+      live.push(t);
+    }
+    const slow = await openClient(delayProxyUrl, 'a', { sid, clientId: 'spoll-slow', transports: ['polling'] });
+    await sync(slow);
+    serverToClientDelayMs = 400;
+
+    const tab6 = await openClient(url, 'a', { sid, clientId: 'spoll-6', transports: ['polling'], reconnection: false });
+    await until(() => slow.connectCount >= 2 && slow.connected && !tab6.connected, 700);
+    await sync(slow);
+
+    expect(slow.connected).toBe(true);
+    expect(got(slow, 'session:tab_limit')).toHaveLength(0);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    for (const t of live) expect(t.connected).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+});
