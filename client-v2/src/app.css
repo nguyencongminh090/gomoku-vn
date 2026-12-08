@@ -1,4 +1,5 @@
 /* Shell pieces v1 has no class for. */
+.pav img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .v2-nav { gap: 16px; }
 .v2-me { font-size: var(--text-sm); font-weight: 600; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
