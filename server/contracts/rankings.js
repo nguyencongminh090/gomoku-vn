@@ -17,67 +17,43 @@ const rankingCategorySchema = z.enum(RANKING_CATEGORIES);
 const rankingsScopeSchema = z.enum(['all', 'vn', 'friends', 'club']);
 
 /**
- * Query-string integer param using `z.coerce.number()` with exact default + clamp behaviour:
- *   - omitted / blank string → `fallback`
- *   - finite numeric string/number → truncated integer; `0` → `fallback`, else clamped to `[min, max]`
- *   - non-numeric strings, Infinity, arrays, objects, booleans → validation error (400)
+ * `parseInt(raw, 10) || fallback`, then clamped: the exact pre-F579 route arithmetic.
+ * Any input is accepted (`'2abc'` → 2, `'abc'` → fallback, `['2','3']` → 2), never a 400.
+ * `.optional()` is required: in Zod 4 an absent key fails a bare `z.unknown()` field with `nonoptional`.
  *
  * @param {number} fallback
  * @param {number} min
  * @param {number} [max]
  */
 function clampedIntQueryParam(fallback, min, max) {
-  return z
-    .preprocess(
-      (raw) => {
-        if (raw === undefined) return undefined;
-        if (typeof raw === 'string') return raw.trim() === '' ? undefined : raw;
-        if (typeof raw === 'number') return raw;
-        return NaN;
-      },
-      z.coerce.number().finite().optional(),
-    )
-    .transform((num) => {
-      if (num === undefined) return fallback;
-      const n = Math.trunc(num);
-      if (n === 0) return fallback;
-      const floored = Math.max(min, n);
-      return max === undefined ? floored : Math.min(max, floored);
-    });
+  return z.unknown().optional().transform((raw) => {
+    const floored = Math.max(min, parseInt(/** @type {any} */ (raw), 10) || fallback);
+    return max === undefined ? floored : Math.min(max, floored);
+  });
 }
 
 /**
  * Query contract for `GET /api/rankings`.
  *
- * Preserves existing fallback/clamp semantics:
- *   - unknown `category` string → `WINNING_RULES[0]` ('freestyle')
- *   - unknown `scope` string → 'all'
- *   - `page` default 1, clamped >= 1
- *   - `limit` default 50, 0 → 50, clamped [1, 100]
- *   - `q` default '', trimmed and sliced to 30 chars
- * Rejects non-numeric `page`/`limit` and non-string/duplicate-array params with 400.
+ * Never rejects: every field reproduces the route's pre-F579 fallback/clamp exactly, so no query
+ * accepted before F579 now fails (F579 Don't):
+ *   - `category` not a known rule string (incl. arrays) → `WINNING_RULES[0]` ('freestyle')
+ *   - `scope` not a known scope string (incl. arrays) → 'all'
+ *   - `page` = `max(1, parseInt || 1)`; `limit` = `min(100, max(1, parseInt || 50))`
+ *   - `q` = trimmed, sliced to 30 chars when a string, else ''
  */
 const rankingsQuerySchema = z.object({
-  category: z
-    .string()
-    .optional()
-    .transform((raw) => {
-      const parsed = rankingCategorySchema.safeParse(raw);
-      return parsed.success ? parsed.data : RANKING_CATEGORIES[0];
-    }),
+  category: z.unknown().optional().transform((raw) => {
+    const parsed = rankingCategorySchema.safeParse(raw);
+    return parsed.success ? parsed.data : RANKING_CATEGORIES[0];
+  }),
   page: clampedIntQueryParam(1, 1),
   limit: clampedIntQueryParam(50, 1, 100),
-  q: z
-    .string()
-    .optional()
-    .transform((raw) => (raw ? raw.trim().slice(0, 30) : '')),
-  scope: z
-    .string()
-    .optional()
-    .transform((raw) => {
-      const parsed = rankingsScopeSchema.safeParse(raw);
-      return parsed.success ? parsed.data : /** @type {'all'} */ ('all');
-    }),
+  q: z.unknown().optional().transform((raw) => (typeof raw === 'string' ? raw.trim().slice(0, 30) : '')),
+  scope: z.unknown().optional().transform((raw) => {
+    const parsed = rankingsScopeSchema.safeParse(raw);
+    return parsed.success ? parsed.data : /** @type {'all'} */ ('all');
+  }),
 });
 
 const rankingClubSchema = z.object({
