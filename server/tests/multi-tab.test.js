@@ -23,7 +23,11 @@ jest.mock('../managers/rank-cache', () => ({ standingOf: () => null, ratingsOf: 
 jest.mock('../managers/avatar-lookup', () => ({ avatarUrlFor: () => null }));
 jest.mock('../db/database', () => ({ saveGame: jest.fn(), saveTournamentGame: jest.fn(), getProfileById: () => null }));
 
-const mockSessionManager = { revokeOtherSessionsForUser: jest.fn() };
+const mockRevoked = new Set(); // session ids getValidSession refuses (B577)
+const mockSessionManager = {
+  revokeOtherSessionsForUser: jest.fn(),
+  getValidSession: jest.fn((sid) => (mockRevoked.has(sid) ? null : { sessionId: sid })),
+};
 jest.mock('../managers/SessionManager', () => mockSessionManager);
 
 const challengeHooks = {};
@@ -74,6 +78,7 @@ beforeAll((done) => {
       isGuest: !!a.isGuest,
     };
     if (a.sid) s.sessionId = a.sid;
+    if (a.route) s.data.route = a.route;
     next();
   });
   init(io);
@@ -129,6 +134,7 @@ function makeLiveGameRoom(aId = 'a', bId = 'b') {
 
 beforeEach(() => {
   clients = [];
+  mockRevoked.clear();
   jest.clearAllMocks();
   DisconnectHandler._resetOutage();
   gameControl._reset();
@@ -1199,5 +1205,173 @@ describe('B576: half-open sockets at MAX_SOCKETS_PER_SESSION (5)', () => {
     await until(() => !p6.connected);
     expect(got(p6, 'session:tab_limit')).toHaveLength(1);
     expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  describe('B577: the session or the tab goes away while the probe waits', () => {
+    const SID = 'sess-old';
+    const connecting = () => io.of('/')._preConnectSockets.size;
+
+    /** 4 live + 1 half-open sibling, and a 6th tab the server is holding in the probe. */
+    async function holdSixthTab(extraAuth = {}, opts = {}) {
+      const live = [];
+      for (let i = 1; i <= 4; i++) live.push(await openVia(url, 'a', { sid: SID, clientId: `s-${i}` }));
+      const ghost = await openVia(proxyUrl, 'a', { sid: SID, clientId: 's-ghost' });
+      await Promise.all([...live, ghost].map(sync));
+      blackholeProxySockets();
+      const tab6 = connectClient(url, {
+        auth: { uid: 'a', sid: SID, clientId: 's-6', ...extraAuth },
+        transports: ['websocket'], reconnection: false, forceNew: true, ...opts,
+      });
+      clients.push(tab6);
+      const outcome = new Promise((resolve) => {
+        tab6.once('connect', () => resolve('connected'));
+        tab6.once('connect_error', (err) => resolve(err.message));
+      });
+      await until(() => connecting() === 1);
+      return { live, tab6, outcome };
+    }
+
+    function httpReq(reqPath, { method = 'GET', body = null } = {}) {
+      const { port } = server.address();
+      return new Promise((resolve, reject) => {
+        const req = http.request(
+          { host: '127.0.0.1', port, path: reqPath, method, headers: { connection: 'close' } },
+          (res) => {
+            let data = '';
+            res.on('data', (chunk) => { data += chunk; });
+            res.on('end', () => resolve(data));
+          },
+        );
+        req.on('error', reject);
+        if (body) req.write(body);
+        req.end();
+      });
+    }
+
+    /** Send Socket.IO CONNECT + DISCONNECT in one polling batch so conn closes before io.use runs. */
+    async function sendPreClosedPollingConnect(auth) {
+      const openText = await httpReq('/socket.io/?EIO=4&transport=polling');
+      const eioSid = JSON.parse(openText.slice(1)).sid;
+      const pollPath = `/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(eioSid)}`;
+      await httpReq(pollPath, { method: 'POST', body: `40${JSON.stringify(auth)}\x1e41` });
+      // Drain the buffered Engine.IO close packet so polling's 30 s closeTimeout is cleared.
+      await httpReq(pollPath).catch(() => {});
+    }
+
+    function captureFloodsFor(sid, fn) {
+      let floods = null;
+      const realSet = Map.prototype.set;
+      const spy = jest.spyOn(Map.prototype, 'set').mockImplementation(function set(k, v) {
+        if (k === sid && v && typeof v.refs === 'number') floods = this;
+        return realSet.call(this, k, v);
+      });
+      return Promise.resolve().then(fn).finally(() => spy.mockRestore()).then((res) => ({ res, floods }));
+    }
+
+    test('another device logs in: it stays, the old tab gets AUTH_INVALID and revokes nothing', async () => {
+      config.TAB_LIMIT_PROBE_MS = 2000;
+      const { outcome } = await holdSixthTab();
+      mockSessionManager.revokeOtherSessionsForUser.mockImplementationOnce(() => { mockRevoked.add(SID); });
+      const newDevice = await openVia(url, 'a', { sid: 'sess-new', clientId: 'n-1' });
+
+      expect(await outcome).toBe('AUTH_INVALID');
+      await sync(newDevice);
+      expect(newDevice.connected).toBe(true);
+      expect(got(newDevice, 'session:kicked')).toHaveLength(0);
+      expect(mockSessionManager.revokeOtherSessionsForUser.mock.calls).toEqual([['a', 'sess-new']]);
+      expect(state.getActiveSockets('a').map((s) => s.sessionId)).toEqual(['sess-new']);
+    });
+
+    // Same order as routes/auth.js and AdminUserService: revoke the rows, then close the tracked sockets.
+    test.each([
+      ['logout', () => state.closeSessionSockets(SID, 'session:logout', { code: 'SESSION_LOGGED_OUT' })],
+      ['account lock', () => state.closeUserSockets('a', 'session:kicked', { code: 'ACCOUNT_LOCKED' })],
+    ])('%s: the waiting tab is refused', async (_name, closeSockets) => {
+      config.TAB_LIMIT_PROBE_MS = 2000;
+      const { outcome } = await holdSixthTab();
+      mockRevoked.add(SID);
+      closeSockets();
+      expect(await outcome).toBe('AUTH_INVALID');
+      expect(state.getActiveSockets('a')).toHaveLength(0);
+    });
+
+    test('session no longer valid, sockets not closed: refused, and the half-open sibling is still reaped', async () => {
+      const { live, outcome } = await holdSixthTab();
+      mockRevoked.add(SID);
+      expect(await outcome).toBe('AUTH_INVALID');
+      expect(state.getActiveSockets('a')).toHaveLength(4);
+      await Promise.all(live.map(sync));
+    });
+
+    test('direct-route socket revoked mid-probe gets AUTH_TICKET (falls back to CF, does not blacklist direct)', async () => {
+      const { live, outcome } = await holdSixthTab({ route: 'direct' });
+      mockRevoked.add(SID);
+      expect(await outcome).toBe('AUTH_TICKET');
+      expect(connecting()).toBe(0);
+      expect(state.getActiveSockets('a')).toHaveLength(4);
+      await Promise.all(live.map(sync));
+    });
+
+    // A DB error says nothing about the session: AUTH_INVALID would send a signed-in user to login.html.
+    test('session recheck throws: the conn is dropped, not refused, and the tab gets in on its own reconnect', async () => {
+      const { live, outcome } = await holdSixthTab({}, { reconnection: true, reconnectionDelay: 10 });
+      mockSessionManager.getValidSession.mockImplementationOnce(() => { throw new Error('SQLITE_BUSY'); });
+      expect(await outcome).toBe('connected');
+      expect(mockSessionManager.getValidSession).toHaveBeenCalledTimes(2);
+      expect(connecting()).toBe(0);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+      await Promise.all(live.map(sync));
+    });
+
+    test('the waiting tab closes: no flood bucket and no connecting socket left behind', async () => {
+      const { res: held, floods } = await captureFloodsFor(SID, () => holdSixthTab());
+      expect(floods.get(SID).refs).toBe(5);
+
+      held.tab6.disconnect();
+      await until(() => state.getActiveSockets('a').length === 4); // ghost reaped
+      await until(() => connecting() === 0);
+      expect(floods.get(SID).refs).toBe(4);
+
+      for (const t of held.live) t.disconnect();
+      await until(() => state.getActiveSockets('a').length === 0);
+      expect(floods.has(SID)).toBe(false);
+    });
+
+    test('pre-middleware close (40+41 polling batch) neither leaks flood refs unprobed nor probes siblings at cap', async () => {
+      const preSid = 'sess-preclose';
+      const { res: t1, floods } = await captureFloodsFor(preSid, async () => {
+        const t = await openVia(url, 'a', { sid: preSid, clientId: 'pc-1' });
+        await sync(t);
+        return t;
+      });
+      expect(floods.get(preSid).refs).toBe(1);
+
+      // Unprobed path (< 5 tabs): pre-closed handshake must not increment bucket.refs.
+      await sendPreClosedPollingConnect({ uid: 'a', sid: preSid, clientId: 'pc-abort' });
+      await new Promise((r) => setTimeout(r, 60));
+      expect(connecting()).toBe(0);
+      expect(floods.get(preSid).refs).toBe(1);
+
+      // Probed path (4 live + 1 half-open): pre-closed 6th tab must not probe/reap the half-open sibling.
+      config.TAB_LIMIT_PROBE_MS = 100;
+      const live = [t1];
+      for (let i = 2; i <= 4; i++) live.push(await openVia(url, 'a', { sid: preSid, clientId: `pc-${i}` }));
+      const ghost = await openVia(proxyUrl, 'a', { sid: preSid, clientId: 'pc-ghost' });
+      await Promise.all([...live, ghost].map(sync));
+      blackholeProxySockets();
+      expect(floods.get(preSid).refs).toBe(5);
+
+      await sendPreClosedPollingConnect({ uid: 'a', sid: preSid, clientId: 'pc-6' });
+      await new Promise((r) => setTimeout(r, 180));
+      expect(connecting()).toBe(0);
+      expect(state.getActiveSockets('a')).toHaveLength(5);
+      expect(floods.get(preSid).refs).toBe(5);
+
+      for (const t of live) t.disconnect();
+      // Drop the half-open proxy server socket too so afterEach sees zero active sockets.
+      for (const p of proxyPairs) if (p.sSock) p.sSock.destroy();
+      await until(() => state.getActiveSockets('a').length === 0);
+      expect(floods.has(preSid)).toBe(false);
+    });
   });
 });

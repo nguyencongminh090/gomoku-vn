@@ -202,9 +202,11 @@ function init(io) {
   const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
   // B576: active Engine.IO v4 liveness probe for existing same-session siblings when a new tab
-  // hits MAX_SOCKETS_PER_SESSION. Runs in io.use() BEFORE the flood middleware (so an incoming
-  // tab that aborts mid-probe never leaks bucket.refs) and BEFORE _doConnect sends Socket.IO
-  // CONNECT (so the client does not emit room:join / lobby:subscribe while we wait).
+  // hits MAX_SOCKETS_PER_SESSION. Runs in io.use() BEFORE _doConnect sends Socket.IO CONNECT
+  // (so the client does not emit room:join / lobby:subscribe while we wait), and BEFORE the flood
+  // middleware. That order alone does not protect bucket.refs: a tab that closed before CONNECT
+  // (pre-middleware or mid-probe) never fires 'disconnect', so both middlewares refuse closed
+  // connections before the flood middleware counts them (B577).
   const inFlightProbes = new WeakMap(); // sibling socket → Promise<'alive' | 'dead'>
 
   function probeSibling(sibling, timeoutMs) {
@@ -317,6 +319,9 @@ function init(io) {
   }
 
   io.use((socket, next) => {
+    // B577: Namespace._add awaits _createSocket before running middlewares; refuse an already-closed
+    // conn up front so it neither probes siblings nor leaks a flood ref on the unprobed path.
+    if (socket.conn && socket.conn.readyState !== 'open') return next(new Error('CLIENT_CLOSED'));
     const user = socket.user;
     const sid = typeof socket.sessionId === 'string' && socket.sessionId.length > 0 ? socket.sessionId : null;
     if (!user || !sid) return next();
@@ -335,24 +340,35 @@ function init(io) {
 
     const timeoutMs = config.TAB_LIMIT_PROBE_MS || 2500;
     probeSiblingsAtCap(liveSiblings, maxTabs, timeoutMs, socket).then((dead) => {
+      // B577: while we waited this socket was in no index, so a close or a revoke could not reach it.
+      // Refuse with next(err), never by dropping next(): only its callback takes the socket out of
+      // Socket.IO's _preConnectSockets. Direct-route sockets get AUTH_TICKET (matching verifySocketToken)
+      // so the client falls back to CF instead of blacklisting the direct path for 15 min.
+      const closed = !!socket.conn && socket.conn.readyState !== 'open';
+      if (closed || !sessionManager.getValidSession(sid)) {
+        reapDeadSiblings(dead);
+        const authCode = socket.data && socket.data.route === 'direct' ? 'AUTH_TICKET' : 'AUTH_INVALID';
+        return next(new Error(closed ? 'CLIENT_CLOSED' : authCode));
+      }
       if (dead.length > 0) {
-        const incomingOpen = !socket.conn || socket.conn.readyState === 'open';
-        if (incomingOpen) {
-          // Hand off to io.on('connection') so trackSocket(incoming) runs BEFORE the dead
-          // siblings' synchronous 'disconnect' fires (prevents false absence on room reload).
-          socket._reapDeadSiblings = dead;
-          setImmediate(() => {
-            if (socket._reapDeadSiblings) {
-              const leftover = socket._reapDeadSiblings;
-              socket._reapDeadSiblings = null;
-              reapDeadSiblings(leftover);
-            }
-          });
-        } else {
-          reapDeadSiblings(dead);
-        }
+        // Hand off to io.on('connection') so trackSocket(incoming) runs BEFORE the dead
+        // siblings' synchronous 'disconnect' fires (prevents false absence on room reload).
+        socket._reapDeadSiblings = dead;
+        setImmediate(() => {
+          if (socket._reapDeadSiblings) {
+            const leftover = socket._reapDeadSiblings;
+            socket._reapDeadSiblings = null;
+            reapDeadSiblings(leftover);
+          }
+        });
       }
       next();
+    }).catch((err) => {
+      // A failed lookup is not an invalid session, and AUTH_INVALID would sign the user out. Drop the
+      // conn instead: the client's reconnect loop retries that, but not a middleware refusal.
+      logger.error('[Socket] Tab-cap probe failed:', err && (err.stack || err.message));
+      if (socket.conn) socket.conn.close();
+      next(new Error('CLIENT_CLOSED'));
     });
   });
 
@@ -361,6 +377,7 @@ function init(io) {
   const newBucket = () => ({ windowStart: Date.now(), eventCount: 0, violationStreak: 0, refs: 0, counts: new Map() });
 
   io.use((socket, next) => {
+    if (socket.conn && socket.conn.readyState !== 'open') return next(new Error('CLIENT_CLOSED'));
     const WINDOW_MS = 1000;
     const sid = typeof socket.sessionId === 'string' && socket.sessionId ? socket.sessionId : null;
     let bucket;
