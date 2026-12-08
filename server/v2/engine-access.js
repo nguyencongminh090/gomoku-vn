@@ -20,13 +20,15 @@ const database = require('../db/database');
 const roomManager = require('../managers/RoomManager');
 const EngineHandler = require('../socket/handlers/EngineHandler');
 const { tournamentGameMap } = require('../socket/tournamentState');
-const { stateFromGame } = require('../engine/RuleMapper');
+const { stateFromGame, validateState } = require('../engine/RuleMapper');
 const { ERR, RULE_IDS } = require('../engine/constants');
 
 const IN_LIVE_GAME = 'ENGINE_IN_LIVE_GAME';
 const SWEEP_MS = 1000;
 /** Same budget on every device, so nodes/s compares across devices. */
 const JOB = Object.freeze({ nbest: 1, maxNode: 2000000, deadlineMs: 8000 });
+/** Lease IDs currently inside analyze() (guards the microtask gap before EngineService._execute sets transport.inFlight). */
+const analyzing = new Set();
 
 const LAB_ID = 'lab';
 const LAB_STATE = Object.freeze({
@@ -62,6 +64,7 @@ function authorize({ user, purpose, gameId }) {
   const state = savedState(gameId);
   if (!state) return ERR.FORBIDDEN;
   if (!Object.prototype.hasOwnProperty.call(RULE_IDS, state.winningRule || 'freestyle')) return ERR.RULE_UNSUPPORTED;
+  try { validateState(state); } catch (e) { return (e && typeof e.code === 'string' && e.code.startsWith('ENGINE_')) ? e.code : ERR.BAD_STATE; }
   return true;
 }
 
@@ -87,10 +90,17 @@ async function analyze(socket, payload) {
     EngineHandler.revokeLease(lease.id);
     return { ok: false, code: IN_LIVE_GAME };
   }
-  if (service.transport && service.transport.inFlight) return { ok: false, code: ERR.BUSY };
+  if (analyzing.has(lease.id) || (service.transport && service.transport.inFlight)) return { ok: false, code: ERR.BUSY };
+  if (service.transport && service.transport.ready === false) return { ok: false, code: ERR.NOT_READY };
   const pos = lease.gameId === p.gameId ? position(p.gameId, p.ply) : null;
   if (!pos) return { ok: false, code: ERR.FORBIDDEN };
-  const r = await service.submit('analysis', { state: pos.state, ...JOB });
+  analyzing.add(lease.id);
+  let r;
+  try {
+    r = await service.submit('analysis', { state: pos.state, ...JOB });
+  } finally {
+    analyzing.delete(lease.id);
+  }
   if (inLiveGame(userId)) {
     EngineHandler.revokeLease(lease.id);
     return { ok: false, code: IN_LIVE_GAME };
@@ -111,7 +121,7 @@ function release(socket, payload) {
 
 function sweep() {
   const leases = EngineHandler.getLeaseManager();
-  for (const l of leases.list()) if (inLiveGame(l.userId)) leases.revoke(l.id);
+  for (const l of leases.list()) if (inLiveGame(l.userId)) EngineHandler.revokeLease(l.id);
 }
 
 function wire(io) {
