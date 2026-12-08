@@ -148,14 +148,28 @@ export class EngineManager {
     await this.lockDone;
     if (run !== this.run) return false;
     return new Promise((resolve) => {
-      const done = locks.request(ENGINE_LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
-        if (!lock) { resolve(false); return undefined; }
-        if (run !== this.run) { resolve(true); return undefined; } // disposed while waiting: let it go at once
-        return new Promise<void>((release) => { this.releaseLock = release; resolve(true); });
-      }).catch(() => { // AbortError: another tab stole it
-        resolve(false);
-        if (run === this.run) this.dispose('stolen');
-      });
+      let acquired = false;
+      let done: Promise<unknown>;
+      try {
+        done = locks.request(ENGINE_LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
+          if (!lock) { resolve(false); return undefined; }
+          if (run !== this.run) { resolve(true); return undefined; } // disposed while waiting: let it go at once
+          acquired = true;
+          return new Promise<void>((release) => { this.releaseLock = release; resolve(true); });
+        }).catch((e: unknown) => {
+          const name = (e as { name?: string } | null)?.name;
+          if (name === 'AbortError') {
+            resolve(false);
+            if (acquired && run === this.run) this.dispose('stolen');
+            return;
+          }
+          // Web Locks blocked/unavailable (e.g. SecurityError): fall back to server ENGINE_LEASE_HELD.
+          if (!acquired) resolve(true);
+        });
+      } catch {
+        resolve(true);
+        return;
+      }
       this.lockDone = done.then(() => {}, () => {});
     });
   }
