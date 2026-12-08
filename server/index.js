@@ -199,7 +199,7 @@ if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sess
 
 // v2 SPA prototype (F580), off unless V2_ENABLED. After the route cookie (v2 pages open the socket too), before
 // express.static and the catch-all.
-if (config.V2_ENABLED) app.use('/v2', require('./v2/serve').createV2Router());
+if (config.V2_ENABLED) app.use('/v2', require('./v2/serve').createV2Router({ directCfg, sessionManager }));
 
 // Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
 app.use(indexLinkHints(clientPath));

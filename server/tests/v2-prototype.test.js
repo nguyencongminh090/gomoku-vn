@@ -48,6 +48,47 @@ describe('createV2Router', () => {
   test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
     expect((await get(p)).status).toBe(418);
   });
+
+  test('/v2/direct-route returns 204 no-store and issues or clears gvn_sock for #415 SPA auth', async () => {
+    const config = require('../config');
+    const directRoute = require('../socket/direct-route');
+    const directCfg = { enabled: true, url: 'https://direct.play3cr.win', port: 3999, countries: new Set(['VN']) };
+    const sessionManager = { getValidSession: (sid) => (sid === 'sid-B' ? { sessionId: 'sid-B' } : null) };
+    const app2 = express();
+    app2.use('/v2', createV2Router({ distDir: dir, directCfg, sessionManager }));
+    const srv2 = http.createServer(app2).listen(0);
+    await new Promise((r) => srv2.once('listening', r));
+    const base2 = `http://127.0.0.1:${srv2.address().port}`;
+    try {
+      // Eligible country + valid session → fresh nonce for sid-B.
+      const r1 = await fetch(`${base2}/v2/direct-route`, {
+        headers: { cookie: `${config.SESSION_COOKIE_NAME}=sid-B`, 'cf-ipcountry': 'VN' },
+      });
+      expect(r1.status).toBe(204);
+      expect(r1.headers.get('cache-control')).toBe('no-store');
+      const set1 = r1.headers.get('set-cookie') || '';
+      const m = set1.match(/gvn_sock=([^;]+)/);
+      expect(m).not.toBeNull();
+      const parsed = JSON.parse(decodeURIComponent(m[1]));
+      expect(parsed.u).toBe('https://direct.play3cr.win');
+      expect(directRoute.open(parsed.n, directRoute.KIND_NONCE)).toMatchObject({ sessionId: 'sid-B', country: 'VN' });
+
+      // Invalid/signed-out session with stale gvn_sock → clears gvn_sock.
+      const r2 = await fetch(`${base2}/v2/direct-route`, {
+        headers: { cookie: `${config.SESSION_COOKIE_NAME}=dead; gvn_sock=stale`, 'cf-ipcountry': 'VN' },
+      });
+      expect(r2.status).toBe(204);
+      expect(r2.headers.get('set-cookie')).toMatch(/gvn_sock=;/);
+
+      // Default router without directCfg → quiet 204 no-store, no cookie.
+      const r3 = await get('/v2/direct-route');
+      expect(r3.status).toBe(204);
+      expect(r3.headers.get('cache-control')).toBe('no-store');
+      expect(r3.headers.get('set-cookie')).toBeNull();
+    } finally {
+      srv2.close();
+    }
+  });
 });
 
 describe('V2_ENABLED', () => {
