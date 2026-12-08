@@ -6,12 +6,13 @@ import type { GameState } from '../src/types';
 const h = vi.hoisted(() => {
   let handlers = new Map<string, Array<(...a: any[]) => void>>();
   let user = { userId: 'me', displayName: 'Me', isGuest: true };
+  const engineStarts: Array<{ purpose: string; gameId: string; takeover?: boolean }> = [];
   const makeClient = () => {
     const map = new Map<string, Array<(...a: any[]) => void>>();
     const c = {
-      socket: null as any, emit: vi.fn(), acks: [] as Array<{ data: any; cb: (e: Error | null, r?: any) => void }>,
+      socket: null as any, emit: vi.fn(), acks: [] as Array<{ ev: string; data: any; cb: (e: Error | null, r?: any) => void }>,
       on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
-      emitAck(_ev: string, data: any, _ms: number, cb: any) { c.acks.push({ data, cb }); },
+      emitAck(ev: string, data: any, _ms: number, cb: any) { c.acks.push({ ev, data, cb }); },
       enter: vi.fn(), detach: vi.fn(), destroy: vi.fn(), bindStatusBanner() {}, _reportPresence: vi.fn(),
     };
     c.socket = { on: c.on, auth: {} as Record<string, unknown> };
@@ -23,6 +24,7 @@ const h = vi.hoisted(() => {
   return {
     get client() { return client; },
     get user() { return user; },
+    engineStarts,
     setUser(u: typeof user) { user = u; },
     shared() {
       sharedCount++;
@@ -32,6 +34,19 @@ const h = vi.hoisted(() => {
     fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)),
   };
 });
+vi.mock('@v1/js/engine/engine-host.js', () => ({
+  EngineHost: class FakeEngineHost {
+    state = 'idle'; leaseId: string | null = null; variant: string | null = 'multi'; worker: unknown = null; WorkerCtor: unknown = class {};
+    constructor(public socket: any, public opts: { onState?: (s: string) => void } = {}) {}
+    async start(args: { purpose: string; gameId: string; takeover?: boolean }) {
+      h.engineStarts.push(args);
+      this.leaseId = `lease-${args.gameId}`;
+      this.state = 'ready';
+      return { ok: true, leaseId: this.leaseId };
+    }
+    dispose() { this.leaseId = null; this.state = 'disposed'; }
+  },
+}));
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
   return {
@@ -47,6 +62,8 @@ vi.mock('../src/v1', async (orig) => {
 });
 
 const store = await import('../src/room-store');
+const { engine, runEngine } = await import('../src/engine');
+const { EnginePanel } = await import('../src/engine-panel');
 const { connect, getClient, logout, me } = await import('../src/socket');
 const { navigate, roomPath, route } = await import('../src/router');
 const { MovedCodec } = await import('../src/v1');
@@ -86,8 +103,9 @@ beforeEach(async () => {
   await flush();
   vi.clearAllMocks();
   h.client.acks.length = 0;
+  h.engineStarts.length = 0;
 });
-afterEach(async () => { render(null, document.getElementById('app')!); navigate('/'); await flush(); store.elsewhere.value = null; vi.useRealTimers(); });
+afterEach(async () => { render(null, document.getElementById('app')!); navigate('/'); await flush(); engine.dispose('route'); store.elsewhere.value = null; vi.useRealTimers(); });
 
 test('moves and clock ticks render no component', async () => {
   let renders = 0;
@@ -261,4 +279,95 @@ test('re-login as a different user destroys the old client and opens a new socke
   expect(me.value?.userId).toBe('userB');
   expect(store.room.value).toBeNull();
   expect(store.elsewhere.value).toBeNull();
+});
+
+test('spectator analysing g1 disposes engine on rematch (g2) and later analyses g2, not g1', async () => {
+  const spectators = [{ userId: 'p1', displayName: 'P1', color: 'BLACK' as const }, { userId: 'p2', displayName: 'P2', color: 'WHITE' as const }];
+  h.fire('room:joined', joined({
+    users: [user('p1', 1), user('p2', 2)],
+    gameState: gameState({ gameId: 'g1', status: 'finished', players: spectators, result: { winner: 'p1' } }),
+    timerSync: sync('black'),
+  }));
+  await flush();
+
+  const run1 = runEngine('g1');
+  await flush();
+  const analyze1 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(analyze1?.data).toMatchObject({ leaseId: 'lease-g1', gameId: 'g1' });
+  analyze1!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: { line: [{ x: 7, y: 7 }], depth: 10, winrateBlack: 0.5, mateIn: null }, stats: { nps: 50_000 } });
+  await run1;
+  expect(engine.active).toBe(true);
+  expect(engine.targetGameId).toBe('g1');
+
+  // Players start Game 2 while spectator is watching: engine must dispose even though spectator is not in players.
+  h.fire('game:init', gameState({ gameId: 'g2', status: 'ongoing', players: spectators }));
+  expect(engine.active).toBe(false);
+  expect(engine.state.value).toBe('disposed');
+  expect(engine.stopReason.value).toBe('game');
+  expect(h.client.emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'lease-g1' });
+
+  // Game 2 finishes; running analysis on g2 must open a lease for g2, not reuse g1.
+  h.fire('game:ended', { result: { winner: 'p2' } });
+  await flush();
+  h.client.acks.length = 0;
+  const run2 = runEngine('g2');
+  await flush();
+  const analyze2 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(h.engineStarts.map((s) => s.gameId)).toEqual(['g1', 'g2']);
+  expect(analyze2?.data).toMatchObject({ leaseId: 'lease-g2', gameId: 'g2' });
+  analyze2!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: null, stats: null });
+  await run2;
+});
+
+test('runEngine disposes previous target if switching games while active, and EnginePanel hides stale results', async () => {
+  const runLab = runEngine('lab');
+  await flush();
+  h.client.acks.find((a) => a.ev === 'v2:analyze')!.cb(null, {
+    ok: true, ply: 1, variant: 'multi', threads: 4,
+    best: { line: [{ x: 7, y: 7 }], depth: 12, winrateBlack: 0.5, mateIn: null },
+    stats: { nps: 100_000 },
+  });
+  await runLab;
+
+  // Render EnginePanel for a different gameId ('g2') while engine holds a result for 'lab'.
+  render(<EnginePanel gameId="g2" boardSize={17} />, document.getElementById('app')!);
+  await flush();
+  expect(document.querySelector('[data-testid=engine]')!.getAttribute('data-state')).toBe('idle');
+  expect(document.querySelector('[data-testid=engine-result]')).toBeNull();
+
+  // Calling runEngine('g2') while engine is still active on 'lab' must dispose 'lab' and start 'g2'.
+  h.client.acks.length = 0;
+  const runG2 = runEngine('g2');
+  await flush();
+  expect(h.client.emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'lease-lab' });
+  expect(h.engineStarts.map((s) => s.gameId)).toEqual(['lab', 'g2']);
+  const analyzeG2 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(analyzeG2?.data).toMatchObject({ leaseId: 'lease-g2', gameId: 'g2' });
+  analyzeG2!.cb(null, {
+    ok: true, ply: 0, variant: 'multi', threads: 4,
+    best: { line: [{ x: 8, y: 8 }], depth: 14, winrateBlack: 0.55, mateIn: null },
+    stats: { nps: 120_000 },
+  });
+  await runG2;
+  await flush();
+  expect(document.querySelector('[data-testid=engine-result]')).not.toBeNull();
+  expect(document.querySelector('[data-testid=engine-result] dd')!.textContent).toBe('I9');
+});
+
+test('reconnect room:joined with a live game stops an auto-resumed engine', async () => {
+  h.fire('room:joined', joined({ gameState: gameState({ gameId: 'g1', status: 'finished', result: { winner: 'me' } }), timerSync: sync('black') }));
+  const run1 = runEngine('g1');
+  await flush();
+  h.client.acks.find((a) => a.ev === 'v2:analyze')!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: null, stats: null });
+  await run1;
+  expect(engine.active).toBe(true);
+
+  // Socket drops and reconnects: session:me auto-restarts g1, then room:joined brings live g2.
+  h.fire('disconnect');
+  expect(engine.state.value).toBe('disposed');
+  h.fire('session:me');
+  expect(engine.active).toBe(true);
+  h.fire('room:joined', joined({ gameState: gameState({ gameId: 'g2', status: 'ongoing' }), timerSync: sync('black') }));
+  expect(engine.active).toBe(false);
+  expect(engine.stopReason.value).toBe('game');
 });

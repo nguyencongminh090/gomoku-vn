@@ -134,4 +134,34 @@ describe('EngineManager', () => {
     expect(await m.analyze()).toBeNull();
     expect([m.state.value, m.error.value]).toEqual(['ready', 'ENGINE_TIMEOUT']);
   });
+
+  test('tracks targetGameId, scopes result.gameId, and clears result/error on route or game dispose', async () => {
+    const { m, hosts, request, up } = tab();
+    expect(m.targetGameId).toBeNull();
+    await up();
+    expect(m.targetGameId).toBe('g');
+    const r = await m.analyze(2);
+    expect(r?.gameId).toBe('g');
+    expect(m.result.value?.gameId).toBe('g');
+
+    // User stop keeps the last result visible on the same game.
+    m.dispose('user');
+    expect(m.result.value?.gameId).toBe('g');
+
+    // Route or game dispose clears stale result/error even when already inactive.
+    m.dispose('route');
+    expect([m.result.value, m.error.value]).toEqual([null, null]);
+
+    // Switching to another game updates targetGameId and analyze payload.
+    const p2 = m.start('g2');
+    await flush();
+    hosts.at(-1)!.settle({ ok: true });
+    expect(await p2).toBe(true);
+    expect(m.targetGameId).toBe('g2');
+    const r2 = await m.analyze(4);
+    expect(r2?.gameId).toBe('g2');
+    expect(request).toHaveBeenLastCalledWith('v2:analyze', { leaseId: 'L', gameId: 'g2', ply: 4 }, expect.any(Number));
+    m.dispose('game');
+    expect([m.state.value, m.stopReason.value, m.result.value]).toEqual(['disposed', 'game', null]);
+  });
 });

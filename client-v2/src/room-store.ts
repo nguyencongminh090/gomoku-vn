@@ -10,7 +10,7 @@
  */
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { RoomClock } from './clock';
-import { stopForGame } from './engine';
+import { engine, stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
 import { markReady, moveAckMs, movePaintMs } from './metrics';
 import { navigate, roomPath, route } from './router';
@@ -301,6 +301,7 @@ function onJoined(d: RoomData): void {
       const g = d.gameState;
       const seated = !!g && g.status !== 'finished' && g.players.some((p) => p.userId === myId());
       elsewhere.value = seated ? d.roomId : null;
+      if (seated) stopForGame();
       return;
     }
     current = d.roomId;
@@ -312,6 +313,9 @@ function onJoined(d: RoomData): void {
   clock.serverTime(d.serverTime);
   const { gameState, timer, timerSync, ...data } = d;
   gs = gameState ?? null;
+  if (playing() || (gs && gs.status !== 'finished') || (engine.targetGameId && gs?.gameId !== engine.targetGameId)) {
+    stopForGame();
+  }
   batch(() => {
     room.value = data;
     if (typeof d.controlling === 'boolean') controlling.value = d.controlling;
@@ -346,7 +350,7 @@ function onInit(g: GameState): void {
   gs = g;
   fires = 0;
   clearPending();
-  if (mine()) stopForGame();
+  stopForGame();
   batch(() => {
     if (typeof g.controlling === 'boolean') controlling.value = g.controlling;
     offers.value = { undo: g.undoOffer ?? undefined };
