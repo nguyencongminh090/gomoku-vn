@@ -1,0 +1,63 @@
+'use strict';
+
+/**
+ * serve.js — the v2 SPA prototype under /v2 (F580, features/v2-architecture). Mounted only when V2_ENABLED=true.
+ *
+ * Everything stays below one prefix, so /api, /socket.io, /og, oauth-complete, offline and diagnostic never reach
+ * this router. /en/v2/… arrives here too: enPrefix() strips /en first and the SPA reads the language from the URL.
+ *
+ * COOP/COEP go on EVERY response: cross-origin isolation is decided once per document load, so a single HTML
+ * response without COEP would lose the multi-thread engine for the whole SPA visit (#408).
+ */
+
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const { ENGINE_COEP } = require('../config/csp');
+
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+/** SPA routes. The .html names are what v1's shared SocketClient/session.js redirect to (relative URLs). */
+const SPA_ROUTES = new Set(['/', '/index.html', '/login', '/login.html', '/rankings', '/room', '/lab']);
+
+const DIST = path.join(__dirname, '..', '..', 'client-v2', 'dist');
+
+/** @param {{ distDir?: string }} [opts] */
+function createV2Router({ distDir = DIST } = {}) {
+  const router = express.Router();
+  const indexFile = path.join(distDir, 'index.html');
+
+  router.use((req, res, next) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', ENGINE_COEP);
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  // Vite names every file by content hash. A missing one is a real 404, never the SPA page.
+  router.use('/assets', express.static(path.join(distDir, 'assets'), {
+    index: false, setHeaders: (res) => res.setHeader('Cache-Control', IMMUTABLE),
+  }), (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.status(404).type('text/plain').send('Not found');
+  });
+
+  router.get('*', (req, res) => {
+    const p = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
+    // A v1 page the prototype does not have (tournament.html after an assigned match, …): the v1 page opens.
+    if (!SPA_ROUTES.has(p) && /^\/[a-z-]+\.html$/.test(p)) {
+      const q = req.originalUrl.indexOf('?');
+      return res.redirect(302, (req.lang === 'en' ? '/en' : '') + p + (q < 0 ? '' : req.originalUrl.slice(q)));
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    if (!fs.existsSync(indexFile)) {
+      return res.status(503).type('text/plain').send('v2 is not built: npm --prefix client-v2 run build');
+    }
+    res.status(SPA_ROUTES.has(p) ? 200 : 404);
+    return res.sendFile(indexFile, { cacheControl: false });
+  });
+
+  return router;
+}
+
+module.exports = { createV2Router, SPA_ROUTES };

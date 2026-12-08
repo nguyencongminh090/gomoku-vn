@@ -1,0 +1,125 @@
+'use strict';
+/** F580: the v2 prototype's server side — isolation headers and routing, and who may use the engine. */
+const { EventEmitter } = require('events');
+const express = require('express');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { createV2Router } = require('../v2/serve');
+
+describe('createV2Router', () => {
+  let dir; let server; let base;
+  beforeAll(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-dist-'));
+    fs.mkdirSync(path.join(dir, 'assets'));
+    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>v2</title>');
+    fs.writeFileSync(path.join(dir, 'assets', 'a-1.js'), 'x');
+    const app = express();
+    app.use('/v2', createV2Router({ distDir: dir }));
+    app.use('/empty', createV2Router({ distDir: path.join(dir, 'none') }));
+    app.use((req, res) => res.status(418).send('v1'));
+    server = http.createServer(app).listen(0);
+    await new Promise((r) => server.once('listening', r));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  afterAll(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const get = (p) => fetch(base + p, { redirect: 'manual' });
+
+  test.each([
+    ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
+    ['/v2/lab', 200], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+  ])('%s → %i, isolated and not indexed', async (p, status) => {
+    const r = await get(p);
+    expect(r.status).toBe(status);
+    expect(r.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(r.headers.get('cross-origin-embedder-policy')).toBe(require('../config/csp').ENGINE_COEP);
+    expect(r.headers.get('x-robots-tag')).toMatch(/noindex/);
+  });
+  test('only hashed assets are cached for long; a missing one is not the SPA page', async () => {
+    expect((await get('/v2/assets/a-1.js')).headers.get('cache-control')).toMatch(/immutable/);
+    expect((await get('/v2/')).headers.get('cache-control')).toBe('no-cache');
+    expect(await (await get('/v2/assets/gone.js')).text()).toBe('Not found');
+  });
+  test('a v1 page it does not have opens in v1 with its query', async () => {
+    const r = await get('/v2/tournament.html?id=5');
+    expect([r.status, r.headers.get('location')]).toEqual([302, '/tournament.html?id=5']);
+  });
+  test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
+    expect((await get(p)).status).toBe(418);
+  });
+});
+
+describe('V2_ENABLED', () => {
+  const read = (v) => {
+    const old = process.env.V2_ENABLED;
+    if (v === undefined) delete process.env.V2_ENABLED; else process.env.V2_ENABLED = v;
+    let out; jest.isolateModules(() => { out = require('../config').V2_ENABLED; });
+    if (old === undefined) delete process.env.V2_ENABLED; else process.env.V2_ENABLED = old;
+    return out;
+  };
+  test.each([[undefined, false], ['', false], ['1', false], ['false', false], ['true', true]])('%p → %p', (v, want) => expect(read(v)).toBe(want));
+});
+
+describe('engine access', () => {
+  const access = require('../v2/engine-access');
+  const EngineHandler = require('../socket/handlers/EngineHandler');
+  const roomManager = require('../managers/RoomManager');
+  const database = require('../db/database');
+  const { tournamentGameMap } = require('../socket/tournamentState');
+  const user = { userId: 'u1' };
+  const ask = (gameId, purpose = 'analysis') => access.authorize({ user, purpose, gameId });
+  const game = (status, id = 'u1') => ({ status, players: [{ userId: id }, { userId: 'u2' }] });
+  const row = { ended_at: '2026-01-01', board_size: 15, winning_rule: 'freestyle', walls: '[]', portals: null, moves: JSON.stringify([{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]) };
+  let room; let lease; let submit; let revoked;
+
+  beforeEach(() => {
+    room = null; lease = { id: 'L', gameId: 'g1', userId: 'u1' }; revoked = [];
+    submit = jest.fn(async () => ({ ok: true, result: { best: null, stats: { nps: 5 } } }));
+    jest.spyOn(roomManager, 'getRoomByUser').mockImplementation(() => room);
+    jest.spyOn(database, 'getGameById').mockImplementation((id) => (id === 'g1' ? row : id === 'open' ? { ...row, ended_at: null } : undefined));
+    const leases = { owned: (id, sid) => (id === 'L' && sid === 's1' ? lease : null), list: () => [lease], revoke: (id) => revoked.push(id) };
+    jest.spyOn(EngineHandler, 'getLeaseManager').mockReturnValue(leases);
+    jest.spyOn(EngineHandler, 'revokeLease').mockImplementation((id) => revoked.push(id));
+    jest.spyOn(EngineHandler, 'getService').mockReturnValue({ submit, transport: { variant: 'multi', threads: 4 } });
+  });
+  afterEach(() => { jest.restoreAllMocks(); tournamentGameMap.clear(); });
+  const socket = (id = 's1') => Object.assign(new EventEmitter(), { id, user });
+
+  test.each([['g1', true], ['lab', true], ['open', 'ENGINE_FORBIDDEN'], ['none', 'ENGINE_FORBIDDEN'], [undefined, 'ENGINE_FORBIDDEN'], [{}, 'ENGINE_FORBIDDEN']])(
+    'saved game %p → %p', (id, want) => expect(ask(id)).toBe(want));
+  test('only analysis', () => expect(ask('g1', 'opponent')).toBe('ENGINE_FORBIDDEN'));
+  test.each([['ongoing', 'u1', access.IN_LIVE_GAME], ['interrupted', 'u1', access.IN_LIVE_GAME], ['finished', 'u1', true], ['ongoing', 'other', true]])(
+    'room game %s seated %s → %p', (status, id, want) => { room = { gameState: game(status, id) }; expect(ask('g1')).toBe(want); expect(ask('lab')).toBe(want); });
+  test('a live tournament game refuses too', () => {
+    tournamentGameMap.set('m', { engine: game('ongoing') });
+    expect(ask('lab')).toBe(access.IN_LIVE_GAME);
+  });
+
+  test.each([[undefined, 2], [0, 0], [1, 1], [99, 2], [-1, 2], ['1', 2]])('analyze ply %p searches after %i moves', async (ply, want) => {
+    const r = await access.analyze(socket(), { leaseId: 'L', gameId: 'g1', ply });
+    expect(r).toMatchObject({ ok: true, ply: want, variant: 'multi', threads: 4 });
+    expect(submit.mock.calls[0][1].state.moves).toHaveLength(want);
+  });
+  test('analyze needs this socket\'s lease and the game the lease is for', async () => {
+    expect(await access.analyze(socket('s2'), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: 'ENGINE_NO_LEASE' });
+    expect(await access.analyze(socket(), null)).toEqual({ ok: false, code: 'ENGINE_NO_LEASE' });
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'lab' })).toEqual({ ok: false, code: 'ENGINE_FORBIDDEN' });
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test('a game started since: the job is refused and the lease ends, also without a job', async () => {
+    room = { gameState: game('ongoing') };
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: access.IN_LIVE_GAME });
+    access.sweep();
+    expect(revoked).toEqual(['L', 'L']);
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test('sweep leaves other leases alone; release is owner only', () => {
+    access.sweep();
+    access.release(socket('s2'), { leaseId: 'L' });
+    access.release(socket(), undefined);
+    expect(revoked).toEqual([]);
+    access.release(socket(), { leaseId: 'L' });
+    expect(revoked).toEqual(['L']);
+  });
+});

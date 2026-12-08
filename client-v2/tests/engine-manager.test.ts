@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { EngineManager, OTHER_TAB, type Host } from '../src/engine-manager';
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+/** navigator.locks for one exclusive lock shared by every manager of a test. */
+function fakeLocks() {
+  let held: { reject(e: unknown): void } | null = null;
+  return {
+    get held() { return !!held; },
+    async request(_n: string, o: LockOptions, cb: (l: unknown) => unknown) {
+      if (held && o.ifAvailable) return cb(null);
+      held?.reject(new DOMException('stolen', 'AbortError'));
+      return new Promise((resolve, reject) => {
+        const me = { reject }; held = me;
+        Promise.resolve(cb({})).then((v) => { if (held === me) held = null; resolve(v); });
+      });
+    },
+  };
+}
+
+class FakeHost implements Host {
+  state = 'idle'; leaseId: string | null = null; variant: string | null = 'multi'; worker: unknown = null; WorkerCtor: unknown = class {};
+  disposed = 0; args: unknown; settle!: (r: { ok: boolean; code?: string }) => void;
+  constructor(public onState: (s: string) => void) {}
+  start(a: unknown) { this.args = a; return new Promise<{ ok: boolean; code?: string }>((r) => { this.settle = (v) => { if (v.ok) this.leaseId = 'L'; r(v); }; }); }
+  dispose() { this.disposed++; this.leaseId = null; }
+}
+
+let locks: ReturnType<typeof fakeLocks>;
+beforeEach(() => { locks = fakeLocks(); });
+
+function tab(withLocks = true) {
+  const hosts: FakeHost[] = [];
+  const emit = vi.fn();
+  const request = vi.fn(async (): Promise<any> => ({ ok: true, ply: 1, variant: 'multi', threads: 4, best: null, stats: null }));
+  const m = new EngineManager({ createHost: (f) => { const h = new FakeHost(f); hosts.push(h); return h; }, emit, request, locks: withLocks ? locks as any : undefined });
+  const up = async (takeover = false) => { const p = m.start('g', takeover); await flush(); hosts.at(-1)!.settle({ ok: true }); return p; };
+  return { m, hosts, emit, request, up };
+}
+
+describe('EngineManager', () => {
+  test('idle → loading → ready → searching → ready → disposed', async () => {
+    const { m, request, up } = tab();
+    expect(m.state.value).toBe('idle');
+    const p = up();
+    expect(m.state.value).toBe('loading');
+    expect(await p).toBe(true);
+    expect(m.state.value).toBe('ready');
+    const a = m.analyze(3);
+    expect(m.state.value).toBe('searching');
+    expect(await a).toMatchObject({ threads: 4 });
+    expect(request).toHaveBeenCalledWith('v2:analyze', { leaseId: 'L', gameId: 'g', ply: 3 }, expect.any(Number));
+    m.dispose('route');
+    expect([m.state.value, m.stopReason.value]).toEqual(['disposed', 'route']);
+  });
+
+  test('dispose ends worker, lease and lock, once', async () => {
+    const { m, hosts, emit, up } = tab();
+    await up();
+    expect(locks.held).toBe(true);
+    m.dispose('route'); m.dispose('hidden');
+    await flush();
+    expect(hosts[0]!.disposed).toBe(1);
+    expect(emit.mock.calls).toEqual([['v2:engine_release', { leaseId: 'L' }]]);
+    expect(locks.held).toBe(false);
+    expect(m.stopReason.value).toBe('route');
+  });
+
+  test('dispose during loading: the late lease is released and no worker can be made', async () => {
+    const { m, hosts, emit } = tab();
+    const p = m.start('g'); await flush();
+    m.dispose('route');
+    expect(() => new (hosts[0]!.WorkerCtor as any)()).toThrow();
+    hosts[0]!.settle({ ok: true });
+    expect(await p).toBe(false);
+    expect(emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'L' });
+    expect(m.state.value).toBe('disposed');
+  });
+
+  test('dispose before the lock answers leaves the lock free', async () => {
+    const { m, hosts } = tab();
+    const p = m.start('g');
+    m.dispose('hidden');
+    expect(await p).toBe(false);
+    await flush();
+    expect([locks.held, hosts.length]).toEqual([false, 0]);
+  });
+
+  test('second tab: refused, then takes over and the first lets go', async () => {
+    const a = tab(); const b = tab();
+    await a.up();
+    expect(await b.m.start('g')).toBe(false);
+    expect([b.m.state.value, b.m.error.value, b.hosts.length]).toEqual(['idle', OTHER_TAB, 0]);
+    expect(await b.up(true)).toBe(true);
+    expect(b.hosts[0]!.args).toMatchObject({ takeover: true });
+    expect([a.m.state.value, a.m.stopReason.value, a.hosts[0]!.disposed]).toEqual(['disposed', 'stolen', 1]);
+    expect(locks.held).toBe(true);
+  });
+
+  test('refused by the server: back to idle with the code, lock free', async () => {
+    const { m, hosts } = tab();
+    const p = m.start('g'); await flush();
+    hosts[0]!.settle({ ok: false, code: 'ENGINE_IN_LIVE_GAME' });
+    expect(await p).toBe(false);
+    await flush();
+    expect([m.state.value, m.error.value, locks.held]).toEqual(['idle', 'ENGINE_IN_LIVE_GAME', false]);
+  });
+
+  test('works without Web Locks; start while active and analyze while not ready do nothing', async () => {
+    const { m, hosts, up } = tab(false);
+    expect(await m.analyze()).toBeNull();
+    await up();
+    expect(await m.start('g')).toBe(false);
+    expect(hosts).toHaveLength(1);
+  });
+
+  test('lease ended by the server disposes; a late answer changes nothing', async () => {
+    const { m, hosts, request, up } = tab();
+    await up();
+    let answer!: (v: unknown) => void;
+    request.mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const a = m.analyze();
+    hosts[0]!.onState('ended');
+    answer({ ok: true });
+    expect(await a).toBeNull();
+    expect([m.state.value, m.stopReason.value, m.result.value]).toEqual(['disposed', 'server', null]);
+  });
+
+  test('a failed or lost analysis keeps the engine ready', async () => {
+    const { m, request, up } = tab();
+    await up();
+    request.mockRejectedValueOnce(new Error('timeout'));
+    expect(await m.analyze()).toBeNull();
+    expect([m.state.value, m.error.value]).toEqual(['ready', 'ENGINE_TIMEOUT']);
+  });
+});

@@ -1,0 +1,43 @@
+/** router.ts — five routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
+import { signal } from '@preact/signals';
+
+export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'missing';
+export interface Route { name: RouteName; query: URLSearchParams }
+
+// .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
+const PATHS: Record<string, RouteName> = {
+  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
+};
+const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
+
+export function parse(url: { pathname: string; search: string }): Route {
+  const p = url.pathname.replace(PREFIX, '').replace(/(.)\/+$/, '$1') || '/';
+  return { name: PATHS[p] ?? 'missing', query: new URLSearchParams(url.search) };
+}
+
+export const route = signal<Route>(parse(location));
+
+/** App path ('/rankings?x=1') → real URL, keeping the language prefix of the current one. */
+export function href(to: string): string {
+  return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/v2' + to;
+}
+
+export function navigate(to: string, opts: { replace?: boolean } = {}): void {
+  history[opts.replace ? 'replaceState' : 'pushState'](null, '', href(to));
+  route.value = parse(location);
+  if (!opts.replace) window.scrollTo(0, 0);
+}
+
+export function startRouter(): void {
+  // '/v2' without the slash would resolve v1's relative 'login.html' to the v1 page.
+  if (/\/v2$/.test(location.pathname)) history.replaceState(null, '', location.pathname + '/' + location.search);
+  route.value = parse(location);
+  window.addEventListener('popstate', () => { route.value = parse(location); });
+}
+
+/** Same route under the other language's prefix (#548: the URL language wins on reload). */
+export function switchPrefix(l: 'vi' | 'en'): void {
+  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search);
+}
+
+export const roomPath = (id: string): string => `/room?id=${encodeURIComponent(id)}`;

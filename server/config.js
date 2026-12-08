@@ -272,6 +272,9 @@ const ENGINE_MAX_LEASES       = parseInt(process.env.ENGINE_MAX_LEASES, 10) || 2
 // there (#408). Empty by default: COEP blocks cross-origin subresources such as the Cloudflare beacon.
 const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 
+// v2 SPA prototype under /v2 (F580). OFF by default: test builds on the PC only, never production.
+const V2_ENABLED              = process.env.V2_ENABLED === 'true';
+
 // Graceful drain on deploy (F525, features/graceful-drain). OFF by default: SIGTERM then writes ongoing games to
 // a JSON file next to the DB and the next boot restores them. Older than the TTL = a stale file, ignored.
 const GRACEFUL_DRAIN          = process.env.GRACEFUL_DRAIN === '1' || process.env.GRACEFUL_DRAIN === 'true';
@@ -369,4 +372,5 @@ module.exports = {
   ENGINE_BUILD_ID,
   ENGINE_MAX_LEASES,
   ENGINE_ISOLATED_PAGES,
+  V2_ENABLED,
 };

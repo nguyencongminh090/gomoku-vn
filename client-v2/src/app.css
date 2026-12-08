@@ -1,0 +1,25 @@
+/* Shell pieces v1 has no class for. */
+.v2-nav { gap: 16px; }
+.v2-me { font-size: var(--text-sm); font-weight: 600; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.v2-home, .v2-login { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.v2-login form { display: grid; gap: 12px; width: min(100%, 320px); }
+.v2-login label { display: grid; gap: 4px; font-size: var(--text-sm); }
+.v2-login input { min-height: 44px; padding: 0 12px; box-sizing: border-box; font: inherit; color: var(--c-ink); background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
+.v2-error { color: var(--c-error); }
+.v2-notice, .v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
+.v2-notice:empty { display: none; }
+.v2-box { margin: 0; padding: 12px; background: var(--c-surface); border-radius: var(--radius-lg); }
+.v2-box p { margin: 0 0 8px; }
+.v2-box p:last-child { margin: 0; }
+.v2-engine { display: grid; gap: 8px; }
+.v2-engine p { margin: 0; }
+.v2-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-variant-numeric: tabular-nums; }
+.v2-facts dt { color: var(--c-ink-3); }
+.v2-facts dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 768px) {
+  .v2-nav { height: auto; flex-wrap: wrap; padding: 4px 12px; gap: 0 8px; }
+  .v2-nav .pnav__links { display: flex; order: 1; flex-basis: 100%; }
+  .v2-nav .pnav__links a { padding: 8px 6px; white-space: nowrap; }
+  .v2-me { display: none; }
+}
