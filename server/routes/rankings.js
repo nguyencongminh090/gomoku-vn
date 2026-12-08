@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -15,16 +16,18 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
-const { ipKeyGenerator } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
 const friendService = require('../managers/FriendService');
 const { optionalUserId } = require('../utils/optional-user');
 const { verifyToken } = require('../middleware/auth');
 const { CATEGORIES, PROVISIONAL_RD } = require('../managers/RatingService');
+const { validateQuery } = require('../contracts/http');
+const { rankingsQuerySchema } = require('../contracts/rankings');
 
-const router = express.Router();
+/** @type {import('express').Router & { _clearCache: () => void, buildMe: typeof buildMe }} */
+const router = /** @type {any} */ (express.Router());
 
 router.use(rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -34,8 +37,10 @@ router.use(rateLimit({
 
 const CACHE_TTL_MS = 30 * 1000;
 const CACHE_MAX_ENTRIES = 200;
+/** @type {Map<string, { at: number, body: import('../contracts/rankings').RankingsResponse }>} */
 const cache = new Map(); // key -> { at, body }
 
+/** @param {string} key */
 function cacheGet(key) {
   const hit = cache.get(key);
   if (!hit) return null;
@@ -43,20 +48,24 @@ function cacheGet(key) {
   return hit.body;
 }
 
+/**
+ * @param {string} key
+ * @param {import('../contracts/rankings').RankingsResponse} body
+ */
 function cacheSet(key, body) {
-  if (cache.size >= CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value);
+  if (cache.size >= CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(key, { at: Date.now(), body });
 }
 
-router.get('/', (req, res, next) => {
+router.get('/', validateQuery(rankingsQuerySchema), (req, res, next) => {
   try {
-    const category = CATEGORIES.includes(req.query.category) ? req.query.category : CATEGORIES[0];
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
-    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 30) : '';
-    const friendsScope = req.query.scope === 'friends';
-    const countryScope = req.query.scope === 'vn' ? 'VN' : null;
-    const clubScope = req.query.scope === 'club';
+    const { category, page, limit, q, scope } = /** @type {import('../contracts/rankings').RankingsQuery} */ (/** @type {import('../contracts/http').ValidatedRequest} */ (req).validatedQuery);
+    const friendsScope = scope === 'friends';
+    const countryScope = scope === 'vn' ? 'VN' : null;
+    const clubScope = scope === 'club';
     const privateScope = friendsScope || clubScope;
     const viewerId = privateScope ? optionalUserId(req) : null;
     if (privateScope && !viewerId) return res.status(401).json({ error: 'Cần đăng nhập.', code: 'AUTH_REQUIRED' });
@@ -103,7 +112,7 @@ router.get('/', (req, res, next) => {
       body = {
         category,
         q,
-        scope: clubScope ? 'club' : friendsScope ? 'friends' : countryScope ? 'vn' : 'all',
+        scope,
         minGames: database.RANKING_MIN_GAMES,
         players,
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
@@ -116,8 +125,13 @@ router.get('/', (req, res, next) => {
   }
 });
 
-/** Body of GET /api/rankings/me for a signed-in user (also served inside GET /api/shell). */
+/**
+ * Body of GET /api/rankings/me for a signed-in user (also served inside GET /api/shell).
+ * @param {string | null | undefined} userId
+ * @returns {import('../contracts/rankings').RankingsMeResponse}
+ */
 function buildMe(userId) {
+  /** @type {Record<string, import('../contracts/rankings').RankingsMeCategory>} */
   const mine = {};
   if (userId) {
     for (const category of CATEGORIES) {
@@ -141,7 +155,8 @@ function buildMe(userId) {
 router.get('/me', verifyToken, (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
-    res.json(buildMe(req.user.userId));
+    const user = /** @type {import('../contracts/http').ValidatedRequest} */ (req).user;
+    res.json(buildMe(user && user.userId));
   } catch (err) {
     return next(err);
   }

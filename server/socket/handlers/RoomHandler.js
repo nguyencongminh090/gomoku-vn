@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -35,6 +36,12 @@ const {
   handleReadyClick,
   setSocketPresence,
 } = require('../state');
+const { onValidated } = require('../../contracts/socket');
+const {
+  roomLeaveSchema,
+  roomDetachSchema,
+  roomTakeControlSchema,
+} = require('../../contracts/room');
 
 // Lazy-require GameHandler to avoid circular dependency at load time
 function getGameHandler() { return require('./GameHandler'); }
@@ -44,12 +51,12 @@ function getDisconnectHandler() { return require('./DisconnectHandler'); }
  * Register room-domain event listeners on a socket.
  *
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   const user = socket.user;
 
-  socket.on('room:leave', () => {
+  onValidated(socket, 'room:leave', roomLeaveSchema, () => {
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId) return;
 
@@ -131,11 +138,12 @@ function register(io, socket) {
     }
   });
 
-  socket.on('room:detach', () => getDisconnectHandler().handleDetach(io, socket));
+  onValidated(socket, 'room:detach', roomDetachSchema, () => getDisconnectHandler().handleDetach(io, socket));
 
   // F573: view-only tab requests to become the one controlling tab for this room.
-  socket.on('room:take_control', (payload = {}, ack) => {
-    const reply = typeof ack === 'function' ? ack : () => {};
+  onValidated(socket, 'room:take_control', roomTakeControlSchema, (payload, ack) => {
+    /** @param {import('../../contracts/room').RoomTakeControlAck} body */
+    const reply = (body) => { if (typeof ack === 'function') ack(body); };
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId || (payload.roomId && payload.roomId !== roomId)) {
       return reply({ ok: false, code: 'NO_ACTIVE_GAME' });
@@ -150,7 +158,7 @@ function register(io, socket) {
     return reply({ ok: true, roomId });
   });
 
-  socket.on('room:sit', (payload = {}) => {
+  socket.on('room:sit', (/** @type {any} */ payload = {}) => {
     const slot = parseInt(payload.slot, 10);
     const result = roomManager.sitDown(user.userId, slot);
     if (result.error) {
@@ -178,7 +186,7 @@ function register(io, socket) {
   // fires often (every tab switch) and isn't worth surfacing a toast for a
   // stale/out-of-room event.
   // #372 / F573: site-wide away = ALL active tabs away; room presence = ANY tab on that room active.
-  const onPresence = (payload = {}) => {
+  const onPresence = (/** @type {any} */ payload = {}) => {
     // An evicted socket (replaced by another session/tab, still draining) must not overwrite live state.
     if (!isSocketActive(socket)) return;
     const presence = payload.presence === 'away' ? 'away' : 'active';
@@ -191,7 +199,7 @@ function register(io, socket) {
   socket.on('room:presence', onPresence);
   socket.on('presence:set', onPresence);
 
-  socket.on('room:settings', (payload = {}) => {
+  socket.on('room:settings', (/** @type {any} */ payload = {}) => {
     const result = roomManager.updateSettings(user.userId, payload.settings || {});
     if (result.error) {
       socket.emit('room:error', { message: result.error, code: result.code });
@@ -207,7 +215,7 @@ function register(io, socket) {
     // this is where they learn the new values. See RoomManager.serializeRoomUpdate.
     broadcastRoomUpdate(io, result.room, { settings: true });
     broadcastLobbyUpdate(io, result.room.roomId);
-    if (!result.changes.length) return; // no-op save: nothing to announce (#286)
+    if (!result.changes || !result.changes.length) return; // no-op save: nothing to announce (#286)
     io.to(roomId).emit('chat:message', {
       from: null, fromId: null,
       text: 'Cài đặt phòng đã được thay đổi.',
@@ -239,7 +247,7 @@ function register(io, socket) {
     }
   });
 
-  socket.on('room:kick', (payload = {}) => {
+  socket.on('room:kick', (/** @type {any} */ payload = {}) => {
     const targetId = payload.userId;
     if (!targetId) {
       socket.emit('room:error', { message: 'Thiếu thông tin người dùng.', code: 'MISSING_USER_INFO' });
@@ -253,17 +261,19 @@ function register(io, socket) {
       return;
     }
 
-    gameControl.clearUserFromBoard(gameControl.roomKey(roomId), targetId);
+    const kickedRoomId = roomId || (result.room && result.room.roomId);
+    if (!kickedRoomId) return;
+    gameControl.clearUserFromBoard(gameControl.roomKey(kickedRoomId), targetId);
     const kickedSockets = findSocketsByUserId(io, targetId);
     for (const s of kickedSockets) {
-      if (attachments.isInRoom(s, roomId)) attachments.detachRoom(s);
-      s.leave(roomId);
+      if (attachments.isInRoom(s, kickedRoomId)) attachments.detachRoom(s);
+      s.leave(kickedRoomId);
       s.emit('room:kicked', { message: 'Bạn đã bị mời ra khỏi phòng.', code: 'KICKED' });
     }
 
     clearReadyState(io, result.room);
     broadcastRoomUpdate(io, result.room);
-    broadcastLobbyUpdate(io, roomId);
+    broadcastLobbyUpdate(io, kickedRoomId);
   });
 }
 
