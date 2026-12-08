@@ -1,0 +1,855 @@
+'use strict';
+
+/**
+ * multi-tab.test.js — F573: same-session multi-tab support (real Socket.IO server + clients).
+ *
+ * Covers every requirement & trap in docs/todo/F573-same-session-multi-tab.md:
+ *   - Same sessionId (member & guest) → all tabs stay live up to MAX_SOCKETS_PER_SESSION (5); 6th refused (TOO_MANY_TABS)
+ *   - Same-tab reconnect (matching clientId + reconnect:true) at 5/5 silently replaces only that tab and transfers control
+ *   - Foreign sessionId → revokes other sessions & kicks ALL sockets of old session, even with forged auth.reconnect
+ *   - Presence: away = ALL tabs away; offline = LAST tab gone; closing the only active tab while an away tab stays open flips to away
+ *   - Room game control: 1 controlling tab per game, sibling view-only (NOT_CONTROLLING_TAB), takeover, non-forfeiting leave, auto-promote
+ *   - No lobby-tab hijack on connect when another tab is already at the room; ChallengeService.onSeated picks 1 tab
+ *   - DMs & notifications fan out to all tabs; DM non-preferred sibling gets silent:true; partner offline only after last tab
+ *   - closeUserSockets (lock) & closeSessionSockets (logout) close ALL sockets
+ *   - Shared flood window per sessionId & shared #528 event bucket per user across tabs
+ *   - Review fixes 2026-12-08: control survives a blip and the next series game, logout/lock reaches the online
+ *     list, a cut flooder leaves its siblings alone, DM sound / challenge redirect go to a page that handles them
+ */
+
+jest.mock('../utils/logger', () => ({ info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+jest.mock('../socket/home-feed', () => ({ scheduleHomeUpdate: jest.fn(), register: jest.fn() }));
+jest.mock('../managers/rank-cache', () => ({ standingOf: () => null, ratingsOf: () => ({}), onChange: () => {} }));
+jest.mock('../managers/avatar-lookup', () => ({ avatarUrlFor: () => null }));
+jest.mock('../db/database', () => ({ saveGame: jest.fn(), saveTournamentGame: jest.fn(), getProfileById: () => null }));
+
+const mockSessionManager = { revokeOtherSessionsForUser: jest.fn() };
+jest.mock('../managers/SessionManager', () => mockSessionManager);
+
+const challengeHooks = {};
+jest.mock('../managers/ChallengeService', () => ({
+  setHooks: jest.fn((h) => Object.assign(challengeHooks, h)),
+}));
+jest.mock('../managers/RoomInviteService', () => ({ setHooks: jest.fn(), purgeStale: jest.fn() }));
+jest.mock('../managers/FriendService', () => ({ setHooks: jest.fn(), friendIdsAmong: () => new Set() }));
+jest.mock('../managers/DmService', () => ({ setHooks: jest.fn(), isMember: () => false }));
+const notifEmitter = { fn: null };
+jest.mock('../managers/NotificationService', () => ({
+  setEmitter: jest.fn((fn) => { notifEmitter.fn = fn; }),
+}));
+jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (_id, base) => base, cooldownLeftMs: () => 0 }));
+jest.mock('../managers/RatingService', () => ({ ...jest.requireActual('../managers/RatingService'), recordGame: jest.fn(() => true) }));
+jest.mock('../socket/handlers/TournamentHandler', () => ({ init: jest.fn(), register: jest.fn() }));
+jest.mock('../socket/handlers/EngineHandler', () => ({ register: jest.fn() }));
+
+const http = require('http');
+const { Server } = require('socket.io');
+const { io: connectClient } = require('socket.io-client');
+const config = require('../config');
+const state = require('../socket/state');
+const gameControl = require('../socket/game-control');
+const roomManager = require('../managers/RoomManager');
+const { GameEngine } = require('../managers/GameEngine');
+const TimerManager = require('../managers/TimerManager');
+const DisconnectHandler = require('../socket/handlers/DisconnectHandler');
+const PrivateChatHandler = require('../socket/handlers/PrivateChatHandler');
+const LobbyHandler = require('../socket/handlers/LobbyHandler');
+const { init } = require('../socket/SocketHandler');
+const { BUCKETS } = require('../socket/event-rate-limit');
+const tournamentManager = require('../managers/tournament/TournamentManager');
+const tournamentState = require('../socket/tournamentState');
+const TournamentMatchHandler = require('../socket/handlers/TournamentMatchHandler');
+
+let server; let io; let url; let clients;
+
+beforeAll((done) => {
+  server = http.createServer();
+  io = new Server(server);
+  io.use((s, next) => {
+    const a = (s.handshake && s.handshake.auth) || {};
+    s.user = {
+      userId: a.uid,
+      displayName: a.displayName || String(a.uid).toUpperCase(),
+      isGuest: !!a.isGuest,
+    };
+    if (a.sid) s.sessionId = a.sid;
+    next();
+  });
+  init(io);
+  server.listen(0, '127.0.0.1', () => {
+    url = `http://127.0.0.1:${server.address().port}`;
+    done();
+  });
+});
+
+afterAll((done) => { io.close(() => done()); });
+
+async function openTab(uid, { sid = `sess-${uid}`, clientId = null, isGuest = false, ...rest } = {}) {
+  const auth = { uid, sid, isGuest, ...rest };
+  if (clientId) auth.clientId = clientId;
+  const c = connectClient(url, { auth, transports: ['websocket'], reconnection: false, forceNew: true });
+  c.log = [];
+  c.onAny((ev, data) => c.log.push({ ev, data }));
+  clients.push(c);
+  await new Promise((resolve, reject) => {
+    c.once('connect', resolve);
+    c.once('connect_error', reject);
+  });
+  return c;
+}
+
+const sync = (c) => new Promise((r) => { c.emit('net:ping', {}, r); });
+const until = async (fn, tries = 200) => {
+  for (let i = 0; i < tries && !fn(); i++) await new Promise((r) => setTimeout(r, 5));
+  expect(fn()).toBeTruthy();
+};
+const got = (c, ev) => c.log.filter((e) => e.ev === ev);
+
+function makeLiveGameRoom(aId = 'a', bId = 'b') {
+  const room = roomManager.createRoom({ userId: aId, displayName: 'A', isGuest: false }, { timerMode: 'per_game', timerSeconds: 600 }).room;
+  roomManager.joinRoom({ userId: bId, displayName: 'B', isGuest: false }, room.roomId);
+  roomManager.sitDown(aId, 1);
+  roomManager.sitDown(bId, 2);
+  const engine = new GameEngine({
+    roomId: room.roomId, boardSize: 15, winningRule: 'freestyle',
+    players: [
+      { userId: aId, displayName: 'A', color: 'BLACK', isGuest: false },
+      { userId: bId, displayName: 'B', color: 'WHITE', isGuest: false },
+    ],
+  });
+  engine.ranked = false;
+  room.gameState = engine;
+  room.state = 'playing';
+  const timer = new TimerManager({ roomId: room.roomId, mode: 'per_game', seconds: 600, blackPlayerId: aId, whitePlayerId: bId });
+  state.timerMap.set(room.roomId, timer);
+  timer.start();
+  return { room, engine, timer };
+}
+
+beforeEach(() => {
+  clients = [];
+  jest.clearAllMocks();
+  DisconnectHandler._resetOutage();
+  gameControl._reset();
+  config.PRIVATE_CHAT_ALLOW_GUESTS = true;
+});
+
+afterEach(async () => {
+  for (const c of clients) c.disconnect();
+  await until(() => state._userSockets.size === 0);
+  for (const m of [state.disconnectTimers, state.spectatorGraceTimers, state.emptyRoomGraceTimers]) {
+    for (const e of m.values()) { clearTimeout(e.timeout); clearInterval(e.countdown); }
+    m.clear();
+  }
+  for (const t of state.timerMap.values()) t.destroy();
+  state.timerMap.clear();
+  for (const id of [...roomManager.rooms.keys()]) roomManager._destroyRoom(id);
+  roomManager.userRoomMap.clear();
+  state.awayUsers.clear();
+  state.heartbeats.clear();
+  gameControl._reset();
+  ['a', 'b', 'c', 'guest_1'].forEach((id) => {
+    PrivateChatHandler.cleanupUser(io, id);
+    LobbyHandler.cleanupUser(id);
+  });
+});
+
+describe('session admission, cap & eviction', () => {
+  test('same sessionId (member & guest) keeps multiple tabs live without kicking', async () => {
+    const m1 = await openTab('a', { sid: 'sess-a', clientId: 'tab-1' });
+    const m2 = await openTab('a', { sid: 'sess-a', clientId: 'tab-2' });
+    await sync(m1); await sync(m2);
+    expect(m1.connected).toBe(true);
+    expect(m2.connected).toBe(true);
+    expect(got(m1, 'session:kicked')).toHaveLength(0);
+    expect(state.getActiveSockets('a')).toHaveLength(2);
+    expect(mockSessionManager.revokeOtherSessionsForUser).not.toHaveBeenCalled();
+
+    // Two guest tabs of the same browser share one session cookie -> same sessionId + guest_ userId.
+    const g1 = await openTab('guest_1', { sid: 'sess-g1', clientId: 'g-1', isGuest: true });
+    const g2 = await openTab('guest_1', { sid: 'sess-g1', clientId: 'g-2', isGuest: true });
+    await sync(g1); await sync(g2);
+    expect(g1.connected).toBe(true);
+    expect(g2.connected).toBe(true);
+    expect(state.getActiveSockets('guest_1')).toHaveLength(2);
+  });
+
+  test('cap at MAX_SOCKETS_PER_SESSION (5): 6th tab gets session:tab_limit; same-tab reconnect at 5/5 succeeds', async () => {
+    const tabs = [];
+    for (let i = 1; i <= config.MAX_SOCKETS_PER_SESSION; i++) {
+      const t = await openTab('a', { sid: 'sess-cap', clientId: `cid-${i}` });
+      await sync(t);
+      tabs.push(t);
+    }
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // 6th distinct tab is refused with TOO_MANY_TABS and disconnected; existing 5 stay live.
+    const tab6 = await openTab('a', { sid: 'sess-cap', clientId: 'cid-6' });
+    await until(() => !tab6.connected);
+    expect(got(tab6, 'session:tab_limit')).toHaveLength(1);
+    expect(got(tab6, 'session:tab_limit')[0].data).toMatchObject({ code: 'TOO_MANY_TABS', limit: 5 });
+    expect(tabs.every((t) => t.connected)).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+
+    // Same-tab reconnect (matching clientId + reconnect:true) at 5/5 silently replaces only cid-1.
+    const reconnected1 = await openTab('a', { sid: 'sess-cap', clientId: 'cid-1', reconnect: true });
+    await until(() => !tabs[0].connected);
+    await sync(reconnected1);
+    expect(reconnected1.connected).toBe(true);
+    expect(got(tabs[0], 'session:kicked')).toHaveLength(0);
+    expect(got(reconnected1, 'session:tab_limit')).toHaveLength(0);
+    expect(tabs.slice(1).every((t) => t.connected)).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('different sessionId revokes old session and kicks ALL sockets of old session (even if foreign forges auth.reconnect)', async () => {
+    const t1 = await openTab('a', { sid: 'sess-device-A', clientId: 't1' });
+    const t2 = await openTab('a', { sid: 'sess-device-A', clientId: 't2' });
+    const t3 = await openTab('a', { sid: 'sess-device-A', clientId: 't3' });
+    await Promise.all([sync(t1), sync(t2), sync(t3)]);
+
+    // Device B connects with a different sessionId and tries to forge reconnect:true.
+    const devB = await openTab('a', { sid: 'sess-device-B', clientId: 'b1', reconnect: true });
+    await until(() => !t1.connected && !t2.connected && !t3.connected);
+    await sync(devB);
+
+    expect(mockSessionManager.revokeOtherSessionsForUser).toHaveBeenCalledWith('a', 'sess-device-B');
+    for (const old of [t1, t2, t3]) {
+      expect(got(old, 'session:kicked')).toHaveLength(1);
+      expect(got(old, 'session:kicked')[0].data.code).toBe('SESSION_KICKED');
+    }
+    expect(devB.connected).toBe(true);
+    expect(state.getActiveSockets('a')).toHaveLength(1);
+  });
+});
+
+describe('presence aggregation (away = all tabs away; offline = last tab gone)', () => {
+  test('away only when ALL tabs are away; closing active tab while away tab stays flips to away without going offline', async () => {
+    const t1 = await openTab('a', { sid: 'sess-a', clientId: 't1', roomPage: false });
+    const t2 = await openTab('a', { sid: 'sess-a', clientId: 't2', roomPage: false });
+    await sync(t1); await sync(t2);
+    expect(state.isPresent('a')).toBe(true);
+    expect(state.awayUsers.has('a')).toBe(false);
+
+    // Tab 1 goes away, Tab 2 stays active → still present!
+    t1.emit('presence:set', { presence: 'away' });
+    await sync(t1);
+    expect(state.awayUsers.has('a')).toBe(false);
+    expect(state.isPresent('a')).toBe(true);
+
+    // Tab 2 also goes away → now away!
+    t2.emit('presence:set', { presence: 'away' });
+    await sync(t2);
+    expect(state.awayUsers.has('a')).toBe(true);
+    expect(state.isPresent('a')).toBe(false);
+
+    // Tab 2 returns active → present again!
+    t2.emit('presence:set', { presence: 'active' });
+    await sync(t2);
+    expect(state.awayUsers.has('a')).toBe(false);
+    expect(state.isPresent('a')).toBe(true);
+
+    // Close the ONLY active tab (t2) while away tab (t1) stays open → flips to away, NOT offline!
+    t2.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    expect(state.hasActiveSocket('a')).toBe(true);
+    expect(state.awayUsers.has('a')).toBe(true);
+    expect(state.isPresent('a')).toBe(false);
+
+    // Close the last tab (t1) → offline!
+    t1.disconnect();
+    await until(() => !state.hasActiveSocket('a'));
+    expect(state.hasActiveSocket('a')).toBe(false);
+    expect(state.awayUsers.has('a')).toBe(false);
+  });
+});
+
+describe('one controlling tab per room game & no lobby hijack', () => {
+  test('tab 1 plays, tab 2 is view-only (NOT_CONTROLLING_TAB), takeover transfers control, view-only leave does not forfeit, close promotes sibling', async () => {
+    const { room, engine } = makeLiveGameRoom('a', 'b');
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: true, roomId: room.roomId });
+    const a2 = await openTab('a', { sid: 'sess-a', clientId: 'a2', roomPage: true, roomId: room.roomId });
+    const b1 = await openTab('b', { sid: 'sess-b', clientId: 'b1', roomPage: true, roomId: room.roomId });
+    await Promise.all([sync(a1), sync(a2), sync(b1)]);
+
+    // a1 is controlling, a2 is view-only.
+    expect(got(a1, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: true });
+    expect(got(a2, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: false });
+
+    // Opening a 3rd tab on the LOBBY must NOT hijack it with room:joined or mark a away at the room.
+    const aLobby = await openTab('a', { sid: 'sess-a', clientId: 'a-lobby', roomPage: false });
+    await sync(aLobby);
+    expect(got(aLobby, 'room:joined')).toHaveLength(0);
+    aLobby.emit('presence:set', { presence: 'away' });
+    await sync(aLobby);
+    expect(room.users.get('a').presence).toBe('active');
+
+    // View-only tab a2 cannot move, resign, offer draw, or request time (server-enforced).
+    const moveAck2 = await new Promise((r) => a2.emit('game:move', { x: 7, y: 7, moveId: 'm1' }, r));
+    expect(moveAck2).toMatchObject({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' });
+    expect(engine.moveCount).toBe(0);
+
+    a2.emit('game:resign');
+    a2.emit('game:draw_offer');
+    a2.emit('game:request_time');
+    await sync(a2);
+    expect(got(a2, 'game:error').map((e) => e.data.code)).toEqual(['NOT_CONTROLLING_TAB', 'NOT_CONTROLLING_TAB', 'NOT_CONTROLLING_TAB']);
+    expect(engine.status).toBe('ongoing');
+
+    // Takeover on a2 flips control: a1 becomes view-only, a2 becomes controller and CAN move.
+    a1.log.length = 0; a2.log.length = 0;
+    a2.emit('room:take_control', { roomId: room.roomId });
+    await Promise.all([sync(a1), sync(a2)]);
+    expect(got(a1, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: false });
+    expect(got(a2, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: true });
+
+    const moveAck1 = await new Promise((r) => a1.emit('game:move', { x: 7, y: 7, moveId: 'm2' }, r));
+    expect(moveAck1).toMatchObject({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' });
+    const moveAck2Ok = await new Promise((r) => a2.emit('game:move', { x: 7, y: 7, moveId: 'm3' }, r));
+    expect(moveAck2Ok).toMatchObject({ ok: true });
+    expect(engine.moveCount).toBe(1);
+
+    // View-only tab a1 clicking Leave detaches ONLY a1 and emits room:left without forfeiting a2's game!
+    a1.log.length = 0;
+    a1.emit('room:leave');
+    await sync(a1);
+    expect(got(a1, 'room:left')).toHaveLength(1);
+    expect(engine.status).toBe('ongoing');
+    expect(room.users.has('a')).toBe(true);
+
+    // Open a3 on the room, then close controlling tab a2 → a3 is auto-promoted without starting disconnect grace.
+    const a3 = await openTab('a', { sid: 'sess-a', clientId: 'a3', roomPage: true, roomId: room.roomId });
+    await sync(a3);
+    expect(got(a3, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: false });
+    a3.log.length = 0;
+    a2.disconnect();
+    await until(() => got(a3, 'room:control').length > 0);
+    expect(got(a3, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: true });
+    expect(state.disconnectTimers.size).toBe(0);
+    expect(engine.status).toBe('ongoing');
+  });
+
+  test('same-tab reconnect preserves game control on the reconnected socket without flipping to sibling tab', async () => {
+    const { room } = makeLiveGameRoom('a', 'b');
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: true, roomId: room.roomId });
+    const a2 = await openTab('a', { sid: 'sess-a', clientId: 'a2', roomPage: true, roomId: room.roomId });
+    await Promise.all([sync(a1), sync(a2)]);
+    expect(got(a1, 'room:control').pop().data.controlling).toBe(true);
+    expect(got(a2, 'room:control').pop().data.controlling).toBe(false);
+
+    // Tab 1 reconnects with matching clientId + reconnect:true.
+    const a1Re = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: true, roomId: room.roomId, reconnect: true });
+    await until(() => !a1.connected);
+    await sync(a1Re);
+    expect(got(a1Re, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: true });
+    expect(state.disconnectTimers.size).toBe(0);
+  });
+
+  test('ChallengeService.onSeated redirects only ONE preferred tab, not every open tab', async () => {
+    const room = roomManager.createRoom({ userId: 'a', displayName: 'A', isGuest: false }, {}).room;
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: false });
+    const a2 = await openTab('a', { sid: 'sess-a', clientId: 'a2', roomPage: false });
+    await Promise.all([sync(a1), sync(a2)]);
+    a1.emit('presence:set', { presence: 'away' });
+    await sync(a1);
+    a1.log.length = 0; a2.log.length = 0;
+
+    challengeHooks.onSeated(room, ['a']);
+    await Promise.all([sync(a1), sync(a2)]);
+
+    // a2 is the active/visible tab, so a2 gets room:joined and away tab a1 does not.
+    expect(got(a2, 'room:joined')).toHaveLength(1);
+    expect(got(a1, 'room:joined')).toHaveLength(0);
+  });
+});
+
+describe('DMs, notifications, sound dedup, account lock & logout', () => {
+  test('DMs & notifications reach all tabs; DM non-preferred sibling is marked silent:true; partner offline only after last tab', async () => {
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: false });
+    const a2 = await openTab('a', { sid: 'sess-a', clientId: 'a2', roomPage: false });
+    const b1 = await openTab('b', { sid: 'sess-b', clientId: 'b1', roomPage: false });
+    const b2 = await openTab('b', { sid: 'sess-b', clientId: 'b2', roomPage: false });
+    await Promise.all([sync(a1), sync(a2), sync(b1), sync(b2)]);
+
+    // Mark b1 away so b2 is the preferred audible tab.
+    b1.emit('presence:set', { presence: 'away' });
+    await sync(b1);
+
+    a1.emit('private_message:send', { toUserId: 'b', text: 'hello multi-tab' });
+    await Promise.all([sync(a1), sync(a2), sync(b1), sync(b2)]);
+
+    // Both recipient tabs received the DM; only b2 is audible, b1 is silent.
+    expect(got(b2, 'private_message:receive')).toHaveLength(1);
+    expect(got(b2, 'private_message:receive')[0].data.silent).toBeUndefined();
+    expect(got(b1, 'private_message:receive')).toHaveLength(1);
+    expect(got(b1, 'private_message:receive')[0].data.silent).toBe(true);
+
+    // Sender echo reached BOTH of a's tabs.
+    expect(got(a1, 'private_message:receive')).toHaveLength(1);
+    expect(got(a2, 'private_message:receive')).toHaveLength(1);
+
+    // Bell notification reaches all tabs; REST DM via NotificationService also marks sibling silent.
+    notifEmitter.fn('b', 'notify:new', { id: 1, type: 'friend_request' });
+    notifEmitter.fn('b', 'private_message:receive', { messageId: '99', fromUserId: 'a', text: 'via rest', conversationWith: 'a' });
+    await Promise.all([sync(b1), sync(b2)]);
+    expect(got(b1, 'notify:new')).toHaveLength(1);
+    expect(got(b2, 'notify:new')).toHaveLength(1);
+    expect(got(b2, 'private_message:receive')[1].data.silent).toBeUndefined();
+    expect(got(b1, 'private_message:receive')[1].data.silent).toBe(true);
+
+    // Closing a1 while a2 stays open must NOT notify b that a went offline!
+    b2.log.length = 0;
+    a1.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    await sync(b2);
+    expect(got(b2, 'user:disconnected')).toHaveLength(0);
+
+    // Closing the LAST tab a2 notifies b that a went offline!
+    a2.disconnect();
+    await until(() => !state.hasActiveSocket('a'));
+    await sync(b2);
+    expect(got(b2, 'user:disconnected')).toHaveLength(1);
+    expect(got(b2, 'user:disconnected')[0].data).toEqual({ userId: 'a' });
+  });
+
+  test('closeUserSockets (account lock) and closeSessionSockets (logout) close ALL tabs cleanly', async () => {
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1' });
+    const a2 = await openTab('a', { sid: 'sess-a', clientId: 'a2' });
+    const b1 = await openTab('b', { sid: 'sess-b', clientId: 'b1' });
+    await Promise.all([sync(a1), sync(a2), sync(b1)]);
+
+    state.closeUserSockets('a', 'session:kicked', { message: 'Locked', code: 'ACCOUNT_LOCKED' });
+    await until(() => !a1.connected && !a2.connected);
+    expect(got(a1, 'session:kicked')[0].data.code).toBe('ACCOUNT_LOCKED');
+    expect(got(a2, 'session:kicked')[0].data.code).toBe('ACCOUNT_LOCKED');
+    expect(b1.connected).toBe(true);
+
+    // Logout closes ALL tabs of session 'sess-c' with session:logout without affecting b1.
+    const c1 = await openTab('c', { sid: 'sess-c', clientId: 'c1' });
+    const c2 = await openTab('c', { sid: 'sess-c', clientId: 'c2' });
+    await Promise.all([sync(c1), sync(c2)]);
+    state.closeSessionSockets('sess-c', 'session:logout', { code: 'SESSION_LOGGED_OUT' });
+    await until(() => !c1.connected && !c2.connected);
+    expect(got(c1, 'session:logout')[0].data.code).toBe('SESSION_LOGGED_OUT');
+    expect(got(c2, 'session:logout')[0].data.code).toBe('SESSION_LOGGED_OUT');
+    expect(b1.connected).toBe(true);
+  });
+});
+
+describe('rate limits shared across same-session / same-user tabs', () => {
+  test('per-user event limiter (#528) cannot be multiplied across tabs', async () => {
+    const t1 = await openTab('a', { sid: 'sess-rate', clientId: 'r1' });
+    const t2 = await openTab('a', { sid: 'sess-rate', clientId: 'r2' });
+    await Promise.all([sync(t1), sync(t2)]);
+
+    // Exhaust the 'create' bucket (capacity = 3) by alternating between Tab 1 and Tab 2.
+    const cap = BUCKETS.create.capacity;
+    for (let i = 0; i < cap + 2; i++) {
+      const tab = i % 2 === 0 ? t1 : t2;
+      tab.emit('room:create', { settings: {} });
+    }
+    await Promise.all([sync(t1), sync(t2)]);
+
+    const rateErrors = [...got(t1, 'room:error'), ...got(t2, 'room:error')]
+      .filter((e) => e.data && e.data.code === 'RATE_LIMITED');
+    expect(rateErrors.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('flood protection shares 1s window across tabs of the same sessionId', async () => {
+    const t1 = await openTab('a', { sid: 'sess-flood', clientId: 'f1' });
+    const t2 = await openTab('a', { sid: 'sess-flood', clientId: 'f2' });
+    await Promise.all([sync(t1), sync(t2)]);
+
+    // Split > MAX_EVENTS_PER_SECOND (50) across 2 tabs (30 each = 60 total > 50).
+    for (let i = 0; i < 30; i++) {
+      t1.emit('net:ping', {});
+      t2.emit('net:ping', {});
+    }
+    await until(() => [...got(t1, 'room:error'), ...got(t2, 'room:error')]
+      .some((e) => e.data && e.data.code === 'RATE_LIMITED'));
+    const floodErrs = [...got(t1, 'room:error'), ...got(t2, 'room:error')]
+      .filter((e) => e.data && e.data.code === 'RATE_LIMITED');
+    expect(floodErrs.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ── Review findings on F573 (2026-12-08) ────────────────────────────────────
+
+/** A live best-of-N tournament match a–b on pairing p1 (manager stubbed, everything below it real). */
+function makeLiveMatch() {
+  const entries = new Map(['a', 'b'].map((u) => [`e-${u}`, { entryId: `e-${u}`, userId: u, displayName: u.toUpperCase(), isGuest: false }]));
+  const tournament = {
+    tournamentId: 't1', name: 'T', entries,
+    ruleSet: { boardSize: 15, winningRule: 'freestyle', timerMode: 'per_game', timerSeconds: 300, seriesMode: 'fixed_count', seriesGameCount: 3 },
+  };
+  const pairing = { pairingId: 'p1', player1EntryId: 'e-a', player2EntryId: 'e-b', state: 'InProgress', games: [], seriesScore: null };
+  jest.spyOn(tournamentManager, 'getTournament').mockReturnValue(tournament);
+  jest.spyOn(tournamentManager, 'getPairing').mockReturnValue(pairing);
+  const record = jest.spyOn(tournamentManager, 'recordPairingResult').mockReturnValue({ seriesComplete: false });
+  return { pairing, record, start: () => TournamentMatchHandler.startMatch(io, 't1', 'p1') };
+}
+
+const MATCH = { tournamentId: 't1', pairingId: 'p1' };
+const lastControl = (c, ev) => { const l = got(c, ev); return l.length ? l[l.length - 1].data.controlling : undefined; };
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  for (const g of tournamentState.tournamentGraceTimers.values()) clearTimeout(g.timeout);
+  tournamentState.tournamentGraceTimers.clear();
+  tournamentState.tournamentGameMap.clear();
+});
+
+describe.each(['room', 'rated room', 'tmatch'])('control after the controlling tab drops and reconnects (%s)', (kind) => {
+  const CONTROL = kind === 'tmatch' ? 'tmatch:control' : 'room:control';
+  let place; let takeControl; let move;
+
+  beforeEach(() => {
+    if (kind !== 'tmatch') {
+      const { room, engine } = makeLiveGameRoom('a', 'b');
+      engine.ranked = kind === 'rated room'; // a rated game runs on during an absence, an unrated one pauses
+      expect(engine.isRated()).toBe(kind === 'rated room');
+      place = { roomPage: true, roomId: room.roomId };
+      takeControl = (c) => c.emit('room:take_control', { roomId: room.roomId });
+      move = (c) => new Promise((r) => { c.emit('game:move', { x: 7, y: 7, moveId: 'm1' }, r); });
+    } else {
+      makeLiveMatch().start();
+      place = { roomPage: false, tmatchPairingId: 'p1' };
+      takeControl = (c) => c.emit('tmatch:take_control', MATCH);
+      move = (c) => new Promise((r) => { c.emit('tmatch:move2', [7, 7, 'm1', 'p1'], r); });
+    }
+  });
+
+  const open = async (clientId, extra = {}) => {
+    const c = await openTab('a', { clientId, ...place, ...extra });
+    await sync(c);
+    return c;
+  };
+  const drop = async (c) => {
+    const n = state.getActiveSockets('a').length;
+    c.disconnect();
+    await until(() => state.getActiveSockets('a').length === n - 1);
+  };
+
+  test('the tab gets control back; the sibling promoted meanwhile is told it is view-only', async () => {
+    const a1 = await open('a1');
+    const a2 = await open('a2');
+    a2.emit('presence:set', { presence: 'away' });
+    await sync(a2);
+    await drop(a1);
+    await sync(a2);
+    expect(lastControl(a2, CONTROL)).toBe(true);
+
+    const back = await open('a1', { reconnect: true });
+    await sync(a2);
+    expect(lastControl(back, CONTROL)).toBe(true);
+    expect(lastControl(a2, CONTROL)).toBe(false);
+    expect(await move(a2)).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+    expect(await move(back)).toMatchObject({ ok: true });
+  });
+
+  test('every tab drops (real outage) and the sibling is back first: the controlling tab still gets control', async () => {
+    const a1 = await open('a1');
+    const a2 = await open('a2');
+    await drop(a1);
+    await drop(a2);
+    const back2 = await open('a2', { reconnect: true });
+    const back1 = await open('a1', { reconnect: true });
+    await sync(back2);
+    expect(lastControl(back2, CONTROL)).toBe(false);
+    expect(await move(back2)).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+    expect(await move(back1)).toMatchObject({ ok: true });
+  });
+
+  test('"Play here" in another tab before the drop or during it wins over the returning tab', async () => {
+    const a1 = await open('a1');
+    const a2 = await open('a2');
+    const a3 = await open('a3');
+    await drop(a1);
+    await sync(a3); // newest visible tab was promoted
+    expect(lastControl(a3, CONTROL)).toBe(true);
+    takeControl(a2);
+    await sync(a2);
+    const back = await open('a1', { reconnect: true });
+    await sync(a2);
+    expect(lastControl(back, CONTROL)).toBe(false);
+    expect(lastControl(a2, CONTROL)).toBe(true);
+    expect(await move(back)).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+    expect(await move(a2)).toMatchObject({ ok: true });
+  });
+
+  test('a promoted sibling that drops itself also gets control back when the first tab never returns', async () => {
+    const a1 = await open('a1');
+    const a2 = await open('a2');
+    await drop(a1);
+    const a3 = await open('a3');
+    await drop(a2);
+    await sync(a3);
+    expect(lastControl(a3, CONTROL)).toBe(true);
+    const back2 = await open('a2', { reconnect: true });
+    await sync(a3);
+    expect(lastControl(a3, CONTROL)).toBe(false);
+    expect(await move(back2)).toMatchObject({ ok: true });
+  });
+
+  test('a new tab (other clientId) never claims the dropped tab\'s control', async () => {
+    const a1 = await open('a1');
+    const a2 = await open('a2');
+    await drop(a1);
+    const fresh = await open('a9');
+    await sync(a2);
+    expect(lastControl(fresh, CONTROL)).toBe(false);
+    expect(await move(a2)).toMatchObject({ ok: true });
+  });
+});
+
+describe('control across the games of a tournament series', () => {
+  const page = { roomPage: false, tmatchPairingId: 'p1' };
+  const resign = async (c) => { c.emit('tmatch:resign', MATCH); await sync(c); };
+
+  test('"Play here" lasts into the next game; the board is dropped when the series ends', async () => {
+    const m = makeLiveMatch();
+    const a1 = await openTab('a', { clientId: 'a1', ...page });
+    const a2 = await openTab('a', { clientId: 'a2', ...page });
+    await Promise.all([sync(a1), sync(a2)]);
+    m.start();
+    a2.emit('tmatch:take_control', MATCH);
+    await sync(a2);
+
+    await resign(a2); // game 1 over, series goes on
+    expect(tournamentState.tournamentGameMap.has('p1')).toBe(false);
+    m.start();
+    await Promise.all([sync(a1), sync(a2)]);
+    expect(lastControl(a2, 'tmatch:control')).toBe(true);
+    expect(lastControl(a1, 'tmatch:control')).toBe(false);
+    expect(await new Promise((r) => { a1.emit('tmatch:move2', [7, 7, 'm1', 'p1'], r); })).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+
+    m.record.mockReturnValue({ seriesComplete: true });
+    await resign(a2);
+    expect(gameControl.getController('tmatch:p1', 'a')).toBeNull();
+  });
+
+  test('controlling tab blips between two games: it controls the next one', async () => {
+    const m = makeLiveMatch();
+    const a1 = await openTab('a', { clientId: 'a1', ...page });
+    const a2 = await openTab('a', { clientId: 'a2', ...page });
+    await Promise.all([sync(a1), sync(a2)]);
+    m.start();
+    await resign(a1);
+    a1.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    const back = await openTab('a', { clientId: 'a1', reconnect: true, ...page });
+    await Promise.all([sync(back), sync(a2)]);
+    m.start();
+    await Promise.all([sync(back), sync(a2)]);
+    expect(lastControl(back, 'tmatch:control')).toBe(true);
+    expect(lastControl(a2, 'tmatch:control')).toBe(false);
+  });
+
+  test('series closed between two games (walkover, cancel): state dropped; never while a game is live', async () => {
+    const m = makeLiveMatch();
+    const a1 = await openTab('a', { clientId: 'a1', ...page });
+    const a2 = await openTab('a', { clientId: 'a2', ...page });
+    await Promise.all([sync(a1), sync(a2)]);
+    m.start();
+    TournamentMatchHandler.releasePairing('p1'); // e.g. organizer result while the game still runs
+    expect(await new Promise((r) => { a2.emit('tmatch:move2', [7, 7, 'm1', 'p1'], r); })).toMatchObject({ code: 'NOT_CONTROLLING_TAB' });
+    await resign(a1);
+    expect(gameControl.getController('tmatch:p1', 'a')).not.toBeNull();
+    TournamentMatchHandler.releasePairing('p1');
+    expect(gameControl.getController('tmatch:p1', 'a')).toBeNull();
+
+    m.start();
+    TournamentMatchHandler.forceCancelMatch(io, 't1', 'p1');
+    expect(gameControl.getController('tmatch:p1', 'a')).toBeNull();
+  });
+
+  test('the controlling tab closed between games: a tab still there controls the next one', async () => {
+    const m = makeLiveMatch();
+    const a1 = await openTab('a', { clientId: 'a1', ...page });
+    const a2 = await openTab('a', { clientId: 'a2', ...page });
+    await Promise.all([sync(a1), sync(a2)]);
+    m.start();
+    await resign(a1);
+    a1.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    m.start();
+    await sync(a2);
+    expect(lastControl(a2, 'tmatch:control')).toBe(true);
+  });
+});
+
+describe('online list after account lock / logout', () => {
+  test.each([
+    ['closeUserSockets', () => state.closeUserSockets('a', 'session:kicked', { code: 'ACCOUNT_LOCKED' })],
+    ['closeSessionSockets', () => state.closeSessionSockets('sess-a', 'session:logout', { code: 'SESSION_LOGGED_OUT' })],
+  ])('%s: lobby watchers get online_patch with the user in `left`', async (_name, close) => {
+    const watcher = await openTab('b', { roomPage: false });
+    watcher.emit('lobby:subscribe');
+    await sync(watcher);
+    const a1 = await openTab('a', { clientId: 'a1', roomPage: false });
+    const a2 = await openTab('a', { clientId: 'a2', roomPage: false });
+    const patches = (key, pick) => got(watcher, 'lobby:online_patch').flatMap((e) => (e.data[key] || []).map(pick));
+    await until(() => patches('joined', (u) => u.userId).includes('a'), 1000);
+
+    close();
+    await until(() => !a1.connected && !a2.connected);
+    await until(() => patches('left', (id) => id).includes('a'), 1000);
+  }, 20_000); // two 1.5 s broadcast debounces
+});
+
+describe('flood cut on a shared session bucket', () => {
+  let offset; let realNow;
+  const saved = { max: config.MAX_EVENTS_PER_SECOND, streak: config.FLOOD_DISCONNECT_STREAK };
+  beforeEach(() => {
+    config.MAX_EVENTS_PER_SECOND = 20;
+    config.FLOOD_DISCONNECT_STREAK = 2;
+    offset = 0;
+    realNow = Date.now;
+    jest.spyOn(Date, 'now').mockImplementation(() => realNow.call(Date) + offset);
+  });
+  afterEach(() => { config.MAX_EVENTS_PER_SECOND = saved.max; config.FLOOD_DISCONNECT_STREAK = saved.streak; });
+
+  const settle = () => new Promise((r) => { setTimeout(r, 40); });
+  /** One over-limit window sent by `c`, then move to the next window. */
+  const floodWindow = async (c, n = 40) => {
+    for (let i = 0; i < n; i++) c.emit('net:ping', {});
+    await settle();
+    offset += 1000;
+  };
+
+  test('the flooder is cut, not the sibling whose event closes the window; siblings and new tabs then work', async () => {
+    const flooder = await openTab('a', { clientId: 'f1' });
+    const sibling = await openTab('a', { clientId: 'f2' });
+    await floodWindow(flooder);
+    await floodWindow(flooder);
+    await sync(sibling); // this event finds the second bad window
+    await until(() => !flooder.connected);
+    expect(sibling.connected).toBe(true);
+
+    offset += 5000;
+    await sync(sibling);
+    const fresh = await openTab('a', { clientId: 'f3' });
+    await sync(fresh);
+    expect(sibling.connected).toBe(true);
+    expect(fresh.connected).toBe(true);
+  });
+
+  test('the flooder left by itself: nobody is cut for it', async () => {
+    const flooder = await openTab('a', { clientId: 'f1' });
+    const sibling = await openTab('a', { clientId: 'f2' });
+    await floodWindow(flooder);
+    await floodWindow(flooder);
+    flooder.disconnect();
+    await until(() => state.getActiveSockets('a').length === 1);
+    await sync(sibling);
+    offset += 5000;
+    await sync(sibling);
+    expect(sibling.connected).toBe(true);
+  });
+
+  test('a flooder that comes back and goes on is cut again; a flood split over two tabs is still cut', async () => {
+    const sibling = await openTab('a', { clientId: 'f2' });
+    for (let round = 0; round < 2; round++) {
+      const flooder = await openTab('a', { clientId: 'f1', reconnect: round > 0 });
+      await floodWindow(flooder);
+      await floodWindow(flooder);
+      flooder.emit('net:ping', {});
+      await until(() => !flooder.connected);
+      expect(sibling.connected).toBe(true);
+    }
+    offset += 5000;
+    const t1 = await openTab('a', { clientId: 's1' });
+    const t2 = await openTab('a', { clientId: 's2' });
+    for (let w = 0; w < 2; w++) {
+      for (let i = 0; i < 15; i++) { t1.emit('net:ping', {}); t2.emit('net:ping', {}); } // each alone is under the limit
+      await settle();
+      offset += 1000;
+    }
+    t1.emit('net:ping', {});
+    await until(() => !t1.connected || !t2.connected);
+    expect(sibling.connected).toBe(true);
+  });
+});
+
+describe('the one chosen tab must be a page that handles the event', () => {
+  const PAGES = {
+    lobby: { page: 'lobby', roomPage: false },
+    room: { page: 'room', roomPage: true, roomId: 'ROOMX' },
+    tournament: { page: 'tournament', roomPage: false },
+    tmatch: { page: 'tmatch', roomPage: false, tmatchPairingId: 'p9' },
+  };
+  /** A background lobby tab plus a newer, visible tab on another page. */
+  const openPair = async (uid, other) => {
+    const lobby = await openTab(uid, { clientId: 'l', ...PAGES.lobby });
+    lobby.emit('presence:set', { presence: 'away' });
+    await sync(lobby);
+    const top = await openTab(uid, { clientId: 'o', ...PAGES[other] });
+    await sync(top);
+    return { lobby, top };
+  };
+
+  test.each(['room', 'tournament', 'tmatch'])('DM sound goes to the background lobby, not the visible %s page (socket and REST)', async (other) => {
+    const { lobby, top } = await openPair('b', other);
+    const a = await openTab('a', PAGES.lobby);
+    a.emit('private_message:send', { toUserId: 'b', text: 'hi' });
+    await sync(a);
+    notifEmitter.fn('b', 'private_message:receive', { messageId: '9', fromUserId: 'a', text: 'rest', conversationWith: 'a' });
+    await Promise.all([sync(lobby), sync(top)]);
+    expect(got(lobby, 'private_message:receive').map((e) => e.data.silent)).toEqual([undefined, undefined]);
+    expect(got(top, 'private_message:receive').map((e) => e.data.silent)).toEqual([true, true]);
+  });
+
+  test('two lobby tabs: the visible one still gets the sound', async () => {
+    const { lobby, top } = await openPair('b', 'lobby');
+    notifEmitter.fn('b', 'private_message:receive', { messageId: '9', fromUserId: 'a', text: 'rest', conversationWith: 'a' });
+    await Promise.all([sync(lobby), sync(top)]);
+    expect(got(lobby, 'private_message:receive')[0].data.silent).toBe(true);
+    expect(got(top, 'private_message:receive')[0].data.silent).toBeUndefined();
+  });
+
+  test.each(['tournament', 'tmatch'])('a seated challenge opens from the lobby tab, not the visible %s page', async (other) => {
+    const { lobby, top } = await openPair('a', other);
+    const room = roomManager.createRoom({ userId: 'a', displayName: 'A', isGuest: false }, {}).room;
+    challengeHooks.onSeated(room, ['a']);
+    await Promise.all([sync(lobby), sync(top)]);
+    expect(got(lobby, 'room:joined')).toHaveLength(1);
+    expect(got(top, 'room:joined')).toHaveLength(0);
+  });
+
+  test('a seated challenge landing on an existing room.html tab attaches it, keeps presence active, and grants control', async () => {
+    const { lobby, top: roomTab } = await openPair('a', 'room');
+    // Simulate a room.html tab that had previously left/detached from an earlier room (unsettled = false).
+    const oldRoom = roomManager.createRoom({ userId: 'a', displayName: 'A', isGuest: false }, {}).room;
+    roomTab.emit('room:leave');
+    await sync(roomTab);
+    expect(roomManager.getRoom(oldRoom.roomId)).toBeNull();
+
+    const { room } = makeLiveGameRoom('a', 'b');
+    challengeHooks.onSeated(room, ['a']);
+    await Promise.all([sync(lobby), sync(roomTab)]);
+
+    expect(got(roomTab, 'room:joined')).toHaveLength(1);
+    expect(got(lobby, 'room:joined')).toHaveLength(0);
+    expect(lastControl(roomTab, 'room:control')).toBe(true);
+
+    // room-socket.js reports active presence immediately after room:joined; must stay active, not flip to away.
+    roomTab.emit('room:presence', { presence: 'active' });
+    await sync(roomTab);
+    expect(room.users.get('a').presence).toBe('active');
+
+    // Moving from this tab is allowed (attached + controlling).
+    const ack = await new Promise((r) => roomTab.emit('game:move', { x: 7, y: 7, moveId: 'm-seated' }, r));
+    expect(ack.ok).toBe(true);
+  });
+
+  test('a client from before auth.page: room and match pages are still recognised', async () => {
+    const lobby = await openTab('b', { clientId: 'l', roomPage: false });
+    lobby.emit('presence:set', { presence: 'away' });
+    await sync(lobby);
+    const roomTab = await openTab('b', { clientId: 'o', roomPage: true });
+    await sync(roomTab);
+    notifEmitter.fn('b', 'private_message:receive', { messageId: '9', fromUserId: 'a', text: 'rest', conversationWith: 'a' });
+    await Promise.all([sync(lobby), sync(roomTab)]);
+    expect(got(lobby, 'private_message:receive')[0].data.silent).toBeUndefined();
+  });
+});

@@ -129,6 +129,7 @@
     hideEntryOverlay();
     const st = S();
     st.roomData = data;
+    if (typeof data.controlling === 'boolean') st.controlling = data.controlling;
     syncClockFromServerTime(data.serverTime);
     // #367: a later reconnect tells the server which room this page shows, so a
     // user whose seat/place lapsed while offline is put back in, not sent home.
@@ -182,6 +183,29 @@
     // hidden (e.g. it was backgrounded through the whole page load) — the
     // visibilitychange listener above only fires on a state *change*.
     reportPresence(true);
+  });
+
+  // F573: only one tab of this browser session controls a live game; sibling tabs stay view-only
+  // until the player clicks "Play here" (`room:take_control`) or the controlling tab leaves/closes.
+  client.on('room:control', (data) => {
+    const st = S();
+    if (!data) return;
+    if (st.roomData && data.roomId && data.roomId !== st.roomData.roomId) return;
+    st.controlling = data.controlling !== false;
+    if (!st.controlling) {
+      if (st.boardRenderer) st.boardRenderer.setOptimisticStone(null);
+      st.predictedTurn.active = false;
+      cancelMoveConfirmWatchdog();
+    }
+    if (st.gameState) {
+      if (st.gameState.swap2 && st.gameState.swap2.enabled && st.gameState.swap2.openingPhase !== 'play') {
+        GameUI.renderSwap2();
+      } else {
+        GameUI.updateBoardState();
+      }
+    } else if (GameUI && GameUI.renderControlPrompt) {
+      GameUI.renderControlPrompt();
+    }
   });
 
   client.on('room:updated', (data) => {
@@ -317,6 +341,7 @@
   client.on('game:init', (data) => {
     const st = S();
     st.gameState = data;
+    if (typeof data.controlling === 'boolean') st.controlling = data.controlling;
     st.timerValues = data.timer || { black: data.timerSeconds || 60, white: data.timerSeconds || 60 };
     cancelMoveConfirmWatchdog();   // fresh game, nothing of ours in flight (#154)
     applyTimerSync(data.timerSync);
@@ -421,7 +446,7 @@
     // time while the server's clock started at server-processing time.
     st.predictedTurn.active = false;
 
-    if (global.audioManager) {
+    if (global.audioManager && st.controlling !== false) {
       const myPlayer = st.gameState.players.find(p => p.userId === st.myUser.userId);
       const isOpponent = !myPlayer || myPlayer.color !== data.color;
       // Our own move already played its sound at click time (TODO.md #155,
@@ -610,7 +635,7 @@
     // Beep once per second through the active player's own final 10s — never
     // for the opponent's clock (see prompt-architect spec). Unchanged in
     // behaviour; it just reads the locally-derived value now.
-    if (global.audioManager && st.gameState && st.gameState.status === 'ongoing') {
+    if (global.audioManager && st.controlling !== false && st.gameState && st.gameState.status === 'ongoing') {
       const myPlayer = st.gameState.players.find(p => p.userId === st.myUser.userId);
       if (myPlayer && st.gameState.currentTurn === st.myUser.userId) {
         const myColor = myPlayer.color === 'BLACK' ? 'black' : 'white';
@@ -903,7 +928,7 @@
     // server-side (resign/timeout/draw) are the announcement. The win/lose
     // sound cue is the one thing that used to live inside that removed
     // RoomUI.showGameOverlay(), so it's kept here directly.
-    if (st.mySlot !== null && data.result && data.result.winner !== 'draw') {
+    if (st.controlling !== false && st.mySlot !== null && data.result && data.result.winner !== 'draw') {
       if (data.result.winner === st.myUser.userId) {
         if (window.audioManager) window.audioManager.playWinSound();
       } else {
@@ -1059,6 +1084,9 @@
     serverMessage, requestResync, armMoveConfirmWatchdog,
     refreshLocalTimer: tickLocal, serverNow, exitUrl,
   };
+
+  window.addEventListener('gvn:tab_limit', hideEntryOverlay);
+  if (client._tabLimit) hideEntryOverlay();
 
   // #393: every handler is registered now — hand over what arrived while this
   // module graph was loading (the join reply, on-connect pushes), in order.

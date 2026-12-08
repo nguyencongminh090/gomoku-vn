@@ -27,10 +27,24 @@ class SocketClient {
     this.socket = null;
     this._listeners = [];
     this._statusEl = null;
+    // F573: per-tab in-memory clientId (never sessionStorage, which Duplicate Tab clones).
+    // Preserved across same-tab reconnects so the server replaces only this tab's stale socket.
+    this._clientId = SocketClient._newClientId();
+    this._tabLimit = null;
 
     // Initial data arrives over the socket: keep the lag overlay up until 'connect'.
     window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connecting' }));
     this._connect();
+  }
+
+  static _newClientId() {
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const b = window.crypto.getRandomValues(new Uint8Array(8));
+      let id = '';
+      for (const v of b) id += (v % 36).toString(36);
+      return id;
+    }
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   }
 
   /**
@@ -81,12 +95,16 @@ class SocketClient {
     // of the fallback get deleted together (planning.md step 12).
     const legacy = window.GvnSession.legacyToken();
     const auth = legacy ? { token: legacy } : {};
+    auth.clientId = this._clientId;
     // #422: tells the server whether this page shows the room board. A player who pressed Back
     // mid-game lands on another page; the server then keeps the game paused and sends that page
     // room:joined (lobby.js navigates back into the room) instead of resuming it there.
     // F572: these fields ARE the "enter" of this connection (server/socket/attachments.js): only a socket at
     // the board keeps its player present there. enter()/detach() below change them while the socket lives.
     auth.roomPage = SocketClient.isRoomPage(window.location.pathname);
+    // F573: with several tabs open the server sends a DM sound or a challenge redirect to ONE of them; it must
+    // be a page that handles it.
+    auth.page = SocketClient.pageType(window.location.pathname);
     // #492 (F3): a room page names its room from the first handshake (the URL), so the server treats a
     // returning member as watching at once instead of marking them away until room:join arrives.
     if (auth.roomPage) {
@@ -280,16 +298,46 @@ class SocketClient {
       this.destroy();
       window.location.replace('login.html');
     });
+
+    // F573: explicit logout in another tab of the same browser session — sign out cleanly without
+    // showing the "signed in on another device" notice.
+    this.socket.on('session:logout', () => {
+      window.GvnSession.clearUser();
+      this.destroy();
+      window.location.replace('login.html');
+    });
+
+    // F573: this browser session already has MAX_SOCKETS_PER_SESSION open live tabs — stop
+    // reconnecting and inform the user without disturbing their existing tabs or clearing session.
+    this.socket.on('session:tab_limit', (info) => {
+      const limit = (info && Number.isFinite(info.limit)) ? info.limit : 5;
+      this._tabLimit = limit;
+      this._lastStatus = 'tab_limit';
+      this._lastDetail = limit;
+      clearTimeout(this._bannerTimer);
+      this._bannerTimer = null;
+      if (this._statusEl) {
+        this._renderBanner();
+        this._statusEl.classList.add('visible');
+      } else if (typeof window.t === 'function') {
+        const text = window.t('conn.too_many_tabs', { max: limit });
+        if (window.PlatformShell && window.PlatformShell.toast) window.PlatformShell.toast(text);
+        else if (typeof window.showToast === 'function') window.showToast(text, 'error');
+      }
+      window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connected' }));
+      window.dispatchEvent(new CustomEvent('gvn:tab_limit', { detail: { limit } }));
+      this.destroy();
+    });
   }
 
   /**
-   * #561: where to send a player for an assigned match, or null when this tab is already there or
-   * was already sent once (the server re-sends pending assignments on every connect; after the first
-   * redirect the player may browse other pages freely). The target is the tournament page with
+   * #561/#573: where to send a player for an assigned match, or null when this tab is already there, was
+   * already sent once, or was open when another tab of this browser was sent (the server re-sends pending assignments on every connect;
+   * after the first redirect the player may browse other pages freely). The target is the tournament page with
    * ?ready=: it owns the check-in of a Ready pairing and enters the match room once both are ready
    * (tournament-match.html only serves a live game).
    */
-  static assignedMatchUrl(a, loc = window.location, store = window.sessionStorage) {
+  static assignedMatchUrl(a, loc = window.location, store) {
     return window.GvnSession.assignedMatchUrl(a, loc, store); // #562: one rule, shared with platform-shell
   }
 
@@ -315,6 +363,16 @@ class SocketClient {
   /** #567: true on the tournament match page (`/tournament-match.html`, or `/tournament-match`). */
   static isTournamentMatchPage(pathname) {
     return /\/tournament-match(\.html)?$/.test(String(pathname || ''));
+  }
+
+  /** F573: page type in the handshake (server/socket/attachments.js `page`). Only four
+   *  pages open a socket; the lobby is the rest because it has many URLs (`/`, `/index.html`, `/en`, `/en/`…). */
+  static pageType(pathname) {
+    const p = String(pathname || '');
+    if (SocketClient.isRoomPage(p)) return 'room';
+    if (SocketClient.isTournamentMatchPage(p)) return 'tmatch';
+    if (/\/tournament(\.html)?$/.test(p)) return 'tournament';
+    return 'lobby';
   }
 
   // ---------------------------------------------------------------------------
@@ -540,10 +598,11 @@ class SocketClient {
     clearInterval(this._livenessTimer);
     clearTimeout(this._reupTimer);
     // Release the shared slot too (TODO.md #145). Every caller of destroy()
-    // navigates away immediately, so this is belt-and-braces — but a stale
-    // dead client sitting in `shared()` would be handed to the next caller
-    // with `this.socket === null`, failing silently instead of reconnecting.
-    if (window.__gvnSharedClient === this) window.__gvnSharedClient = null;
+    // navigates away immediately, so this is belt-and-braces — except on
+    // session:tab_limit, where the page stays open and late scripts calling
+    // SocketClient.shared() must receive this stopped instance rather than
+    // spawning another refused connection.
+    if (window.__gvnSharedClient === this && !this._tabLimit) window.__gvnSharedClient = null;
   }
 
   /**
@@ -583,11 +642,16 @@ class SocketClient {
   /** Bind a status banner DOM element. */
   bindStatusBanner(el) {
     this._statusEl = el;
+    if (this._tabLimit && this._statusEl) {
+      this._renderBanner();
+      this._statusEl.classList.add('visible');
+    }
     // Re-render the currently visible status text on language switch — it's
     // set via textContent (not data-i18n), so applyI18n() alone can't
     // translate it (TODO #45).
     window.addEventListener('langchange', () => {
-      if (this._lastStatus) this._setStatus(this._lastStatus, this._lastDetail);
+      if (this._tabLimit && this._statusEl) this._renderBanner();
+      else if (this._lastStatus) this._setStatus(this._lastStatus, this._lastDetail);
     });
   }
 
@@ -725,6 +789,10 @@ class SocketClient {
   }
 
   _renderBanner() {
+    if (this._tabLimit) {
+      this._statusEl.textContent = t('conn.too_many_tabs', { max: this._tabLimit });
+      return;
+    }
     this._statusEl.textContent = this._restarting ? t('conn.server_restarting')
       : this._lastStatus === 'reconnecting'
       ? t('conn.reconnecting_attempt', { n: this._lastDetail })

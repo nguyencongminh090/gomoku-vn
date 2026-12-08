@@ -28,14 +28,14 @@
        point of moving them up here. Order among themselves matters too —
        socket-early.js needs `io` and `SocketClient`, socket-client.js needs
        `GvnSession`. See client/js/socket-early.js for the measurement. -->
-  <script src="js/session.js?v=a507172e"></script>
+  <script src="js/session.js?v=680d5ad4"></script>
   <!-- #549: lobby vs public landing, decided before first paint (html.gvn-session); socket-early + index-entry read it. -->
   <script src="js/landing-gate.js?v=548ecb91"></script>
   <!-- Lobby REST calls, started during parsing and taken by the modules (TODO.md #263). Needs only
        session.js, so it runs before socket.io.min.js (~50 KB to fetch and parse) instead of after it. -->
   <script src="js/api-early.js?v=6651f14f"></script>
   <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
-  <script src="js/socket-client.js?v=9270142a"></script>
+  <script src="js/socket-client.js?v=0971fc5e"></script>
   <script src="js/socket-early.js?v=4d9cb74c"></script>
   <!-- Nunito woff2, fetched with the CSS wave instead of after style.css parses (#263).
        crossorigin is required: fonts are CORS requests, a preload without it is never reused.
@@ -72,13 +72,13 @@
   <!-- Phosphor Icons -->
 
   <!-- modulepreload hints (TODO.md #126) — must exactly match js/index-entry.js's import list -->
-  <link rel="modulepreload" href="js/i18n.js?v=03f2c27d" />
+  <link rel="modulepreload" href="js/i18n.js?v=4bdbcdfb" />
   <link rel="modulepreload" href="js/ui-mode.js?v=3e1ff171" />
   <link rel="modulepreload" href="js/settings-panel.js?v=4f7ecd46" />
   <link rel="modulepreload" href="js/platform-shell.js?v=1b25a264" />
-  <link rel="modulepreload" href="js/lobby-entry.js?v=57a77500" />
+  <link rel="modulepreload" href="js/lobby-entry.js?v=63398fd8" />
   <link rel="modulepreload" href="js/lobby.js?v=d5db7da1" />
-  <link rel="modulepreload" href="js/private-chat.js?v=07c7b07e" />
+  <link rel="modulepreload" href="js/private-chat.js?v=ff18f2d5" />
   <link rel="modulepreload" href="js/tournaments.js?v=f08810e6" />
   <link rel="modulepreload" href="js/room-rules-guide.js?v=69333b4f" />
   <link rel="modulepreload" href="js/lobby-home.js?v=8af24a35" />
@@ -696,6 +696,6 @@
 <script src="js/presence-view.js?v=f7f15d85"></script>
 <script src="js/challenge-modal.js?v=b4c527a4"></script>
 <script src="js/home-challenge.js?v=9bbbb85d"></script>
-<script type="module" src="js/index-entry.js?v=8ab77a96"></script>
+<script type="module" src="js/index-entry.js?v=dc30527a"></script>
 </body>
 </html>

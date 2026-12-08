@@ -49,12 +49,14 @@ export class EngineHost {
   _set(state) { this.state = state; this.onState(state); }
 
   /** → { ok:true, leaseId } | { ok:false, code } */
-  async start({ purpose, gameId = null }) {
+  async start({ purpose, gameId = null, takeover = false }) {
     if (this.state !== 'idle' && this.state !== 'ended') return { ok: false, code: 'ENGINE_HOST_BUSY' };
     const caps = this.probe();
     if (!caps.wasm || !caps.simd) return { ok: false, code: 'ENGINE_UNSUPPORTED' };
     this._set('requesting');
-    const grant = await this._request({ purpose, gameId, variant: caps.threads ? 'multi' : 'single' });
+    const req = { purpose, gameId, variant: caps.threads ? 'multi' : 'single' };
+    if (takeover) req.takeover = true;
+    const grant = await this._request(req);
     if (!grant || !grant.ok) { this._set('idle'); return { ok: false, code: (grant && grant.code) || 'ENGINE_REQUEST_FAILED' }; }
     this.leaseId = grant.leaseId;
     this.variant = grant.variant === 'multi' && caps.threads ? 'multi' : 'single'; // the server may downgrade

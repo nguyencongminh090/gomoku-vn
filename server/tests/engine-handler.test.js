@@ -121,6 +121,67 @@ describe('engine:request', () => {
     expect(EngineHandler.getService(a.leaseId)).toBeNull();
     expect(EngineHandler.getService(b.leaseId)).not.toBeNull();
   });
+
+  test('F573 multi-tab lease guard: second tab gets ENGINE_LEASE_HELD unless takeover:true, and rate limit is shared per user', async () => {
+    const tab1 = fakeSocket('u1');
+    const tab2 = fakeSocket('u1');
+    const a = await tab1.request({ purpose: 'analysis' });
+    expect(a.ok).toBe(true);
+
+    // Tab 2 cannot silently hijack Tab 1's active lease.
+    expect(await tab2.request({ purpose: 'analysis' })).toEqual({ ok: false, code: 'ENGINE_LEASE_HELD' });
+    expect(EngineHandler.getService(a.leaseId)).not.toBeNull();
+
+    // Explicit takeover:true replaces Tab 1's lease and emits engine:end replaced to Tab 1.
+    const b = await tab2.request({ purpose: 'analysis', takeover: true });
+    expect(b.ok).toBe(true);
+    expect(tab1.last('engine:end')).toEqual({ leaseId: a.leaseId, reason: 'replaced' });
+    expect(EngineHandler.getService(a.leaseId)).toBeNull();
+    expect(EngineHandler.getService(b.leaseId)).not.toBeNull();
+
+    // Shared per-user rate limit (6/min across all tabs): 3 requests already used above, 3 more allowed, 7th refused.
+    for (let i = 0; i < 3; i++) {
+      const target = i % 2 === 0 ? tab1 : tab2;
+      expect((await target.request({ purpose: 'analysis', takeover: true })).ok).toBe(true);
+    }
+    expect(await tab1.request({ purpose: 'analysis', takeover: true })).toEqual({ ok: false, code: 'ENGINE_RATE_LIMITED' });
+  });
+
+  test('F573 requestLimiters: active window survives disconnect/cleanupUser, expired windows are pruned', async () => {
+    let now = 1_800_000_000_000;
+    const spy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      const s1 = fakeSocket('u1');
+      for (let i = 0; i < 6; i++) expect((await s1.request({ purpose: 'analysis' })).ok).toBe(true);
+      expect(EngineHandler._requestLimiterCount()).toBe(1);
+
+      // Disconnecting + cleanupUser mid-window must NOT reset an active 60s rate limit.
+      s1.client('disconnect');
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(1);
+      const s1Re = fakeSocket('u1');
+      expect(await s1Re.request({ purpose: 'analysis' })).toEqual({ ok: false, code: 'ENGINE_RATE_LIMITED' });
+
+      // Ephemeral guests at t0 + 10s
+      now += 10_000;
+      for (let i = 0; i < 5; i++) await fakeSocket(`guest_${i}`).request({ purpose: 'analysis' });
+      expect(EngineHandler._requestLimiterCount()).toBe(6);
+
+      // Past u1's 60s window (still inside guests' window): pruning drops u1 only.
+      now += 55_000;
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(5);
+      expect((await s1Re.request({ purpose: 'analysis' })).ok).toBe(true);
+      expect(EngineHandler._requestLimiterCount()).toBe(6);
+
+      // Past guests' window: next cleanup prunes all expired entries.
+      now += 65_000;
+      EngineHandler.cleanupUser('u1');
+      expect(EngineHandler._requestLimiterCount()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 async function readyLease(s, purpose = 'hint', gameId = 'g1') {

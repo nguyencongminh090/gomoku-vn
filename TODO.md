@@ -14,5 +14,6 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#576.** Half-open sockets count toward the 5-tab cap; the refused tab never retries `[Model: Opus]` — [detail](docs/todo/B576-half-open-sockets-tab-cap.md)
+- **#575.** Fair-play misses "away" when the visible room tab closes and an away one remains `[Model: Sonnet]` — [detail](docs/todo/B575-fairplay-presence-on-tab-close.md)
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
-- **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](docs/todo/F573-same-session-multi-tab.md)

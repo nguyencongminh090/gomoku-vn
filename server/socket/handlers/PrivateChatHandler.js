@@ -26,7 +26,14 @@ const config = require('../../config');
 const logger = require('../../utils/logger');
 const dmText = require('../../managers/DmText');
 const privacyGate = require('../../managers/PrivacyGate');
-const { sessions, hasPresentSocket } = require('../state');
+const attachments = require('../attachments');
+const {
+  getActiveSockets,
+  hasActiveSocket,
+  pickPreferredSocket,
+  emitToUser,
+  hasPresentSocket,
+} = require('../state');
 
 /**
  * userId → Set<userId> of people this user currently has an open conversation
@@ -47,6 +54,16 @@ function linkPeers(a, b) {
 }
 
 /**
+ * Send one incoming DM to every tab of its recipient (F573). One tab plays the sound: the visible one among the
+ * pages that can show a DM; the others get `silent: true`. Also used by the REST path (SocketHandler emitter).
+ */
+function deliverToRecipient(userId, msg) {
+  const socks = getActiveSockets(userId);
+  const soundSock = socks.length > 1 ? pickPreferredSocket(userId, attachments.showsDm) : socks[0];
+  for (const s of socks) s.emit('private_message:receive', s === soundSock ? msg : { ...msg, silent: true });
+}
+
+/**
  * Register private-chat listeners on a socket.
  * @param {import('socket.io').Server} io
  * @param {import('socket.io').Socket} socket
@@ -63,10 +80,10 @@ function register(io, socket) {
     if (!toUserId || typeof toUserId !== 'string') return fail('MISSING_RECIPIENT');
     if (toUserId === user.userId) return fail('CANNOT_CHAT_SELF');
 
-    const recipientSocket = sessions.get(toUserId);
+    const recipientSockets = getActiveSockets(toUserId);
 
     if (!config.PRIVATE_CHAT_ALLOW_GUESTS &&
-        (user.isGuest || (recipientSocket && recipientSocket.user && recipientSocket.user.isGuest))) {
+        (user.isGuest || recipientSockets.some((s) => s.user && s.user.isGuest))) {
       return fail('GUEST_CHAT_DISABLED');
     }
 
@@ -78,7 +95,7 @@ function register(io, socket) {
     // #198: member → member messages are stored, so an offline recipient is fine
     // (they get a bell notification); guests keep the ephemeral online-only behaviour.
     const persist = !!(store && !user.isGuest && store.isMember(toUserId));
-    if (!recipientSocket && !persist) return fail('RECIPIENT_OFFLINE');
+    if (recipientSockets.length === 0 && !persist) return fail('RECIPIENT_OFFLINE');
     if (persist && !privacyGate.allowed(user.userId, toUserId, 'dm')) return fail('DM_NOT_ALLOWED');
 
     let messageId = crypto.randomUUID();
@@ -99,8 +116,14 @@ function register(io, socket) {
     // `conversationWith` is the *other* participant from each recipient's point
     // of view, so the client can key the message into the right window without
     // guessing. Same messageId both ways (dedup + DOM key only).
-    if (recipientSocket) recipientSocket.emit('private_message:receive', { ...base, conversationWith: user.userId });
-    socket.emit('private_message:receive', { ...base, conversationWith: toUserId }); // echo to sender
+    // F573: fan out to ALL tabs of both participants; only ONE preferred recipient tab plays sound.
+    deliverToRecipient(toUserId, { ...base, conversationWith: user.userId });
+    const senderSockets = getActiveSockets(user.userId);
+    if (senderSockets.length > 0) {
+      for (const s of senderSockets) s.emit('private_message:receive', { ...base, conversationWith: toUserId });
+    } else {
+      socket.emit('private_message:receive', { ...base, conversationWith: toUserId });
+    }
 
     linkPeers(user.userId, toUserId);
   });
@@ -115,21 +138,18 @@ function register(io, socket) {
  * @param {string} userId
  */
 function cleanupUser(io, userId) {
-  dmText.forget(userId);
+  // F573: only clean up and notify partners when the user's LAST active socket is gone —
+  // closing one of several tabs (or an evicted socket draining) leaves them online and keeps
+  // their DM rate-limit window intact.
+  if (hasActiveSocket(userId)) return;
 
-  // A stale/kicked socket's disconnect fires this too; if the user still has a
-  // live session (a newer socket replaced this one), they're not offline —
-  // don't tell their chat partners otherwise.
-  if (sessions.has(userId)) return;
+  dmText.forget(userId);
 
   const peers = activePeers.get(userId);
   if (peers) {
     for (const peerId of peers) {
-      const peerSocket = sessions.get(peerId);
-      if (peerSocket) {
-        peerSocket.emit('user:status', { userId, status: 'offline' });
-        peerSocket.emit('user:disconnected', { userId });
-      }
+      emitToUser(peerId, 'user:status', { userId, status: 'offline' });
+      emitToUser(peerId, 'user:disconnected', { userId });
       const back = activePeers.get(peerId);
       if (back) {
         back.delete(userId);
@@ -140,4 +160,4 @@ function cleanupUser(io, userId) {
   }
 }
 
-module.exports = { register, cleanupUser, setStore };
+module.exports = { register, cleanupUser, setStore, deliverToRecipient };

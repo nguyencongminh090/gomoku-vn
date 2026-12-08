@@ -16,9 +16,14 @@
  * `anywhere`: a client that cannot say where it is (no boolean auth.roomPage, pre-#422) counts as present
  * on every board, as before F572. `unsettled`: a room page before its room is known (create intent, or a
  * link to another room): it shows whatever room:joined it gets.
+ *
+ * `page` (F573): which page the socket belongs to, from auth.page (socket-client.js pageType). Used to pick the
+ * one tab that gets a sound or a redirect among the pages that handle that event. null = a client from before
+ * auth.page that is neither a room nor a match page; it may be the lobby, so it counts as able.
  */
 
 const _records = new WeakMap();
+const PAGES = new Set(['lobby', 'room', 'tournament', 'tmatch']);
 
 function _rec(socket) {
   let r = _records.get(socket);
@@ -31,6 +36,7 @@ function _rec(socket) {
       unsettled: auth.roomPage === true,
       roomId: str(auth.roomId),
       matches: new Set(pairingId ? [pairingId] : []),
+      page: PAGES.has(auth.page) ? auth.page : (auth.roomPage === true && 'room') || (pairingId && 'tmatch') || null,
     };
     _records.set(socket, r);
   }
@@ -78,7 +84,19 @@ function isInMatch(socket, pairingId) { return _rec(socket).matches.has(pairingI
 /** Keeps an absence from starting in this pairing. */
 function atMatch(socket, pairingId) { return _rec(socket).anywhere || isInMatch(socket, pairingId); }
 
+// ── Page type (F573) ────────────────────────────────────────────────────────
+
+/** Only the lobby page loads private-chat.js, so only it shows a DM and plays its sound. */
+function showsDm(socket) { const { page } = _rec(socket); return page === 'lobby' || page === null; }
+
+/** True when this socket is on room.html (handles `room:joined` in-place without reloading). */
+function isRoomPage(socket) { return _rec(socket).page === 'room'; }
+
+/** Pages that act on an unasked `room:joined` (lobby.js navigates to the room, room-socket.js shows it). */
+function opensRooms(socket) { return showsDm(socket) || isRoomPage(socket); }
+
 module.exports = {
+  showsDm, isRoomPage, opensRooms,
   attachRoom, detachRoom, isInRoom, isRoomPageOf, atRoom,
   attachMatch, detachMatch, isInMatch, atMatch,
 };

@@ -104,6 +104,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  require('../socket/game-control')._reset(); // F573: module state; SocketHandler releases control before handleDisconnect
   jest.clearAllMocks();
   mockState.timerMap.clear();
   mockState.disconnectTimers.clear();

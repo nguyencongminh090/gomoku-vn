@@ -14,6 +14,7 @@ const logger      = require('../../utils/logger');
 const roomManager = require('../../managers/RoomManager');
 const database    = require('../../db/database');
 const attachments = require('../attachments');
+const gameControl = require('../game-control');
 const {
   timerMap,
   emptyRoomGraceTimers,
@@ -32,6 +33,14 @@ const {
 
 const ONLINE_SEARCH_MIN_INTERVAL_MS = 200; // #381
 
+// F573: throttle search / rooms paging per userId (not per socket) so multiple tabs don't multiply scans.
+const _lastOnlineSearch = new Map();
+const _lastRoomsQuery = new Map();
+function cleanupUser(userId) {
+  _lastOnlineSearch.delete(userId);
+  _lastRoomsQuery.delete(userId);
+}
+
 /**
  * Register lobby-domain event listeners on a socket.
  *
@@ -40,8 +49,7 @@ const ONLINE_SEARCH_MIN_INTERVAL_MS = 200; // #381
  */
 function register(io, socket) {
   const user = socket.user;
-  let lastOnlineSearchAt = 0;
-  let lastRoomsQueryAt = 0;
+  const rateKey = (user && user.userId) || socket.id;
 
   socket.on('lobby:subscribe', (payload) => {
     // #439: one room page per rule tab; a tab switch re-subscribes. No / unknown rule = every rule.
@@ -64,8 +72,9 @@ function register(io, socket) {
     // faster than this is not typing. The id lookup is O(ids) and is not throttled.
     if (!Array.isArray(query.ids)) {
       const now = Date.now();
-      if (now - lastOnlineSearchAt < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
-      lastOnlineSearchAt = now;
+      const last = _lastOnlineSearch.get(rateKey) || 0;
+      if (now >= last && now - last < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
+      _lastOnlineSearch.set(rateKey, now);
     }
     const out = queryOnlineUsers(query);
     // #497: a DM window with a FRIEND speaks the friend audience (planning §2d) — e.g. "Đang chơi, tạm rời trang"
@@ -89,8 +98,9 @@ function register(io, socket) {
     if (typeof ack !== 'function') return;
     const now = Date.now();
     // Ranks every room: same throttle as the name search above (a click, not a stream).
-    if (now - lastRoomsQueryAt < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
-    lastRoomsQueryAt = now;
+    const last = _lastRoomsQuery.get(rateKey) || 0;
+    if (now >= last && now - last < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
+    _lastRoomsQuery.set(rateKey, now);
     ack(queryLobbyRooms(payload && typeof payload === 'object' ? payload : {}));
   });
 
@@ -138,7 +148,9 @@ function register(io, socket) {
     leaveLobby(socket);
     socket.join(room.roomId);
     attachments.attachRoom(socket, room.roomId); // #373/F572: this socket is the room page
+    const controlling = gameControl.ensureController(gameControl.roomKey(room.roomId), user.userId, socket);
     socket.emit('room:joined', roomManager.serializeRoom(room));
+    gameControl.emitRoomControl(socket, room.roomId, controlling);
     broadcastLobbyUpdate(io, room.roomId);
   });
 
@@ -179,7 +191,9 @@ function register(io, socket) {
         joinPayload.timerSync = timer.getSync();
       }
     }
+    const controlling = gameControl.ensureController(gameControl.roomKey(room.roomId), user.userId, socket);
     socket.emit('room:joined', joinPayload);
+    gameControl.emitRoomControl(socket, room.roomId, controlling);
     broadcastRoomUpdate(io, room);
     broadcastLobbyUpdate(io, room.roomId);
 
@@ -192,4 +206,4 @@ function register(io, socket) {
   });
 }
 
-module.exports = { register };
+module.exports = { register, cleanupUser };

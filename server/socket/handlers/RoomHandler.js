@@ -23,16 +23,19 @@ const logger      = require('../../utils/logger');
 const roomManager = require('../../managers/RoomManager');
 const fairPlay    = require('../../managers/FairPlayPresence');
 const attachments = require('../attachments');
+const gameControl = require('../game-control');
 const {
   broadcastLobbyUpdate,
   broadcastRoomUpdate,
   cleanupRoomTimer,
   cleanupReadyTimer,
   findSocketsByUserId,
+  getActiveSockets,
+  isSocketActive,
+  isSocketAway,
   clearReadyState,
   handleReadyClick,
-  setUserPresence,
-  sessions,
+  setSocketPresence,
 } = require('../state');
 
 // Lazy-require GameHandler to avoid circular dependency at load time
@@ -53,6 +56,17 @@ function register(io, socket) {
     if (!roomId) return;
 
     const room = roomManager.getRoom(roomId);
+    // F573: leaving from a view-only sibling tab while another tab actively controls an ongoing game
+    // detaches only this tab instead of forfeiting the controlling tab's game.
+    if (room && room.gameState && room.gameState.status === 'ongoing'
+        && room.gameState.players.some(p => p.userId === user.userId)
+        && gameControl.hasOtherController(gameControl.roomKey(roomId), user.userId, socket)) {
+      attachments.detachRoom(socket);
+      socket.leave(roomId);
+      socket.emit('room:left');
+      return;
+    }
+
     if (room) {
       // Force-resign if an active game is in progress
       if (room.gameState && room.gameState.status === 'ongoing') {
@@ -87,10 +101,13 @@ function register(io, socket) {
 
     getDisconnectHandler().dropGrace(user.userId, roomId);
     const result = roomManager.leaveRoom(user.userId);
+    gameControl.clearUserFromBoard(gameControl.roomKey(roomId), user.userId);
+    if (result.destroyed) gameControl.clearBoard(gameControl.roomKey(roomId));
     for (const s of findSocketsByUserId(io, user.userId, socket.id)) {
       if (!attachments.isInRoom(s, roomId)) continue;
       attachments.detachRoom(s);
       s.leave(roomId);
+      s.emit('room:left');
     }
     attachments.detachRoom(socket);
     socket.leave(roomId);
@@ -117,6 +134,23 @@ function register(io, socket) {
   });
 
   socket.on('room:detach', () => getDisconnectHandler().handleDetach(io, socket));
+
+  // F573: view-only tab requests to become the one controlling tab for this room.
+  socket.on('room:take_control', (payload = {}, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    const roomId = roomManager.getRoomIdByUser(user.userId);
+    if (!roomId || (payload.roomId && payload.roomId !== roomId)) {
+      return reply({ ok: false, code: 'NO_ACTIVE_GAME' });
+    }
+    const res = gameControl.takeOver(gameControl.roomKey(roomId), user.userId, socket);
+    if (!res.ok) {
+      socket.emit('room:error', { message: 'Ván đấu đang được điều khiển ở tab khác.', code: 'NOT_CONTROLLING_TAB' });
+      return reply({ ok: false, code: 'NOT_CONTROLLING_TAB' });
+    }
+    if (res.prev) gameControl.emitRoomControl(res.prev, roomId, false);
+    gameControl.emitRoomControl(socket, roomId, true);
+    return reply({ ok: true, roomId });
+  });
 
   socket.on('room:sit', (payload = {}) => {
     const slot = parseInt(payload.slot, 10);
@@ -145,20 +179,22 @@ function register(io, socket) {
   // "leaved site" (away) status dot on the slot cards. Silent on error: this
   // fires often (every tab switch) and isn't worth surfacing a toast for a
   // stale/out-of-room event.
-  // #372: one site-wide state per user (state.js); the room slot dot is derived from the same report.
+  // #372 / F573: site-wide away = ALL active tabs away; room presence = ANY tab on that room active.
   const onPresence = (payload = {}) => {
-    // An evicted socket (replaced by a newer tab, still draining) must not overwrite the live one's state.
-    if (sessions.get(user.userId) !== socket) return;
+    // An evicted socket (replaced by another session/tab, still draining) must not overwrite live state.
+    if (!isSocketActive(socket)) return;
     const presence = payload.presence === 'away' ? 'away' : 'active';
-    setUserPresence(user.userId, presence);
-    // #373: the room member is "watching" only while this (their single) socket is the room page of that
-    // room. Any other page (lobby, home…) reports its own visibility, which says nothing about the table.
-    const onRoomPage = attachments.isInRoom(socket, roomManager.getRoomIdByUser(user.userId));
-    const result = roomManager.setPresence(user.userId, onRoomPage ? presence : 'away');
-    if (result.error) return; // not in a room: the site-wide state above is all there is
+    setSocketPresence(socket, presence);
+    const roomId = roomManager.getRoomIdByUser(user.userId);
+    if (!roomId) return; // not in a room: the site-wide state above is all there is
+    // #373 / F573: aggregate across all active tabs showing THIS room; a lobby tab never marks the table away.
+    const roomSocks = getActiveSockets(user.userId).filter((s) => attachments.isInRoom(s, roomId));
+    const roomPresence = roomSocks.some((s) => !isSocketAway(s)) ? 'active' : 'away';
+    const result = roomManager.setPresence(user.userId, roomPresence);
+    if (result.error) return;
     if (result.changed === false) return; // repeat report: no room-wide fan-out
     // #496: a seated player's away stretches in a rated game feed the staff-only fair-play summary.
-    fairPlay.onPresence(result.room.gameState, user.userId, onRoomPage ? presence : 'away');
+    fairPlay.onPresence(result.room.gameState, user.userId, roomPresence);
     broadcastRoomUpdate(io, result.room);
   };
   socket.on('room:presence', onPresence);
@@ -226,6 +262,7 @@ function register(io, socket) {
       return;
     }
 
+    gameControl.clearUserFromBoard(gameControl.roomKey(roomId), targetId);
     const kickedSockets = findSocketsByUserId(io, targetId);
     for (const s of kickedSockets) {
       if (attachments.isInRoom(s, roomId)) attachments.detachRoom(s);

@@ -47,11 +47,20 @@ class LeaseManager extends EventEmitter {
 
   list() { return [...this._leases.values()]; }
 
-  /** Grant a lease; replaces the user's live lease for the same purpose. → { lease, token } | throws EngineError. */
-  grant({ userId, socketId, purpose, gameId = null }) {
+  /**
+   * Grant a lease. Same socket + same purpose replaces the old lease; a DIFFERENT socket (another tab,
+   * F573) is refused with ENGINE_LEASE_HELD unless `takeover: true` is passed explicitly.
+   * → { lease, token } | throws EngineError.
+   */
+  grant({ userId, socketId, purpose, gameId = null, takeover = false }) {
     if (!userId || !socketId || !purpose) throw new EngineError(ERR.BAD_REQUEST, 'grant');
     for (const l of this.list()) {
-      if (l.userId === userId && l.purpose === purpose) this.revoke(l.id, END.REPLACED);
+      if (l.userId === userId && l.purpose === purpose) {
+        if (l.socketId !== socketId && !takeover) {
+          throw new EngineError(ERR.LEASE_HELD, 'other_tab');
+        }
+        this.revoke(l.id, END.REPLACED);
+      }
     }
     const mine = this.list().filter((l) => l.userId === userId).length;
     if (mine >= this.opts.maxPerUser || this._leases.size >= this.opts.maxLeases) {

@@ -220,28 +220,62 @@
   }
 
   /**
-   * #561/#562 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
-   * the URL of the check-in (?ready=), or null when the page already is that check-in / this tab was
-   * already sent to the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
+   * #561/#562/#573 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
+   * the URL of the check-in (?ready=), or null when the page already is that check-in or this tab is done with
+   * the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
+   *
+   * Done = this tab was sent there (sessionStorage), or another tab was sent while this one was open
+   * (localStorage time of the last redirect vs. when this tab opened). A tab opened later is sent again: the
+   * player may have closed the first one and would miss the check-in. No time limit on the shared mark: a hidden
+   * tab gets no assignments from the beat until it is shown, which can be long after the redirect.
    */
-  const ASSIGNED_KEY = 'gvn_aq_assigned'; // pairingIds this tab was already sent to
+  const ASSIGNED_KEY = 'gvn_aq_assigned'; // sessionStorage: pairingIds this tab is done with
+  const ASSIGNED_AT_KEY = 'gvn_aq_assigned_at'; // localStorage: [[pairingId, ms of the last redirect], …]
+  const TAB_OPENED_KEY = 'gvn_tab_opened'; // sessionStorage: ms this tab first loaded a page
+  const tabOpenedAt = (() => {
+    const now = Date.now();
+    try {
+      const saved = Number(global.sessionStorage.getItem(TAB_OPENED_KEY));
+      if (saved) return saved;
+      global.sessionStorage.setItem(TAB_OPENED_KEY, String(now));
+    } catch (_) { /* storage blocked */ }
+    return now;
+  })();
+  function _readList(store, key) {
+    try {
+      const v = JSON.parse(store.getItem(key) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (_) { return []; }
+  }
+  function _writeList(store, key, list) {
+    try { store.setItem(key, JSON.stringify(list.slice(-50))); } catch (_) { /* storage blocked */ }
+  }
+  /** localStorage, or null when blocked (the getter itself can throw). */
+  function _sharedStore() {
+    try { return global.localStorage || null; } catch (_) { return null; }
+  }
+  function _tabStore() {
+    try { return global.sessionStorage || null; } catch (_) { return null; }
+  }
+  /** @param {Storage} [store] per-tab store; passing one leaves the other tabs out of it (tests) */
   function assignedMatchUrl(a, loc, store) {
     loc = loc || global.location;
-    store = store || global.sessionStorage;
+    const shared = store ? null : _sharedStore();
+    store = store || _tabStore();
     if (!a || typeof a.tournamentId !== 'string' || typeof a.pairingId !== 'string') return null;
-    let seen = [];
-    try { seen = JSON.parse(store.getItem(ASSIGNED_KEY) || '[]'); } catch (_) { seen = []; }
-    if (!Array.isArray(seen)) seen = [];
+    const seen = _readList(store, ASSIGNED_KEY);
+    const sentAt = _readList(shared, ASSIGNED_AT_KEY).filter(Array.isArray);
+    const last = sentAt.find(([id]) => id === a.pairingId);
+    const otherTabSent = !!last && last[1] >= tabOpenedAt;
     const q = new URLSearchParams(loc.search || '');
     const p = String(loc.pathname || '');
     const onPage = (/\/tournament-match(\.html)?$/.test(p) && q.get('pairingId') === a.pairingId)
       || (/\/tournament(\.html)?$/.test(p) && q.get('id') === a.tournamentId);
     const already = seen.includes(a.pairingId);
-    if (!already) {
-      seen.push(a.pairingId);
-      try { store.setItem(ASSIGNED_KEY, JSON.stringify(seen.slice(-50))); } catch (_) { /* storage blocked */ }
-    }
-    if (onPage || already) return null;
+    if (!already) _writeList(store, ASSIGNED_KEY, [...seen, a.pairingId]);
+    if (already || otherTabSent) return null;
+    _writeList(shared, ASSIGNED_AT_KEY, [...sentAt.filter(([id]) => id !== a.pairingId), [a.pairingId, Date.now()]]);
+    if (onPage) return null;
     return `tournament.html?id=${encodeURIComponent(a.tournamentId)}&ready=${encodeURIComponent(a.pairingId)}`;
   }
 

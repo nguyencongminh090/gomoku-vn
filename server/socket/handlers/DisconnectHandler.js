@@ -26,10 +26,14 @@ const {
   cleanupRoomTimer,
   cleanupReadyTimer,
   findSocketsByUserId,
+  getActiveSockets,
+  hasActiveSocket,
+  liveUserCount,
+  isSocketAway,
   clearReadyState,
-  sessions,
 } = require('../state');
 const attachments = require('../attachments');
+const gameControl = require('../game-control');
 const { handleGameEnd } = require('./GameHandler');
 // #566: the per-game grace budget is shared with the tournament match (one implementation).
 const { absenceOf, graceBudgetMs, spendGraceBudget } = require('../disconnect-grace-core');
@@ -88,7 +92,7 @@ function noteDrop(uid, isGuest, now = Date.now()) {
   _lastDrop.set(uid, now);
   for (const [id, t] of _lastDrop) { if (now - t <= OUTAGE.windowMs + OUTAGE.holdMs) break; _lastDrop.delete(id); }
   const n = _winCount.size;
-  const live = (sessions ? sessions.size : 0) + n; // each drop already left `sessions`
+  const live = (typeof liveUserCount === 'function' ? liveUserCount() : 0) + n; // each drop already left active sockets
   if (n >= OUTAGE.min && n >= OUTAGE.share * live) {
     if (now >= _outageUntil) { _outageStart = now; _outageFrom = now - OUTAGE.windowMs; } // a new outage
     if (now - _outageStart <= OUTAGE.maxMs) _outageUntil = Math.min(now + OUTAGE.holdMs, _outageStart + OUTAGE.maxMs);
@@ -259,11 +263,13 @@ function returnFromAbsence(io, socket, entry, room) {
   const roomUser = room.users.get(uid);
   if (roomUser) roomUser.presence = 'active';
   socket.join(entry.roomId);
+  const controlling = gameControl.ensureController(gameControl.roomKey(entry.roomId), uid, socket, io);
   const timer = timerMap.get(entry.roomId);
   const timerSync = timer ? timer.getSync() : null;
   // game:resumed already means "back, clock as given" to every client; game:init rebuilds the returner.
   socket.to(entry.roomId).emit('game:resumed', { playerId: uid, timerSync });
-  socket.emit('game:init', { ...engine.serialize(), timer: timer ? timer.getTimers() : null, timerSync });
+  socket.emit('game:init', { ...engine.serialize(), timer: timer ? timer.getTimers() : null, timerSync, controlling });
+  if (!controlling) gameControl.emitRoomControl(socket, entry.roomId, false);
   broadcastRoomUpdate(io, room);
   logger.debug(`[Disconnect] ${socket.user.displayName} back in rated game ${entry.roomId}`);
   return true;
@@ -281,9 +287,11 @@ function handleDisconnect(io, socket) {
   // F525: the server is draining for a restart; the game was snapshotted and resumes after boot.
   if (drainState && drainState.draining) return;
   const user = socket.user;
-  // #493 Q13: SocketHandler already removed this socket from `sessions` if it was the live one; an
-  // evicted tab (a newer socket took over) is not a drop.
-  if (sessions && !sessions.has(user.userId)) noteDrop(user.userId, !!user.isGuest || String(user.userId).startsWith('guest_'));
+  // #493 Q13 / F573: only a user's LAST live socket dropping counts as a drop (an evicted tab or closing
+  // one of several live tabs is not a network outage drop).
+  if (typeof hasActiveSocket === 'function' && !hasActiveSocket(user.userId)) {
+    noteDrop(user.userId, !!user.isGuest || String(user.userId).startsWith('guest_'));
+  }
   const roomId = roomManager.getRoomIdByUser(user.userId);
   if (roomId) becomeAbsent(io, user, roomId);
 }
@@ -298,18 +306,35 @@ function handleDetach(io, socket) {
   if (!roomId || !attachments.atRoom(socket, roomId)) return;
   attachments.detachRoom(socket);
   socket.leave(roomId);
+  // F573: hand game control to another attached tab of this user, if any remains.
+  const remaining = typeof getActiveSockets === 'function'
+    ? getActiveSockets(user.userId, socket.id)
+    : findSocketsByUserId(io, user.userId, socket.id).filter((s) => !s._evicted);
+  const promoted = gameControl.releaseSocket(gameControl.roomKey(roomId), user.userId, socket, remaining, isSocketAway);
+  if (promoted) gameControl.emitRoomControl(promoted, roomId, true);
+  // If another room tab remains, refresh room presence (e.g. active tab detached leaving an away tab).
+  const roomSocks = remaining.filter((s) => attachments.isInRoom(s, roomId));
+  if (roomSocks.length > 0 && typeof roomManager.setPresence === 'function') {
+    const nextPresence = roomSocks.some((s) => !(typeof isSocketAway === 'function' && isSocketAway(s))) ? 'active' : 'away';
+    const res = roomManager.setPresence(user.userId, nextPresence);
+    if (res && !res.error && res.changed !== false && res.room) broadcastRoomUpdate(io, res.room);
+  }
   if (drainState && drainState.draining) return;
   becomeAbsent(io, user, roomId);
 }
 
-/** F572: is any live socket of this user at this room? (A socket on another page does not count.) */
+/** F572: is any active socket of this user at this room? (A socket on another page does not count.) */
 function isAtRoom(io, userId, roomId) {
-  return findSocketsByUserId(io, userId).some((s) => attachments.atRoom(s, roomId));
+  const live = typeof getActiveSockets === 'function'
+    ? getActiveSockets(userId)
+    : findSocketsByUserId(io, userId).filter((s) => !s._evicted);
+  return live.some((s) => attachments.atRoom(s, roomId));
 }
 
 /**
  * One socket stopped showing the room (dropped or detached). If it was the user's last one there, start the
  * grace that fits: in-game, empty room, or seat.
+ * F573: game control was released by the caller; its claims must survive the grace (which tab plays on return).
  */
 function becomeAbsent(io, user, roomId) {
   const room = roomManager.getRoom(roomId);
@@ -436,7 +461,9 @@ function reapGhostRoom(io, roomId) {
  * @param {{ room: object|null, destroyed: boolean, hostTransferred: boolean }} result
  */
 function finalizeNormalLeave(io, roomId, user, result) {
+  gameControl.clearUserFromBoard(gameControl.roomKey(roomId), user.userId);
   if (result.destroyed) {
+    gameControl.clearBoard(gameControl.roomKey(roomId));
     cleanupRoomTimer(roomId);
     cleanupReadyTimer(roomId);
     broadcastLobbyUpdate(io, roomId);
@@ -749,6 +776,7 @@ function cancelDisconnectGrace(io, socket) {
   if (roomUser) roomUser.presence = 'active';
 
   socket.join(entry.roomId);
+  const controlling = gameControl.ensureController(gameControl.roomKey(entry.roomId), user.userId, socket, io);
 
   // If another player of this room is still within their own grace window,
   // let this player back in to see the board, but don't resume the clock —
@@ -763,7 +791,9 @@ function cancelDisconnectGrace(io, socket) {
     socket.emit('game:init', {
       ...room.gameState.serialize(),
       timer: null,
+      controlling,
     });
+    if (!controlling) gameControl.emitRoomControl(socket, entry.roomId, false);
     io.to(entry.roomId).emit('chat:message', {
       from: null, fromId: null,
       text: `${user.displayName} đã kết nối lại, đang chờ đối thủ...`,
@@ -793,7 +823,9 @@ function cancelDisconnectGrace(io, socket) {
     ...room.gameState.serialize(),
     timer: timer ? timer.getTimers() : null,
     timerSync,
+    controlling,
   });
+  if (!controlling) gameControl.emitRoomControl(socket, entry.roomId, false);
   broadcastRoomUpdate(io, room);
 
   logger.debug(`[Disconnect] ${user.displayName} reconnected, game resumed in room ${entry.roomId}`);

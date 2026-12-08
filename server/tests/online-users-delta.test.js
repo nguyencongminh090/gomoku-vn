@@ -24,7 +24,8 @@ jest.mock('../managers/rank-cache', () => ({
 }));
 
 const {
-  sessions, setHideOnline, broadcastOnlineUsers, sendOnlineSnapshot, ONLINE_USERS_DEBOUNCE_MS,
+  trackSocket, untrackSocket, getActiveSockets, clearSockets, getOnlineUsersList,
+  setHideOnline, broadcastOnlineUsers, sendOnlineSnapshot, ONLINE_USERS_DEBOUNCE_MS,
   queryOnlineUsers, ONLINE_PAGE_SIZE, ONLINE_PAGE_CACHE_MS,
 } = require('../socket/state');
 
@@ -36,8 +37,11 @@ function makeSocket() {
   const emitted = [];
   return { emitted, emit: (event, data) => emitted.push({ event, data }) };
 }
+let _seq = 0;
+const offline = (userId) => { for (const s of getActiveSockets(userId)) untrackSocket(s); };
 const online = (userId, displayName = userId) => {
-  sessions.set(userId, { id: 'sock-' + userId, user: { userId, displayName, isGuest: false } });
+  offline(userId);
+  trackSocket({ id: 'sock-' + userId + '-' + (++_seq), user: { userId, displayName, isGuest: false } });
 };
 const patches = (io) => io.lobby.filter(e => e.event === 'lobby:online_patch').map(e => e.data);
 const flush = (io) => { broadcastOnlineUsers(io); jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS); };
@@ -51,8 +55,8 @@ function apply(users, { joined, left }) {
   return [...m.values()];
 }
 
-beforeEach(() => { sessions.clear(); setHideOnline('h', false); for (const k of Object.keys(mockStandings)) delete mockStandings[k]; });
-afterAll(() => sessions.clear());
+beforeEach(() => { clearSockets(); setHideOnline('h', false); for (const k of Object.keys(mockStandings)) delete mockStandings[k]; });
+afterAll(() => clearSockets());
 
 describe('lobby:online_patch', () => {
   test('subscribe sends the full list as lobby:online_users', () => {
@@ -68,7 +72,7 @@ describe('lobby:online_patch', () => {
     const io = makeIo();
     for (let i = 0; i < 50; i++) online('u' + i);
     sendOnlineSnapshot(io, makeSocket());
-    online('new'); sessions.delete('u3');
+    online('new'); offline('u3');
     flush(io);
     expect(patches(io)).toEqual([{ joined: [{ userId: 'new', displayName: 'new', isGuest: false, avatarUrl: null, ratings: {} }], left: ['u3'] }]);
   });
@@ -85,7 +89,7 @@ describe('lobby:online_patch', () => {
     const io = makeIo();
     online('a');
     sendOnlineSnapshot(io, makeSocket());
-    online('b'); sessions.delete('a');
+    online('b'); offline('a');
     flush(io);
     expect(patches(io)).toEqual([{ joined: [expect.objectContaining({ userId: 'b' })], left: ['a'] }]);
   });
@@ -93,7 +97,7 @@ describe('lobby:online_patch', () => {
   test('a user who connects and disconnects within one window is not sent at all', () => {
     const io = makeIo();
     sendOnlineSnapshot(io, makeSocket());
-    online('x'); broadcastOnlineUsers(io); sessions.delete('x');
+    online('x'); broadcastOnlineUsers(io); offline('x');
     jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS);
     expect(patches(io)).toEqual([]);
   });
@@ -106,7 +110,7 @@ describe('lobby:online_patch', () => {
     jest.advanceTimersByTime(ONLINE_PAGE_CACHE_MS);  // #381: past the snapshot cache, so the page is rebuilt
     sendOnlineSnapshot(io, late);                    // late subscriber's snapshot holds x
     expect(ids(late.emitted[0].data)).toEqual(['a', 'x']);
-    sessions.delete('x');
+    offline('x');
     jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS - ONLINE_PAGE_CACHE_MS);
     const client = apply(late.emitted[0].data, patches(io)[0]);
     expect(ids(client)).toEqual(['a']);
@@ -117,7 +121,7 @@ describe('lobby:online_patch', () => {
     const io = makeIo(); const early = makeSocket(); const late = makeSocket();
     online('a');
     sendOnlineSnapshot(io, early);
-    online('b'); sessions.delete('a'); broadcastOnlineUsers(io);
+    online('b'); offline('a'); broadcastOnlineUsers(io);
     sendOnlineSnapshot(io, late);                    // already [b]
     jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS);
     const p = patches(io)[0];
@@ -177,7 +181,7 @@ describe('first page only (#381)', () => {
   });
 
   test('snapshot bytes stop growing with the online count', () => {
-    const size = (n) => { sessions.clear(); fill(n); const s = makeSocket(); sendOnlineSnapshot(makeIo(), s); return JSON.stringify(s.emitted).length; };
+    const size = (n) => { clearSockets(); fill(n); const s = makeSocket(); sendOnlineSnapshot(makeIo(), s); return JSON.stringify(s.emitted).length; };
     expect(size(5000)).toBeLessThan(size(ONLINE_PAGE_SIZE) + 200);
   });
 
@@ -186,7 +190,7 @@ describe('first page only (#381)', () => {
     fill(ONLINE_PAGE_SIZE);
     sendOnlineSnapshot(io, s);
     expect(s.emitted).toHaveLength(1);
-    online('zzz'); sessions.delete(pad(0));
+    online('zzz'); offline(pad(0));
     flush(io);
     expect(Object.keys(patches(io)[0]).sort()).toEqual(['joined', 'left']);
   });
@@ -217,11 +221,11 @@ describe('first page only (#381)', () => {
     const io = makeIo(); const s = makeSocket();
     fill(ONLINE_PAGE_SIZE + 1);
     sendOnlineSnapshot(io, s);
-    sessions.delete(pad(3));
+    offline(pad(3));
     flush(io);
     const p = patches(io)[0];
     expect(p.total).toBeUndefined();
-    expect(ids(apply(s.emitted[0].data, p))).toEqual(ids([...sessions.values()].map(x => x.user)));
+    expect(ids(apply(s.emitted[0].data, p))).toEqual(ids(getOnlineUsersList()));
   });
 
   test('a burst of subscribes builds the page once; a flush drops the cache', () => {
@@ -278,7 +282,8 @@ describe('first page only (#381)', () => {
 
 describe('#439 roster per rule (S2/S3)', () => {
   const guest = (userId, displayName = userId) => {
-    sessions.set(userId, { id: 'sock-' + userId, user: { userId, displayName, isGuest: true } });
+    offline(userId);
+    trackSocket({ id: 'sock-' + userId + '-' + (++_seq), user: { userId, displayName, isGuest: true } });
   };
   const rate = (rule, userId, rating, rank, prov = false) => {
     (mockStandings[rule] || (mockStandings[rule] = {}))[userId] = [rating, rank, prov];
