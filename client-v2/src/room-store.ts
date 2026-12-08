@@ -387,7 +387,7 @@ onClient((c) => {
     applied();
   });
   c.on('room:left', () => { if (current) lost(''); });
-  c.on('room:kicked', (d: Coded) => { if (current) lost(serverMessage(d) || t('room.kicked')); });
+  c.on('room:kicked', (d: Coded) => { elsewhere.value = null; if (current) lost(serverMessage(d) || t('room.kicked')); });
   // Also sent to any reconnecting socket whose user is in no room (ROOM_GONE): then it only means "no game to return to".
   c.on('room:destroyed', (d: Coded) => { elsewhere.value = null; if (current) lost(serverMessage(d)); });
   c.on('room:error', (d: Coded) => {
@@ -398,9 +398,10 @@ onClient((c) => {
 
   c.on('game:init', onInit);
   c.on('game:moved2', (arr: unknown[]) => { if (gs) onMoved(MovedCodec.decode(arr, gs.players)); });
-  c.on('game:swap2_state', (d: Partial<GameState>) => {
+  c.on('game:swap2_state', (d: Partial<GameState> & { undoCancelled?: boolean }) => {
     if (!gs) return;
     Object.assign(gs, { board: d.board, currentTurn: d.currentTurn, moveCount: d.moveCount, swap2: d.swap2, players: d.players }, d.moveHistory ? { moveHistory: d.moveHistory } : {});
+    if (d.undoCancelled) closeOffer('undo')();
     clearPending();
     publish();
     applied();
