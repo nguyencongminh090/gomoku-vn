@@ -137,6 +137,7 @@ client.bindStatusBanner(statusBanner);
 let gameState = null;    // GameEngine.serialize() shape, plus _lastStone/_nextColor scratch fields
 let boardRenderer = null;
 let myColor = null;      // 'BLACK' | 'WHITE' | null (spectator)
+let isControlling = true; // F573: only one tab of this session controls the match; sibling tabs are view-only
 let seriesInfo = null;   // { seriesMode, gameIndex, seriesScore, seriesGameCount, seriesTargetScore, seriesMargin } | null (TODO.md #50)
 let drawOfferPending = null;   // { from, fromName } | null (TODO.md #57)
 
@@ -154,13 +155,32 @@ client.on('tmatch:error', (data) => {
   if (data.code === 'NO_ACTIVE_MATCH') window.location.href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
 });
 
+client.on('tmatch:control', (data) => {
+  if (!data || (data.pairingId && data.pairingId !== pairingId)) return;
+  isControlling = data.controlling !== false;
+  if (!isControlling) clearOptimisticStone();
+  renderControlPrompt();
+  if (gameState) {
+    const mp = myPlayer();
+    setLeaveLocked(!!mp && isControlling && gameState.status !== 'finished');
+    matchActionsEl.style.display = (mp && gameState.status === 'ongoing' && isControlling) ? '' : 'none';
+    renderDrawPrompt();
+    renderSwap2Banner();
+    if (gameState.swap2 && gameState.swap2.enabled && gameState.swap2.openingPhase !== 'play') {
+      renderSwap2Board();
+    } else {
+      updateBoardState();
+    }
+  }
+});
+
 client.on('tmatch:init', (data) => {
   if (data.pairingId !== pairingId) return;
   gameState = data;
   seriesInfo = data.series || null;
   const mp = myPlayer();
   myColor = mp ? mp.color : null;
-  setLeaveLocked(!!mp); // pairing active again, players only (TODO.md #88) — see showResultOverlay for the release point
+  setLeaveLocked(!!mp && isControlling); // pairing active again, controlling player only (TODO.md #88, F573) — see showResultOverlay for the release point
 
   // A new game just (re)started (initial start, reconnect, or the next game
   // in a series) — any draw prompt from a PREVIOUS game no longer applies.
@@ -184,7 +204,8 @@ client.on('tmatch:init', (data) => {
   // Reconnect mid-opening: draw the opening step (zone, offers, preview) over the plain board (#427).
   if (gameState.swap2 && gameState.swap2.enabled && gameState.swap2.openingPhase !== 'play') renderSwap2Board();
 
-  matchActionsEl.style.display = mp ? '' : 'none';
+  matchActionsEl.style.display = (mp && isControlling) ? '' : 'none';
+  renderControlPrompt();
   renderDrawPrompt();
 });
 
@@ -268,7 +289,7 @@ client.on('tmatch:moved2', (arr) => {
   if (data.result) gameState.result = data.result;
 
   // The mover already heard their own sound when they clicked.
-  if (window.audioManager) {
+  if (window.audioManager && isControlling) {
     const mp = myPlayer();
     if (!mp || mp.color !== data.color) window.audioManager.playMoveSound(true);
   }
@@ -378,10 +399,11 @@ client.on('tmatch:ended', (data) => {
 
   // Win/lose sound cue, participants only — same trigger as
   // room-socket.js's game:ended handler (TODO.md #74).
-  if (window.audioManager && myPlayer() && data.result && data.result.winner !== 'draw') {
+  if (window.audioManager && isControlling && myPlayer() && data.result && data.result.winner !== 'draw') {
     if (data.result.winner === userInfo.userId) window.audioManager.playWinSound();
     else window.audioManager.playLoseSound();
   }
+  renderControlPrompt();
   renderDrawPrompt();
 
   if (data.series) {
@@ -443,7 +465,7 @@ function initBoard() {
     clickMode: (typeof window.getClickMode === 'function') ? window.getClickMode() : 'double',
     displayMode: boardDisplayMode(),
     onCellClick: (x, y) => {
-      if (!gameState) return;
+      if (!gameState || !isControlling) return;
       if (gameState.swap2 && gameState.swap2.enabled && gameState.swap2.openingPhase !== 'play') {
         const RX = window.RenjuOpeningUI;
         if (gameState.currentTurn === userInfo.userId
@@ -490,8 +512,9 @@ function updateBoardState() {
     firstMoveZones: gameState.firstMoveZones,
     showZones: gameState.walls.length > 0 && gameState.moveCount === 0,
     lastMove: lm,
-    isMyTurn: gameState.currentTurn === userInfo.userId && gameState.status === 'ongoing',
-    interactive: !!myPlayer() && gameState.status === 'ongoing',
+    isMyTurn: isControlling && gameState.currentTurn === userInfo.userId && gameState.status === 'ongoing',
+    interactive: !!myPlayer() && isControlling && gameState.status === 'ongoing',
+    peek: !myPlayer() || !isControlling,
     myColor,
     winLine: gameState.result ? gameState.result.winLine : null,
     forbidden: forbiddenCells(),
@@ -504,7 +527,7 @@ function updateBoardState() {
 
 function renderSwap2Board() {
   if (!boardRenderer || !gameState) return;
-  const mine = gameState.currentTurn === userInfo.userId;
+  const mine = isControlling && gameState.currentTurn === userInfo.userId;
   // Renju Taraguchi-10 / Yamaguchi (#427): step, zone and offers come from swap2 (shared RenjuOpeningUI).
   const RX = window.RenjuOpeningUI;
   const rx = !!(RX && RX.active(gameState.swap2));
@@ -519,6 +542,7 @@ function renderSwap2Board() {
     board: gameState.board,
     interactive: mine && placing,
     isMyTurn: mine && placing,
+    peek: !isControlling,
     myColor: previewColor,
     lastMove: gameState._lastStone || null,
     firstMoveZones: zone,
@@ -648,7 +672,7 @@ function escapeHtml(str) {
 // ── Swap2 banner (choice phase only — placement phase just uses the board) ─
 
 function renderSwap2Banner() {
-  if (!gameState || !gameState.swap2 || !gameState.swap2.enabled) { swap2BannerSlot.innerHTML = ''; return; }
+  if (!gameState || !gameState.swap2 || !gameState.swap2.enabled || !isControlling) { swap2BannerSlot.innerHTML = ''; return; }
   const { openingPhase } = gameState.swap2;
   const mine = gameState.currentTurn === userInfo.userId;
   const RX = window.RenjuOpeningUI;
@@ -768,7 +792,7 @@ function tickLocal() {
 
   // Beep once per second through the active player's own final 10s — same
   // trigger as room-socket.js's tickLocal (TODO.md #74).
-  if (window.audioManager && gameState && gameState.status === 'ongoing' && myColor) {
+  if (window.audioManager && isControlling && gameState && gameState.status === 'ongoing' && myColor) {
     const myColorLower = myColor === 'BLACK' ? 'black' : 'white';
     if (gameState.currentTurn === userInfo.userId && myColorLower === activeColor && remaining > 0 && remaining <= 10) {
       window.audioManager.playTimerTickSound();
@@ -835,9 +859,23 @@ function renderPrompt(el, pending, kind, iconName, waitingText, offerText) {
   if (!el) return;
   if (!pending || !gameState || gameState.status !== 'ongoing') { el.innerHTML = ''; return; }
   if (pending.from === userInfo.userId) { el.innerHTML = toast(iconName, waitingText); return; }
-  el.innerHTML = toast(iconName, offerText(), answerButtons(kind));
-  document.getElementById(`${kind}-accept-btn`).addEventListener('click', () => client.emit(`tmatch:${kind}_accept`, { tournamentId, pairingId }));
-  document.getElementById(`${kind}-decline-btn`).addEventListener('click', () => client.emit(`tmatch:${kind}_decline`, { tournamentId, pairingId }));
+  el.innerHTML = toast(iconName, offerText(), isControlling ? answerButtons(kind) : '');
+  if (isControlling) {
+    document.getElementById(`${kind}-accept-btn`).addEventListener('click', () => client.emit(`tmatch:${kind}_accept`, { tournamentId, pairingId }));
+    document.getElementById(`${kind}-decline-btn`).addEventListener('click', () => client.emit(`tmatch:${kind}_decline`, { tournamentId, pairingId }));
+  }
+}
+
+function renderControlPrompt() {
+  const el = document.getElementById('control-prompt-area');
+  if (!el) return;
+  const mp = myPlayer();
+  const active = gameState && (gameState.status === 'ongoing' || gameState.status === 'interrupted');
+  if (!mp || !active || isControlling) { el.innerHTML = ''; return; }
+  const btn = `<button class="gtoast__btn gtoast__btn--ok gtoast__btn--text" type="button" id="btn-take-control">${escapeHtml(t('room.btn_play_here'))}</button>`;
+  el.innerHTML = toast('eye', escapeHtml(t('room.view_only_tab')), btn);
+  const btnEl = document.getElementById('btn-take-control');
+  if (btnEl) btnEl.addEventListener('click', () => client.emit('tmatch:take_control', { tournamentId, pairingId }));
 }
 
 function renderDrawPrompt() {
@@ -1130,7 +1168,7 @@ if (phoneQuery && phoneQuery.addEventListener) phoneQuery.addEventListener('chan
 placeChatInput();
 
 window.addEventListener('langchange', () => {
-  if (gameState) { renderHeader(); renderSwap2Banner(); renderMoveList(); }
+  if (gameState) { renderHeader(); renderControlPrompt(); renderSwap2Banner(); renderMoveList(); }
 });
 
 // TODO.md #55: live-sync an already-open match when Cài đặt's click-mode

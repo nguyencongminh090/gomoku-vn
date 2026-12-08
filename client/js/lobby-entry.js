@@ -4,7 +4,7 @@
 // None of these hooks DOMContentLoaded/load (that would miss it after an import()); private-chat.js
 // checks document.readyState.
 import './lobby.js?v=d5db7da1';
-import './private-chat.js?v=07c7b07e';
+import './private-chat.js?v=ff18f2d5';
 import './tournaments.js?v=f08810e6';
 import './room-rules-guide.js?v=69333b4f';
 import './lobby-home.js?v=8af24a35';

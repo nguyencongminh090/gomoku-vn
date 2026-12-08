@@ -439,8 +439,13 @@ router.post('/logout', (req, res, next) => {
     if (sessionId) {
       const live = sessionManager.getValidSession(sessionId);
       sessionManager.revokeSession(sessionId);
+      const socketState = require('../socket/state');
       // #372: a socket-less page's heartbeat would keep them "online" for up to BEAT_TTL_MS.
-      if (live && live.userId && !live.isGuest) require('../socket/state').dropHeartbeat(live.userId);
+      if (live && live.userId && !live.isGuest) socketState.dropHeartbeat(live.userId);
+      // F573: close every open socket/tab of this session immediately (members and guests).
+      if (typeof socketState.closeSessionSockets === 'function') {
+        socketState.closeSessionSockets(sessionId, 'session:logout', { code: 'SESSION_LOGGED_OUT' });
+      }
     }
     clearSessionCookie(req, res);
     // 204 whether or not a session was found: "log me out" is satisfied either

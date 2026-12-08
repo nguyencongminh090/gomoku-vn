@@ -664,13 +664,16 @@ function handleIncoming(msg) {
   if (!windows.has(peerId)) openChat(peerId);
   appendMessage(peerId, msg, false);
 
-  if (window.audioManager && typeof window.audioManager.playMessageSound === 'function') {
-    window.audioManager.playMessageSound();
-  }
-  const snippet = decode(msg.text).slice(0, 40);
-  if (tabHidden()) {
-    startTitleFlash(msg.fromUsername || displayNameFor(peerId), snippet);
-    showNotification(peerId, msg.fromUsername || displayNameFor(peerId), decode(msg.text));
+  // F573: DMs fan out to every tab of the session, but only the server-chosen primary tab chimes / notifies.
+  if (!msg.silent) {
+    if (window.audioManager && typeof window.audioManager.playMessageSound === 'function') {
+      window.audioManager.playMessageSound();
+    }
+    const snippet = decode(msg.text).slice(0, 40);
+    if (tabHidden()) {
+      startTitleFlash(msg.fromUsername || displayNameFor(peerId), snippet);
+      showNotification(peerId, msg.fromUsername || displayNameFor(peerId), decode(msg.text));
+    }
   }
 }
 

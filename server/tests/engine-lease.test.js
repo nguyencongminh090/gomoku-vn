@@ -40,15 +40,22 @@ describe('LeaseManager', () => {
     expect(ends).toEqual([[lease.id, 'game_over']]);
   });
 
-  test('same user+purpose replaces the old lease; other purpose coexists; per-user and global caps', () => {
+  test('same user+purpose on same socket replaces the old lease; different socket refused unless takeover:true (F573); per-user and global caps', () => {
     const c = clock(); const m = lm(c, { maxPerUser: 2, maxLeases: 3 });
     const ends = []; m.on('end', (l, r) => ends.push(r));
     const a = g(m).lease;
-    const b = g(m).lease;
+    const b = g(m).lease; // same socketId 's1'
     expect(ends).toEqual(['replaced']);
     expect(m.get(a.id)).toBeNull(); expect(m.get(b.id)).toBe(b);
-    g(m, { purpose: 'hint' });
-    expect(() => g(m, { purpose: 'verify' })).toThrow(expect.objectContaining({ code: 'ENGINE_LEASE_LIMIT' }));
+    // Different socket for the same user+purpose is refused without explicit takeover.
+    expect(() => g(m, { socketId: 's1-tab2' })).toThrow(expect.objectContaining({ code: 'ENGINE_LEASE_HELD' }));
+    expect(m.get(b.id)).toBe(b);
+    // Explicit takeover:true replaces the other tab's lease.
+    const b2 = g(m, { socketId: 's1-tab2', takeover: true }).lease;
+    expect(ends).toEqual(['replaced', 'replaced']);
+    expect(m.get(b.id)).toBeNull(); expect(m.get(b2.id)).toBe(b2);
+    g(m, { purpose: 'hint', socketId: 's1-tab2' });
+    expect(() => g(m, { purpose: 'verify', socketId: 's1-tab2' })).toThrow(expect.objectContaining({ code: 'ENGINE_LEASE_LIMIT' }));
     g(m, { userId: 'u2', socketId: 's2' });
     expect(() => g(m, { userId: 'u3', socketId: 's3' })).toThrow(expect.objectContaining({ code: 'ENGINE_LEASE_LIMIT' }));
   });

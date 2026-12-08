@@ -1,3 +1,4 @@
+- ✅ **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](F573-same-session-multi-tab.md)
 - ✅ **#574.** Lobby misses `room:joined` on a fast connect: no return to the running game `[Model: Sonnet]` — [detail](B574-lobby-misses-room-joined.md)
 - ✅ **#572.** Room attachment: explicit enter/detach/leave, absence per room `[Model: Opus]` — [detail](F572-room-attachment-enter-detach-leave.md)
 - ✅ **#570.** Tournament room: hide audience chat from players in match `[Model: Sonnet]` — [detail](F570-tournament-hide-audience-chat-from-players.md)

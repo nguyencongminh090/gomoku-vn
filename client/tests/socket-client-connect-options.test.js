@@ -122,13 +122,13 @@ describe('SocketClient connect options (TODO #131)', () => {
 
   test('keeps cookie-based handshake auth (TODO #68)', () => {
     expect(options.withCredentials).toBe(true);
-    expect(options.auth).toEqual({ roomPage: false }); // no token; #422 page marker only
+    expect(options.auth).toEqual({ clientId: expect.any(String), page: 'lobby', roomPage: false }); // no token; #422 page marker + F573 clientId
   });
 
   // ── Auth-payload edge cases ───────────────────────────────────────────────
   test('a leftover pre-#68 localStorage token still rides along as auth.token', () => {
     const { options: withLegacy } = constructAndCaptureOptions({ legacyToken: 'legacy-jwt' });
-    expect(withLegacy.auth).toEqual({ token: 'legacy-jwt', roomPage: false });
+    expect(withLegacy.auth).toEqual({ token: 'legacy-jwt', clientId: expect.any(String), page: 'lobby', roomPage: false });
     expect(withLegacy.timeout).toBe(12000);
   });
 
@@ -164,14 +164,14 @@ describe('room page handshake carries the URL room id (#492)', () => {
   test('room.html?id=… → auth.roomId from the URL (room ids contain "#")', () => {
     at('/room.html?id=' + encodeURIComponent('#A3F'));
     const { options } = constructAndCaptureOptions();
-    expect(options.auth).toEqual({ roomPage: true, roomId: '#A3F' });
+    expect(options.auth).toEqual({ clientId: expect.any(String), page: 'room', roomPage: true, roomId: '#A3F' });
   });
 
   test('room.html without an id, and any other page → no roomId', () => {
     at('/room.html');
-    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: true });
+    expect(constructAndCaptureOptions().options.auth).toEqual({ clientId: expect.any(String), page: 'room', roomPage: true });
     at('/index.html?id=x');
-    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: false });
+    expect(constructAndCaptureOptions().options.auth).toEqual({ clientId: expect.any(String), page: 'lobby', roomPage: false });
   });
 });
 
@@ -194,14 +194,14 @@ describe('tournament match page handshake carries the URL pairingId (#567)', () 
   test('tournament-match.html?tournamentId=…&pairingId=… → auth.tmatchPairingId from the URL', () => {
     at('/tournament-match.html?tournamentId=t1&pairingId=p1');
     const { options } = constructAndCaptureOptions();
-    expect(options.auth).toEqual({ roomPage: false, tmatchPairingId: 'p1' });
+    expect(options.auth).toEqual({ clientId: expect.any(String), page: 'tmatch', roomPage: false, tmatchPairingId: 'p1' });
   });
 
   test('tournament-match.html without pairingId, and any other page → no tmatchPairingId', () => {
     at('/tournament-match.html?tournamentId=t1');
-    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: false });
+    expect(constructAndCaptureOptions().options.auth).toEqual({ clientId: expect.any(String), page: 'tmatch', roomPage: false });
     at('/tournament.html?pairingId=p1');
-    expect(constructAndCaptureOptions().options.auth).toEqual({ roomPage: false });
+    expect(constructAndCaptureOptions().options.auth).toEqual({ clientId: expect.any(String), page: 'tournament', roomPage: false });
   });
 });
 

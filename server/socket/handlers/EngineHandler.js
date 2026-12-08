@@ -41,6 +41,7 @@ const state = {
   authorizer: null,
   purposes: defaultRegistry(),
   sessions: new Map(),            // leaseId → { lease, socket, transport, service }
+  requestLimiters: new Map(),     // F573: userId → { start, n } (oldest window first, pruned on expiry)
   readyHooks: new Set(),
   serviceOpts: {},
 };
@@ -82,9 +83,39 @@ function makeLimiter(now = Date.now) {
   };
 }
 
+/** Drop expired per-user request-limit windows from the front of the Map (O(1) amortized). */
+function _pruneRequestLimiters(now) {
+  for (const [k, h] of state.requestLimiters) {
+    if (now - h.start < RATE.request.windowMs) break;
+    state.requestLimiters.delete(k);
+  }
+}
+
+/** Shared per-user fixed-window limiter for `engine:request` (survives reconnect within window, pruned after). */
+function allowRequestFor(uid, now = Date.now()) {
+  _pruneRequestLimiters(now);
+  let h = state.requestLimiters.get(uid);
+  if (!h || now - h.start >= RATE.request.windowMs) {
+    state.requestLimiters.delete(uid); // refresh insertion order so oldest windows stay at the front
+    h = { start: now, n: 0 };
+    state.requestLimiters.set(uid, h);
+  }
+  h.n++;
+  return h.n <= RATE.request.limit;
+}
+
+/** F573: prune expired request-limit entries when a user's last socket disconnects (keeps active windows). */
+function cleanupUser(userId) {
+  const now = Date.now();
+  _pruneRequestLimiters(now);
+  const h = state.requestLimiters.get(userId);
+  if (h && now - h.start >= RATE.request.windowMs) state.requestLimiters.delete(userId);
+}
+
 function register(io, socket) {
   const user = socket.user;
-  const allow = makeLimiter();
+  const allowOutput = makeLimiter();
+  const allowRequest = () => allowRequestFor((user && user.userId) || socket.id);
   const ackOf = (ack) => (typeof ack === 'function' ? ack : () => {});
 
   const strike = (s, code) => {
@@ -106,7 +137,7 @@ function register(io, socket) {
     const reply = ackOf(ack);
     try {
       if (!state.enabled) return reply({ ok: false, code: ERR.DISABLED });
-      if (!allow('request')) return reply({ ok: false, code: ERR.RATE_LIMITED });
+      if (!allowRequest()) return reply({ ok: false, code: ERR.RATE_LIMITED });
       const p = payload || {};
       const purpose = typeof p.purpose === 'string' ? p.purpose : '';
       const gameId = p.gameId == null ? null : String(p.gameId).slice(0, 64);
@@ -117,7 +148,9 @@ function register(io, socket) {
       const verdict = state.authorizer ? await state.authorizer({ user, purpose, gameId, socket }) : ERR.FORBIDDEN;
       if (verdict !== true) return reply({ ok: false, code: typeof verdict === 'string' ? verdict : ERR.FORBIDDEN });
       if (!socket.connected) return undefined;
-      const { lease, token } = leaseManager().grant({ userId: user.userId, socketId: socket.id, purpose, gameId });
+      const { lease, token } = leaseManager().grant({
+        userId: user.userId, socketId: socket.id, purpose, gameId, takeover: p.takeover === true,
+      });
       const variant = p.variant === 'multi' && build.variants.multi ? 'multi' : 'single';
       const transport = new ClientWasmTransport({ leaseId: lease.id, variant, emit: (ev, data) => socket.emit(ev, data) });
       const service = new EngineService({ transport, purposes: state.purposes, ...state.serviceOpts });
@@ -156,7 +189,7 @@ function register(io, socket) {
   const output = (fn, { limited = true } = {}) => (payload) => {
     const s = own(payload);
     if (!s) return;
-    let r = limited && !allow('output') ? ERR.RATE_LIMITED : null;
+    let r = limited && !allowOutput('output') ? ERR.RATE_LIMITED : null;
     if (!r) r = fn(s, payload);
     if (r === 'ok' || r === 'stale') return;
     s.transport.deliverError(payload.jobId);
@@ -202,6 +235,7 @@ function _reset() {
   if (state.leases) { state.leases.revokeWhere(() => true, END.REVOKED); state.leases.stopSweeper(); }
   state.leases = null;
   state.sessions.clear();
+  state.requestLimiters.clear();
   state.readyHooks.clear();
   state.authorizer = null;
   state.enabled = config.ENGINE_LEASES_ENABLED;
@@ -212,6 +246,6 @@ function _reset() {
 }
 
 module.exports = {
-  register, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
-  ENGINE_RATE: RATE, _configure, _reset,
+  register, cleanupUser, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
+  ENGINE_RATE: RATE, _configure, _reset, _requestLimiterCount: () => state.requestLimiters.size,
 };

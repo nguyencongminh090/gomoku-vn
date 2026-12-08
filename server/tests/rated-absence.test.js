@@ -67,11 +67,11 @@ function setup({ moves = 2, settings = { timerMode: 'per_game', timerSeconds: 60
   timer.activeColor = engine.currentTurn === 'a' ? 'black' : 'white';
   state.timerMap.set(room.roomId, timer);
   timer.start();
-  for (const id of ['a', 'b']) state.sessions.set(id, makeSocket(id, room.roomId));
+  for (const id of ['a', 'b']) state.trackSocket(makeSocket(id, room.roomId));
 }
 function drop(id) {
-  const s = state.sessions.get(id);
-  state.sessions.delete(id);
+  const s = state.getActiveSockets(id)[0];
+  state.untrackSocket(s);
   DisconnectHandler.handleDisconnect(io, s);
 }
 const events = (name) => io.log.filter((e) => e.event === name);
@@ -89,7 +89,7 @@ afterEach(() => {
   state.timerMap.clear();
   for (const id of [...roomManager.rooms.keys()]) roomManager._destroyRoom(id);
   roomManager.userRoomMap.clear();
-  state.sessions.clear();
+  state.clearSockets();
   jest.clearAllTimers();
 });
 
@@ -151,7 +151,7 @@ describe('rated game: the clock keeps running, no pause', () => {
     drop('a');
     jest.advanceTimersByTime(40_000);
     const back = makeSocket('a', room.roomId);
-    state.sessions.set('a', back);
+    state.trackSocket(back);
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     expect(back.sent.map((e) => e.event)).toEqual(['to:game:resumed', 'game:init']);
     expect(room.users.get('a').presence).toBe('active');
@@ -167,8 +167,8 @@ describe('rated game: the clock keeps running, no pause', () => {
     drop('a');
     jest.advanceTimersByTime(10_000);
     const lobby = makeSocket('a'); // a non-room page that never rejoined the game
-    state.sessions.set('a', lobby);
-    state.sessions.delete('a');
+    state.trackSocket(lobby);
+    state.untrackSocket(lobby);
     DisconnectHandler.handleDisconnect(io, lobby);
     expect(events('game:absent')).toHaveLength(1);
     expect(engine.absence.left.a).toBeLessThanOrEqual(51_000);
@@ -236,7 +236,7 @@ describe('abort, both gone, outage (void, never rated)', () => {
     drop('b');
     expect(DisconnectHandler.inOutage()).toBe(true);
     const back = makeSocket('b', room.roomId); // b comes back first, a does not
-    state.sessions.set('b', back);
+    state.trackSocket(back);
     DisconnectHandler.cancelDisconnectGrace(io, back);
     jest.advanceTimersByTime(61_500);
     expect(engine.result).toEqual({ winner: null, reason: 'disconnect' });
@@ -266,7 +266,7 @@ describe('abort, both gone, outage (void, never rated)', () => {
     jest.advanceTimersByTime(20_000);
     drop('b');
     const back = makeSocket('b', room.roomId);
-    state.sessions.set('b', back);
+    state.trackSocket(back);
     DisconnectHandler.cancelDisconnectGrace(io, back);
     jest.advanceTimersByTime(45_000);
     expect(engine.result).toEqual({ winner: 'b', reason: 'abandon' });
@@ -310,7 +310,7 @@ describe('#494 casual games: one cumulative 60 s grace per player per game (Q3 A
     drop('a');
     jest.advanceTimersByTime(40_000);
     const back = makeSocket('a', room.roomId);
-    state.sessions.set('a', back);
+    state.trackSocket(back);
     expect(DisconnectHandler.cancelDisconnectGrace(io, back)).toBe(true);
     expect(engine.absence.left.a).toBe(20_000);
     io.log.length = 0;
@@ -328,7 +328,7 @@ describe('#494 casual games: one cumulative 60 s grace per player per game (Q3 A
     drop('a');
     jest.advanceTimersByTime(30_000);
     const back = makeSocket('a', room.roomId);
-    state.sessions.set('a', back);
+    state.trackSocket(back);
     DisconnectHandler.cancelDisconnectGrace(io, back);
     io.log.length = 0;
     drop('b');

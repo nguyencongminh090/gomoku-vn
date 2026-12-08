@@ -105,10 +105,10 @@ function setRole(adminId, id, role) {
 function kickLiveSocket(userId) {
   const state = require('../socket/state');
   state.dropHeartbeat(userId); // #372: a socket-less page must not keep a locked account "online"
-  const socket = state.sessions.get(userId);
-  if (!socket) return;
-  socket.emit('session:kicked', { message: 'Tài khoản đã bị khoá.', code: 'ACCOUNT_LOCKED' });
-  socket.disconnect(true);
+  // F573: close EVERY live socket/tab of the locked user.
+  if (typeof state.closeUserSockets === 'function') {
+    state.closeUserSockets(userId, 'session:kicked', { message: 'Tài khoản đã bị khoá.', code: 'ACCOUNT_LOCKED' });
+  }
 }
 
 function setLocked(adminId, id, locked, reason) {

@@ -77,6 +77,7 @@ window.RoomState = {
 
   // Game
   gameState:         null,   // from game:init / room:joined.gameState
+  controlling:       true,   // F573: only one tab of this session controls the game; sibling tabs are view-only
   timerValues:       { black: 0, white: 0 },
 
   // Half of the last measured move round-trip, in ms (TODO.md #165). The
@@ -219,7 +220,7 @@ if (chatInput && !document.body.dataset.roomKeyboardBound) {
 const btnLeave = document.getElementById('btn-leave');
 btnLeave.addEventListener('click', () => {
   const st = window.RoomState;
-  if (st.gameState && st.gameState.status === 'ongoing' && st.mySlot !== null) {
+  if (st.gameState && st.gameState.status === 'ongoing' && st.mySlot !== null && st.controlling !== false) {
     if (!confirm(t('room.confirm_leave'))) return;
   }
   window.RoomClient.emit('room:leave');

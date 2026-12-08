@@ -31,7 +31,7 @@ jest.mock('../managers/ChatHandler', () => ({ cleanupUser: jest.fn() }));
 jest.mock('../socket/home-feed', () => ({ register: jest.fn(), scheduleHomeUpdate: jest.fn() }));
 
 const logger = require('../utils/logger');
-const { sessions } = require('../socket/state');
+const { clearSockets } = require('../socket/state');
 const { init } = require('../socket/SocketHandler');
 const { metrics } = require('../utils/metrics');
 const { createEventLimiter, bucketOf, BUCKETS } = require('../socket/event-rate-limit');
@@ -142,7 +142,7 @@ let io;
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  sessions.clear();
+  clearSockets();
   io = makeIo();
   init(io);
 });
