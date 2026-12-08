@@ -106,11 +106,19 @@ export class EngineManager {
 
   /** Free the worker, the lease and the lock. Safe in any state, any number of times. */
   dispose(reason: StopReason): void {
-    if (reason === 'route' || reason === 'game') {
+    const clearContext = reason === 'route' || reason === 'game' || reason === 'socket';
+    if (clearContext) {
       this.result.value = null;
       this.error.value = null;
+      this.gameId.value = null;
     }
-    if (!this.active) return;
+    if (!this.active) {
+      if (clearContext) {
+        this.stopReason.value = null;
+        this.state.value = 'idle';
+      }
+      return;
+    }
     this.run++;
     this.stopReason.value = reason;
     this.cleanUp();
