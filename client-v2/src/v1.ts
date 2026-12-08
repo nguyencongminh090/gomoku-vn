@@ -9,10 +9,51 @@ import '@v1/js/socket-client.js';
 import '@v1/js/board.js';
 import MovedCodecModule from '@v1/js/moved-codec.js';
 import TimerSyncCoreModule from '@v1/js/timer-sync-core.js';
-import type { BoardApi, MovedCodecApi, SessionApi, SocketClientApi, SocketClientCtor, TimerSyncCoreApi } from './types';
+import type { BoardApi, MovedCodecApi, SessionApi, SocketClientApi, SocketClientCtor, TimerSyncCoreApi, User } from './types';
 
 const w = window as any;
 w.io = io;
+
+/**
+ * In-memory fallback for v1's GvnSession when localStorage is blocked: both v2's connect() and v1's
+ * SocketClient._connect() check window.GvnSession.hasBelievedSession(), which would otherwise stay false after login.
+ */
+function wrapSession(orig: SessionApi & { applyServerIdentity?: (u: User) => void }): SessionApi {
+  let memUser: User | null = null;
+  const liveMem = (): User | null => {
+    if (!memUser) return null;
+    if (memUser.expiresAt && Date.parse(memUser.expiresAt) <= Date.now()) { memUser = null; return null; }
+    return memUser;
+  };
+  return Object.assign({}, orig, {
+    getUser(): User | null { return orig.getUser() ?? liveMem(); },
+    setUser(u: User): void {
+      orig.setUser(u);
+      memUser = !orig.getUser() && u && typeof u === 'object' && u.userId ? { ...u } : null;
+    },
+    clearUser(): void {
+      memUser = null;
+      orig.clearUser();
+    },
+    hasBelievedSession(): boolean {
+      return orig.hasBelievedSession() || !!liveMem();
+    },
+    applyServerIdentity(u: User): void {
+      orig.applyServerIdentity?.(u);
+      if (!u || !u.userId) return;
+      if (orig.getUser()) { memUser = null; return; }
+      const existing = liveMem();
+      memUser = { userId: u.userId, displayName: u.displayName, isGuest: !!u.isGuest, expiresAt: existing?.expiresAt };
+    },
+    async logout(): Promise<boolean> {
+      const ok = await orig.logout();
+      if (ok) memUser = null;
+      return ok;
+    },
+  });
+}
+
+if (w.GvnSession) w.GvnSession = wrapSession(w.GvnSession);
 
 export const GvnSession: SessionApi = w.GvnSession;
 export const SocketClient: SocketClientCtor = w.SocketClient;
