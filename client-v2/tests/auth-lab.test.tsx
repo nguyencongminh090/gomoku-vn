@@ -47,6 +47,7 @@ vi.mock('../src/v1', async (orig) => {
 });
 
 const { connect, disconnect, me, online } = await import('../src/socket');
+const { App } = await import('../src/app');
 const { engine, LAB, runEngine } = await import('../src/engine');
 const { Login } = await import('../src/pages/login');
 const { default: Lab } = await import('../src/pages/lab');
@@ -201,4 +202,33 @@ test('/v2/lab hides Ping and EnginePanel when signed out, and prevents overlappi
   h.client.acks[0]!.cb(null, { ok: true });
   await flush();
   expect(h.client.acks.filter((a) => a.ev === 'net:ping')).toHaveLength(1);
+});
+
+test('disconnect clears #status-banner and neutralizes destroyed SocketClient langchange listener', async () => {
+  const realProto = (window as any).SocketClient.prototype;
+  const u: User = { userId: 'u1', displayName: 'Alice', isGuest: true };
+  h.setStoredUser(u);
+  me.value = u;
+  const c = connect() as any;
+  // Attach real v1 bindStatusBanner / _renderBanner / _setStatus onto the fake client.
+  c.bindStatusBanner = realProto.bindStatusBanner.bind(c);
+  c._renderBanner = realProto._renderBanner.bind(c);
+  c._setStatus = realProto._setStatus.bind(c);
+  c._tabLimit = 5;
+
+  render(<App />, document.getElementById('app')!);
+  await flush();
+
+  const banner = document.getElementById('status-banner')!;
+  expect(banner.classList.contains('visible')).toBe(true);
+  expect(banner.textContent).not.toBe('');
+
+  // Disconnecting (logout / account switch) must hide & clear the banner and stop stale langchange updates.
+  disconnect();
+  expect(banner.classList.contains('visible')).toBe(false);
+  expect(banner.textContent).toBe('');
+
+  window.dispatchEvent(new Event('langchange'));
+  expect(banner.classList.contains('visible')).toBe(false);
+  expect(banner.textContent).toBe('');
 });

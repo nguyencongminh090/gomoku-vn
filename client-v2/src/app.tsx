@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { lang, setLang, t } from './i18n';
 import { elsewhere, notice } from './room-store';
 import { navigate, roomPath, route, switchPrefix, type RouteName } from './router';
-import { logout, me, onClient } from './socket';
+import { logout, me, onClient, onDisconnect } from './socket';
 import { Link } from './ui';
 import { Home } from './pages/home';
 import { Login } from './pages/login';
@@ -45,7 +45,15 @@ function Nav() {
 /** SocketClient writes the text and toggles .visible itself. */
 function StatusBanner() {
   const el = useRef<HTMLDivElement>(null);
-  useEffect(() => onClient((c) => { if (el.current) c.bindStatusBanner(el.current); }), []);
+  useEffect(() => {
+    const offClient = onClient((c) => { if (el.current) c.bindStatusBanner(el.current); });
+    const offDisc = onDisconnect(() => {
+      if (!el.current) return;
+      el.current.classList.remove('visible');
+      el.current.textContent = '';
+    });
+    return () => { offClient(); offDisc(); };
+  }, []);
   return <div ref={el} id="status-banner" class="status-banner" aria-live="polite" />;
 }
 
