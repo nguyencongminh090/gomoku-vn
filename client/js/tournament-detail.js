@@ -273,6 +273,9 @@ if (publicView) loadPublicDetail();
 else {
   loadSignedInDetail();
   client.emit('tournament:get', { tournamentId });
+  if (typeof client.onReconnect === 'function') {
+    client.onReconnect(() => client.emit('tournament:get', { tournamentId }));
+  }
 }
 
 // #564: signed-in first render from HTTP in parallel with socket handshake + `tournament:get`.

@@ -164,7 +164,8 @@ function fakeSocket() {
     offAny(f) { const i = any.indexOf(f); if (i >= 0) any.splice(i, 1); return this; },
     emit(e, d) { this.emits.push({ event: e, data: d }); },
     timeout() { return this; },
-    disconnect() {},
+    connect() {},
+    disconnect() { this.connected = false; },
     deliver(e, ...a) { any.slice().forEach((f) => f(e, ...a)); (L[e] || []).slice().forEach((f) => f(...a)); },
     connectNow() { this.connected = true; (L.connect || []).slice().forEach((f) => f()); },
   };
@@ -361,5 +362,33 @@ describe('#393 — room-early-join.js + room-socket.js end to end', () => {
     loadModules();
     expect(spy.mock.calls.some((c) => String(c[0] && (c[0].message || c[0])).includes('navigation'))).toBe(true);
     spy.mockRestore();
+  });
+
+  test('B576: initial connect refused by session:tab_limit re-emits room:join once retry is admitted (session:me)', () => {
+    const randSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+    boot();
+    loadModules();
+    sock.connectNow();
+    expect(joins()).toEqual([{ event: 'room:join', data: { roomId: '#ABC' } }]);
+
+    // Server refused this initial connect for tab_limit before RoomHandler existed.
+    sock.deliver('session:tab_limit', { code: 'TOO_MANY_TABS', limit: 5 });
+    sock.connected = false;
+    sock.deliver('disconnect', 'io server disconnect');
+
+    // Bounded retry connects and is admitted (session:me) → room:join is re-emitted once.
+    jest.advanceTimersByTime(window.SocketClient.TAB_LIMIT_RETRY_DELAYS_MS[0]);
+    sock.connectNow();
+    sock.deliver('session:me', { userId: 'me', displayName: 'Me', isGuest: false });
+    expect(joins()).toEqual([
+      { event: 'room:join', data: { roomId: '#ABC' } },
+      { event: 'room:join', data: { roomId: '#ABC' } },
+    ]);
+
+    // Once room:joined arrives, later reconnects do not re-emit the initial intent.
+    sock.deliver('room:joined', { roomId: '#ABC', serverTime: Date.now(), settings: {}, users: [] });
+    sock.deliver('session:me', { userId: 'me', displayName: 'Me', isGuest: false });
+    expect(joins()).toHaveLength(2);
+    randSpy.mockRestore();
   });
 });
