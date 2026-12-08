@@ -9,8 +9,11 @@ export const engine = new EngineManager({
   // Loaded on first use: no page pays for the engine until it is asked for. The worker keeps its v1 URL, the only
   // path whose CSP may compile WASM.
   createHost: async (onState) => {
+    if (!getClient()?.socket) throw new Error('NO_SOCKET');
     const { EngineHost } = await import('@v1/js/engine/engine-host.js');
-    return new EngineHost(getClient()!.socket, { onState });
+    const sock = getClient()?.socket;
+    if (!sock) throw new Error('NO_SOCKET');
+    return new EngineHost(sock, { onState });
   },
   request,
   emit: (ev, data) => getClient()?.emit(ev, data),

@@ -1,11 +1,12 @@
 /** lab.tsx — one page that shows, on any device, the numbers the prototype is judged on. Nothing leaves the device. */
 import { Fragment } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { EnginePanel } from '../engine-panel';
 import { LAB } from '../engine';
 import { t } from '../i18n';
 import { engineRun, moveAckMs, movePaintMs, percentile, ready } from '../metrics';
-import { request } from '../socket';
+import { me, request } from '../socket';
+import { Link } from '../ui';
 
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v)} ms`);
 
@@ -17,6 +18,13 @@ function beacon(): string {
 export default function Lab() {
   const [copied, setCopied] = useState(false);
   const [pings, setPings] = useState<number[]>([]);
+  const [pinging, setPinging] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const signedIn = !!me.value;
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
   const e = engineRun.value;
   const facts: Array<[string, string]> = [
@@ -42,11 +50,19 @@ export default function Lab() {
     } catch { /* refused: the list is selectable text */ }
   }
   async function ping() {
+    if (pinging || !me.value) return;
+    setPinging(true);
     const out: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      const at = performance.now();
-      try { await request('net:ping', {}, 5000); out.push(performance.now() - at); } catch { /* lost: not a sample */ }
-      setPings([...out]);
+    try {
+      for (let i = 0; i < 20; i++) {
+        if (!mounted.current || !me.value) break;
+        const at = performance.now();
+        try { await request('net:ping', {}, 5000); out.push(performance.now() - at); } catch { /* lost: not a sample */ }
+        if (!mounted.current) return;
+        setPings([...out]);
+      }
+    } finally {
+      if (mounted.current) setPinging(false);
     }
   }
   return (
@@ -54,10 +70,12 @@ export default function Lab() {
       <h1>{t('v2.lab')}</h1>
       <dl class="v2-facts" data-testid="lab">{facts.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
       <div class="v2-row">
-        <button type="button" class="pbtn" onClick={() => void ping()}>Ping ×20</button>
+        {signedIn && <button type="button" class="pbtn" data-testid="ping" disabled={pinging} onClick={() => void ping()}>Ping ×20</button>}
         <button type="button" class="pbtn" data-testid="copy" onClick={() => void copy()}>{t(copied ? 'v2.copied' : 'v2.copy')}</button>
       </div>
-      <EnginePanel gameId={LAB} boardSize={15} />
+      {signedIn
+        ? <EnginePanel gameId={LAB} boardSize={15} />
+        : <p class="v2-box" data-testid="lab-login"><Link to="/login">{t('login.btn_login')}</Link></p>}
     </main>
   );
 }
