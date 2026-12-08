@@ -21,7 +21,7 @@ const roomManager = require('../managers/RoomManager');
 const EngineHandler = require('../socket/handlers/EngineHandler');
 const { tournamentGameMap } = require('../socket/tournamentState');
 const { stateFromGame } = require('../engine/RuleMapper');
-const { ERR } = require('../engine/constants');
+const { ERR, RULE_IDS } = require('../engine/constants');
 
 const IN_LIVE_GAME = 'ENGINE_IN_LIVE_GAME';
 const SWEEP_MS = 1000;
@@ -58,7 +58,11 @@ function savedState(gameId) {
 function authorize({ user, purpose, gameId }) {
   if (purpose !== 'analysis') return ERR.FORBIDDEN;
   if (inLiveGame(user.userId)) return IN_LIVE_GAME;
-  return gameId === LAB_ID || savedState(gameId) ? true : ERR.FORBIDDEN;
+  if (gameId === LAB_ID) return true;
+  const state = savedState(gameId);
+  if (!state) return ERR.FORBIDDEN;
+  if (!Object.prototype.hasOwnProperty.call(RULE_IDS, state.winningRule || 'freestyle')) return ERR.RULE_UNSUPPORTED;
+  return true;
 }
 
 /** The position to search: { state, ply } | null when there is no such saved game. */
@@ -83,9 +87,14 @@ async function analyze(socket, payload) {
     EngineHandler.revokeLease(lease.id);
     return { ok: false, code: IN_LIVE_GAME };
   }
+  if (service.transport && service.transport.inFlight) return { ok: false, code: ERR.BUSY };
   const pos = lease.gameId === p.gameId ? position(p.gameId, p.ply) : null;
   if (!pos) return { ok: false, code: ERR.FORBIDDEN };
   const r = await service.submit('analysis', { state: pos.state, ...JOB });
+  if (inLiveGame(userId)) {
+    EngineHandler.revokeLease(lease.id);
+    return { ok: false, code: IN_LIVE_GAME };
+  }
   if (!r.ok) return { ok: false, code: r.code };
   const b = r.result.best;
   return {
@@ -110,7 +119,10 @@ function wire(io) {
   io.on('connection', (socket) => {
     socket.on('v2:analyze', (payload, ack) => {
       if (typeof ack !== 'function') return;
-      analyze(socket, payload).then(ack, () => ack({ ok: false, code: ERR.ENGINE_ERROR }));
+      analyze(socket, payload).then(ack, (e) => {
+        const code = e && typeof e.code === 'string' && e.code.startsWith('ENGINE_') ? e.code : ERR.ENGINE_ERROR;
+        ack({ ok: false, code });
+      });
     });
     socket.on('v2:engine_release', (payload) => release(socket, payload));
   });

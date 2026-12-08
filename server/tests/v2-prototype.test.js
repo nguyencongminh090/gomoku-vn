@@ -71,17 +71,22 @@ describe('engine access', () => {
   const ask = (gameId, purpose = 'analysis') => access.authorize({ user, purpose, gameId });
   const game = (status, id = 'u1') => ({ status, players: [{ userId: id }, { userId: 'u2' }] });
   const row = { ended_at: '2026-01-01', board_size: 15, winning_rule: 'freestyle', walls: '[]', portals: null, moves: JSON.stringify([{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]) };
-  let room; let lease; let submit; let revoked;
+  let room; let lease; let submit; let transport; let revoked;
 
   beforeEach(() => {
     room = null; lease = { id: 'L', gameId: 'g1', userId: 'u1' }; revoked = [];
     submit = jest.fn(async () => ({ ok: true, result: { best: null, stats: { nps: 5 } } }));
+    transport = { variant: 'multi', threads: 4, inFlight: null };
     jest.spyOn(roomManager, 'getRoomByUser').mockImplementation(() => room);
-    jest.spyOn(database, 'getGameById').mockImplementation((id) => (id === 'g1' ? row : id === 'open' ? { ...row, ended_at: null } : undefined));
+    jest.spyOn(database, 'getGameById').mockImplementation((id) => (
+      id === 'g1' ? row
+        : id === 'renju1' ? { ...row, winning_rule: 'renju' }
+          : id === 'open' ? { ...row, ended_at: null } : undefined
+    ));
     const leases = { owned: (id, sid) => (id === 'L' && sid === 's1' ? lease : null), list: () => [lease], revoke: (id) => revoked.push(id) };
     jest.spyOn(EngineHandler, 'getLeaseManager').mockReturnValue(leases);
     jest.spyOn(EngineHandler, 'revokeLease').mockImplementation((id) => revoked.push(id));
-    jest.spyOn(EngineHandler, 'getService').mockReturnValue({ submit, transport: { variant: 'multi', threads: 4 } });
+    jest.spyOn(EngineHandler, 'getService').mockReturnValue({ submit, transport });
   });
   afterEach(() => { jest.restoreAllMocks(); tournamentGameMap.clear(); });
   const socket = (id = 's1') => Object.assign(new EventEmitter(), { id, user });
@@ -121,5 +126,43 @@ describe('engine access', () => {
     expect(revoked).toEqual([]);
     access.release(socket(), { leaseId: 'L' });
     expect(revoked).toEqual(['L']);
+  });
+  test('authorize rejects unsupported winning rule (renju) up front', () => {
+    expect(ask('renju1')).toBe('ENGINE_RULE_UNSUPPORTED');
+  });
+  test('analyze rejects with ENGINE_BUSY while transport.inFlight is set without reading DB or submitting', async () => {
+    transport.inFlight = 'job-1';
+    const dbSpy = jest.spyOn(database, 'getGameById');
+    dbSpy.mockClear();
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: 'ENGINE_BUSY' });
+    expect(dbSpy).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test('analyze revokes lease and returns ENGINE_IN_LIVE_GAME if a live game starts while submit is pending', async () => {
+    submit.mockImplementationOnce(async () => {
+      room = { gameState: game('ongoing') };
+      return { ok: true, result: { best: null, stats: { nps: 5 } } };
+    });
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: access.IN_LIVE_GAME });
+    expect(revoked).toEqual(['L']);
+  });
+  test('wired v2:analyze preserves ENGINE_* error codes on rejection and falls back to ENGINE_ERROR otherwise', async () => {
+    const io = new EventEmitter();
+    jest.spyOn(EngineHandler, 'setAuthorizer').mockImplementation(() => {});
+    const stop = access.wire(io);
+    try {
+      const sock = socket();
+      io.emit('connection', sock);
+      const { EngineError, ERR } = require('../engine/constants');
+      submit.mockRejectedValueOnce(new EngineError(ERR.RULE_UNSUPPORTED, 'renju'));
+      const r1 = await new Promise((resolve) => sock.emit('v2:analyze', { leaseId: 'L', gameId: 'g1' }, resolve));
+      expect(r1).toEqual({ ok: false, code: ERR.RULE_UNSUPPORTED });
+
+      submit.mockRejectedValueOnce(new Error('unexpected'));
+      const r2 = await new Promise((resolve) => sock.emit('v2:analyze', { leaseId: 'L', gameId: 'g1' }, resolve));
+      expect(r2).toEqual({ ok: false, code: ERR.ENGINE_ERROR });
+    } finally {
+      stop();
+    }
   });
 });
