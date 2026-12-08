@@ -1,3 +1,4 @@
+- ✅ **#577.** Tab-cap probe admits a session revoked while it waits; aborted tab leaks a flood ref `[Model: Opus]` — [detail](B577-tab-cap-probe-stale-session.md)
 - ✅ **#576.** Half-open sockets count toward the 5-tab cap; the refused tab never retries `[Model: Opus]` — [detail](B576-half-open-sockets-tab-cap.md)
 - ✅ **#575.** Fair-play misses "away" when the visible room tab closes and an away one remains `[Model: Sonnet]` — [detail](B575-fairplay-presence-on-tab-close.md)
 - ✅ **#573.** Several tabs of one browser session without kicking each other `[Model: Opus]` — [detail](F573-same-session-multi-tab.md)
