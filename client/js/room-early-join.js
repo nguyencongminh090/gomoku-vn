@@ -25,6 +25,7 @@
   // null = not read yet; true = an intent was consumed (sent, or unparseable);
   // false = no intent and no ?id= (bare room.html — room-socket.js redirects).
   let result = null;
+  let pendingEmit = null;
 
   function send(client) {
     if (result !== null) return result;
@@ -35,16 +36,21 @@
       try {
         const intent = JSON.parse(raw);
         if (intent.action === 'create') {
-          client.emit('room:create', { settings: intent.settings || {} });
+          pendingEmit = ['room:create', { settings: intent.settings || {} }];
+          client.emit(pendingEmit[0], pendingEmit[1]);
         } else if (intent.action === 'join') {
-          client.emit('room:join', { roomId: intent.roomId });
+          pendingEmit = ['room:join', { roomId: intent.roomId }];
+          client.emit(pendingEmit[0], pendingEmit[1]);
         }
       } catch { /* ignore parse error */ }
       return result;
     }
     const roomId = new URLSearchParams(window.location.search).get('id');
     result = !!roomId;
-    if (roomId) client.emit('room:join', { roomId });
+    if (roomId) {
+      pendingEmit = ['room:join', { roomId }];
+      client.emit(pendingEmit[0], pendingEmit[1]);
+    }
     return result;
   }
 
@@ -53,6 +59,18 @@
   const client = window.SocketClient.shared();
   if (!client.socket) return; // no session → _connect() is already redirecting to login
   client.holdEvents();
+  const clearPending = () => { pendingEmit = null; };
+  client.socket.on('room:joined', clearPending);
+  client.socket.on('room:error', clearPending);
+  // B576: if the initial connect was refused for tab_limit before the server handled the
+  // early room:join/create, re-send it once a bounded retry is actually admitted (session:me).
+  let retryAfterTabLimit = false;
+  client.socket.on('session:tab_limit', () => { if (pendingEmit) retryAfterTabLimit = true; });
+  client.socket.on('session:me', () => {
+    if (!retryAfterTabLimit || !pendingEmit) return;
+    retryAfterTabLimit = false;
+    client.emit(pendingEmit[0], pendingEmit[1]);
+  });
   const onConnect = () => {
     client.socket.off('connect', onConnect);
     send(client);
