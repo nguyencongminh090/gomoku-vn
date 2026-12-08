@@ -12,10 +12,12 @@ The 3 largest REST route files (`clubs.js`: 32 endpoints, `puzzles.js`: 15 endpo
 3. Opt `clubs.js`, `puzzles.js`, `admin.js`, and the new contract modules into `// @ts-check`.
 
 ## Don't
+- Do NOT reject a payload/query accepted today (F579 lesson: first cut 400'd `page=abc`/`2abc`/duplicate keys, reverted in 37f5a100). The schema reproduces current coercion/fallback (`parseInt || default`, enum-or-default, string-or-''); a new rejection is listed in Result, not shipped.
 - Do NOT wrap raw binary image upload endpoints in `clubs.js` (`CLUB_IMAGE_EMPTY` etc.) with JSON Zod schemas.
 - Do NOT alter existing `CLUB_*`, `PUZZLE_*`, or `ADMIN_*` error codes asserted by tests or clients.
 
 ## Traps
+- Zod 4: an absent key fails a bare `z.unknown()`/`z.any()` field with `nonoptional` → use `.optional().transform(…)` (see `server/contracts/rankings.js`).
 - `admin.js` routes sit behind `verifyAdmin`; keep auth/admin guards before body/query validation so unauthenticated callers still receive 401/403 instead of 400.
 - `puzzles.js` move arrays and `clubs.js` pagination/search params must preserve existing bounds/defaults exactly.
 
@@ -23,5 +25,6 @@ The 3 largest REST route files (`clubs.js`: 32 endpoints, `puzzles.js`: 15 endpo
 Follows F579 pattern; these 3 files hold >60 endpoints so isolating them keeps diffs reviewable. Knowledge: `docs/knowledge/club-community.md`, `docs/knowledge/i18n-and-server-message-codes.md`.
 
 ## Done when
+- For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads and 400 `BODY_INVALID` shape for `clubs`, `puzzles`, and `admin` routes.

@@ -12,9 +12,11 @@ The 5 social REST route files (`friends`, `dm`, `challenges`, `room-invites`, `n
 3. Opt all 5 route files and new contract modules into `// @ts-check`.
 
 ## Don't
+- Do NOT reject a payload/query accepted today (F579 lesson: first cut 400'd `page=abc`/`2abc`/duplicate keys, reverted in 37f5a100). The schema reproduces current coercion/fallback (`parseInt || default`, enum-or-default, string-or-''); a new rejection is listed in Result, not shipped.
 - Do NOT change any error code or wire shape relied on by existing v1 clients or `friends-route.test.js`, `dm-route.test.js`, `challenges-route.test.js`, `room-invites-route.test.js`, `notifications-route.test.js`.
 
 ## Traps
+- Zod 4: an absent key fails a bare `z.unknown()`/`z.any()` field with `nonoptional` → use `.optional().transform(…)` (see `server/contracts/rankings.js`).
 - `dm.js` cursor `before` arrives as a query string and must keep `undefined` when omitted/blank (avoid `Number('') === 0`).
 - Guest-guard responses (`403 GUEST_FORBIDDEN`) run before body validation on member-only routes; keep middleware order intact.
 
@@ -22,5 +24,6 @@ The 5 social REST route files (`friends`, `dm`, `challenges`, `room-invites`, `n
 Follows F579 pattern; grouped into one social slice for focused review. Knowledge: `docs/knowledge/i18n-and-server-message-codes.md`.
 
 ## Done when
+- For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads and 400 `BODY_INVALID` shape across all 5 route files.

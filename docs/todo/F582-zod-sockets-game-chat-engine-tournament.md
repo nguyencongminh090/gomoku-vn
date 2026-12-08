@@ -16,11 +16,13 @@ Game (non-move2), chat, DM socket, Rapfi engine, tournament, and tournament-matc
 3. Opt each touched handler and contract module into `// @ts-check` (split into sub-PRs/commits per handler if large).
 
 ## Don't
+- Do NOT reject a payload/query accepted today (F579 lesson: first cut 400'd `page=abc`/`2abc`/duplicate keys, reverted in 37f5a100). The schema reproduces current coercion/fallback (`parseInt || default`, enum-or-default, string-or-''); a new rejection is listed in Result, not shipped.
 - Do NOT wrap `game:move2` / `game:moved2` (#522 binary codec, #167 latency path) in Zod.
 - Do NOT touch `SocketHandler.js` lifecycle listeners (`disconnect`, `error`, `net:ping`) or `diag-namespace.js` without following `.claude/rules/diagnostic-page-sync.md`.
 - Do NOT change any wire error code or chat escaping behaviour relied on by existing tests/clients.
 
 ## Traps
+- Zod 4: an absent key fails a bare `z.unknown()`/`z.any()` field with `nonoptional` → use `.optional().transform(…)` (see `server/contracts/rankings.js`).
 - `GameHandler` / `TournamentMatchHandler` clock code is coupled to `/diag` → check `.claude/rules/diagnostic-page-sync.md` if touching timer sync fields.
 - `ack` may be undefined on legacy clients; `onValidated` handles missing ack safely.
 
@@ -28,5 +30,6 @@ Game (non-move2), chat, DM socket, Rapfi engine, tournament, and tournament-matc
 Follows F579 pattern while keeping the move hot path zero-overhead. Knowledge: `docs/knowledge/i18n-and-server-message-codes.md`, `docs/knowledge/realtime-reliability-resync.md`.
 
 ## Done when
+- For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads (`bad_payload` ack + missing-ack safe) for every wrapped event.
