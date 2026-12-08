@@ -1,0 +1,18 @@
+# 2026-12-08 21:59 — #578 Tab-cap probe kicks a live tab whose pong takes longer than 2.5 s
+## Prompt
+"Do #578"
+## Root cause
+1. `probeSibling` cannot tell a half-open TCP socket from a live tab stalled longer than `TAB_LIMIT_PROBE_MS` (2.5 s) at probe time. `disconnectDeadSibling` called `s.disconnect(true)` before `conn.close(true)` (sending Socket.IO `41` → `io server disconnect`) and left no record of the reap, so the new 6th tab permanently stole the slow tab's slot and its same-`clientId` reconnect got `session:tab_limit`.
+2. `probeSiblingsAtCap` also late-reaped any sibling timing out after the decision already settled (`if (settled && res === 'dead')`), and `io.on('connection')` reaped `deadSet` even when another sibling closed mid-probe and brought the session back under cap.
+## Fix
+- `server/config.js`: added `TAB_LIMIT_RECLAIM_MS` (60 s, matching `DISCONNECT_GRACE_MS`) and `TAB_LIMIT_RECLAIM_SHIELD_MS` (70 s, covering `SocketClient`'s `[10s, 20s, 30s]` + 2 s jitter retries).
+- `server/socket/attachments.js`: added `isBoardPage(socket)` (room/tmatch attachment check for reclaim victim tie-breaking).
+- `server/socket/SocketHandler.js`:
+  - `disconnectDeadSibling`: closes the Engine.IO transport directly (`conn.close(true)` first, `s.disconnect(true)` fallback only if still connected) so a live sibling sees `transport close` and Socket.IO's Manager auto-reconnects instead of halting on `io server disconnect`.
+  - Reclaim leases (`reapedClaims`, bounded per session, pruned in 60 s `orphanSweep`, cleared on session revocation/last disconnect) + monotonic tab seniority (`_tabSeq`): every probe-reap records `(sessionId, clientId, tabSeq, displacer, minVictimSeq)`. When that tab reconnects (`auth.reconnect + clientId`), `io.use` skips probing if an eligible victim exists; `io.on('connection')` atomically consumes the lease, restores `_tabSeq`, evicts the displacer (or a sibling admitted at/after the reap, non-board first — never a senior live sibling) with `session:tab_limit`, and arms `_reclaimShieldUntil` (70 s) so retries cannot ping-pong a persistently slow tab.
+  - `probeSibling` returns `'alive' | 'closed' | 'timeout'`; `probeSiblingsAtCap` stops late-reaping once settled by `alive >= maxTabs` or a confirmed `'closed'` sibling freeing a slot (keeps background zombie cleanup only when incoming aborted); `io.on('connection')` skips `deadSet` when already under cap.
+- Rejected: recent inbound traffic (breaks B576 reloads after traffic, misses idle/hidden slow tabs); reaping only 1 / board-last alone (still kicks the slow tab when it is the only suspect and leaves multi-ghosts/board ghosts behind). Half-open cost: 0 ms normally; only a tab that reclaims and *then* dies within 70 s waits up to Engine.IO's ~45 s heartbeat. Knowledge: `docs/knowledge/realtime-reliability-resync.md`. No `client/` change. Branch `fix/578-tab-cap-probe-slow-live-tab` off `dev` (B576/B577 exist only there).
+## Verification
+- `server/tests/multi-tab.test.js` (+8 tests with FIFO server→client delay proxy, 400 ms delay vs 250 ms probe): 4 live + 1 slow reclaims without reload (`transport close`, 6th gets `session:tab_limit`), slow board tab resumes live game & regains control, reclaim shield stops displaced-tab retry ping-pong, no late reap when sibling closes mid-probe, spare slow tab when fast sibling closes mid-probe, 2 slow + 2 interlopers preserve original siblings, reclaim expiry preserves cap 5, long-polling slow-but-live parity. All B576/B577 tests pass.
+- Full `npm test`: 350/350 suites, 6350/6350 tests passed. `node scripts/cache-bust.js` OK.
+- NOT verified: live browser / Playwright pass against Cloudflare Tunnel.
