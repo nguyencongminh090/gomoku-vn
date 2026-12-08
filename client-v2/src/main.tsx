@@ -1,0 +1,18 @@
+import { render } from 'preact';
+import '@v1/css/main.css';
+import '@v1/css/tokens.css';
+import '@v1/css/components.css';
+import '@v1/css/platform-shell.css';
+import '@v1/css/platform.css';
+import './app.css';
+import { App } from './app';
+import './engine';
+import { initialLang, setLang } from './i18n';
+import { startRouter } from './router';
+import { startRoomStore } from './room-store';
+import { connect } from './socket';
+
+startRouter();
+connect();        // before any text or component: the handshake overlaps the rest of the load
+startRoomStore(); // a deep link to a room joins now
+void setLang(initialLang()).then(() => render(<App />, document.getElementById('app')!));

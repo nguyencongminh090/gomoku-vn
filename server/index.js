@@ -197,6 +197,10 @@ app.use('/engine', createEngineFilesRouter({
 // navigations through Cloudflare get the route cookie (ticket) for eligible countries.
 if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sessionManager));
 
+// v2 SPA prototype (F580), off unless V2_ENABLED. After the route cookie (v2 pages open the socket too), before
+// express.static and the catch-all.
+if (config.V2_ENABLED) app.use('/v2', require('./v2/serve').createV2Router());
+
 // Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
 app.use(indexLinkHints(clientPath));
 // #548: static pages get their <head> in the request language (+ hreflang), so they precede express.static.
@@ -327,6 +331,9 @@ tournamentManager.loadTournamentsFromDb();
 
 // Wire up event handlers
 socketHandler.init(io);
+
+// F580: lease authorizer + analysis job for the v2 prototype.
+if (config.V2_ENABLED) require('./v2/engine-access').wire(io);
 
 // F525: put back the games saved by the previous process's graceful drain (flag-gated; before listen).
 const drain = require('./socket/drain');

@@ -1,0 +1,79 @@
+/** app.tsx — the shell that stays mounted: nav, connection banner, way back to a running game. */
+import { lazy, Suspense } from 'preact/compat';
+import { useEffect, useRef } from 'preact/hooks';
+import { lang, setLang, t } from './i18n';
+import { elsewhere, notice } from './room-store';
+import { navigate, roomPath, route, switchPrefix, type RouteName } from './router';
+import { logout, me, onClient } from './socket';
+import { Link } from './ui';
+import { Home } from './pages/home';
+import { Login } from './pages/login';
+
+const Rankings = lazy(() => import('./pages/rankings'));
+const Room = lazy(() => import('./pages/room'));
+const Lab = lazy(() => import('./pages/lab'));
+
+const NAV: Array<[RouteName, string, string]> = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+
+function toggleLang() {
+  const next = lang.value === 'vi' ? 'en' : 'vi';
+  switchPrefix(next);
+  void setLang(next);
+}
+
+function Nav() {
+  const here = route.value.name;
+  return (
+    <nav class="pnav v2-nav">
+      <Link to="/" class="pnav__brand"><span class="pnav__word">Play<b>3CR</b></span></Link>
+      <div class="pnav__links">
+        {NAV.map(([name, to, key]) => (
+          <Link key={name} to={to} class={name === here ? 'is-active' : ''} aria-current={name === here ? 'page' : undefined}>{t(key)}</Link>
+        ))}
+      </div>
+      <div class="pnav__right">
+        <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
+        {me.value
+          ? <><span class="v2-me" data-testid="me">{me.value.displayName}</span>
+              <button type="button" class="pbtn" onClick={async () => { if (await logout()) navigate('/login'); }}>{t('nav.logout')}</button></>
+          : <Link to="/login" class="pnav__login">{t('login.btn_login')}</Link>}
+      </div>
+    </nav>
+  );
+}
+
+/** SocketClient writes the text and toggles .visible itself. */
+function StatusBanner() {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => onClient((c) => c.bindStatusBanner(el.current!)), []);
+  return <div ref={el} id="status-banner" class="status-banner" aria-live="polite" />;
+}
+
+function Page() {
+  const r = route.value;
+  if (r.name === 'login' || (r.name === 'room' && !me.value)) return <Login />;
+  switch (r.name) {
+    case 'home': return <Home />;
+    case 'rankings': return <Rankings />;
+    case 'room': return <Room />;
+    case 'lab': return <Lab />;
+    default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
+  }
+}
+
+export function App() {
+  return (
+    <>
+      <StatusBanner />
+      <Nav />
+      {elsewhere.value && (
+        <div class="v2-return" role="alert">
+          <span>{t('v2.back_to_game')}</span>
+          <button type="button" class="pbtn pbtn--primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</button>
+        </div>
+      )}
+      {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}
+      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /></Suspense>
+    </>
+  );
+}
