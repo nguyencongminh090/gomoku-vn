@@ -246,3 +246,38 @@ describe('scope=club — "CLB của tôi" (B191)', () => {
     expect(await names('u1')).toEqual([[1, 'Bob'], [2, 'Alice']]); // not Bob's/u9's cached body
   });
 });
+
+describe('query validation (F579)', () => {
+  it.each([
+    ['non-numeric page', '/api/rankings?page=abc', 'page'],
+    ['Infinity page', '/api/rankings?page=Infinity', 'page'],
+    ['duplicate page array', '/api/rankings?page=1&page=2', 'page'],
+    ['non-numeric limit', '/api/rankings?limit=notanumber', 'limit'],
+    ['duplicate category array', '/api/rankings?category=freestyle&category=caro', 'category'],
+    ['duplicate scope array', '/api/rankings?scope=vn&scope=club', 'scope'],
+    ['duplicate q array', '/api/rankings?q=a&q=b', 'q'],
+  ])('returns 400 with stable BODY_INVALID error shape on %s', async (_label, path, expectedPath) => {
+    const r = await get(path);
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({
+      error: 'Dữ liệu gửi lên không hợp lệ.',
+      code: 'BODY_INVALID',
+      issues: [expect.objectContaining({ path: expectedPath, message: expect.any(String) })],
+    });
+  });
+
+  it('keeps existing defaults and clamps for blank/boundary query values', async () => {
+    const blank = await get('/api/rankings?category=&page=&limit=&q=&scope=');
+    expect(blank.status).toBe(200);
+    expect(blank.body).toMatchObject({ category: 'freestyle', scope: 'all', q: '', pagination: { page: 1, limit: 50 } });
+
+    const zeros = await get('/api/rankings?page=0&limit=0');
+    expect(zeros.status).toBe(200);
+    expect(zeros.body.pagination).toMatchObject({ page: 1, limit: 50 });
+
+    const clamped = await get(`/api/rankings?page=-3&limit=999&q=${'x'.repeat(45)}`);
+    expect(clamped.status).toBe(200);
+    expect(clamped.body.pagination).toMatchObject({ page: 1, limit: 100 });
+    expect(clamped.body.q).toBe('x'.repeat(30));
+  });
+});

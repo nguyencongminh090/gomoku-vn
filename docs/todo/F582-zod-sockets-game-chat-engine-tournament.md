@@ -1,0 +1,32 @@
+# F582 — Zod boundaries + `checkJs`: game, chat, engine & tournament sockets
+**Status:** OPEN
+**Area:** `server/contracts/{game,chat,engine,tournament}.js`, `server/socket/handlers/{GameHandler,ChatHandler,PrivateChatHandler,EngineHandler,TournamentHandler,TournamentMatchHandler}.js`
+**From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
+
+## Problem
+Game (non-move2), chat, DM socket, Rapfi engine, tournament, and tournament-match listeners (53 listeners total across 6 handlers) still validate ad-hoc or not at all.
+
+## Scope
+1. Add pure Zod contract modules `server/contracts/{game,chat,engine,tournament}.js` with `z.infer` JSDoc `@typedef`s.
+2. Wire `onValidated(socket, event, schema, handler)` across:
+   - `ChatHandler.js` (2) and `PrivateChatHandler.js` (1)
+   - `EngineHandler.js` (6)
+   - `GameHandler.js` (non-hot-path events: undo, draw, resign, swap2, resync, etc.)
+   - `TournamentHandler.js` (13) and `TournamentMatchHandler.js` (16, incl. F572 `tmatch:subscribe`/`tmatch:unsubscribe` and `tmatch:take_control`)
+3. Opt each touched handler and contract module into `// @ts-check` (split into sub-PRs/commits per handler if large).
+
+## Don't
+- Do NOT wrap `game:move2` / `game:moved2` (#522 binary codec, #167 latency path) in Zod.
+- Do NOT touch `SocketHandler.js` lifecycle listeners (`disconnect`, `error`, `net:ping`) or `diag-namespace.js` without following `.claude/rules/diagnostic-page-sync.md`.
+- Do NOT change any wire error code or chat escaping behaviour relied on by existing tests/clients.
+
+## Traps
+- `GameHandler` / `TournamentMatchHandler` clock code is coupled to `/diag` → check `.claude/rules/diagnostic-page-sync.md` if touching timer sync fields.
+- `ack` may be undefined on legacy clients; `onValidated` handles missing ack safely.
+
+## Why this way
+Follows F579 pattern while keeping the move hot path zero-overhead. Knowledge: `docs/knowledge/i18n-and-server-message-codes.md`, `docs/knowledge/realtime-reliability-resync.md`.
+
+## Done when
+- `npm run typecheck` and `npm test` green.
+- Jest tests verify valid/invalid payloads (`bad_payload` ack + missing-ack safe) for every wrapped event.

@@ -50,7 +50,7 @@ const EMPTY_SET = new Set();
 class RoomManager extends EventEmitter {
   constructor() {
     super();
-    /** @type {Map<string, object>} roomId → room object */
+    /** @type {Map<string, any>} roomId → room object */
     this.rooms = new Map();
 
     /** @type {Map<string, string>} userId → roomId (fast lookup) */
@@ -252,7 +252,7 @@ class RoomManager extends EventEmitter {
    *   - Room destruction when last user leaves
    *
    * @param {string} userId
-   * @returns {{ room: object|null, destroyed: boolean, hostTransferred: boolean }}
+   * @returns {{ room: any, destroyed: boolean, hostTransferred: boolean }}
    */
   leaveRoom(userId) {
     const roomId = this.userRoomMap.get(userId);
@@ -356,7 +356,7 @@ class RoomManager extends EventEmitter {
    *
    * @param {string} userId
    * @param {number} slot — 1 or 2
-   * @returns {{ room: object } | { error: string }}
+   * @returns {{ room?: any, error?: string, code?: string }}
    */
   sitDown(userId, slot) {
     const room = this._getUserRoom(userId);
@@ -411,7 +411,7 @@ class RoomManager extends EventEmitter {
    * User vacates their player slot. Only valid when NOT playing.
    *
    * @param {string} userId
-   * @returns {{ room: object } | { error: string }}
+   * @returns {{ room?: any, error?: string, code?: string }}
    */
   standUp(userId) {
     const room = this._getUserRoom(userId);
@@ -480,7 +480,7 @@ class RoomManager extends EventEmitter {
    *
    * @param {string} userId
    * @param {object} newSettings — partial settings object
-   * @returns {{ room: object } | { error: string }}
+   * @returns {{ room?: any, changes?: Array<{ k: string, v: any }>, error?: string, code?: string }}
    */
   updateSettings(userId, newSettings) {
     const room = this._getUserRoom(userId);
@@ -529,7 +529,7 @@ class RoomManager extends EventEmitter {
    * handleReadyWindowTimeout).
    *
    * @param {string} userId
-   * @returns {{ room: object, allReady: boolean } | { error: string }}
+   * @returns {{ room?: any, allReady?: boolean, error?: string, code?: string }}
    */
   confirmStart(userId) {
     const room = this._getUserRoom(userId);
@@ -566,7 +566,7 @@ class RoomManager extends EventEmitter {
    *
    * @param {string} hostId — userId of the host performing the kick
    * @param {string} targetId — userId of the user to kick
-   * @returns {{ room: object, kicked: boolean } | { error: string }}
+   * @returns {{ room?: any, kicked?: boolean, error?: string, code?: string }}
    */
   kickUser(hostId, targetId) {
     const room = this._getUserRoom(hostId);

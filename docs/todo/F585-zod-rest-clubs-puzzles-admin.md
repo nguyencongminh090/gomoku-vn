@@ -1,0 +1,27 @@
+# F585 — Zod boundaries + `checkJs`: REST clubs, puzzles & admin routes
+**Status:** OPEN
+**Area:** `server/contracts/{clubs,puzzles,admin}.js`, `server/routes/{clubs,puzzles,admin}.js`
+**From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
+
+## Problem
+The 3 largest REST route files (`clubs.js`: 32 endpoints, `puzzles.js`: 15 endpoints, `admin.js`: 17 endpoints — 64 endpoints total) validate inputs inline and lack typed contracts.
+
+## Scope
+1. Add pure Zod contract modules `server/contracts/{clubs,puzzles,admin}.js` with request/response schemas and `z.infer` JSDoc `@typedef`s.
+2. Wire `validateBody` / `validateQuery` (from `server/contracts/http.js`) on JSON body and query endpoints across `clubs.js`, `puzzles.js`, and `admin.js` (can land as 3 small sub-commits, one per file).
+3. Opt `clubs.js`, `puzzles.js`, `admin.js`, and the new contract modules into `// @ts-check`.
+
+## Don't
+- Do NOT wrap raw binary image upload endpoints in `clubs.js` (`CLUB_IMAGE_EMPTY` etc.) with JSON Zod schemas.
+- Do NOT alter existing `CLUB_*`, `PUZZLE_*`, or `ADMIN_*` error codes asserted by tests or clients.
+
+## Traps
+- `admin.js` routes sit behind `verifyAdmin`; keep auth/admin guards before body/query validation so unauthenticated callers still receive 401/403 instead of 400.
+- `puzzles.js` move arrays and `clubs.js` pagination/search params must preserve existing bounds/defaults exactly.
+
+## Why this way
+Follows F579 pattern; these 3 files hold >60 endpoints so isolating them keeps diffs reviewable. Knowledge: `docs/knowledge/club-community.md`, `docs/knowledge/i18n-and-server-message-codes.md`.
+
+## Done when
+- `npm run typecheck` and `npm test` green.
+- Jest tests verify valid/invalid payloads and 400 `BODY_INVALID` shape for `clubs`, `puzzles`, and `admin` routes.

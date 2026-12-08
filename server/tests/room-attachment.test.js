@@ -222,3 +222,29 @@ describe('seat and empty-room grace (no game running)', () => {
     expect(room.users.get('a').presence).toBe('active');
   });
 });
+
+describe('F579 payload validation over real Socket.IO', () => {
+  test('invalid payloads on room:detach / room:leave / room:take_control return bad_payload ack or drop safely', async () => {
+    newRoom({ ranked: false, playing: true });
+    const a = await page('a', inRoom());
+    const b = await page('b', inRoom());
+
+    const detachAck = await new Promise((resolve) => {
+      a.emit('room:detach', { unexpected: 1 }, resolve);
+    });
+    expect(detachAck).toEqual({ ok: false, error: 'bad_payload' });
+    expect(state.disconnectTimers.size).toBe(0);
+
+    const takeControlAck = await new Promise((resolve) => {
+      a.emit('room:take_control', { roomId: 12345 }, resolve);
+    });
+    expect(takeControlAck).toEqual({ ok: false, error: 'bad_payload' });
+
+    // Missing-ack invalid emits drop cleanly without leaving the room or crashing.
+    a.emit('room:leave', { unexpected: 1 });
+    a.emit('room:take_control', { roomId: 12345 });
+    await sync(a); await sync(b);
+    expect(roomManager.getRoomIdByUser('a')).toBe(room.roomId);
+    expect(got(b, 'game:ended')).toHaveLength(0);
+  });
+});
