@@ -92,11 +92,17 @@ function showsDm(socket) { const { page } = _rec(socket); return page === 'lobby
 /** True when this socket is on room.html (handles `room:joined` in-place without reloading). */
 function isRoomPage(socket) { return _rec(socket).page === 'room'; }
 
+/** True when this socket is showing a casual room or tournament match board (B578 reclaim victim tie-break). */
+function isBoardPage(socket) {
+  const r = _rec(socket);
+  return r.page === 'room' || r.page === 'tmatch' || !!r.roomId || r.matches.size > 0;
+}
+
 /** Pages that act on an unasked `room:joined` (lobby.js navigates to the room, room-socket.js shows it). */
 function opensRooms(socket) { return showsDm(socket) || isRoomPage(socket); }
 
 module.exports = {
-  showsDm, isRoomPage, opensRooms,
+  showsDm, isRoomPage, isBoardPage, opensRooms,
   attachRoom, detachRoom, isInRoom, isRoomPageOf, atRoom,
   attachMatch, detachMatch, isInMatch, atMatch,
 };

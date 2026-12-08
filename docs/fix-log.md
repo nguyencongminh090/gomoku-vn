@@ -466,3 +466,4 @@
 | 2026-12-08 13:42 | #575 consolidate room presence aggregation into syncRoomPresence so tab close/detach also notifies FairPlayPresence (no double-count on last tab) | [detail](fix-log/2026-12-08-b575-fairplay-presence-on-tab-close.md) |
 | 2026-12-08 14:35 | #576 probe same-session siblings via Engine.IO ping before enforcing 5-tab cap and add bounded client retries on session:tab_limit | [detail](fix-log/2026-12-08-b576-half-open-sockets-tab-cap.md) |
 | 2026-12-08 20:25 | #577 recheck conn and session after the tab-cap probe wait: revoked session gets AUTH_INVALID, closed tab no longer leaks a flood ref | [detail](fix-log/2026-12-08-b577-tab-cap-probe-stale-session.md) |
+| 2026-12-08 21:59 | #578 let probe-reaped slow tabs reclaim their slot on reconnect (transport close, seniority, 70s shield) and stop unneeded late reaps | [detail](fix-log/2026-12-08-b578-tab-cap-probe-slow-live-tab.md) |

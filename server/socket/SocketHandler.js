@@ -201,17 +201,114 @@ function init(io) {
 
   const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
-  // B576: active Engine.IO v4 liveness probe for existing same-session siblings when a new tab
+  // B576 / B578: active Engine.IO v4 liveness probe for existing same-session siblings when a new tab
   // hits MAX_SOCKETS_PER_SESSION. Runs in io.use() BEFORE _doConnect sends Socket.IO CONNECT
   // (so the client does not emit room:join / lobby:subscribe while we wait), and BEFORE the flood
   // middleware. That order alone does not protect bucket.refs: a tab that closed before CONNECT
   // (pre-middleware or mid-probe) never fires 'disconnect', so both middlewares refuse closed
   // connections before the flood middleware counts them (B577).
-  const inFlightProbes = new WeakMap(); // sibling socket → Promise<'alive' | 'dead'>
+  const inFlightProbes = new WeakMap(); // sibling socket → Promise<'alive' | 'closed' | 'timeout'>
+  // B578: short-lived reclaim leases for probe-reaped siblings, so a slow-but-live tab whose pong
+  // missed TAB_LIMIT_PROBE_MS can reclaim its slot on reconnect (same sessionId + clientId) and
+  // evict the tab that displaced it with session:tab_limit.
+  // sessionId → Map<clientId, { tabSeq, displacer, displacerClientId, minVictimSeq, expiresAt }>
+  const reapedClaims = new Map();
+  let nextTabSeq = 1;
+
+  function pruneReapedClaims(now = Date.now()) {
+    for (const [sid, map] of reapedClaims) {
+      for (const [cid, entry] of map) {
+        if (entry.expiresAt <= now) map.delete(cid);
+      }
+      if (map.size === 0) reapedClaims.delete(sid);
+    }
+  }
+
+  function recordReclaimClaim(sibling, displacer, minVictimSeq) {
+    const sid = sibling && typeof sibling.sessionId === 'string' && sibling.sessionId ? sibling.sessionId : null;
+    const cid = sibling && typeof sibling.clientId === 'string' && sibling.clientId ? sibling.clientId : null;
+    if (!sid || !cid) return;
+    const reclaimMs = config.TAB_LIMIT_RECLAIM_MS || 60_000;
+    const now = Date.now();
+    let map = reapedClaims.get(sid);
+    if (!map) {
+      map = new Map();
+      reapedClaims.set(sid, map);
+    }
+    for (const [k, v] of map) {
+      if (v.expiresAt <= now) map.delete(k);
+    }
+    const maxEntries = (config.MAX_SOCKETS_PER_SESSION || 5) * 2;
+    while (map.size >= maxEntries) {
+      map.delete(map.keys().next().value);
+    }
+    map.set(cid, {
+      tabSeq: sibling._tabSeq || 0,
+      displacer: displacer || null,
+      displacerClientId: (displacer && displacer.clientId) || null,
+      minVictimSeq,
+      expiresAt: now + reclaimMs,
+    });
+  }
+
+  function peekReclaimClaim(sid, clientId) {
+    if (!sid || !clientId) return null;
+    const map = reapedClaims.get(sid);
+    if (!map) return null;
+    const claim = map.get(clientId);
+    if (!claim) return null;
+    if (claim.expiresAt <= Date.now()) {
+      map.delete(clientId);
+      if (map.size === 0) reapedClaims.delete(sid);
+      return null;
+    }
+    return claim;
+  }
+
+  function takeReclaimClaim(sid, clientId) {
+    const claim = peekReclaimClaim(sid, clientId);
+    if (!claim) return null;
+    const map = reapedClaims.get(sid);
+    if (map) {
+      map.delete(clientId);
+      if (map.size === 0) reapedClaims.delete(sid);
+    }
+    return claim;
+  }
+
+  function pickReclaimVictims(liveSiblings, claim, count) {
+    if (!claim || count <= 0) return [];
+    const picked = [];
+    const pickedSet = new Set();
+    const add = (s) => {
+      if (picked.length < count && !pickedSet.has(s)) {
+        picked.push(s);
+        pickedSet.add(s);
+      }
+    };
+    if (claim.displacer && liveSiblings.includes(claim.displacer)) {
+      add(claim.displacer);
+    } else if (claim.displacerClientId) {
+      const byCid = liveSiblings.find((s) => s.clientId === claim.displacerClientId);
+      if (byCid) add(byCid);
+    }
+    if (picked.length < count) {
+      const newer = liveSiblings
+        .filter((s) => !pickedSet.has(s) && (s._tabSeq || 0) >= claim.minVictimSeq)
+        .sort((a, b) => {
+          const ba = attachments.isBoardPage(a) ? 1 : 0;
+          const bb = attachments.isBoardPage(b) ? 1 : 0;
+          if (ba !== bb) return ba - bb;
+          return (b._tabSeq || 0) - (a._tabSeq || 0);
+        });
+      for (const s of newer) add(s);
+    }
+    return picked;
+  }
 
   function probeSibling(sibling, timeoutMs) {
     if (!sibling || sibling._evicted || sibling.disconnected || sibling.connected === false) {
-      return Promise.resolve('dead');
+      return Promise.resolve('closed');
     }
     const conn = sibling.conn;
     if (!conn || typeof conn.sendPacket !== 'function' || typeof conn.on !== 'function') {
@@ -219,7 +316,13 @@ function init(io) {
       return Promise.resolve('alive');
     }
     if (conn.readyState === 'closed' || conn.readyState === 'closing') {
-      return Promise.resolve('dead');
+      return Promise.resolve('closed');
+    }
+    // B578: a tab that already proved itself slow-but-live by reclaiming its slot gets a bounded
+    // shield so the displaced tab's retries cannot re-reap it into a ping-pong loop; Engine.IO's
+    // own heartbeat (~45 s) still cleans it up if it genuinely goes half-open.
+    if (sibling._reclaimShieldUntil && Date.now() < sibling._reclaimShieldUntil) {
+      return Promise.resolve('alive');
     }
     if (conn.protocol === 3) {
       return Promise.resolve('alive');
@@ -236,24 +339,24 @@ function init(io) {
         conn.removeListener('packet', onAlive);
         conn.removeListener('heartbeat', onAlive);
         conn.removeListener('upgrade', onAlive);
-        conn.removeListener('close', onDead);
-        sibling.removeListener('disconnect', onDead);
+        conn.removeListener('close', onClosed);
+        sibling.removeListener('disconnect', onClosed);
         inFlightProbes.delete(sibling);
         resolve(result);
       };
       const onAlive = () => finish('alive');
-      const onDead = () => finish('dead');
+      const onClosed = () => finish('closed');
       conn.on('packet', onAlive);
       conn.on('heartbeat', onAlive);
       conn.on('upgrade', onAlive);
-      conn.on('close', onDead);
-      sibling.on('disconnect', onDead);
-      const timer = setTimeout(() => finish('dead'), timeoutMs);
+      conn.on('close', onClosed);
+      sibling.on('disconnect', onClosed);
+      const timer = setTimeout(() => finish('timeout'), timeoutMs);
       if (typeof timer.unref === 'function') timer.unref();
       try {
         conn.sendPacket('ping');
       } catch (_) {
-        finish('dead');
+        finish('closed');
       }
     });
     inFlightProbes.set(sibling, p);
@@ -261,17 +364,21 @@ function init(io) {
   }
 
   function disconnectDeadSibling(s) {
-    s.disconnect(true);
-    // Discard half-open Engine.IO transport immediately (avoids a 30 s Polling closeTimeout
-    // when a dead polling socket is no longer writable).
+    // B578: close the Engine.IO transport directly (no Socket.IO DISCONNECT 41) so a slow-but-live
+    // sibling receives 'transport close' and Socket.IO's Manager auto-reconnects instead of halting
+    // on 'io server disconnect'. Discarding immediately also avoids Polling's 30 s closeTimeout.
     if (s.conn && typeof s.conn.close === 'function') {
       try { s.conn.close(true); } catch (_) { /* already closed */ }
     }
+    if (s.connected !== false && !s.disconnected && typeof s.disconnect === 'function') {
+      s.disconnect(true);
+    }
   }
 
-  function reapDeadSiblings(dead) {
+  function reapDeadSiblings(dead, recordClaims = true) {
     for (const s of dead) {
       if (!isSocketActive(s)) continue;
+      if (recordClaims) recordReclaimClaim(s, null, nextTabSeq);
       logger.info('[Socket] Reaped half-open sibling on tab-cap probe', {
         uid: s.user && s.user.userId, sid: s.id,
       });
@@ -283,35 +390,47 @@ function init(io) {
     if (!siblings.length) return Promise.resolve([]);
     return new Promise((resolve) => {
       let alive = 0;
+      let closedCount = 0;
       let pending = siblings.length;
       const dead = [];
       let settled = false;
+      let settledByAbort = false;
 
       const incomingConn = incomingSocket && incomingSocket.conn;
-      const done = () => {
+      const done = (aborted) => {
         if (settled) return;
         settled = true;
+        settledByAbort = aborted;
         if (incomingConn && typeof incomingConn.removeListener === 'function') {
-          incomingConn.removeListener('close', done);
+          incomingConn.removeListener('close', onAbort);
         }
         resolve(dead);
       };
+      const onAbort = () => done(true);
 
       if (incomingConn && typeof incomingConn.on === 'function') {
-        incomingConn.on('close', done);
+        incomingConn.on('close', onAbort);
       }
 
       for (const s of siblings) {
         probeSibling(s, timeoutMs).then((res) => {
           if (settled) {
-            if (res === 'dead') reapDeadSiblings([s]);
+            // B578: only reap late timeouts when the incoming tab aborted mid-probe (background
+            // zombie cleanup, B576/B577). Once the decision already settled (5 live confirmed or
+            // another sibling already closed and freed a slot), do NOT disconnect slow siblings
+            // whose slot was not needed.
+            if (settledByAbort && res !== 'alive') reapDeadSiblings([s]);
             return;
           }
           pending--;
-          if (res === 'alive') alive++;
-          else dead.push(s);
-          if (alive >= maxTabs || alive + pending < maxTabs || pending === 0) {
-            done();
+          if (res === 'alive') {
+            alive++;
+          } else {
+            if (res === 'closed') closedCount++;
+            dead.push(s);
+          }
+          if (alive >= maxTabs || siblings.length - closedCount < maxTabs || pending === 0) {
+            done(false);
           }
         });
       }
@@ -338,6 +457,15 @@ function init(io) {
     const maxTabs = config.MAX_SOCKETS_PER_SESSION || 5;
     if (liveSiblings.length < maxTabs) return next();
 
+    // B578: a wrongly reaped slow tab reconnecting (same clientId + auth.reconnect) to reclaim
+    // its slot skips probing siblings when an eligible displacer/newer victim exists (do not
+    // consume the claim here: a pre-connect abort must leave it intact for the next retry).
+    const pendingClaim = isOwnReconnect ? peekReclaimClaim(sid, clientId) : null;
+    const needed = liveSiblings.length - (maxTabs - 1);
+    if (pendingClaim && pickReclaimVictims(liveSiblings, pendingClaim, needed).length >= needed) {
+      return next();
+    }
+
     const timeoutMs = config.TAB_LIMIT_PROBE_MS || 2500;
     probeSiblingsAtCap(liveSiblings, maxTabs, timeoutMs, socket).then((dead) => {
       // B577: while we waited this socket was in no index, so a close or a revoke could not reach it.
@@ -346,7 +474,8 @@ function init(io) {
       // so the client falls back to CF instead of blacklisting the direct path for 15 min.
       const closed = !!socket.conn && socket.conn.readyState !== 'open';
       if (closed || !sessionManager.getValidSession(sid)) {
-        reapDeadSiblings(dead);
+        if (!closed) reapedClaims.delete(sid);
+        reapDeadSiblings(dead, closed);
         const authCode = socket.data && socket.data.route === 'direct' ? 'AUTH_TICKET' : 'AUTH_INVALID';
         return next(new Error(closed ? 'CLIENT_CLOSED' : authCode));
       }
@@ -390,7 +519,10 @@ function init(io) {
       bucket.refs++;
       socket.on('disconnect', () => {
         bucket.refs--;
-        if (bucket.refs <= 0 && sessionFloods.get(sid) === bucket) sessionFloods.delete(sid);
+        if (bucket.refs <= 0 && sessionFloods.get(sid) === bucket) {
+          sessionFloods.delete(sid);
+          reapedClaims.delete(sid);
+        }
       });
     } else {
       bucket = newBucket();
@@ -484,19 +616,46 @@ function init(io) {
     const replacedByReconnect = isOwnReconnect && clientId
       ? siblings.filter((s) => s.clientId === clientId)
       : [];
-    const deadSiblings = siblings.filter((s) => deadSet.has(s) && !replacedByReconnect.includes(s));
-    const liveSiblings = siblings.filter((s) => !replacedByReconnect.includes(s) && !deadSet.has(s));
-
+    const nonReplacedSiblings = siblings.filter((s) => !replacedByReconnect.includes(s));
     const maxTabs = config.MAX_SOCKETS_PER_SESSION || 5;
+    // B578: if another sibling closed mid-probe so we are already under cap without reaping,
+    // spare deadSet so a slow sibling isn't disconnected when its slot wasn't needed.
+    const needReap = nonReplacedSiblings.length >= maxTabs;
+    const deadSiblings = needReap ? nonReplacedSiblings.filter((s) => deadSet.has(s)) : [];
+    const liveSiblings = needReap
+      ? nonReplacedSiblings.filter((s) => !deadSet.has(s))
+      : nonReplacedSiblings;
+
+    const reclaimClaim = sid && isOwnReconnect && clientId ? takeReclaimClaim(sid, clientId) : null;
+    let reclaimedVictims = [];
     if (sid && liveSiblings.length >= maxTabs) {
-      if (deadSiblings.length > 0) reapDeadSiblings(deadSiblings);
-      socket.emit('session:tab_limit', {
-        message: `Bạn đang mở quá nhiều tab (tối đa ${maxTabs} tab). Hãy đóng bớt tab khác.`,
-        code: 'TOO_MANY_TABS',
-        limit: maxTabs,
-      });
-      socket.disconnect(true);
-      return;
+      if (reclaimClaim) {
+        const needed = liveSiblings.length - (maxTabs - 1);
+        const victims = pickReclaimVictims(liveSiblings, reclaimClaim, needed);
+        if (victims.length >= needed) reclaimedVictims = victims;
+      }
+      if (reclaimedVictims.length === 0) {
+        if (deadSiblings.length > 0) reapDeadSiblings(deadSiblings);
+        socket.emit('session:tab_limit', {
+          message: `Bạn đang mở quá nhiều tab (tối đa ${maxTabs} tab). Hãy đóng bớt tab khác.`,
+          code: 'TOO_MANY_TABS',
+          limit: maxTabs,
+        });
+        socket.disconnect(true);
+        return;
+      }
+    }
+
+    if (replacedByReconnect.length > 0) {
+      socket._tabSeq = Math.min(...replacedByReconnect.map((s) => s._tabSeq || nextTabSeq));
+      const maxShield = Math.max(0, ...replacedByReconnect.map((s) => s._reclaimShieldUntil || 0));
+      if (maxShield > Date.now()) socket._reclaimShieldUntil = maxShield;
+    } else if (reclaimClaim) {
+      socket._tabSeq = reclaimClaim.tabSeq || nextTabSeq++;
+      const shieldMs = config.TAB_LIMIT_RECLAIM_SHIELD_MS || 70_000;
+      socket._reclaimShieldUntil = Date.now() + shieldMs;
+    } else {
+      socket._tabSeq = nextTabSeq++;
     }
 
     transportStats.track(socket);
@@ -516,6 +675,7 @@ function init(io) {
       if (shouldKickForeign) {
         // Revoke BEFORE disconnecting (TODO.md #68) so no evicted tab can reconnect and win the account back.
         sessionManager.revokeOtherSessionsForUser(user.userId, socket.sessionId);
+        for (const s of foreign) if (s.sessionId) reapedClaims.delete(s.sessionId);
       } else {
         for (const s of foreign) gameControl.transferOnReconnect(s, socket);
       }
@@ -527,6 +687,10 @@ function init(io) {
       evictSocket(s);
     }
     for (const s of deadSiblings) {
+      recordReclaimClaim(s, socket, socket._tabSeq);
+      evictSocket(s);
+    }
+    for (const s of reclaimedVictims) {
       evictSocket(s);
     }
 
@@ -560,6 +724,17 @@ function init(io) {
         uid: user.userId, sid: s.id, incomingSid: socket.id,
       });
       disconnectDeadSibling(s);
+    }
+    for (const s of reclaimedVictims) {
+      logger.info('[Socket] Reclaimed slot for slow sibling; evicted displacing tab', {
+        uid: user.userId, evictedSid: s.id, reclaimedSid: socket.id, clientId,
+      });
+      s.emit('session:tab_limit', {
+        message: `Bạn đang mở quá nhiều tab (tối đa ${maxTabs} tab). Hãy đóng bớt tab khác.`,
+        code: 'TOO_MANY_TABS',
+        limit: maxTabs,
+      });
+      s.disconnect(true);
     }
 
     // Wrap socket.on so every domain handler registered below is automatically:
@@ -813,6 +988,7 @@ function init(io) {
         logger.debug(`[Socket] Orphan timer cleaned for destroyed room ${roomId}`);
       }
     }
+    pruneReapedClaims();
   }, 60_000);
   if (typeof orphanSweep.unref === 'function') orphanSweep.unref();
 }

@@ -170,6 +170,13 @@ const MAX_SOCKETS_PER_SESSION   = parseInt(process.env.MAX_SOCKETS_PER_SESSION, 
 // B576: wait window for active Engine.IO ping of existing siblings when a session hits the tab cap.
 // Stays below SocketClient.DIRECT_TIMEOUT_MS (4000 ms) so direct-route handshakes never time out.
 const TAB_LIMIT_PROBE_MS        = parseInt(process.env.TAB_LIMIT_PROBE_MS, 10) || 2500;
+// B578: how long a sibling reaped by the tab-cap probe can reclaim its slot on reconnect (same
+// sessionId + clientId) and evict the tab that displaced it. Matches DISCONNECT_GRACE_MS (60 s).
+const TAB_LIMIT_RECLAIM_MS      = parseInt(process.env.TAB_LIMIT_RECLAIM_MS, 10) || 60 * 1000;
+// B578: probe exemption window after a tab reclaims its slot so a displaced tab's bounded retries
+// ([10s, 20s, 30s] + jitter, ≤ 66 s) cannot re-reap a persistently slow tab into a ping-pong loop.
+// Engine.IO's own heartbeat (~45 s) still reaps a genuinely half-open socket regardless of this shield.
+const TAB_LIMIT_RECLAIM_SHIELD_MS = parseInt(process.env.TAB_LIMIT_RECLAIM_SHIELD_MS, 10) || 70 * 1000;
 
 // Guest name generation moved into auth.js (TODO.md #163) — names are now
 // `guest` + 4 digits, so the adjective/noun word lists are gone.
@@ -332,6 +339,8 @@ module.exports = {
   SESSION_SWEEP_INTERVAL_MS,
   MAX_SOCKETS_PER_SESSION,
   TAB_LIMIT_PROBE_MS,
+  TAB_LIMIT_RECLAIM_MS,
+  TAB_LIMIT_RECLAIM_SHIELD_MS,
   BCRYPT_ROUNDS,
   HTTP_PORT,
   LISTEN_BACKLOG,
