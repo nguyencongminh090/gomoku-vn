@@ -383,6 +383,17 @@ test('room:error ALREADY_IN_ANOTHER_ROOM while entering #BBB preserves elsewhere
   expect(store.notice.value).toBe('already in another room');
 });
 
+test('navigating away from #BBB before room:error preserves elsewhere pointing to #AAA', () => {
+  navigate(roomPath('#BBB'));
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.room.value).toBeNull();
+
+  // User backs out to Rankings before the server replies with room:error.
+  navigate('/rankings');
+  expect(route.value.name).toBe('rankings');
+  expect(store.elsewhere.value).toBe(ID);
+});
+
 test('room:joined resync clears stale draw/time offers while keeping server undoOffer', () => {
   h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });
   h.fire('game:time_offered', { from: 'opp', fromName: 'Opp', bonus: 60 });
