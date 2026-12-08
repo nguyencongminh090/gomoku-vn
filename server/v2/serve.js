@@ -14,6 +14,9 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { ENGINE_COEP } = require('../config/csp');
+const directRoute = require('../socket/direct-route');
+const { geoFromHeaders } = require('../utils/geo');
+const { readSessionIdFromHeader } = require('../utils/session-cookie');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -22,8 +25,8 @@ const SPA_ROUTES = new Set(['/', '/index.html', '/login', '/login.html', '/ranki
 
 const DIST = path.join(__dirname, '..', '..', 'client-v2', 'dist');
 
-/** @param {{ distDir?: string }} [opts] */
-function createV2Router({ distDir = DIST } = {}) {
+/** @param {{ distDir?: string, directCfg?: object|null, sessionManager?: object|null }} [opts] */
+function createV2Router({ distDir = DIST, directCfg = null, sessionManager = null } = {}) {
   const router = express.Router();
   const indexFile = path.join(distDir, 'index.html');
 
@@ -32,6 +35,25 @@ function createV2Router({ distDir = DIST } = {}) {
     res.setHeader('Cross-Origin-Embedder-Policy', ENGINE_COEP);
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
+  });
+
+  // #415: SPA login / account switch uses fetch (no HTML document load), so refresh or clear the single-use
+  // `gvn_sock` nonce cookie before SocketClient opens the new session's connection.
+  router.get('/direct-route', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (directCfg && directCfg.enabled && sessionManager && !directRoute.isDirectRequest(req, directCfg.port)) {
+      const { country } = geoFromHeaders(req.headers);
+      const sid = readSessionIdFromHeader(req.headers.cookie);
+      const session = sid && country && directCfg.countries.has(country) ? sessionManager.getValidSession(sid) : null;
+      const base = { httpOnly: false, sameSite: 'strict', secure: !!req.secure, path: '/' };
+      if (session) {
+        const value = JSON.stringify({ u: directCfg.url, n: directRoute.issueNonce(session.sessionId, country) });
+        res.cookie(directRoute.ROUTE_COOKIE, value, { ...base, maxAge: directRoute.NONCE_TTL_MS });
+      } else if (String(req.headers.cookie || '').includes(`${directRoute.ROUTE_COOKIE}=`)) {
+        res.clearCookie(directRoute.ROUTE_COOKIE, base);
+      }
+    }
+    res.status(204).end();
   });
 
   // Vite names every file by content hash. A missing one is a real 404, never the SPA page.

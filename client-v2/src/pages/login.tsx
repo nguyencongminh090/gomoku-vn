@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { navigate, roomPath, route } from '../router';
-import { connect, disconnect, getClient, me } from '../socket';
+import { connect, disconnect, getClient, me, refreshDirectRoute } from '../socket';
 import type { User } from '../types';
 import { GvnSession } from '../v1';
 
@@ -38,6 +38,7 @@ export function Login() {
       const data = await res.json() as { user?: User; code?: string };
       if (!res.ok || !data.user) { setError(t(CODES[data.code ?? ''] ?? fallback)); return; }
       if (getClient()) disconnect();
+      await refreshDirectRoute();
       GvnSession.setUser(data.user);
       me.value = data.user;
       connect();

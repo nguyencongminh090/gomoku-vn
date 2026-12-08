@@ -134,6 +134,33 @@ test('wrapped real GvnSession keeps in-memory user and believed session when loc
   }
 });
 
+test('Login clears stale gvn_sock and refreshes /v2/direct-route before opening the new socket', async () => {
+  document.cookie = 'gvn_sock=stale-account-a; Path=/';
+  const events: string[] = [];
+  const origShared = h.shared.bind(h);
+  const sharedSpy = vi.spyOn(h, 'shared').mockImplementation(() => {
+    events.push(`connect:cookie=${document.cookie.includes('gvn_sock=stale-account-a')}`);
+    return origShared();
+  });
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    events.push(`fetch:${s}`);
+    if (s === '/api/auth/guest') {
+      return { ok: true, json: async () => ({ user: { userId: 'uB', displayName: 'User B', isGuest: true } }) } as any;
+    }
+    return { ok: true, status: 204 } as any;
+  });
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=guest]') as HTMLButtonElement).click();
+  await flush();
+
+  sharedSpy.mockRestore();
+  fetchSpy.mockRestore();
+  expect(events).toEqual(['fetch:/api/auth/guest', 'fetch:/v2/direct-route', 'connect:cookie=false']);
+});
+
 test('engine fails cleanly when signed out (no socket) instead of throwing TypeError', async () => {
   await expect(runEngine(LAB)).resolves.toBeUndefined();
   expect(engine.state.value).toBe('idle');

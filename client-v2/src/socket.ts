@@ -46,6 +46,20 @@ export function connect(): SocketClientApi | null {
 
 export const getClient = (): SocketClientApi | null => client;
 
+/** Drop any stale #415 direct-route nonce cookie so another account never reuses or falls back through it. */
+export function clearDirectRouteCookie(): void {
+  try {
+    const sec = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `gvn_sock=; Path=/; Max-Age=0; SameSite=Strict${sec}`;
+  } catch { /* cookies blocked */ }
+}
+
+/** Refresh the #415 direct-route nonce cookie for the current HttpOnly session before opening a new socket. */
+export async function refreshDirectRoute(): Promise<void> {
+  clearDirectRouteCookie();
+  try { await fetch('/v2/direct-route', { credentials: 'same-origin', cache: 'no-store' }); } catch { /* CF fallback */ }
+}
+
 /** Tear down the current socket and reset session-scoped subscribers (room-store, engine). */
 export function disconnect(): void {
   stopPageEffect?.();
@@ -55,6 +69,7 @@ export function disconnect(): void {
   online.value = false;
   c?.destroy();
   if (c && (window as any).__gvnSharedClient === c) (window as any).__gvnSharedClient = null;
+  clearDirectRouteCookie();
   for (const cb of cleanups) cb();
 }
 
