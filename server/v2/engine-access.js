@@ -11,7 +11,8 @@
  *
  * Owner rule (planning.md § EngineManager): no lease while the user is in a live game against a human, in any tab.
  * Checked when the lease is asked for, again per job, and by a sweep that ends a lease whose owner started a
- * game since. Only a SAVED game can be analysed: it is finished and already public (/api/games/:id), and a live
+ * game since. All three act on `analysis` leases only (#590): a bot-seat lease (#407) lives inside a live game.
+ * Only a SAVED game can be analysed: it is finished and already public (/api/games/:id), and a live
  * game is never in that table. (The room drops its game object the moment it ends, so the room cannot be asked.)
  * The position comes from the database, never from the client.
  */
@@ -24,6 +25,7 @@ const { stateFromGame, validateState } = require('../engine/RuleMapper');
 const { ERR, RULE_IDS } = require('../engine/constants');
 
 const IN_LIVE_GAME = 'ENGINE_IN_LIVE_GAME';
+const ANALYSIS = 'analysis';
 const SWEEP_MS = 1000;
 /** Same budget on every device, so nodes/s compares across devices. */
 const JOB = Object.freeze({ nbest: 1, maxNode: 2000000, deadlineMs: 8000 });
@@ -56,9 +58,9 @@ function savedState(gameId) {
   });
 }
 
-/** EngineHandler authorizer. */
+/** EngineHandler authorizer for the `analysis` purpose. */
 function authorize({ user, purpose, gameId }) {
-  if (purpose !== 'analysis') return ERR.FORBIDDEN;
+  if (purpose !== ANALYSIS) return ERR.FORBIDDEN;
   if (inLiveGame(user.userId)) return IN_LIVE_GAME;
   if (gameId === LAB_ID) return true;
   const state = savedState(gameId);
@@ -86,6 +88,7 @@ async function analyze(socket, payload) {
   const lease = typeof p.leaseId === 'string' ? EngineHandler.getLeaseManager().owned(p.leaseId, socket.id) : null;
   const service = lease && EngineHandler.getService(lease.id);
   if (!service) return { ok: false, code: ERR.NO_LEASE };
+  if (lease.purpose !== ANALYSIS) return { ok: false, code: ERR.FORBIDDEN };
   if (inLiveGame(userId)) {
     EngineHandler.revokeLease(lease.id);
     return { ok: false, code: IN_LIVE_GAME };
@@ -121,11 +124,11 @@ function release(socket, payload) {
 
 function sweep() {
   const leases = EngineHandler.getLeaseManager();
-  for (const l of leases.list()) if (inLiveGame(l.userId)) EngineHandler.revokeLease(l.id);
+  for (const l of leases.list()) if (l.purpose === ANALYSIS && inLiveGame(l.userId)) EngineHandler.revokeLease(l.id);
 }
 
 function wire(io) {
-  EngineHandler.setAuthorizer(authorize);
+  EngineHandler.setAuthorizer(ANALYSIS, authorize);
   io.on('connection', (socket) => {
     if (socket.connected === false || socket.disconnected) return;
     socket.on('v2:analyze', (payload, ack) => {

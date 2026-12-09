@@ -181,7 +181,7 @@ describe('engine access', () => {
   let room; let lease; let submit; let transport; let revoked;
 
   beforeEach(() => {
-    room = null; lease = { id: 'L', gameId: 'g1', userId: 'u1' }; revoked = [];
+    room = null; lease = { id: 'L', gameId: 'g1', userId: 'u1', purpose: 'analysis' }; revoked = [];
     submit = jest.fn(async () => ({ ok: true, result: { best: null, stats: { nps: 5 } } }));
     transport = { variant: 'multi', threads: 4, inFlight: null };
     jest.spyOn(roomManager, 'getRoomByUser').mockImplementation(() => room);
@@ -234,6 +234,25 @@ describe('engine access', () => {
     expect(revoked).toEqual([]);
     access.release(socket(), { leaseId: 'L' });
     expect(revoked).toEqual(['L']);
+  });
+  test('#590: a non-analysis lease survives sweep while its owner plays a live game; analyze refuses it', async () => {
+    lease.purpose = 'opponent';
+    room = { gameState: game('ongoing') };
+    access.sweep();
+    expect(await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' })).toEqual({ ok: false, code: 'ENGINE_FORBIDDEN' });
+    expect(revoked).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+  });
+  test('#590: wire() sets only the analysis authorizer, before or after another purpose is wired', () => {
+    jest.restoreAllMocks();
+    EngineHandler._reset();
+    const calls = [];
+    const real = EngineHandler.setAuthorizer;
+    jest.spyOn(EngineHandler, 'setAuthorizer').mockImplementation((p, fn) => { calls.push(p); return real(p, fn); });
+    const stop = access.wire(new EventEmitter());
+    stop();
+    expect(calls).toEqual(['analysis']);
+    EngineHandler._reset();
   });
   test('authorize rejects unsupported winning rule (renju) and invalid saved board state up front', () => {
     expect(ask('renju1')).toBe('ENGINE_RULE_UNSUPPORTED');

@@ -13,8 +13,9 @@
  *   engine:error   {leaseId, jobId?, code}      C→S  load failure / crash
  *
  * The client is untrusted: every C→S event is checked for lease ownership (socket id), rate-limited and
- * size-capped; jobs are built only by the server (EngineService/JobFactory). Who may lease for which purpose
- * is decided by an injected authorizer (#407 wires the bot seat); with no authorizer every request is refused.
+ * size-capped; jobs are built only by the server (EngineService/JobFactory). Who may lease for a purpose is
+ * decided by that purpose's injected authorizer (#590: one per purpose, so v2 analysis and the #407 bot seat
+ * cannot overwrite each other, whatever the wiring order); a purpose with no authorizer is refused.
  * A lease dies with its socket (no reconnect grace): the host re-requests after a reconnect.
  */
 const config = require('../../config');
@@ -38,7 +39,7 @@ const state = {
   leases: null,
   build: undefined,
   buildOpts: { dir: config.ENGINE_FILES_DIR || undefined, buildId: config.ENGINE_BUILD_ID },
-  authorizer: null,
+  authorizers: new Map(),         // #590: purpose → fn
   purposes: defaultRegistry(),
   sessions: new Map(),            // leaseId → { lease, socket, transport, service }
   requestLimiters: new Map(),     // F573: userId → { start, n } (oldest window first, pruned on expiry)
@@ -145,7 +146,8 @@ function register(io, socket) {
       if (p.variant !== undefined && !ENGINE_VARIANTS[p.variant]) return reply({ ok: false, code: ERR.BAD_REQUEST });
       const build = currentBuild();
       if (!build) return reply({ ok: false, code: ERR.NO_BUILD });
-      const verdict = state.authorizer ? await state.authorizer({ user, purpose, gameId, socket }) : ERR.FORBIDDEN;
+      const authorize = state.authorizers.get(purpose);
+      const verdict = authorize ? await authorize({ user, purpose, gameId, socket }) : ERR.FORBIDDEN;
       if (verdict !== true) return reply({ ok: false, code: typeof verdict === 'string' ? verdict : ERR.FORBIDDEN });
       if (!socket.connected) return undefined;
       const { lease, token } = leaseManager().grant({
@@ -210,8 +212,11 @@ function register(io, socket) {
 
 // ── Hooks for purposes wired elsewhere (#407 bot seat, analysis, …) ─────────
 
-/** fn({user, purpose, gameId, socket}) → true | ERR code (sync or async). */
-function setAuthorizer(fn) { state.authorizer = fn; }
+/** #590: authorizer for ONE purpose; fn({user, purpose, gameId, socket}) → true | ERR code (sync or async); null clears. */
+function setAuthorizer(purpose, fn) {
+  if (typeof purpose !== 'string' || !purpose) throw new TypeError('setAuthorizer(purpose, fn): purpose required');
+  if (fn) state.authorizers.set(purpose, fn); else state.authorizers.delete(purpose);
+}
 /** fn({leaseId, lease, service}) on engine:ready. → unsubscribe. */
 function onLeaseReady(fn) { state.readyHooks.add(fn); return () => state.readyHooks.delete(fn); }
 function getService(leaseId) { const s = state.sessions.get(leaseId); return s ? s.service : null; }
@@ -237,7 +242,7 @@ function _reset() {
   state.sessions.clear();
   state.requestLimiters.clear();
   state.readyHooks.clear();
-  state.authorizer = null;
+  state.authorizers.clear();
   state.enabled = config.ENGINE_LEASES_ENABLED;
   state.build = undefined;
   state.buildOpts = { dir: config.ENGINE_FILES_DIR || undefined, buildId: config.ENGINE_BUILD_ID };
