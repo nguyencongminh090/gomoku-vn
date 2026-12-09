@@ -1,5 +1,5 @@
 # B588 — Flaky: multi-tab.test.js "lobby watchers get online_patch" under full `npm test`
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-09 — see fix-log; real race in state.js, see 2nd fix-log entry
 **Area:** `server/tests/multi-tab.test.js` (~line 692)
 **From:** F580, 2026-12-09   **Depends:** —
 
