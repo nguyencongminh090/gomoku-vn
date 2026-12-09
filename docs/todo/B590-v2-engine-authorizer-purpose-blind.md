@@ -1,5 +1,5 @@
 # B590 — v2 engine-access: single global authorizer + purpose-blind lease sweep
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-09 — code uncommitted on feature/v2-spa (../gomoku-vn-wt-580); [fix-log](../fix-log/2026-12-09-b590-engine-authorizer-per-purpose.md)
 **Area:** `server/v2/engine-access.js`, `server/socket/handlers/EngineHandler.js` (branch `feature/v2-spa`)
 **From:** [F580 Round-4 review #16](../../features/v2-architecture/f580-review.md), 2026-12-09   **Depends:** F580 ✅; must land before #407 bot seat runs with `V2_ENABLED`
 

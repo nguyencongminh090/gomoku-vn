@@ -470,3 +470,4 @@
 | 2026-12-08 22:08 | #578 follow-up: defer aborted-probe background reaps and skip when a concurrent live waiter owns the probe or the session is under cap | [detail](fix-log/2026-12-08-b578-abort-probe-waiters.md) |
 | 2026-12-08 22:37 | #578 review follow-up: a reclaiming slow tab no longer evicts a live game, loops with the evicted tab, or evicts a senior tab | [detail](fix-log/2026-12-08-b578-reclaim-live-board.md) |
 | 2026-12-08 23:31 | #579 fix: /api/rankings query schema reproduces the pre-Zod parseInt/fallback, never 400 on page=abc / 2abc / duplicate keys | [detail](fix-log/2026-12-08-f579-rankings-query-no-400.md) |
+| 2026-12-09 10:38 | #590 fix: engine authorizer per purpose; v2 sweep and analyze touch only analysis leases (bot seat lease survives a live game) | [detail](fix-log/2026-12-09-b590-engine-authorizer-per-purpose.md) |
