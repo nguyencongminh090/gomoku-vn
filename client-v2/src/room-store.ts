@@ -252,6 +252,7 @@ function follow(id: string | null): void {
 
 export function createRoom(settings: object): void {
   if (!getClient()) { navigate('/login'); return; }
+  if (creating) return;
   creating = true;
   notice.value = '';
   emit('room:create', { settings });
@@ -461,7 +462,8 @@ onClient((c) => {
   c.on('game:undo_declined', closeOffer('undo'));
 
   // A join refused by the tab limit is sent again once a retry is admitted (B576).
-  c.on('session:tab_limit', () => { tabLimited = true; });
+  c.on('disconnect', () => { creating = false; });
+  c.on('session:tab_limit', () => { tabLimited = true; creating = false; });
   c.on('session:me', () => {
     if (tabLimited && current && !room.value) c.enter({ roomId: current });
     tabLimited = false;
@@ -486,7 +488,7 @@ export function startRoomStore(): void {
   started = true;
   effect(() => {
     const id = routeRoomId();
-    untracked(() => follow(id));
+    untracked(() => { creating = false; follow(id); });
   });
   document.addEventListener('visibilitychange', onReturn);
   window.addEventListener('focus', onReturn);
