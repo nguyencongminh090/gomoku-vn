@@ -323,8 +323,13 @@ function onJoined(d: RoomData): void {
     offers.value = { undo: gs?.undoOffer ?? undefined };
     publish();
   });
-  clock.set(timer);
-  clock.sync(timerSync);
+  if (!gs) {
+    clock.reset();
+  } else {
+    clock.set(timer);
+    if (timerSync) clock.sync(timerSync);
+    if (!timerSync || gs.status !== 'ongoing') clock.stop();
+  }
   applied();
   if (board && gs) markReady('board');
   if (route.value.name !== 'room' || route.value.query.get('id') !== d.roomId) navigate(roomPath(d.roomId));
@@ -358,7 +363,8 @@ function onInit(g: GameState): void {
     publish();
   });
   clock.set(g.timer);
-  clock.sync(g.timerSync);
+  if (g.timerSync) clock.sync(g.timerSync);
+  if (!g.timerSync || g.status !== 'ongoing') clock.stop();
   applied();
   board?.resize();
   markReady('board');
@@ -367,7 +373,8 @@ function onInit(g: GameState): void {
 function setStatus(status: GameState['status'], sync?: TimerSync): void {
   if (!gs) return;
   gs.status = status;
-  clock.sync(sync);
+  if (sync) clock.sync(sync);
+  else if (status !== 'ongoing') clock.stop();
   publish();
   applied();
 }
