@@ -47,18 +47,39 @@ function badPayloadBody(zodError) {
 }
 
 /**
+ * Build an `onInvalid` mapper from `{ [firstFailingTopLevelKey]: { error, code } }` (key `'*'` = fallback).
+ * The first issue wins, so schema key order == the order the route used to check fields.
+ *
+ * @param {Record<string, { error: string, code: string }>} table
+ * @returns {(zodError: import('zod').ZodError) => object}
+ */
+function fieldErrors(table) {
+  return (zodError) => {
+    const first = zodError.issues && zodError.issues[0];
+    const key = first && Array.isArray(first.path) && first.path.length ? String(first.path[0]) : '*';
+    const hit = table[key] || table['*'];
+    return hit ? { error: hit.error, code: hit.code } : badPayloadBody(zodError);
+  };
+}
+
+/**
  * Express middleware validating `req.body` against a Zod schema.
  * Writes the parsed output to `req.validatedBody` and `req.body`.
  *
+ * `options.onInvalid` (F583) lets a route keep its own tested 400 codes: it maps the ZodError to the
+ * response body; the default stays the generic `BODY_INVALID` shape.
+ *
  * @template {import('zod').ZodType} S
  * @param {S} schema
+ * @param {{ onInvalid?: (error: import('zod').ZodError) => object }} [options]
  * @returns {import('express').RequestHandler}
  */
-function validateBody(schema) {
+function validateBody(schema, options) {
+  const onInvalid = (options && options.onInvalid) || badPayloadBody;
   return function validateBodyMiddleware(req, res, next) {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json(badPayloadBody(parsed.error));
+      return res.status(400).json(onInvalid(parsed.error));
     }
     /** @type {ValidatedRequest} */ (req).validatedBody = parsed.data;
     req.body = parsed.data;
@@ -90,6 +111,7 @@ module.exports = {
   BAD_PAYLOAD_MESSAGE,
   formatZodIssues,
   badPayloadBody,
+  fieldErrors,
   validateBody,
   validateQuery,
 };

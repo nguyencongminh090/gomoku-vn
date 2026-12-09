@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -13,6 +14,8 @@
 
 const roomManager = require('../../managers/RoomManager');
 const chatManager = require('../../managers/ChatHandler');
+const { onValidated } = require('../../contracts/socket');
+const { chatMessageSchema, roomReactSchema } = require('../../contracts/chat');
 
 // #435: the room page acks + resends chat (a message emitted into a silently dead socket is lost), so
 // the same message can arrive twice (first copy did land, only its ack was lost). Remember the last few
@@ -37,13 +40,12 @@ function alreadySeen(userId, cid) {
  * Register chat-domain event listeners on a socket.
  *
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   const user = socket.user;
 
-  socket.on('chat:message', (payload, ack) => {
-    payload = payload || {};
+  onValidated(socket, 'chat:message', chatMessageSchema, (payload, ack) => {
     const done = typeof ack === 'function' ? ack : () => {};
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId) {
@@ -64,10 +66,10 @@ function register(io, socket) {
     done({ ok: true });
   });
 
-  socket.on('room:react', (payload = {}) => {
+  onValidated(socket, 'room:react', roomReactSchema, (payload) => {
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId) return; // not in a room: nothing to show it to
-    chatManager.handleReaction(socket, roomId, payload && payload.kind);
+    chatManager.handleReaction(socket, roomId, payload.kind);
   });
 }
 

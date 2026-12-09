@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -10,7 +11,8 @@
  */
 
 const express  = require('express');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
@@ -18,6 +20,8 @@ const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const cheat = require('../managers/CheatReportService');
 const { replaySeats } = require('../managers/replay-seats');
+const { validateBody, validateQuery } = require('../contracts/http');
+const { gamesQuerySchema, gameReportBodySchema } = require('../contracts/games');
 
 const router = express.Router();
 
@@ -36,44 +40,17 @@ const gamesLimiter = rateLimit({
 });
 router.use(gamesLimiter);
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Parse+validate the shared search filters (player/from/to/result) off a
- * request's query string. Anything malformed is silently dropped rather
- * than erroring, so a stray query param never breaks the list view.
- */
-function parseGameFilters(query) {
-  const filters = {};
-
-  if (typeof query.player === 'string' && query.player.trim()) {
-    filters.player = query.player.trim().slice(0, 50);
-  }
-  if (typeof query.from === 'string' && ISO_DATE_RE.test(query.from)) {
-    filters.from = `${query.from}T00:00:00.000Z`;
-  }
-  if (typeof query.to === 'string' && ISO_DATE_RE.test(query.to)) {
-    filters.to = `${query.to}T23:59:59.999Z`;
-  }
-  if (query.result === 'win' || query.result === 'draw') {
-    filters.result = query.result;
-  }
-
-  return filters;
-}
-
 // ---------------------------------------------------------------------------
 // GET /api/games — List recent games
 // Note: Intentionally public to allow anyone to view the leaderboard/recent games.
 // Supports optional filters: player (name substring), from/to (YYYY-MM-DD,
 // inclusive), result ('win' | 'draw').
 // ---------------------------------------------------------------------------
-router.get('/', (req, res, next) => {
+router.get('/', validateQuery(gamesQuerySchema), (req, res, next) => {
   try {
-    const page  = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 20));
+    /** @type {import('../contracts/games').GamesQuery} */
+    const { page, limit, filters } = /** @type {any} */ (req).validatedQuery;
     const offset = (page - 1) * limit;
-    const filters = parseGameFilters(req.query);
 
     const games = database.getRecentGames(limit, offset, filters);
     const total = database.getGameCount(filters);
@@ -96,9 +73,9 @@ router.get('/', (req, res, next) => {
 // GET /api/games/stats — Aggregate counts for the same filters as GET /
 // Mounted before /:id so the literal path "stats" isn't swallowed as an id.
 // ---------------------------------------------------------------------------
-router.get('/stats', (req, res, next) => {
+router.get('/stats', validateQuery(gamesQuerySchema), (req, res, next) => {
   try {
-    const filters = parseGameFilters(req.query);
+    const { filters } = /** @type {any} */ (req).validatedQuery;
     const byDate = database.getGameStatsByDate(filters);
     const byResult = database.getGameStatsByResult(filters);
 
@@ -113,6 +90,7 @@ router.get('/stats', (req, res, next) => {
 // ---------------------------------------------------------------------------
 router.get('/:id', (req, res, next) => {
   try {
+    /** @type {any} */
     const game = database.getGameById(req.params.id);
     if (!game) {
       return res.status(404).json({ error: 'Không tìm thấy ván đấu.', code: 'GAME_NOT_FOUND' });
@@ -136,9 +114,9 @@ const reportLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(getClientIpFromReq(req) || ''),
 });
 
-router.post('/:id/report', verifyToken, rejectGuests(), reportLimiter, express.json({ limit: '4kb' }), (req, res, next) => {
+router.post('/:id/report', verifyToken, rejectGuests(), reportLimiter, express.json({ limit: '4kb' }), validateBody(gameReportBodySchema), (req, res, next) => {
   try {
-    res.json(cheat.report(req.user.userId, req.params.id, req.body || {}));
+    res.json(cheat.report(req.user.userId, req.params.id, req.body));
   } catch (err) {
     if (err instanceof cheat.CheatReportError) return res.status(err.status).json({ error: err.message, code: err.code });
     next(err);

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /**
  * GET /engine/<buildId>/<file> — engine files for a live lease (#405, design §3).

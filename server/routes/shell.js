@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -8,7 +9,8 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { verifyToken } = require('../middleware/auth');
@@ -27,7 +29,7 @@ router.get('/', verifyToken, (req, res, next) => {
     res.json({
       me: rankings.buildMe(userId),
       admin: { role: roles.roleOf(userId), permissions: roles.permissionsOf(userId) },
-      notifications: notificationsRoute.body(userId),
+      notifications: /** @type {any} */ (notificationsRoute).body(userId),
     });
   } catch (err) { next(err); }
 });

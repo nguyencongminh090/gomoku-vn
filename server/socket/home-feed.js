@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -19,7 +20,10 @@
  */
 
 const roomManager = require('../managers/RoomManager');
-const { liveOf, playingCount } = require('../routes/home');
+const { liveOf, playingCount } = /** @type {any} */ (require('../routes/home')); // Express router + attached helpers
+
+const { onValidated } = require('../contracts/socket');
+const { homeSubscribeSchema, homeUnsubscribeSchema } = require('../contracts/match');
 
 const HOME_ROOM = 'home';
 const HOME_DEBOUNCE_MS = 1_500; // same window as broadcastOnlineUsers
@@ -82,7 +86,7 @@ function scheduleHomeUpdate(io) {
  * @param {import('socket.io').Socket} socket
  */
 function register(io, socket) {
-  socket.on('home:subscribe', () => {
+  onValidated(socket, 'home:subscribe', homeSubscribeSchema, () => {
     socket.join(HOME_ROOM);
     const s = stats();
     socket.emit('home:stats', s);
@@ -92,7 +96,7 @@ function register(io, socket) {
     if (_timers.has(io)) _force.add(io);
     else _last.set(io, { stats: s, liveKey: liveKey() });
   });
-  socket.on('home:unsubscribe', () => socket.leave(HOME_ROOM));
+  onValidated(socket, 'home:unsubscribe', homeUnsubscribeSchema, () => { socket.leave(HOME_ROOM); });
   // disconnect: socket.io drops the socket from every room itself.
 }
 

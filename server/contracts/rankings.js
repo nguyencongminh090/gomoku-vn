@@ -9,28 +9,13 @@
 
 const { z } = require('zod');
 const { WINNING_RULES } = require('../managers/rules');
+const { clampedIntQueryParam } = require('./common');
 
 /** @type {readonly ['freestyle', 'standard', 'caro', 'renju']} */
 const RANKING_CATEGORIES = /** @type {any} */ (WINNING_RULES);
 
 const rankingCategorySchema = z.enum(RANKING_CATEGORIES);
 const rankingsScopeSchema = z.enum(['all', 'vn', 'friends', 'club']);
-
-/**
- * `parseInt(raw, 10) || fallback`, then clamped: the exact pre-F579 route arithmetic.
- * Any input is accepted (`'2abc'` → 2, `'abc'` → fallback, `['2','3']` → 2), never a 400.
- * `.optional()` is required: in Zod 4 an absent key fails a bare `z.unknown()` field with `nonoptional`.
- *
- * @param {number} fallback
- * @param {number} min
- * @param {number} [max]
- */
-function clampedIntQueryParam(fallback, min, max) {
-  return z.unknown().optional().transform((raw) => {
-    const floored = Math.max(min, parseInt(/** @type {any} */ (raw), 10) || fallback);
-    return max === undefined ? floored : Math.min(max, floored);
-  });
-}
 
 /**
  * Query contract for `GET /api/rankings`.

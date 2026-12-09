@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -25,6 +26,9 @@
  */
 
 const logger          = require('../../utils/logger');
+const { onValidated } = require('../../contracts/socket');
+const { gameNoPayloadSchema, gameSwap2PlaceSchema, gameSwap2ChoiceSchema } = require('../../contracts/game');
+/** @type {any} */
 const roomManager     = require('../../managers/RoomManager');
 const { GameEngine }  = require('../../managers/GameEngine');
 const TimerManager    = require('../../managers/TimerManager');
@@ -252,7 +256,7 @@ function register(io, socket) {
   // Deliberately re-emits `room:joined` with the very same payload the
   // reconnect path builds (buildRoomStatePayload), so there is exactly one
   // state-rebuild path on the client instead of two that can drift.
-  socket.on('game:resync', () => {
+  onValidated(socket, 'game:resync', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     // Not in a room: nothing to resync, and nothing to fail loudly about
     // either — a stale timer firing after the player left is expected.
@@ -266,7 +270,7 @@ function register(io, socket) {
 
   // ── game:swap2_place ─────────────────────────────────────────────────────
 
-  socket.on('game:swap2_place', (payload = {}) => {
+  onValidated(socket, 'game:swap2_place', gameSwap2PlaceSchema, (payload) => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || !room.gameState.hasOpening()) {
       socket.emit('game:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
@@ -318,7 +322,7 @@ function register(io, socket) {
 
   // ── game:swap2_choice ────────────────────────────────────────────────────
 
-  socket.on('game:swap2_choice', (payload = {}) => {
+  onValidated(socket, 'game:swap2_choice', gameSwap2ChoiceSchema, (payload) => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || !room.gameState.hasOpening()) {
       socket.emit('game:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
@@ -359,7 +363,7 @@ function register(io, socket) {
 
   // ── game:resign ──────────────────────────────────────────────────────────
 
-  socket.on('game:resign', () => {
+  onValidated(socket, 'game:resign', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
@@ -390,7 +394,7 @@ function register(io, socket) {
 
   // ── game:draw_offer ──────────────────────────────────────────────────────
 
-  socket.on('game:draw_offer', () => {
+  onValidated(socket, 'game:draw_offer', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
     if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
@@ -412,7 +416,7 @@ function register(io, socket) {
 
   // ── game:draw_accept ─────────────────────────────────────────────────────
 
-  socket.on('game:draw_accept', () => {
+  onValidated(socket, 'game:draw_accept', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
     if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
@@ -440,7 +444,7 @@ function register(io, socket) {
 
   // ── game:draw_decline ────────────────────────────────────────────────────
 
-  socket.on('game:draw_decline', () => {
+  onValidated(socket, 'game:draw_decline', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
     if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
@@ -465,7 +469,7 @@ function register(io, socket) {
   // doesn't block gameplay — both players may keep moving while a request
   // is pending (GameEngine handles the non-blocking/auto-cancel rules).
 
-  socket.on('game:undo_request', () => {
+  onValidated(socket, 'game:undo_request', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
@@ -494,7 +498,7 @@ function register(io, socket) {
 
   // ── game:undo_accept ─────────────────────────────────────────────────────
 
-  socket.on('game:undo_accept', () => {
+  onValidated(socket, 'game:undo_accept', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
     if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
@@ -556,7 +560,7 @@ function register(io, socket) {
 
   // ── game:undo_decline ────────────────────────────────────────────────────
 
-  socket.on('game:undo_decline', () => {
+  onValidated(socket, 'game:undo_decline', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState) return;
     if (!requireControl(room, (m, c) => socket.emit('game:error', { message: m, code: c }))) return;
@@ -578,7 +582,7 @@ function register(io, socket) {
 
   // ── game:request_time ────────────────────────────────────────────────────
 
-  socket.on('game:request_time', () => {
+  onValidated(socket, 'game:request_time', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || room.gameState.status !== 'ongoing') {
       socket.emit('game:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_GAME' });
@@ -648,7 +652,7 @@ function register(io, socket) {
 
   // ── game:time_accept ─────────────────────────────────────────────────────
 
-  socket.on('game:time_accept', () => {
+  onValidated(socket, 'game:time_accept', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || room.gameState.status !== 'ongoing') return;
 
@@ -693,7 +697,7 @@ function register(io, socket) {
 
   // ── game:time_decline ────────────────────────────────────────────────────
 
-  socket.on('game:time_decline', () => {
+  onValidated(socket, 'game:time_decline', gameNoPayloadSchema, () => {
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || room.gameState.status !== 'ongoing') return;
 
@@ -733,11 +737,11 @@ function register(io, socket) {
  * Build and start the per-room timer using the engine's resolved player colors.
  * Shared by normal game start and Swap2 opening.
  *
- * @param {{blackPlayerId: string, whitePlayerId: string}} [idOverride] — use
+ * @param {{blackPlayerId: any, whitePlayerId: any}} [idOverride] - use
  *   these ids instead of looking players up by `color`. Needed for Swap2,
  *   where `startGame()` must start the clock before colors are assigned
  *   (`player.color` is still `null`); see instruction.md §B37.
- * @param {{black: number, white: number, activeColor: string}} [restore] — F525: resume a saved clock.
+ * @param {{black: number, white: number, activeColor: string}} [restore] - F525: resume a saved clock.
  */
 function startTimerForGame(io, room, engine, idOverride, restore) {
   const roomId = room.roomId;
@@ -893,13 +897,16 @@ function buildSwap2State(engine, lastStone, nextColor) {
  * Start a new game when both players are ready.
  *
  * @param {import('socket.io').Server} io
- * @param {object} room — room object from RoomManager
+ * @param {any} room — room object from RoomManager
  */
 function startGame(io, room) {
   const roomId = room.roomId;
   const settings = room.settings;
 
-  let slot1Player = null, slot2Player = null;
+  /** @type {any} */
+  let slot1Player = null;
+  /** @type {any} */
+  let slot2Player = null;
   for (const [, u] of room.users) {
     if (u.slot === 1) slot1Player = u;
     if (u.slot === 2) slot2Player = u;
@@ -968,7 +975,7 @@ function startGame(io, room) {
     });
     // Snapshot at start: the Ranked toggle can't change mid-game (updateSettings
     // refuses while playing), but the game end must not depend on that.
-    engine.ranked = settings.ranked !== false;
+    /** @type {any} */ (engine).ranked = settings.ranked !== false;
 
     room.gameState = engine;
     room.state = 'playing';
@@ -1018,7 +1025,7 @@ function startGame(io, room) {
     walls, portals, firstMoveZones,
     winningRule: settings.winningRule,
   });
-  engine.ranked = settings.ranked !== false;
+  /** @type {any} */ (engine).ranked = settings.ranked !== false;
 
   room.gameState = engine;
   room.state = 'playing';
@@ -1106,7 +1113,7 @@ function archiveScorePair(room, nextKey) {
  * Handle game end — stop timer, update scores, persist game, reset room state.
  *
  * @param {import('socket.io').Server} io
- * @param {object} room
+ * @param {any} room
  * @param {{ noScore?: boolean }} opts
  */
 function handleGameEnd(io, room, opts = {}) {
