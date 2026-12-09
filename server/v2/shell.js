@@ -14,7 +14,7 @@
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
-const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login'];
+const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title'];
 
 /** Same as client-v2/src/app.tsx NAV. */
 const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
@@ -22,7 +22,11 @@ const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rank
 /** Same table as client-v2/src/router.ts PATHS. */
 const ROUTES = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
+  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
 };
+
+/** Route name for an app path (`/u/<username>` is the profile page), or null. */
+const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : null);
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -48,6 +52,8 @@ function shellHtml(name, lang, text) {
     case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div></main></div>`;
     case 'home': return `${nav}<main class="papp v2-home"><h1>Play3CR v2</h1></main>`;
     case 'login': return `${nav}<main class="papp v2-login"><h1>${t('login.btn_login')}</h1></main>`;
+    case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
+    case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
     case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
     default: return nav;
   }
@@ -67,4 +73,4 @@ function renderShell(indexHtml, manifest, name, lang, base = '/v2/') {
     .replace('<div id="app"></div>', `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {})}</div>`);
 }
 
-module.exports = { SHELL_KEYS, ROUTES, shellLang, shellHtml, renderShell };
+module.exports = { SHELL_KEYS, ROUTES, routeFor, shellLang, shellHtml, renderShell };

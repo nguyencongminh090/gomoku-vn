@@ -31,11 +31,15 @@ const Login = lazyPage(() => import('./pages/login'));
 const Rankings = lazyPage(() => import('./pages/rankings'));
 const Room = lazyPage(() => import('./pages/room'));
 const Lab = lazyPage(() => import('./pages/lab'));
+const Social = lazyPage(() => import('./pages/social'));
+const Settings = lazyPage(() => import('./pages/settings'));
+const Profile = lazyPage(() => import('./pages/profile'));
 
 /** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
 export function preloadPage(name: RouteName): Promise<void> {
   if (name === 'room' && !me.value) return Login.preload();
-  const page = name === 'home' ? Home : name === 'login' ? Login : name === 'rankings' ? Rankings : name === 'room' ? Room : name === 'lab' ? Lab : null;
+  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile };
+  const page = pages[name] ?? null;
   return page ? page.preload() : Promise.resolve();
 }
 
@@ -60,8 +64,10 @@ function Nav() {
       <div class="pnav__right">
         <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
         <ShellNavActions />
+        {me.value && !me.value.isGuest && <Link to="/social" class="pbtn" data-testid="nav-social">{t('shell.menu_social')}</Link>}
+        <Link to="/settings" class="pbtn" data-testid="nav-settings">{t('settings.page_title')}</Link>
         {me.value
-          ? <><span class="v2-me" data-testid="me">{me.value.displayName}</span>
+          ? <><Link to="/profile" class="v2-me" data-testid="me">{me.value.displayName}</Link>
               <button type="button" class="pbtn" onClick={async () => { if (await logout()) navigate('/login'); }}>{t('nav.logout')}</button></>
           : <Link to="/login" class="pnav__login">{t('login.btn_login')}</Link>}
       </div>
@@ -92,6 +98,9 @@ function Page() {
     case 'rankings': return <Rankings />;
     case 'room': return <Room />;
     case 'lab': return <Lab />;
+    case 'social': return <Social />;
+    case 'settings': return <Settings />;
+    case 'profile': return <Profile />;
     default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
   }
 }

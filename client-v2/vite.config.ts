@@ -12,8 +12,9 @@ const I18N_PREFIXES = [
   'rankings.', 'conn.', 'err.', 'start_modal.', 'game.', 'room.', 'sys.', 'series.', 'rule.',
   'home.', 'qm.', 'rooms.', 'lobby.', 'landing.', 'login.', 'modal.', 'notif.', 'private_chat.',
   'dm.', 'card.', 'friends.', 'challenge.', 'presence.', 'privacy.', 'shell.',
+  'settings.', 'gset.', 'profile.', 'social.', 'badge.', 'clubs.', 'puzzles.level_', 'board.', 'avatar.',
 ];
-const I18N_KEYS = new Set(['nav.logout', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
+const I18N_KEYS = new Set(['nav.logout', 'seo.title_profile', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
   // Room settings tab (F591): only these of v1's settings.* group.
   ...['group_room', 'group_room_hint_host', 'group_room_hint_guest', 'group_personal', 'group_personal_hint', 'vol_move', 'vol_tick',
     'vol_message', 'summary', 'timer_move_low', 'timer_game_low', 'timer_blitz_low'].map((k) => `settings.${k}`)]);
@@ -63,13 +64,16 @@ function staticShell(): Plugin {
         const js = new Set<string>(); const css = new Set<string>();
         const walk = (f: string) => {
           const ch = byFile.get(f);
-          if (!ch || ch.isEntry || js.has(f)) return;
-          js.add(f);
+          if (!ch || ch.isEntry || js.has(f) || js.has(`\0${f}`)) return;
+          // A CSS-only chunk (a stylesheet shared by two pages) has no JS left: Vite drops the file after this hook, and
+          // a modulepreload for it would 404. Its CSS still counts.
+          if (ch.code.replace(/\/\*[\s\S]*?\*\/|export\s*\{\s*\};?|\s+/g, '') !== '') js.add(f);
+          else js.add(`\0${f}`); // visited, not listed
           for (const x of (ch as any).viteMetadata?.importedCss ?? []) css.add(x);
           ch.imports.forEach(walk);
         };
         walk(c.fileName);
-        routes[m[1]] = { js: [...js], css: [...css] };
+        routes[m[1]] = { js: [...js].filter((f) => !f.startsWith('\0')), css: [...css] };
       }
       const i18n: Record<string, string> = {}; const text: Record<string, Record<string, string>> = {};
       for (const lang of ['vi', 'en'] as const) {

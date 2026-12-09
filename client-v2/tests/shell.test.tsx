@@ -36,6 +36,7 @@ afterEach(() => {
 
 test.each([
   ['rankings', '/rankings', 'vi'], ['rankings', '/rankings', 'en'], ['home', '/', 'vi'], ['login', '/login', 'en'], ['lab', '/lab', 'vi'],
+  ['settings', '/settings', 'vi'], ['settings', '/settings', 'en'], ['social', '/social', 'vi'],
 ] as const)('%s (%s, %s): nav, links and heading are the same nodes after render', async (name, path, l) => {
   document.body.innerHTML = `<div id="app">${shellHtml(name, l, text(l))}</div>`;
   const app = document.getElementById('app')!;
@@ -52,5 +53,5 @@ test.each([
   expect(app.querySelector('h1')).toBe(before.h1);
   expect(app.querySelector('h1')!.textContent).toBe(h1Text);
   expect(app.querySelector('[aria-busy]')).toBeNull(); // no Suspense fallback
-  expect(app.querySelector('.pnav__links a.is-active')?.textContent ?? null).toBe(name === 'login' ? null : before.links.find((a) => a.classList.contains('is-active'))!.textContent);
+  expect(app.querySelector('.pnav__links a.is-active')?.textContent ?? null).toBe(name === 'login' ? null : (before.links.find((a) => a.classList.contains('is-active'))?.textContent ?? null));
 });
