@@ -260,3 +260,181 @@ test('static shell: club routes get the nav only (their page appears whole), wit
   expect(html).toContain('class="is-active" aria-current="page" href="/v2/clubs">Nhóm');
   expect(html).not.toContain('<main');
 });
+
+// ── #601: edit / report / mentions / hints / voters / calendar / unread / crop ──
+
+const mkMsg = (id: number, over: Record<string, unknown> = {}) => ({ id, kind: 'text', text: `msg ${id}`, username: 'bob', displayName: 'BOB', avatarUrl: null, createdAt: new Date(Date.now() - 60_000).toISOString(), ...over });
+const fire = async (sel: string, value: string) => { const el = app().querySelector(sel) as HTMLInputElement; el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); await flush(); };
+const submit = async (sel: string) => { app().querySelector(sel)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush(); };
+
+test('Club chat: my message is edited with PATCH, shows "đã sửa", and Esc leaves edit mode; others get report not edit', async () => {
+  const calls = openClub((url, init) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (init?.method === 'PATCH') return json({ text: 'sửa rồi', editedAt: new Date().toISOString() });
+    if (url.includes('/messages')) return json({ messages: [mkMsg(1, { mine: true, username: 'alice', displayName: 'ALICE' }), mkMsg(2)], rev: 7 });
+    return null;
+  });
+  render(<Club />, app());
+  await flush();
+  expect(app().querySelector('[data-id="2"] [data-act=edit]')).toBeNull();
+  expect(app().querySelector('[data-id="2"] [data-act=report]')).not.toBeNull();
+  (app().querySelector('[data-id="1"] [data-act=edit]') as HTMLElement).click();
+  await flush();
+  expect((app().querySelector('#cb-chat-input') as HTMLInputElement).value).toBe('msg 1');
+  await fire('#cb-chat-input', 'sửa rồi');
+  await submit('#cb-chat-form');
+  const patch = calls.find((c) => c.init?.method === 'PATCH')!;
+  expect(patch.url).toBe('/api/clubs/alpha/messages/1');
+  expect(JSON.parse(String(patch.init!.body))).toEqual({ text: 'sửa rồi' });
+  expect(app().querySelector('[data-id="1"] .cb-chat__edited')).not.toBeNull();
+  expect(app().querySelector('#cb-editbar')).toBeNull();
+});
+
+test('Club chat: report sends the reason; "other" needs text', async () => {
+  const calls = openClub((url, init) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (url.endsWith('/report') && init?.method === 'POST') return json({});
+    if (url.includes('/messages')) return json({ messages: [mkMsg(2)] });
+    return null;
+  });
+  render(<Club />, app());
+  await flush();
+  (app().querySelector('[data-id="2"] [data-act=report]') as HTMLElement).click();
+  await flush();
+  (app().querySelector('#cb-report-form input[value=other]') as HTMLElement).click();
+  await flush();
+  await submit('#cb-report-form');
+  expect(app().querySelector('#cb-report-error')!.textContent).not.toBe('');
+  await fire('#cb-report-text', 'rude');
+  await submit('#cb-report-form');
+  const post = calls.find((c) => c.url.endsWith('/messages/2/report'))!;
+  expect(JSON.parse(String(post.init!.body))).toEqual({ reason: 'rude' });
+  expect(app().querySelector('#cb-report-form')).toBeNull();
+});
+
+test('Club chat: @name of a member is highlighted; typing "@" lists people, picking fills the name; "/" lists commands', async () => {
+  openClub((url) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (url.includes('/messages')) return json({ messages: [mkMsg(1, { text: 'chào @alice và @nobody' })] });
+    return null;
+  });
+  render(<Club />, app());
+  await flush();
+  const ats = [...app().querySelectorAll('[data-id="1"] .cb-chat__at')];
+  expect(ats.map((n) => n.textContent)).toEqual(['@alice']);
+  expect(ats[0]!.classList.contains('is-me')).toBe(true);
+  expect(app().querySelector('[data-id="1"]')!.classList.contains('is-mentioned')).toBe(true);
+  await fire('#cb-chat-input', 'hi @ca');
+  const opts = [...app().querySelectorAll('#cb-chat-hints [role=option]')];
+  expect(opts.length).toBe(1);
+  expect(opts[0]!.textContent).toContain('@carol');
+  (opts[0] as HTMLElement).click();
+  await flush();
+  expect((app().querySelector('#cb-chat-input') as HTMLInputElement).value).toBe('hi @carol ');
+  await fire('#cb-chat-input', '/');
+  const cmds = [...app().querySelectorAll('#cb-chat-hints [role=option] b')].map((n) => n.textContent);
+  expect(cmds).toEqual(expect.arrayContaining(['/binhchon', '/lich']));
+});
+
+test('Club chat: poll voters are fetched on demand and linked', async () => {
+  const poll = { options: ['A', 'B'], counts: [1, 0], total: 1, myOption: 0, closed: false, closesAt: new Date(Date.now() + 3600_000).toISOString() };
+  const calls = openClub((url) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (url.endsWith('/voters')) return json({ voters: [[{ username: 'carol', displayName: 'CAROL' }], []] });
+    if (url.includes('/messages')) return json({ messages: [mkMsg(5, { kind: 'poll', text: 'Q?', poll })] });
+    return null;
+  });
+  render(<Club />, app());
+  await flush();
+  (app().querySelector('.cb-poll__link') as HTMLElement).click();
+  await flush();
+  expect(calls.some((c) => c.url === '/api/clubs/alpha/messages/5/voters')).toBe(true);
+  expect(app().querySelector('.cb-poll__who a')!.getAttribute('href')).toBe('/v2/u/carol');
+});
+
+test('Club calendar: month grid marks event days, arrow keys move the selection, PageDown changes the month and fetches it', async () => {
+  const start = new Date(Date.UTC(2026, 11, 12, 13)).toISOString(); // 12 Dec, 20:00 VN
+  const calls = openClub((url) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody({ events: [{ id: 'e1', title: 'Giao hữu', startsAt: start, going: 2, mine: false }] }));
+    if (url.includes('/events?month=2026-12')) return json({ events: [{ id: 'e1', title: 'Giao hữu', startsAt: start, going: 2, mine: false }] });
+    if (url.includes('/events?month=2027-01')) return json({ events: [] });
+    return url.includes('/messages') ? json({ messages: [] }) : null;
+  }, '#ch=events');
+  render(<Club />, app());
+  await flush();
+  expect(app().querySelector('#cb-cal-title')!.textContent).toBe('Tháng 12, 2026');
+  expect(app().querySelector('td[data-date="2026-12-12"] .cb-day__dots i')).not.toBeNull();
+  const sel = () => app().querySelector('td[aria-selected=true]')!.getAttribute('data-date');
+  expect(sel()).toBe('2026-12-10'); // VN today
+  (app().querySelector('td[data-date="2026-12-10"]') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  await flush();
+  expect(sel()).toBe('2026-12-11');
+  (app().querySelector('td[data-date="2026-12-12"]') as HTMLElement).click();
+  await flush();
+  expect(app().querySelector('#cb-events')!.textContent).toContain('Giao hữu');
+  (app().querySelector('#cb-cal-next') as HTMLElement).click();
+  await flush();
+  expect(app().querySelector('#cb-cal-title')!.textContent).toBe('Tháng 1, 2027');
+  expect(calls.some((c) => c.url.includes('/events?month=2027-01'))).toBe(true);
+  expect(app().querySelector('#cb-events')!.textContent).toContain('Không có sự kiện');
+});
+
+test('Club event sheet: chips set the date/time, past is refused, preview shows, the POST carries the VN instant', async () => {
+  const calls = openClub((url, init) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (url === '/api/clubs/alpha/events' && init?.method === 'POST') return json({});
+    return url.includes('/messages') ? json({ messages: [] }) : (url.includes('/events?') ? json({ events: [] }) : null);
+  }, '#ch=events');
+  render(<Club />, app());
+  await flush();
+  (app().querySelector('#cb-event-new') as HTMLElement).click();
+  await flush();
+  await fire('#cb-event-title', 'Họp');
+  await fire('#cb-event-date', '2026-12-09'); // yesterday in VN
+  await submit('#cb-event-form');
+  expect(app().querySelector('#cb-event-err')).not.toBeNull();
+  expect(calls.some((c) => c.init?.method === 'POST' && c.url.endsWith('/events'))).toBe(false);
+  (app().querySelector('#cb-event-days .pchip') as HTMLElement).click(); // today
+  (app().querySelector('#cb-event-times .pchip[data-time="21:00"]') as HTMLElement).click();
+  await flush();
+  expect(app().querySelector('#cb-event-preview')!.textContent).toContain('Họp');
+  await submit('#cb-event-form');
+  const post = calls.find((c) => c.init?.method === 'POST' && c.url.endsWith('/events'))!;
+  expect(JSON.parse(String(post.init!.body))).toEqual({ title: 'Họp', startsAt: '2026-12-10T14:00:00.000Z' });
+});
+
+test('Club: unread dot appears on chat while away when others posted, only with unreadDot on', async () => {
+  localStorage.setItem('gvn_club_seen_alpha', '5');
+  openClub((url) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody({ lastMessageId: 5, chat: { unreadDot: true } }));
+    if (url.includes('/messages?after=5')) return json({ messages: [mkMsg(6)] });
+    return url.includes('/messages') ? json({ messages: [] }) : null;
+  }, '#ch=board');
+  render(<Club />, app());
+  await flush();
+  expect(app().querySelector('#cb-chat-unread')).toBeNull();
+  await vi.advanceTimersByTimeAsync(8500);
+  expect(app().querySelector('#cb-chat-unread')).not.toBeNull();
+});
+
+test('Club settings: the avatar is cropped (AvatarCrop) before the upload when the module is present', async () => {
+  const cropped = new Blob(['x'], { type: 'image/webp' });
+  const open = vi.fn(async () => cropped);
+  (window as any).AvatarCrop = { open };
+  const calls = openClub((url, init) => {
+    if (url.startsWith('/api/clubs/alpha?category=')) return json(clubBody());
+    if (url === '/api/clubs/alpha/avatar' && init?.method === 'POST') return json({});
+    return null;
+  }, '#ch=settings');
+  render(<Club />, app());
+  await flush();
+  const file = new File(['y'], 'a.png', { type: 'image/png' });
+  const input = app().querySelector('#cb-avatar-file') as HTMLInputElement;
+  Object.defineProperty(input, 'files', { value: [file] });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await flush();
+  expect(open).toHaveBeenCalledWith(file, expect.objectContaining({ aspect: 1, outWidth: 512 }));
+  const post = calls.find((c) => c.url === '/api/clubs/alpha/avatar')!;
+  expect(post.init!.body).toBe(cropped);
+  delete (window as any).AvatarCrop;
+});
