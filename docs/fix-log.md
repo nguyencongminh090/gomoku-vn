@@ -471,3 +471,5 @@
 | 2026-12-08 22:37 | #578 review follow-up: a reclaiming slow tab no longer evicts a live game, loops with the evicted tab, or evicts a senior tab | [detail](fix-log/2026-12-08-b578-reclaim-live-board.md) |
 | 2026-12-08 23:31 | #579 fix: /api/rankings query schema reproduces the pre-Zod parseInt/fallback, never 400 on page=abc / 2abc / duplicate keys | [detail](fix-log/2026-12-08-f579-rankings-query-no-400.md) |
 | 2026-12-09 10:38 | #590 fix: engine authorizer per purpose; v2 sweep and analyze touch only analysis leases (bot seat lease survives a live game) | [detail](fix-log/2026-12-09-b590-engine-authorizer-per-purpose.md) |
+| 2026-12-09 10:55 | #588 fix: multi-tab online_patch cases flaky because a pending online flush from the previous test hid `joined`; test now waits the debounce | [detail](fix-log/2026-12-09-b588-multi-tab-online-patch-flaky.md) |
+| 2026-12-09 10:58 | #588 correction: lobby online patch re-sends a user who left+rejoined inside one window to a socket that subscribed in between (real race, not test order) | [detail](fix-log/2026-12-09-b588-online-rejoin-late-subscriber.md) |
