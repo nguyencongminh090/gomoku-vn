@@ -1,5 +1,5 @@
 # F571 — V2 architecture: A-lite (Preact SPA + Vite + TS + Zod; keep Express + SQLite)
-**Status:** OPEN (parent; steps 1–3 ✅: F572, F573, F579, F581–F585 on `dev`; F580, F586, F587, F589, B590 on `feature/v2-spa` — ready for step 4)
+**Status:** OPEN (parent; steps 1–3 ✅: F572, F573, F579, F581–F585 on `dev`; F580, F586, F587, F589, B590 on `feature/v2-spa`; step 4 active: F591–F599, `client/` features frozen 2026-12-09)
 **Area:** `client/**`, `server/index.js`, `server/routes/**`, `server/socket/**`, `ops/vps/update-gomoku.sh`, `package.json`, `vite.config.*`
 **From:** user request + [features/v2-architecture](../../features/v2-architecture/planning.md), 2026-12-07   **Depends:** F572, F573
 
@@ -12,7 +12,7 @@ After two independent reviews ([Claude](../../features/v2-architecture/planning.
 1. ✅ On `dev`: F572 room attachment, then F573 same-session multi-tab.
 2. ✅ On `dev`: Zod at REST/socket boundaries + `checkJs`/JSDoc (F579, F581–F585; server stays JS).
 3. ✅ On `feature/v2-spa` off `dev`: prototype (F580, passed; Safari iOS waived) + F586, F587, F589, B590; merge `dev` in weekly.
-4. Next: sign off freeze length, freeze `client/` features, port remaining pages + room, build/deploy, cutover with a switch back to the old `client/`.
+4. Active (`client/` features frozen 2026-12-09; stop date set after F591+F592): F591–F598 port remaining pages + room on `feature/v2-spa`; F599 build/deploy/cutover with switch back to old `client/`.
 
 ## Don't
 - Do NOT branch from `main`, merge incomplete v2 into `dev`/`main`, or touch prod SQLite.
