@@ -1,7 +1,9 @@
 /** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
 import { signal } from '@preact/signals';
 
-export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'missing';
+export type RouteName =
+  | 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay'
+  | 'puzzles' | 'puzzles_play' | 'puzzles_mine' | 'puzzles_editor' | 'missing';
 export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
@@ -9,6 +11,10 @@ const PATHS: Record<string, RouteName> = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
   '/replay': 'replay', '/replay.html': 'replay',
+  '/puzzles': 'puzzles', '/puzzles.html': 'puzzles',
+  '/puzzles/mine': 'puzzles_mine', '/puzzles-mine.html': 'puzzles_mine',
+  '/puzzles/new': 'puzzles_editor', '/puzzle-editor.html': 'puzzles_editor',
+  '/puzzle': 'puzzles_play', '/puzzle.html': 'puzzles_play',
 };
 const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
 
@@ -26,37 +32,77 @@ export function parse(url: { pathname: string; search: string }): Route {
     try { query.set('id', decodeURIComponent(rp[1]!)); } catch { return { name: 'missing', query }; }
     return { name: 'replay', query };
   }
+  const pz = /^\/puzzle\/([^/]+)$/.exec(p);
+  if (pz) {
+    try { query.set('id', decodeURIComponent(pz[1]!)); } catch { return { name: 'missing', query }; }
+    return { name: 'puzzles_play', query };
+  }
   return { name: PATHS[p] ?? 'missing', query };
 }
 
 export const route = signal<Route>(parse(location));
+
+type NavGuard = (to: string) => boolean;
+const navGuards = new Set<NavGuard>();
+let lastUrl = location.pathname + location.search + location.hash;
+
+/** Register a guard called before SPA route changes; return false to cancel navigation. */
+export function registerNavGuard(guard: NavGuard): () => void {
+  navGuards.add(guard);
+  return () => { navGuards.delete(guard); };
+}
+
+function allowNavigate(to: string): boolean {
+  for (const guard of navGuards) {
+    if (!guard(to)) return false;
+  }
+  return true;
+}
 
 /** App path ('/rankings?x=1') → real URL, keeping the language prefix of the current one. */
 export function href(to: string): string {
   return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/v2' + to;
 }
 
-export function navigate(to: string, opts: { replace?: boolean } = {}): void {
-  history[opts.replace ? 'replaceState' : 'pushState'](null, '', href(to));
+export function navigate(to: string, opts: { replace?: boolean; force?: boolean } = {}): boolean {
+  if (!opts.force && !allowNavigate(to)) return false;
+  const target = href(to);
+  history[opts.replace ? 'replaceState' : 'pushState'](null, '', target);
+  lastUrl = location.pathname + location.search + location.hash;
   route.value = parse(location);
   if (!opts.replace) window.scrollTo(0, 0);
+  return true;
 }
 
 export function startRouter(): void {
   // '/v2' without the slash would resolve v1's relative 'login.html' to the v1 page.
   if (/\/v2$/.test(location.pathname)) history.replaceState(null, '', location.pathname + '/' + location.search);
+  lastUrl = location.pathname + location.search + location.hash;
   route.value = parse(location);
-  window.addEventListener('popstate', () => { route.value = parse(location); });
+  window.addEventListener('popstate', () => {
+    const next = location.pathname + location.search + location.hash;
+    if (!allowNavigate(next)) {
+      history.pushState(null, '', lastUrl);
+      return;
+    }
+    lastUrl = next;
+    route.value = parse(location);
+  });
 }
 
 /** Same route under the other language's prefix (#548: the URL language wins on reload). */
 export function switchPrefix(l: 'vi' | 'en'): void {
   history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search);
+  lastUrl = location.pathname + location.search + location.hash;
 }
 
 export const roomPath = (id: string): string => `/room?id=${encodeURIComponent(id)}`;
 
 export const profilePath = (username: string): string => `/u/${encodeURIComponent(username)}`;
+
+export const puzzlePath = (id: string): string => `/puzzle/${encodeURIComponent(id)}`;
+
+export const puzzleEditPath = (id?: string): string => (id ? `/puzzles/new?id=${encodeURIComponent(id)}` : '/puzzles/new');
 
 export function replayPath(id: string, opts: { source?: 'tournament'; move?: number } = {}): string {
   const q = new URLSearchParams();
