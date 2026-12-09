@@ -131,6 +131,8 @@ const mine = (): TMatchPlayer | undefined => gs?.players.find((p) => p.userId ==
 const sideOf = (c: Color): Side => (c === 'BLACK' ? 'black' : 'white');
 const inOpening = (g: TMatchGameState) => !!g.swap2?.enabled && g.swap2.openingPhase !== 'play';
 const isPlayingMatch = () => !!mine() && !!gs && gs.status !== 'finished';
+/** Live or grace-paused: the server blocks only moves/opening while a player is away (#568), not resign/draw. */
+const undecided = (g: TMatchGameState) => g.status === 'ongoing' || g.status === 'interrupted';
 
 export const currentMatchState = (): TMatchGameState | null => gs;
 export const isPlayerInMatch = (): boolean => !!mine();
@@ -429,17 +431,17 @@ export function takeControl(): void {
 }
 
 export function offerDraw(): void {
-  if (!gs || !current || !controlling.value || !mine() || gs.status !== 'ongoing') return;
+  if (!gs || !current || !controlling.value || !mine() || !undecided(gs)) return;
   getClient()?.emit('tmatch:draw_offer', { tournamentId: current.tournamentId, pairingId: current.pairingId });
 }
 
 export function answerDraw(accept: boolean): void {
-  if (!gs || !current || !controlling.value || !mine() || gs.status !== 'ongoing') return;
+  if (!gs || !current || !controlling.value || !mine() || !undecided(gs)) return;
   getClient()?.emit(accept ? 'tmatch:draw_accept' : 'tmatch:draw_decline', { tournamentId: current.tournamentId, pairingId: current.pairingId });
 }
 
 export function resign(): void {
-  if (!gs || !current || !controlling.value || !mine() || gs.status !== 'ongoing') return;
+  if (!gs || !current || !controlling.value || !mine() || !undecided(gs)) return;
   getClient()?.emit('tmatch:resign', { tournamentId: current.tournamentId, pairingId: current.pairingId });
 }
 
