@@ -47,6 +47,9 @@ let board: BoardApi | null = null;
 let current: string | null = null;   // the room this tab shows
 let creating = false;
 let tabLimited = false;
+let started = false;
+
+const routeRoomId = (): string | null => (route.value.name === 'room' ? route.value.query.get('id') : null);
 
 const emit = (ev: string, data: object = {}) => getClient()?.emit(ev, data);
 const myId = () => me.value?.userId ?? '';
@@ -463,6 +466,9 @@ onClient((c) => {
     if (tabLimited && current && !room.value) c.enter({ roomId: current });
     tabLimited = false;
   });
+
+  // If the route already moved to /room?id=... while signed out (e.g. while login was in flight), join now.
+  if (started) follow(routeRoomId());
 });
 
 onDisconnect(() => {
@@ -477,9 +483,9 @@ onDisconnect(() => {
 
 /** Start following the route. After connect(), so a deep link to a room joins at once. */
 export function startRoomStore(): void {
+  started = true;
   effect(() => {
-    const r = route.value;
-    const id = r.name === 'room' ? r.query.get('id') : null;
+    const id = routeRoomId();
     untracked(() => follow(id));
   });
   document.addEventListener('visibilitychange', onReturn);

@@ -509,3 +509,35 @@ test('room:joined resync, game:init, and game:interrupted without timerSync stop
   await vi.advanceTimersByTimeAsync(5000);
   expect(store.clock.values).toEqual(beforeInt);
 });
+
+test('navigating to /room?id=... while login is in flight still joins the room once connect() runs', async () => {
+  expect(await logout()).toBe(true);
+  navigate('/login');
+  expect(getClient()).toBeNull();
+
+  let resolveDirect!: () => void;
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
+    if (String(url) === '/api/auth/guest') {
+      return Promise.resolve({ ok: true, json: async () => ({ user: { userId: 'u-nav', displayName: 'Nav', isGuest: true } }) } as any);
+    }
+    return new Promise((resolve) => { resolveDirect = () => resolve({ ok: true, status: 204 } as any); });
+  });
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=guest]') as HTMLButtonElement).click();
+  await flush();
+
+  // User navigates to /room?id=#ROOM2 while /v2/direct-route is still in flight (getClient() is still null).
+  navigate(roomPath('#ROOM2'));
+  expect(getClient()).toBeNull();
+
+  // Login finishes and opens the socket without re-navigating (sameRoute is false).
+  resolveDirect();
+  await flush();
+  fetchSpy.mockRestore();
+
+  expect(getClient()).not.toBeNull();
+  expect(h.client.enter).toHaveBeenCalledTimes(1);
+  expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#ROOM2' });
+});
