@@ -201,3 +201,4 @@
 - ✅ **#417.** VPS DDoS hardening (SSH limit, sysctl, loopback bind, runbook) `[Model: Sonnet 5]` — [detail](docs/todo/F417-vps-ddos-hardening.md)
 - ✅ **#416.** SW-proxied navigations get no #415 route cookie → users stay on Cloudflare `[Model: Opus 5]` — [detail](docs/todo/B416-sw-navigation-no-direct-route-cookie.md)
 - ✅ **#584.** Zod boundaries + checkJs: REST social routes (friends, dm, challenges, invites, notifications) `[Model: Sonnet]` — [detail](F584-zod-rest-social.md)
+- ✅ **#585.** Zod boundaries + checkJs: REST clubs, puzzles & admin routes `[Model: Sonnet]` — [detail](F585-zod-rest-clubs-puzzles-admin.md)
