@@ -15,7 +15,6 @@ in the detail file / fix-log).
 
 ## Open
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
-- **#593.** v2 SPA: Social, Profile & Settings pages `[Model: Sonnet]` — [detail](docs/todo/F593-v2-spa-social-profile-settings.md)
 - **#594.** v2 SPA: Replay page with post-game engine analysis `[Model: Sonnet]` — [detail](docs/todo/F594-v2-spa-replay.md)
 - **#595.** v2 SPA: Puzzles pages (browse, play, mine, editor) `[Model: Sonnet]` — [detail](docs/todo/F595-v2-spa-puzzles.md)
 - **#596.** v2 SPA: Clubs pages (directory & club detail) `[Model: Sonnet]` — [detail](docs/todo/F596-v2-spa-clubs.md)
