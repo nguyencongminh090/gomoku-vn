@@ -479,3 +479,4 @@
 | 2026-12-09 23:25 | #594 v2 SPA: Replay page with post-game engine analysis (imperative BoardRenderer, MoveTree, ply-scoped EnginePanel, route/game dispose) | [detail](fix-log/2026-12-09-f594-v2-replay.md) |
 | 2026-12-10 00:10 | #595 v2 SPA: Puzzles pages (browse, play, mine, editor) with lazy editor chunk, unsaved SPA nav guard, and BoardRenderer unmount cleanup | [detail](fix-log/2026-12-10-f595-v2-puzzles.md) |
 | 2026-12-10 01:00 | #596 v2 SPA: Clubs directory & club page (calendar grid, edit/report, mentions cut to #601) | [detail](fix-log/2026-12-10-f596-v2-clubs.md) |
+| 2026-12-10 02:10 | #601 v2 SPA: club page extras (month calendar, edit/report, mentions/hints, poll voters, crop, unread dot) | [detail](fix-log/2026-12-10-f601-v2-club-extras.md) |

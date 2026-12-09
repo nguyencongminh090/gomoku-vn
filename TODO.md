@@ -20,4 +20,3 @@ in the detail file / fix-log).
 - **#598.** v2 SPA: Admin page `[Model: Sonnet]` — [detail](docs/todo/F598-v2-spa-admin.md)
 - **#599.** v2 SPA: PC build artifact, VPS deploy/rollback & full cutover `[Model: Opus]` — [detail](docs/todo/F599-v2-spa-build-deploy-cutover.md)
 - **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](docs/todo/F600-v2-spa-room-rail-extras.md)
-- **#601.** v2 SPA: club page extras (month calendar, edit/report, mentions, poll preview, crop, unread dot) `[Model: Sonnet]` — [detail](docs/todo/F601-v2-spa-club-chat-extras.md)
