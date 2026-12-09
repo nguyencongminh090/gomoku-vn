@@ -1,3 +1,4 @@
+- ✅ **#595.** v2 SPA: Puzzles pages (browse, play, mine, editor) `[Model: Sonnet]` — [detail](F595-v2-spa-puzzles.md)
 - ✅ **#594.** v2 SPA: Replay page with post-game engine analysis `[Model: Sonnet]` — [detail](F594-v2-spa-replay.md)
 - ✅ **#593.** v2 SPA: Social, Profile & Settings pages `[Model: Sonnet]` — [detail](F593-v2-spa-social-profile-settings.md)
 - ✅ **#592.** v2 SPA: Lobby/Home, Login, Rankings full & global DM/notifications shell `[Model: Sonnet]` — [detail](F592-v2-spa-lobby-login-rankings-shell.md)

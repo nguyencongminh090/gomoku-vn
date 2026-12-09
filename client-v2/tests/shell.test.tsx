@@ -38,6 +38,8 @@ test.each([
   ['rankings', '/rankings', 'vi'], ['rankings', '/rankings', 'en'], ['home', '/', 'vi'], ['login', '/login', 'en'], ['lab', '/lab', 'vi'],
   ['settings', '/settings', 'vi'], ['settings', '/settings', 'en'], ['social', '/social', 'vi'],
   ['replay', '/replay/g1', 'vi'], ['replay', '/replay/g1', 'en'],
+  ['puzzles', '/puzzles', 'vi'], ['puzzles', '/puzzles', 'en'],
+  ['puzzles_mine', '/puzzles/mine', 'vi'], ['puzzles_editor', '/puzzles/new', 'en'],
 ] as const)('%s (%s, %s): nav, links and heading are the same nodes after render', async (name, path, l) => {
   document.body.innerHTML = `<div id="app">${shellHtml(name, l, text(l))}</div>`;
   const app = document.getElementById('app')!;

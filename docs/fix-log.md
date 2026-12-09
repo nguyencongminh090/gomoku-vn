@@ -477,3 +477,4 @@
 | 2026-12-09 15:30 | untracked: stray } in tournament.css (from #569) made `vite build` fail (lightningcss empty selector); removed + css-rule-structure test over all client CSS | [detail](fix-log/2026-12-09-untracked-tournament-css-stray-brace.md) |
 | 2026-12-09 19:00 | #593 v2 SPA: Social, Profile & Settings pages (DM `with.userId`, CSS-only chunk in shell.json, modal.css) | [detail](fix-log/2026-12-09-f593-v2-social-profile-settings.md) |
 | 2026-12-09 23:25 | #594 v2 SPA: Replay page with post-game engine analysis (imperative BoardRenderer, MoveTree, ply-scoped EnginePanel, route/game dispose) | [detail](fix-log/2026-12-09-f594-v2-replay.md) |
+| 2026-12-10 00:10 | #595 v2 SPA: Puzzles pages (browse, play, mine, editor) with lazy editor chunk, unsaved SPA nav guard, and BoardRenderer unmount cleanup | [detail](fix-log/2026-12-10-f595-v2-puzzles.md) |

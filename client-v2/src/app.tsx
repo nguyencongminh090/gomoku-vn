@@ -35,16 +35,31 @@ const Social = lazyPage(() => import('./pages/social'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Profile = lazyPage(() => import('./pages/profile'));
 const Replay = lazyPage(() => import('./pages/replay'));
+const Puzzles = lazyPage(() => import('./pages/puzzles'));
+const PuzzlesPlay = lazyPage(() => import('./pages/puzzles_play'));
+const PuzzlesMine = lazyPage(() => import('./pages/puzzles_mine'));
+const PuzzlesEditor = lazyPage(() => import('./pages/puzzles_editor'));
 
 /** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
 export function preloadPage(name: RouteName): Promise<void> {
   if (name === 'room' && !me.value) return Login.preload();
-  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile, replay: Replay };
+  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = {
+    home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile, replay: Replay,
+    puzzles: Puzzles, puzzles_play: PuzzlesPlay, puzzles_mine: PuzzlesMine, puzzles_editor: PuzzlesEditor,
+  };
   const page = pages[name] ?? null;
   return page ? page.preload() : Promise.resolve();
 }
 
-const NAV: Array<[RouteName, string, string]> = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+const NAV: Array<[RouteName, string, string]> = [
+  ['home', '/', 'shell.lobby'],
+  ['rankings', '/rankings', 'lobby.rankings'],
+  ['puzzles', '/puzzles', 'shell.learn'],
+  ['lab', '/lab', 'v2.lab'],
+];
+
+const isNavActive = (navName: RouteName, here: RouteName): boolean =>
+  navName === here || (navName === 'puzzles' && (here === 'puzzles_mine' || here === 'puzzles_play' || here === 'puzzles_editor'));
 
 function toggleLang() {
   const next = lang.value === 'vi' ? 'en' : 'vi';
@@ -58,9 +73,10 @@ function Nav() {
     <nav class="pnav v2-nav">
       <Link to="/" class="pnav__brand"><span class="pnav__word">Play<b>3CR</b></span></Link>
       <div class="pnav__links">
-        {NAV.map(([name, to, key]) => (
-          <Link key={name} to={to} class={name === here ? 'is-active' : ''} aria-current={name === here ? 'page' : undefined}>{t(key)}</Link>
-        ))}
+        {NAV.map(([name, to, key]) => {
+          const active = isNavActive(name, here);
+          return <Link key={name} to={to} class={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>{t(key)}</Link>;
+        })}
       </div>
       <div class="pnav__right">
         <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
@@ -103,6 +119,10 @@ function Page() {
     case 'settings': return <Settings />;
     case 'profile': return <Profile />;
     case 'replay': return <Replay />;
+    case 'puzzles': return <Puzzles />;
+    case 'puzzles_play': return <PuzzlesPlay />;
+    case 'puzzles_mine': return <PuzzlesMine />;
+    case 'puzzles_editor': return <PuzzlesEditor />;
     default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
   }
 }
