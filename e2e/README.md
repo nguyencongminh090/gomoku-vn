@@ -35,10 +35,10 @@ Read the `playwright-e2e-safety` skill first. The server has **no DB path overri
   shell. Kill by PID.
 
 ## Known state (2026-12-09)
-All three projects (chromium, firefox, webkit), Playwright 1.65.2, isolated server with `PLAIN_HTTP_TEST=1`:
-192 tests → **186 pass** (22 min) before the skips below; the 6 that failed are Chromium-only mechanisms and now
-`test.skip` on Firefox/WebKit (CDP network throttling in `game-optimistic-render`; `context.setOffline` not closing an open
-WebSocket in `reconnect-banner` and `real-player-gameplay`). Expected now: **0 fail, 6 skipped**.
+All three projects (chromium, firefox, webkit), Playwright 1.65.2, isolated server with `PLAIN_HTTP_TEST=1` (`PORT=3102`, `GOMOKU_DB_PATH` temp file):
+192 tests → **186 passed, 6 skipped, 0 failed** (17.6 min, measured on dev 4b316f52). The 6 skips are Chromium-only mechanisms, `test.skip` on
+Firefox/WebKit (CDP network throttling in `game-optimistic-render`; `context.setOffline` not closing an open WebSocket in
+`reconnect-banner` and `real-player-gameplay`). Earlier suspect firefox `board-keyboard.spec.ts` (failed once) passed in this run.
 
 ### Earlier state (2026-11-24, chromium only)
 Chromium, isolated server (`PORT=3102`, `GOMOKU_DB_PATH=/tmp/…`, `CORS_ORIGIN`, `AUTH_LIMITER_MAX=5000`, `PLAYWRIGHT_BASE_URL`, `PW_CHROMIUM_PATH` if the revision differs),
