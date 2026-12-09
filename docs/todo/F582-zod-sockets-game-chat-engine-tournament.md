@@ -1,5 +1,5 @@
 # F582 — Zod boundaries + `checkJs`: game, chat, engine & tournament sockets
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 (branch `feature/582-zod-game-chat-engine-tournament`, uncommitted)
 **Area:** `server/contracts/{game,chat,engine,tournament}.js`, `server/socket/handlers/{GameHandler,ChatHandler,PrivateChatHandler,EngineHandler,TournamentHandler,TournamentMatchHandler}.js`
 **From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
 
@@ -33,3 +33,9 @@ Follows F579 pattern while keeping the move hot path zero-overhead. Knowledge: `
 - For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads (`bad_payload` ack + missing-ack safe) for every wrapped event.
+
+## Result (2026-12-09)
+- `server/contracts/{common-game,game,chat,engine,tournament}.js`: lenient normalising schemas (`lenientObject(keys)` copies named fields verbatim, `noPayloadSchema` for no-arg events) so no payload accepted before is rejected; handlers keep their own checks + wire codes.
+- Wired via `onValidated`: Chat 2, PrivateChat 1, Engine 5 (+`disconnect` untouched), Game 13 non-move, Tournament 13+pairing actions, TournamentMatch (subscribe, unsubscribe, take_control, chat, swap2 x2, resign, draw x3, live_matches x2). `game:move/move2`, `tmatch:move/move2`, lifecycle listeners untouched.
+- `// @ts-check` + `npm run typecheck` (0 errors) on every touched handler (Chat, PrivateChat, Engine, Game, Tournament, TournamentMatch) and all contracts. Game/TournamentMatch needed JSDoc-only typedef fixes (no runtime change): `server/types/socket.d.ts` (socket.user/_evicted), `game-control.js` param types, `tournamentState.js` match ctx, `GameEngine`/`TimerManager`/`RatingService` option types, `any` casts for `room`/`engine.ranked`.
+- Tests: `contracts-f582-schemas`, `socket-f582-chat-engine`, `socket-f582-game-tournament` (odd payloads, missing ack, wire codes, strict-schema `bad_payload` helper case).

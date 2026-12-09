@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -27,6 +28,8 @@ const logger = require('../../utils/logger');
 const dmText = require('../../managers/DmText');
 const privacyGate = require('../../managers/PrivacyGate');
 const attachments = require('../attachments');
+const { onValidated } = require('../../contracts/socket');
+const { privateMessageSendSchema } = require('../../contracts/chat');
 const {
   getActiveSockets,
   hasActiveSocket,
@@ -43,6 +46,7 @@ const {
 const activePeers = new Map();
 
 /** Persistence for member↔member messages (DmService); null = ephemeral only. Wired by SocketHandler. */
+/** @type {any} */
 let store = null;
 function setStore(s) { store = s; }
 
@@ -66,12 +70,12 @@ function deliverToRecipient(userId, msg) {
 /**
  * Register private-chat listeners on a socket.
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   const user = socket.user;
 
-  socket.on('private_message:send', (payload = {}) => {
+  onValidated(socket, 'private_message:send', privateMessageSendSchema, (payload) => {
     const fail = (code) => socket.emit('private_message:error', { code });
 
     if (!user || !user.userId) return fail('MISSING_RECIPIENT');
@@ -98,6 +102,7 @@ function register(io, socket) {
     if (recipientSockets.length === 0 && !persist) return fail('RECIPIENT_OFFLINE');
     if (persist && !privacyGate.allowed(user.userId, toUserId, 'dm')) return fail('DM_NOT_ALLOWED');
 
+    /** @type {string} */
     let messageId = crypto.randomUUID();
     let timestamp = Date.now();
     if (persist) {
