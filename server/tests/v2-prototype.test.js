@@ -28,7 +28,9 @@ describe('createV2Router', () => {
 
   test.each([
     ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
-    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200], ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200], ['/v2/replay/a/b', 404],
+    ['/v2/puzzles', 200], ['/v2/puzzles/mine', 200], ['/v2/puzzles/new', 200], ['/v2/puzzle/42', 200], ['/v2/puzzle/a/b', 404],
+    ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
   ])('%s → %i, isolated and not indexed', async (p, status) => {
     const r = await get(p);
     expect(r.status).toBe(status);
@@ -98,8 +100,8 @@ describe('#589 static shell', () => {
     routes: { rankings: { js: ['assets/rankings-1.js'], css: ['assets/rankings-1.css'] }, room: { js: ['assets/room-1.js'], css: [] } },
     i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
     text: {
-      vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
-      en: { 'shell.lobby': 'Home', 'lobby.rankings': 'Rankings', 'v2.lab': 'Device check', 'rankings.h1': 'Rankings', 'login.btn_login': 'Login' },
+      vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'shell.learn': 'Học', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
+      en: { 'shell.lobby': 'Home', 'lobby.rankings': 'Rankings', 'shell.learn': 'Learn', 'v2.lab': 'Device check', 'rankings.h1': 'Rankings', 'login.btn_login': 'Login' },
     },
   });
   beforeAll(async () => {
