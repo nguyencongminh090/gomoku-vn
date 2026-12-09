@@ -480,3 +480,4 @@
 | 2026-12-10 00:10 | #595 v2 SPA: Puzzles pages (browse, play, mine, editor) with lazy editor chunk, unsaved SPA nav guard, and BoardRenderer unmount cleanup | [detail](fix-log/2026-12-10-f595-v2-puzzles.md) |
 | 2026-12-10 01:00 | #596 v2 SPA: Clubs directory & club page (calendar grid, edit/report, mentions cut to #601) | [detail](fix-log/2026-12-10-f596-v2-clubs.md) |
 | 2026-12-10 02:10 | #601 v2 SPA: club page extras (month calendar, edit/report, mentions/hints, poll voters, crop, unread dot) | [detail](fix-log/2026-12-10-f601-v2-club-extras.md) |
+| 2026-12-10 01:45 | #597 review: v2 tournament-match back control locked only by CSS (keyboard could leave live pairing); resign/draw hidden during grace pause though server allows them | [detail](fix-log/2026-12-10-f597-review-leave-lock-pause-actions.md) |
