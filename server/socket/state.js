@@ -1288,7 +1288,7 @@ function untrackSocket(socket) {
  * Find all connected sockets (including draining evicted ones until 'disconnect') for a userId (#383).
  * @param {import('socket.io').Server} _io — unused, kept for the call sites' signature
  * @param {string} userId
- * @param {string} [excludeSocketId]
+ * @param {string | null} [excludeSocketId]
  * @returns {import('socket.io').Socket[]} a fresh array
  */
 function findSocketsByUserId(_io, userId, excludeSocketId = null) {
@@ -1299,7 +1299,11 @@ function findSocketsByUserId(_io, userId, excludeSocketId = null) {
   return results;
 }
 
-/** Active (non-evicted) sockets of a user. */
+/**
+ * Active (non-evicted) sockets of a user.
+ * @param {string} userId
+ * @param {string | null} [excludeSocketId]
+ */
 function getActiveSockets(userId, excludeSocketId = null) {
   const set = _userSockets.get(userId);
   if (!set) return [];
@@ -1352,6 +1356,8 @@ function emitToUser(userId, event, payload) {
 /**
  * Pick one preferred active socket of `userId` (e.g. for sound, challenge redirect, or match assignment).
  * Prefers matching `predicate` (when supplied), then visible/active (non-away), then most recently connected.
+ * @param {string} userId
+ * @param {((socket: any) => boolean) | null} [predicate]
  */
 function pickPreferredSocket(userId, predicate = null) {
   const socks = getActiveSockets(userId);

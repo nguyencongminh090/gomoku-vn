@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -31,10 +32,13 @@
  */
 
 const logger = require('../../utils/logger');
+const { onValidated } = require('../../contracts/socket');
+const T = require('../../contracts/tournament');
 const { v4: uuidv4 } = require('uuid');
 const { GameEngine } = require('../../managers/GameEngine');
 const WallGenerator = require('../../generators/WallGenerator');
 const PortalGenerator = require('../../generators/PortalGenerator');
+/** @type {any} */
 const tournamentManager = require('../../managers/tournament/TournamentManager');
 const tournamentState = require('../tournamentState');
 const { findSocketsByUserId, getActiveSockets, isSocketAway, drainState } = require('../state');
@@ -368,7 +372,9 @@ function listLiveMatches(io) {
 // for-byte identical to what was last actually broadcast. Only one `io` per
 // process, so module-level state (no per-io Map/WeakMap needed) — same
 // simplification _pairingPatchQueues/_pairingPatchTimers already make.
+/** @type {any} */
 let _liveMatchesUpdateTimer = null;
+/** @type {string | null} */
 let _lastLiveMatchesBroadcast = null;
 
 /** Push the current live-matches snapshot to everyone with the browser open (coalesced, diffed). */
@@ -599,6 +605,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
   // recordPairingResult only sets `seriesComplete: false` on that one path;
   // a fully Completed pairing or a double_elim void/replay both count as
   // "this match session is over" from the socket layer's point of view.
+  /** @type {any} */
   let seriesInfo = null;
   if (outcome) {
     const recordResult = tournamentManager.recordPairingResult(tournamentId, pairingId, outcome);
@@ -726,12 +733,12 @@ function register(io, socket) {
   // Cross-tournament "what's live right now" browser — any authenticated
   // user, visitor or not (same open-to-everyone posture as tmatch:subscribe
   // above, since this only surfaces already-public per-match data).
-  socket.on('live_matches:subscribe', () => {
+  onValidated(socket, 'live_matches:subscribe', T.tmatchNoPayloadSchema, () => {
     socket.join(LIVE_MATCHES_ROOM);
     socket.emit('live_matches:list', { matches: listLiveMatches(io) });
   });
 
-  socket.on('live_matches:unsubscribe', () => {
+  onValidated(socket, 'live_matches:unsubscribe', T.tmatchNoPayloadSchema, () => {
     socket.leave(LIVE_MATCHES_ROOM);
   });
 
@@ -750,7 +757,7 @@ function register(io, socket) {
   // only way for a SPECTATOR (anyone with the pairingId, not just the two
   // players) to watch a tournament match, matching casual rooms allowing
   // spectators via room:join.
-  socket.on('tmatch:subscribe', (payload = {}) => {
+  onValidated(socket, 'tmatch:subscribe', T.tmatchContextSchema, (payload) => {
     const match = tournamentState.tournamentGameMap.get(payload.pairingId);
     if (!match || match.tournamentId !== payload.tournamentId) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
@@ -758,6 +765,7 @@ function register(io, socket) {
     }
 
     socket.join(matchRoom(payload.pairingId));
+    /** @type {boolean | null} */
     let controlling = null;
     if (match.entryByUserId.has(user.userId)) {
       attachments.attachMatch(socket, payload.pairingId); // F572
@@ -787,7 +795,7 @@ function register(io, socket) {
   // ── tmatch:unsubscribe (F572) ───────────────────────────────────────────
   // The page left the match but its socket lives on (SPA route change). For a seated player this is the same
   // grace as a drop; tmatch:subscribe enters again.
-  socket.on('tmatch:unsubscribe', (payload = {}) => {
+  onValidated(socket, 'tmatch:unsubscribe', T.tmatchUnsubscribeSchema, (payload) => {
     const { pairingId } = payload;
     if (typeof pairingId !== 'string' || !pairingId) return;
     const wasAt = attachments.atMatch(socket, pairingId);
@@ -806,7 +814,7 @@ function register(io, socket) {
   });
 
   // ── tmatch:take_control (F573) ──────────────────────────────────────────
-  socket.on('tmatch:take_control', (payload = {}, ack) => {
+  onValidated(socket, 'tmatch:take_control', T.tmatchContextSchema, (payload, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
     const pairingId = payload.pairingId;
     const match = tournamentState.tournamentGameMap.get(pairingId);
@@ -833,7 +841,7 @@ function register(io, socket) {
   // messages never reach seated players' sockets. When `match` is absent (e.g.
   // between games in a series after _endMatch), fall back to spectator-room
   // membership so the handler never throws and keeps isolating spectators.
-  socket.on('tmatch:chat_message', (payload = {}) => {
+  onValidated(socket, 'tmatch:chat_message', T.tmatchChatSchema, (payload) => {
     const pairingId = payload.pairingId;
     if (!socket.rooms.has(matchRoom(pairingId))) {
       socket.emit('tmatch:error', { message: 'Bạn cần vào trận đấu để trò chuyện.', code: 'MUST_BE_IN_MATCH_TO_CHAT' });
@@ -958,7 +966,7 @@ function register(io, socket) {
     if (hasAck) ack({ ok: true, moveCount: movePayload.moveCount });
   }
 
-  socket.on('tmatch:swap2_place', (payload = {}) => {
+  onValidated(socket, 'tmatch:swap2_place', T.tmatchSwap2PlaceSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match || !match.engine.hasOpening()) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
@@ -1017,7 +1025,7 @@ function register(io, socket) {
     }
   });
 
-  socket.on('tmatch:swap2_choice', (payload = {}) => {
+  onValidated(socket, 'tmatch:swap2_choice', T.tmatchSwap2ChoiceSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match || !match.engine.hasOpening()) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });
@@ -1070,7 +1078,7 @@ function register(io, socket) {
     }
   });
 
-  socket.on('tmatch:resign', (payload = {}) => {
+  onValidated(socket, 'tmatch:resign', T.tmatchContextSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
@@ -1095,7 +1103,7 @@ function register(io, socket) {
   // header. Self-agreed between the two players, no organizer approval
   // (B57 decision).
 
-  socket.on('tmatch:draw_offer', (payload = {}) => {
+  onValidated(socket, 'tmatch:draw_offer', T.tmatchContextSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
@@ -1123,7 +1131,7 @@ function register(io, socket) {
     });
   });
 
-  socket.on('tmatch:draw_accept', (payload = {}) => {
+  onValidated(socket, 'tmatch:draw_accept', T.tmatchContextSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
@@ -1149,7 +1157,7 @@ function register(io, socket) {
     _endMatch(io, payload.tournamentId, payload.pairingId, match.engine.result); // emits tmatch:ended itself
   });
 
-  socket.on('tmatch:draw_decline', (payload = {}) => {
+  onValidated(socket, 'tmatch:draw_decline', T.tmatchContextSchema, (payload) => {
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match) {
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });

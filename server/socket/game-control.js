@@ -72,7 +72,12 @@ function _claimIndex(rec, socket) {
   return rec.claims.findIndex((c) => c.clientId === socket.clientId && c.sessionId === socket.sessionId);
 }
 
-/** Return the current live, attached controller socket for `(boardKey, userId)`, or null. */
+/**
+ * Return the current live, attached controller socket for `(boardKey, userId)`, or null.
+ * @param {any} boardKey
+ * @param {any} userId
+ * @param {any} [io]
+ */
 function getController(boardKey, userId, io = null) {
   const m = _boardMap(boardKey);
   const rec = m && m.get(userId);
@@ -83,6 +88,10 @@ function getController(boardKey, userId, io = null) {
  * Assign `socket` as controller if none is currently live on `boardKey` for `userId`, or if its tab held
  * control when it dropped: then the tab standing in for it is told `controlling: false` here.
  * @returns {boolean} true if `socket` is now the controller, false if another tab holds control
+ * @param {any} boardKey
+ * @param {any} userId
+ * @param {any} socket
+ * @param {any} [io]
  */
 function ensureController(boardKey, userId, socket, io = null) {
   if (!boardKey || !userId || !_isLiveAt(boardKey, socket, io)) return false;
@@ -100,6 +109,10 @@ function ensureController(boardKey, userId, socket, io = null) {
 /**
  * Server-enforced read-only check before any state-mutating game action.
  * Refuses unattached sockets and non-controlling sibling tabs; never mutates the controller map.
+ * @param {any} boardKey
+ * @param {any} userId
+ * @param {any} socket
+ * @param {any} [io]
  */
 function canAct(boardKey, userId, socket, io = null) {
   if (!boardKey || !userId || !_isLiveAt(boardKey, socket, io)) return false;
@@ -108,7 +121,13 @@ function canAct(boardKey, userId, socket, io = null) {
   return cur === socket;
 }
 
-/** True when a DIFFERENT live attached socket currently controls `(boardKey, userId)`. */
+/**
+ * True when a DIFFERENT live attached socket currently controls `(boardKey, userId)`.
+ * @param {any} boardKey
+ * @param {any} userId
+ * @param {any} socket
+ * @param {any} [io]
+ */
 function hasOtherController(boardKey, userId, socket, io = null) {
   const cur = getController(boardKey, userId, io);
   return !!cur && cur !== socket;
@@ -142,6 +161,12 @@ function transferOnReconnect(oldSocket, newSocket) {
  * If another live attached socket of `userId` remains in `candidates`, promotes one (preferring
  * non-away when `isAway` is supplied) and returns it.
  * `dropped`: the connection was lost (not a detach), so the tab keeps a claim for when it reconnects.
+ * @param {any} boardKey
+ * @param {any} userId
+ * @param {any} socket
+ * @param {any[]} [candidates]
+ * @param {any} [isAway]
+ * @param {boolean} [dropped]
  */
 function releaseSocket(boardKey, userId, socket, candidates = [], isAway = null, dropped = false) {
   const m = _boardMap(boardKey);
@@ -162,6 +187,9 @@ function releaseSocket(boardKey, userId, socket, candidates = [], isAway = null,
 /**
  * Release every board controlled by `socket` (called on disconnect). Returns `[{ boardKey, promoted }]`
  * for boards where another tab was promoted.
+ * @param {any} socket
+ * @param {any[]} [candidates]
+ * @param {any} [isAway]
  */
 function releaseAllForSocket(socket, candidates = [], isAway = null) {
   if (!socket || !socket.user) return [];
