@@ -40,6 +40,7 @@ const { onValidated } = require('../../contracts/socket');
 const {
   roomLeaveSchema,
   roomDetachSchema,
+  pageSetSchema,
   roomTakeControlSchema,
   roomSitSchema,
   roomStandSchema,
@@ -145,6 +146,9 @@ function register(io, socket) {
   });
 
   onValidated(socket, 'room:detach', roomDetachSchema, () => getDisconnectHandler().handleDetach(io, socket));
+
+  // F586: v2 SPA route change; `page` otherwise comes from the handshake only. Never decides room presence (F572).
+  onValidated(socket, 'page:set', pageSetSchema, ({ page }) => attachments.setPage(socket, page));
 
   // F573: view-only tab requests to become the one controlling tab for this room.
   onValidated(socket, 'room:take_control', roomTakeControlSchema, (payload, ack) => {
