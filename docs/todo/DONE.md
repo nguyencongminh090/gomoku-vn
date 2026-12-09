@@ -1,3 +1,4 @@
+- ✅ **#597.** v2 SPA: Tournament & Tournament Match pages `[Model: Opus]` — [detail](F597-v2-spa-tournament-and-match.md)
 - ✅ **#595.** v2 SPA: Puzzles pages (browse, play, mine, editor) `[Model: Sonnet]` — [detail](F595-v2-spa-puzzles.md)
 - ✅ **#594.** v2 SPA: Replay page with post-game engine analysis `[Model: Sonnet]` — [detail](F594-v2-spa-replay.md)
 - ✅ **#593.** v2 SPA: Social, Profile & Settings pages `[Model: Sonnet]` — [detail](F593-v2-spa-social-profile-settings.md)
