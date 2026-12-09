@@ -186,3 +186,11 @@ Beacon: tag added to the HTML by hand, report POST intercepted. The edge does in
 ## Step 4 kickoff (2026-12-09)
 - **Owner sign-off:** `client/` v1 features are frozen (urgent bugfixes only; backend work on `dev` continues). Exact freeze stop date will be set after measuring actual effort on the first two slices (**F591 + F592**).
 - **Order (Core-first, `feature/v2-spa`):** F591 (Room full) → F592 (Lobby/Home, Login, Rankings full & global DM/notifications shell; **stop-date checkpoint**) → F593 (Social, Profile, Settings) → F594 (Replay + engine) → F595 (Puzzles ×4) → F596 (Clubs ×2) → F597 (Tournament + Tournament Match) → F598 (Admin) → F599 (PC build artifact, VPS deploy/rollback, full cutover). Kept outside SPA catch-all: `oauth-complete.html`, `offline.html`, `diagnostic.html`.
+
+## Rate checkpoint & v1 freeze stop date (F591 + F592, 2026-12-09)
+- **Measured porting speed (two real slices, incl. Vitest + Chromium browser passes + `v2-measure`):**
+  - **F591** (Room full parity, `82a933a4`): ~1h 29m wall time, +1,188 LOC (11 files), 25 Chromium checks + 41 Vitest tests.
+  - **F592** (Home/Lobby, Login, Rankings full & global DM/notifications shell, `7cc1074b`): ~25m wall time, +3,329 LOC (21 files), 20 Chromium lobby checks + 41 browser + 25 room + 9-run `v2-measure` (rankings cold LCP 720 ms vs v1 872 ms, warm 328 ms vs 328 ms, CLS 0).
+  - **Observed rate:** ~1 full slice per focused working session (~0.5–1.5 h agent time + verification), roughly 2–3× faster than the pre-freeze 4–6 week estimate.
+- **Remaining work:** 7 slices (F593 Social/Profile/Settings, F594 Replay, F595 Puzzles ×4, F596 Clubs ×2, F597 Tournament + Match [highest complexity, 2 sessions], F598 Admin, F599 PC build/VPS cutover + F600 room rail extras) ≈ 9–11 sessions.
+- **v1 `client/` freeze stop date: `2026-12-23` (14 calendar days from kickoff).** Review trigger: if **F597** (Tournament + Match) is not green by `2026-12-21`, either extend the freeze explicitly or lift the v1 freeze and cut scope.
