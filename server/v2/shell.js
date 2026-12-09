@@ -14,20 +14,20 @@
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
-const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title', 'replay.info'];
+const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title', 'replay.info', 'shell.clubs_short'];
 
 /** Same as client-v2/src/app.tsx NAV. */
-const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['clubs', '/clubs', 'shell.clubs_short'], ['lab', '/lab', 'v2.lab']];
 
 /** Same table as client-v2/src/router.ts PATHS. */
 const ROUTES = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
-  '/replay': 'replay', '/replay.html': 'replay',
+  '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
 };
 
 /** Route name for an app path (`/u/<username>` → profile, `/replay/<id>` → replay), or null. */
-const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : (/^\/replay\/[^/]+$/.test(p) ? 'replay' : null));
+const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : (/^\/replay\/[^/]+$/.test(p) ? 'replay' : (/^\/c\/[^/]+$/.test(p) ? 'club' : null)));
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

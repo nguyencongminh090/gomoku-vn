@@ -35,16 +35,18 @@ const Social = lazyPage(() => import('./pages/social'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Profile = lazyPage(() => import('./pages/profile'));
 const Replay = lazyPage(() => import('./pages/replay'));
+const Clubs = lazyPage(() => import('./pages/clubs'));
+const Club = lazyPage(() => import('./pages/club'));
 
 /** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
 export function preloadPage(name: RouteName): Promise<void> {
   if (name === 'room' && !me.value) return Login.preload();
-  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile, replay: Replay };
+  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile, replay: Replay, clubs: Clubs, club: Club };
   const page = pages[name] ?? null;
   return page ? page.preload() : Promise.resolve();
 }
 
-const NAV: Array<[RouteName, string, string]> = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+const NAV: Array<[RouteName, string, string]> = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['clubs', '/clubs', 'shell.clubs_short'], ['lab', '/lab', 'v2.lab']];
 
 function toggleLang() {
   const next = lang.value === 'vi' ? 'en' : 'vi';
@@ -103,6 +105,8 @@ function Page() {
     case 'settings': return <Settings />;
     case 'profile': return <Profile />;
     case 'replay': return <Replay />;
+    case 'clubs': return <Clubs />;
+    case 'club': return <Club />;
     default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
   }
 }
