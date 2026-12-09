@@ -1,5 +1,5 @@
 # F592 — v2 SPA: Lobby/Home, Login, Rankings full & global DM/notifications shell
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09, code 7cc1074b on feature/v2-spa (not pushed)
 **Area:** `client-v2/src/app.tsx`, `client-v2/src/pages/home.tsx`, `client-v2/src/pages/login.tsx`, `client-v2/src/pages/rankings.tsx`, `server/v2/shell.js`, `client-v2/tests/**` (branch `feature/v2-spa`)
 **From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F591
 
@@ -25,3 +25,10 @@ Finishes all core landing/navigation flows early and gives two real slices (F591
 
 ## Done when
 - Parity with `index.html`, `login.html`, `rankings.html` + global DM/notifications; Vitest + `tools/v2-measure.js` (LCP/CLS) + real-browser pass green; freeze stop date recorded in `planning.md`.
+
+## Result (2026-12-09)
+- Shell: persistent DM drawer (`shell-store.ts`, `shell-ui.tsx`), notification bell/panel, incoming challenge & room-invite action toasts across all tabs; F573 single-tab sound (`SocketHandler.js` `notify:new` `silent` flag + DM `silent` flag) & single-tab redirect (`expectRoom` on `match:found` / `challenge_accepted`); F586 `page:set` on route change + mid-handshake connect.
+- Pages: lazy-loaded `home.tsx` (landing, active game banner, quick-match + challenge picker, live games + news, room code, create-room modal, paged/searchable/filterable room list, ranked online roster + profile card/DM), `login.tsx` (Login/Register tabs, Google OAuth link preserving `/oauth-complete.html`, `#415` direct-route refresh), `rankings.tsx` (5 s RK17 intro + skip + mover ticker inside `.rk-arena` for 0 CLS).
+- Bundles (gzip): entry `56.65 KB` JS / `18.38 KB` CSS, `dict vi` `12.95 KB`, lazy `home` `9.78 KB`, `login` `2.45 KB`, `rankings` `3.42 KB`.
+- Evidence: Vitest 107/107, root `npm test` 6959/6959, `v2-lobby-check.js` 20/20, `v2-browser-check.js` 41/41, `v2-room-check.js` 25/25 (0 console errors); `v2-measure.js` (9 runs, `vncaro-sim.db`) rankings LCP cold 720.4 vs v1 872 ms, warm 328.4 vs v1 328 ms, rows cold/warm 1290.8/645.8 ms, CLS 0.000.
+- Rate checkpoint + freeze stop date (`2026-12-23`) recorded in `features/v2-architecture/planning.md`. Not verified live: real Google OAuth consent round-trip (requires OAuth credentials; link + `?error=` handling + untouched `/oauth-complete.html` verified).
