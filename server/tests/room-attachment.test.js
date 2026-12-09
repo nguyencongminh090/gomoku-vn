@@ -248,3 +248,29 @@ describe('F579 payload validation over real Socket.IO', () => {
     expect(got(b, 'game:ended')).toHaveLength(0);
   });
 });
+
+describe('F586: page:set follows an SPA route change', () => {
+  const serverSock = (uid) => [...io.sockets.sockets.values()].find((s) => s.user.userId === uid);
+
+  test('one socket, lobby → room → lobby: showsDm / isRoomPage follow; a bad page is ignored', async () => {
+    const attachments = require('../socket/attachments');
+    const c = await page('a', { page: 'lobby', roomPage: false });
+    const s = serverSock('a');
+    expect([attachments.showsDm(s), attachments.isRoomPage(s)]).toEqual([true, false]);
+    c.emit('page:set', { page: 'room' }); await sync(c);
+    expect([attachments.showsDm(s), attachments.isRoomPage(s)]).toEqual([false, true]);
+    c.emit('page:set', { page: 'admin' }); await sync(c); // outside the allowlist: rejected by the contract
+    expect(attachments.isRoomPage(s)).toBe(true);
+    c.emit('page:set', { page: 'lobby' }); await sync(c);
+    expect([attachments.showsDm(s), attachments.isRoomPage(s)]).toEqual([true, false]);
+  });
+
+  test('page:set does not move room presence (attach/detach decides that)', async () => {
+    const attachments = require('../socket/attachments');
+    newRoom({ playing: false });
+    const c = await page('a', inRoom());
+    const s = serverSock('a');
+    c.emit('page:set', { page: 'lobby' }); await sync(c);
+    expect(attachments.isInRoom(s, room.roomId)).toBe(true);
+  });
+});
