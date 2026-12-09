@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -12,12 +13,14 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const svc = require('../managers/RoomInviteService');
+const { validateBody } = require('../contracts/http');
+const { roomInviteSendBodySchema } = require('../contracts/social');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -40,8 +43,8 @@ router.get('/online', h((req, res) => {
   res.json({ players: svc.onlineCandidates(req.user.userId) });
 }));
 
-router.post('/', writeLimiter, express.json({ limit: '1kb' }), h((req, res) => {
-  const b = req.body || {};
+router.post('/', writeLimiter, express.json({ limit: '1kb' }), validateBody(roomInviteSendBodySchema), h((req, res) => {
+  const b = req.validatedBody;
   res.status(201).json(svc.send(req.user.userId, b.to, b.roomId));
 }));
 

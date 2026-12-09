@@ -1,5 +1,5 @@
 # F584 — Zod boundaries + `checkJs`: REST social routes (friends, dm, challenges, invites, notifications)
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 (uncommitted on `feature/584-zod-rest-social`)
 **Area:** `server/contracts/{social,dm,challenges}.js`, `server/routes/{friends,dm,challenges,room-invites,notifications}.js`
 **From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
 
@@ -27,3 +27,8 @@ Follows F579 pattern; grouped into one social slice for focused review. Knowledg
 - For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads and 400 `BODY_INVALID` shape across all 5 route files.
+
+## Result
+- Contracts: `server/contracts/{social,dm,challenges}.js` (friend search `q`, notification read `id`, room-invite body, dm `before`/`text`, challenge body passthrough). All non-rejecting: no 400 added; service error codes untouched.
+- Wired + `// @ts-check`: friends, dm, challenges, room-invites, notifications (`rateLimit` import cast; `notifications.body` export via `Object.assign`). Guest guards still run before body validation.
+- Verification: tsc 0 errors; `contracts-rest-social.test.js` + 5 route test files; full `npm test` 357 suites / 6849 tests pass.
