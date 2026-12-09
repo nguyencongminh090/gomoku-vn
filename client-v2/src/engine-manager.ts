@@ -74,12 +74,17 @@ export class EngineManager {
     try {
       host = await this.deps.createHost((s) => {
         if (run !== this.run) { if (s === 'loading') this.drop(host); } // abandoned while the lease was being asked for
-        else if (s === 'ended' && this.host === host) this.dispose('server');
+        else if (s === 'ended' && this.host === host && this.state.value !== 'loading') this.dispose('server');
       });
     } catch { return this.fail(run, 'ENGINE_LOAD_FAILED'); }
     if (run !== this.run) return false;
     this.host = host;
-    const r = await host.start({ purpose: 'analysis', gameId, takeover });
+    let r: { ok: boolean; code?: string; leaseId?: string };
+    try {
+      r = await host.start({ purpose: 'analysis', gameId, takeover });
+    } catch {
+      r = { ok: false, code: 'ENGINE_LOAD_FAILED' };
+    }
     if (run !== this.run) { this.drop(host); return false; }
     if (!r.ok) return this.fail(run, r.code ?? 'ENGINE_ERROR');
     this.loadMs = Math.round(performance.now() - t0);
