@@ -37,12 +37,17 @@ export function connect(): SocketClientApi | null {
   s.on('session:me', (u?: User | null) => { me.value = GvnSession.getUser() ?? u ?? null; online.value = true; });
   s.on('disconnect', () => { online.value = false; });
   for (const b of binders) b(client);
-  // The server reads `page` from the handshake only: keep it right for the next reconnect.
+  // The handshake `page` is read on (re)connect; page:set (F586) updates the live socket on each route change.
   stopPageEffect?.();
+  let sent: string | null = null;
   stopPageEffect = effect(() => {
     const page = route.value.name === 'room' ? 'room' : 'lobby';
-    if (client?.socket) client.socket.auth = { ...(client.socket.auth as object), page };
+    const sock = client?.socket;
+    if (!sock) return;
+    sock.auth = { ...(sock.auth as object), page };
+    if (page !== sent && sock.connected) { sent = page; sock.emit('page:set', { page }); }
   });
+  s.on('connect', () => { sent = null; }); // the new handshake already carries auth.page
   return client;
 }
 
