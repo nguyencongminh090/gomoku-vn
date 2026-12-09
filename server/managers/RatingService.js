@@ -217,7 +217,7 @@ function seriesWinner(players, winners) {
  * (a swap that lowers the winner is no stake). Tie → no swap. A pair swapped in
  * the last SWAP_COOLDOWN_MS is re-checked here, so a race can't swap twice.
  * @param {import('better-sqlite3').Database} db
- * @param {{gameIds:string[], category, players:[{id},{id}], winners:string[], stake:'swap'|null, cooldownMs?:number}} job
+ * @param {{gameIds:string[], category, players:[{id},{id}], winners:string[], stake:string|null, cooldownMs?:number}} job
  *   winners[i] = player id | 'draw' for game i
  * @returns {{gameId, category, players: Array, series: true, winnerId: string|null, swap: object|null}}
  */
@@ -364,7 +364,7 @@ function recordGame(game, onDone, queue = defaultQueue) {
  * Series-end hook (#222): queue one rating period for a finished challenge series.
  * Caller decides it's rated (ranked room, rated rule, two members) and passes only
  * games with a result.
- * @param {{gameIds:string[], category, players:[{id},{id}], winners:string[], stake:'swap'|null, cooldownMs:number}} job
+ * @param {{gameIds:string[], category, players:[{id},{id}], winners:string[], stake:string|null, cooldownMs:number}} job
  */
 function recordSeries(job, onDone, queue = defaultQueue) {
   if (!job.gameIds.length) return false;

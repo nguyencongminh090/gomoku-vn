@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -28,6 +29,9 @@
  */
 
 const logger = require('../../utils/logger');
+const { onValidated } = require('../../contracts/socket');
+const T = require('../../contracts/tournament');
+/** @type {any} */
 const tournamentManager = require('../../managers/tournament/TournamentManager');
 const { TERMINAL_STATES } = require('../../managers/tournament/PairingLifecycle');
 const { buildTournamentDetail } = require('../../managers/tournament/detail-payload');
@@ -302,7 +306,7 @@ function init(io) {
 
 /**
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   const user = socket.user;
@@ -322,16 +326,16 @@ function register(io, socket) {
     }
   }
 
-  socket.on('tournament:subscribe', () => {
+  onValidated(socket, 'tournament:subscribe', T.tournamentNoPayloadSchema, () => {
     socket.join(TOURNAMENT_LIST_ROOM);
     sendTournamentListSnapshot(io, socket);
   });
 
-  socket.on('tournament:unsubscribe', () => {
+  onValidated(socket, 'tournament:unsubscribe', T.tournamentNoPayloadSchema, () => {
     socket.leave(TOURNAMENT_LIST_ROOM);
   });
 
-  socket.on('tournament:create', (payload = {}) => {
+  onValidated(socket, 'tournament:create', T.tournamentCreateSchema, (payload) => {
     const result = tournamentManager.createTournament(
       { userId: user.userId, displayName: user.displayName, isGuest: user.isGuest },
       { name: payload.name, format: payload.format, ruleSet: payload.ruleSet, clubSlug: typeof payload.clubSlug === 'string' ? payload.clubSlug : undefined }
@@ -347,7 +351,7 @@ function register(io, socket) {
     broadcastTournamentListUpdate(io);
   });
 
-  socket.on('tournament:register', (payload = {}) => {
+  onValidated(socket, 'tournament:register', T.tournamentIdSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -369,7 +373,7 @@ function register(io, socket) {
     broadcastTournamentListUpdate(io);
   });
 
-  socket.on('tournament:unregister', (payload = {}) => {
+  onValidated(socket, 'tournament:unregister', T.tournamentIdSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -388,7 +392,7 @@ function register(io, socket) {
     broadcastTournamentListUpdate(io);
   });
 
-  socket.on('tournament:register_team', (payload = {}) => {
+  onValidated(socket, 'tournament:register_team', T.tournamentRegisterTeamSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -408,7 +412,7 @@ function register(io, socket) {
     broadcastTournamentListUpdate(io);
   });
 
-  socket.on('tournament:unregister_team', (payload = {}) => {
+  onValidated(socket, 'tournament:unregister_team', T.tournamentUnregisterTeamSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -423,7 +427,7 @@ function register(io, socket) {
     broadcastTournamentListUpdate(io);
   });
 
-  socket.on('tournament:start', (payload = {}) => {
+  onValidated(socket, 'tournament:start', T.tournamentIdSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -437,7 +441,7 @@ function register(io, socket) {
     // tournament_started listener (init()) handles the broadcast.
   });
 
-  socket.on('tournament:cancel', (payload = {}) => {
+  onValidated(socket, 'tournament:cancel', T.tournamentCancelSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -451,7 +455,7 @@ function register(io, socket) {
     // tournament_cancelled listener (init()) handles the broadcast.
   });
 
-  socket.on('tournament:withdraw', (payload = {}) => {
+  onValidated(socket, 'tournament:withdraw', T.tournamentWithdrawSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -463,7 +467,7 @@ function register(io, socket) {
     // player_withdrawn listener (init()) handles the broadcast.
   });
 
-  socket.on('tournament:get', (payload = {}) => {
+  onValidated(socket, 'tournament:get', T.tournamentIdSchema, (payload) => {
     if (!payload.tournamentId) {
       socket.emit('tournament:error', { message: 'Thiếu mã giải đấu.', code: 'MISSING_TOURNAMENT_ID' });
       return;
@@ -479,14 +483,14 @@ function register(io, socket) {
     socket.emit('tournament:detail', buildTournamentDetail(tournamentManager, tournament));
   });
 
-  socket.on('tournament:leave_room', (payload = {}) => {
+  onValidated(socket, 'tournament:leave_room', T.tournamentIdSchema, (payload) => {
     if (payload.tournamentId) socket.leave(tournamentRoom(payload.tournamentId));
   });
 
   // ── Pairing-scheduling actions (PairingLifecycle, via TournamentManager) ──
 
   const pairingAction = (eventName, fn) => {
-    socket.on(eventName, (payload = {}) => {
+    onValidated(socket, eventName, T.tournamentPairingSchema, (payload) => {
       if (!payload.tournamentId || !payload.pairingId) {
         socket.emit('tournament:error', { message: 'Thiếu thông tin cặp đấu.', code: 'MISSING_PAIRING_CONTEXT' });
         return;
