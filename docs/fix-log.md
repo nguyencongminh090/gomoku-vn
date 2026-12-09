@@ -476,3 +476,4 @@
 | 2026-12-09 12:50 | untracked e2e: WebKit upgraded http://localhost to https (helmet UIR+HSTS) so no room opened; PLAIN_HTTP_TEST flag, homepage spec for #549 landing, Chromium-only specs skipped elsewhere | [detail](fix-log/2026-12-09-untracked-e2e-webkit-plain-http-and-homepage.md) |
 | 2026-12-09 15:30 | untracked: stray } in tournament.css (from #569) made `vite build` fail (lightningcss empty selector); removed + css-rule-structure test over all client CSS | [detail](fix-log/2026-12-09-untracked-tournament-css-stray-brace.md) |
 | 2026-12-09 19:00 | #593 v2 SPA: Social, Profile & Settings pages (DM `with.userId`, CSS-only chunk in shell.json, modal.css) | [detail](fix-log/2026-12-09-f593-v2-social-profile-settings.md) |
+| 2026-12-09 23:25 | #594 v2 SPA: Replay page with post-game engine analysis (imperative BoardRenderer, MoveTree, ply-scoped EnginePanel, route/game dispose) | [detail](fix-log/2026-12-09-f594-v2-replay.md) |

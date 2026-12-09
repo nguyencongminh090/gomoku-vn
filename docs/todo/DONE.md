@@ -1,3 +1,4 @@
+- ✅ **#594.** v2 SPA: Replay page with post-game engine analysis `[Model: Sonnet]` — [detail](F594-v2-spa-replay.md)
 - ✅ **#593.** v2 SPA: Social, Profile & Settings pages `[Model: Sonnet]` — [detail](F593-v2-spa-social-profile-settings.md)
 - ✅ **#592.** v2 SPA: Lobby/Home, Login, Rankings full & global DM/notifications shell `[Model: Sonnet]` — [detail](F592-v2-spa-lobby-login-rankings-shell.md)
 - ✅ **#586.** Server must learn the page type when an SPA changes route `[Model: Sonnet]` — [detail](F586-attachment-page-follows-spa-route.md)
