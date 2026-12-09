@@ -1,5 +1,5 @@
 # F571 — V2 architecture: A-lite (Preact SPA + Vite + TS + Zod; keep Express + SQLite)
-**Status:** OPEN (parent; children F572 ✅, F573 ✅, F579 ✅, F580; F581–F585 = Zod follow-ups)
+**Status:** OPEN (parent; steps 1–3 ✅: F572, F573, F579, F581–F585 on `dev`; F580, F586, F587, F589, B590 on `feature/v2-spa` — ready for step 4)
 **Area:** `client/**`, `server/index.js`, `server/routes/**`, `server/socket/**`, `ops/vps/update-gomoku.sh`, `package.json`, `vite.config.*`
 **From:** user request + [features/v2-architecture](../../features/v2-architecture/planning.md), 2026-12-07   **Depends:** F572, F573
 
@@ -9,10 +9,10 @@
 After two independent reviews ([Claude](../../features/v2-architecture/planning.md#review-claude-2026-12-07), [Gemini](../../features/v2-architecture/planning.md#review-gemini-2026-12-07)), owner chose **A-lite (2026-12-07)**: solve v1's real UI/typing scale debt (52.5k LOC Vanilla MPA across 20 pages, socket/shell teardown on page nav, untyped API/socket payloads) on an isolated branch while avoiding unmotivated PostgreSQL/Fastify rewrite risk.
 
 ## Scope (parent; details in [planning.md § Owner Decision 2](../../features/v2-architecture/planning.md#owner-decision-2-2026-12-07--tabs-presence-engine-order-of-work))
-1. On `dev`: F572 room attachment, then F573 same-session multi-tab.
-2. On `dev`, in parallel: Zod at REST/socket boundaries + `checkJs`/JSDoc in small parts (server stays JS). Todos to create.
-3. On `feature/v2-spa` off `dev`: prototype (Preact + Signals, Vitest; shell + rankings + room + multi-thread engine) against the pass criteria; merge `dev` in weekly. Todo to create.
-4. Only if it passes: freeze `client/` features, port all 20 pages, build/deploy, cutover with a switch back to the old `client/`.
+1. ✅ On `dev`: F572 room attachment, then F573 same-session multi-tab.
+2. ✅ On `dev`: Zod at REST/socket boundaries + `checkJs`/JSDoc (F579, F581–F585; server stays JS).
+3. ✅ On `feature/v2-spa` off `dev`: prototype (F580, passed; Safari iOS waived) + F586, F587, F589, B590; merge `dev` in weekly.
+4. Next: sign off freeze length, freeze `client/` features, port remaining pages + room, build/deploy, cutover with a switch back to the old `client/`.
 
 ## Don't
 - Do NOT branch from `main`, merge incomplete v2 into `dev`/`main`, or touch prod SQLite.
