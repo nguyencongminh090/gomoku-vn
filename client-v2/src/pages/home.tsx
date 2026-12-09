@@ -4,6 +4,7 @@
  * paged/searchable/filterable room list, and ranked online users mirror with profile card + DM.
  */
 import './home.css';
+import '../modal.css';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { serverMessage, t } from '../i18n';
 import { createRoom, elsewhere } from '../room-store';

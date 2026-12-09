@@ -17,7 +17,7 @@ const { ENGINE_COEP } = require('../config/csp');
 const directRoute = require('../socket/direct-route');
 const { geoFromHeaders } = require('../utils/geo');
 const { readSessionIdFromHeader } = require('../utils/session-cookie');
-const { ROUTES, shellLang, renderShell } = require('./shell');
+const { ROUTES, routeFor, shellLang, renderShell } = require('./shell');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -84,7 +84,7 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
   router.get('*', (req, res) => {
     const p = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
     // A v1 page the prototype does not have (tournament.html after an assigned match, …): the v1 page opens.
-    if (!SPA_ROUTES.has(p) && /^\/[a-z-]+\.html$/.test(p)) {
+    if (!routeFor(p) && /^\/[a-z-]+\.html$/.test(p)) {
       const q = req.originalUrl.indexOf('?');
       return res.redirect(302, (req.lang === 'en' ? '/en' : '') + p + (q < 0 ? '' : req.originalUrl.slice(q)));
     }
@@ -93,8 +93,8 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
       return res.status(503).type('text/plain').send('v2 is not built: npm --prefix client-v2 run build');
     }
     res.setHeader('Vary', 'Cookie'); // the shell's language may come from the play3cr_lang cookie
-    res.status(SPA_ROUTES.has(p) ? 200 : 404);
-    return res.type('html').send(page(ROUTES[p] || 'missing', shellLang(req)));
+    res.status(routeFor(p) ? 200 : 404);
+    return res.type('html').send(page(routeFor(p) || 'missing', shellLang(req)));
   });
 
   return router;

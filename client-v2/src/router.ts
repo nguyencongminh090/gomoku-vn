@@ -1,18 +1,26 @@
-/** router.ts — five routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
+/** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
 import { signal } from '@preact/signals';
 
-export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'missing';
+export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'missing';
 export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
 const PATHS: Record<string, RouteName> = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
+  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
 };
 const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
 
 export function parse(url: { pathname: string; search: string }): Route {
   const p = url.pathname.replace(PREFIX, '').replace(/(.)\/+$/, '$1') || '/';
-  return { name: PATHS[p] ?? 'missing', query: new URLSearchParams(url.search) };
+  const query = new URLSearchParams(url.search);
+  // /u/<username> (v1's public profile URL) → the profile route with the name in `u`; bare /profile is the viewer's own.
+  const u = /^\/u\/([^/]+)$/.exec(p);
+  if (u) {
+    try { query.set('u', decodeURIComponent(u[1]!)); } catch { return { name: 'missing', query }; }
+    return { name: 'profile', query };
+  }
+  return { name: PATHS[p] ?? 'missing', query };
 }
 
 export const route = signal<Route>(parse(location));
@@ -41,3 +49,5 @@ export function switchPrefix(l: 'vi' | 'en'): void {
 }
 
 export const roomPath = (id: string): string => `/room?id=${encodeURIComponent(id)}`;
+
+export const profilePath = (username: string): string => `/u/${encodeURIComponent(username)}`;

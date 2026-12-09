@@ -91,25 +91,6 @@
 .v2-roster__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-roster__rank { font-size: var(--text-xs); color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
 
-/* Modals (Create room, Challenge picker, User card) */
-.v2-modal-bg { position: fixed; inset: 0; z-index: 50; background: var(--c-scrim); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.v2-modal { width: min(480px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--c-surface); color: var(--c-ink);
-  border: 1px solid var(--c-border); border-radius: var(--radius-lg, 14px); box-shadow: var(--shadow-pop); padding: 18px; display: grid; gap: 12px; }
-.v2-modal__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.v2-modal__head h2 { margin: 0; font-size: 18px; }
-.v2-modal__field { display: grid; gap: 4px; font-size: var(--text-sm); }
-.v2-modal__field input[type="text"], .v2-modal__field input[type="number"], .v2-modal__field input[type="search"], .v2-modal__field select {
-  min-height: 40px; padding: 0 10px; box-sizing: border-box; font: inherit; color: var(--c-ink); background: var(--c-field);
-  border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); width: 100%; }
-.v2-modal__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.v2-modal__check { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
-.v2-modal__acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
-.v2-modal__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow-y: auto; }
-.v2-modal__pick { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 1px solid transparent;
-  border-radius: var(--radius); background: transparent; color: inherit; cursor: pointer; text-align: left; font: inherit; }
-.v2-modal__pick[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-fill); }
-
 @media (max-width: 860px) {
   .v2-lobby-grid { grid-template-columns: 1fr; }
-  .v2-modal__pair { grid-template-columns: 1fr; }
 }

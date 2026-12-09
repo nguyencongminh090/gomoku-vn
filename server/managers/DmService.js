@@ -55,6 +55,7 @@ function setHooks(h = {}) {
 }
 
 const person = (u) => ({
+  userId: u.id, // v2 opens its DM drawer by id
   username: u.username,
   displayName: u.display_name,
   avatarUrl: u.avatar_v ? `/api/profile/avatar/${u.id}.webp?v=${u.avatar_v}` : null,

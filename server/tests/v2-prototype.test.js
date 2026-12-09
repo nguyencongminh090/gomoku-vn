@@ -28,7 +28,7 @@ describe('createV2Router', () => {
 
   test.each([
     ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
-    ['/v2/lab', 200], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
   ])('%s → %i, isolated and not indexed', async (p, status) => {
     const r = await get(p);
     expect(r.status).toBe(status);
