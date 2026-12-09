@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -29,13 +30,18 @@ const {
 } = require('../state');
 const { scheduleHomeUpdate } = require('../home-feed');
 
+const { onValidated } = require('../../contracts/socket');
+const { matchJoinSchema, matchLeaveSchema } = require('../../contracts/match');
+
 const TICK_MS = 1000;
 const STATUS_EVERY_TICKS = 2;
 const INITIAL_RATING = 1200; // RatingService's start value, for members with no games in a pool
 
 const queue = new MatchQueue();
+/** @type {ReturnType<typeof setInterval> | null} */
 let ticker = null;
 let tickCount = 0;
+/** @type {import('socket.io').Server | null} */
 let ioRef = null;
 
 function ratingOf(userId, rule) {
@@ -73,6 +79,7 @@ function makeRoom(a, b) {
   }
   const time = resolveTime(a, b); // an auto side adopts the other's clock; two autos → default
   const settings = { ...PRESETS[time], winningRule: a.rule, ranked: a.rated, ruleWall: a.wall === true, rulePortal: a.portal === true, roomName: `${timeLabel(time)} · ${a.displayName} vs ${b.displayName}` };
+  /** @type {any} */
   const seated = seatPair(roomManager, a, b, settings, getClientIp(sa));
   if (seated.error) {
     for (const s of [sa, sb]) s.emit('match:error', { message: seated.error, code: seated.code });
@@ -94,15 +101,15 @@ function makeRoom(a, b) {
     s.emit('match:found', { roomId: room.roomId });
     s.emit('room:joined', payload);
   }
-  broadcastRoomUpdate(ioRef, room);
-  broadcastLobbyUpdate(ioRef, room.roomId);
+  broadcastRoomUpdate(/** @type {any} */ (ioRef), room);
+  broadcastLobbyUpdate(/** @type {any} */ (ioRef), room.roomId);
   logger.info('[Match] paired', { roomId: room.roomId, time, rule: a.rule, rated: a.rated });
   return room;
 }
 
 function tick() {
   tickCount++;
-  const pairs = queue.pair((e) => !!socketOf(e) && !roomManager.getRoomByUser(e.userId));
+  const pairs = queue.pair(/** @type {any} */ ((/** @type {any} */ e) => !!socketOf(e) && !roomManager.getRoomByUser(e.userId)));
   for (const [a, b] of pairs) makeRoom(a, b);
   if (tickCount % STATUS_EVERY_TICKS === 0) {
     for (const e of queue.entries.values()) {
@@ -123,13 +130,13 @@ function stopTicker() {
 
 /**
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   ioRef = io;
   const user = socket.user;
 
-  socket.on('match:join', (payload = {}) => {
+  onValidated(socket, 'match:join', matchJoinSchema, (payload) => {
     if (roomManager.getRoomByUser(user.userId)) {
       socket.emit('match:error', { message: 'Bạn đang ở trong một phòng.', code: 'ALREADY_IN_ANOTHER_ROOM' });
       return;
@@ -141,18 +148,19 @@ function register(io, socket) {
       socket.emit('match:error', { message: `Bạn vừa bỏ nhiều ván xếp hạng. Có thể ghép trận lại sau ${minutes} phút.`, code: 'MATCH_COOLDOWN', vars: { minutes } });
       return;
     }
-    const rule = String(payload.rule || '');
+    const rule = payload.rule;
+    /** @type {any} */
     const result = queue.join({
       userId: user.userId,
       displayName: user.displayName,
       isGuest: !!user.isGuest,
       socketId: socket.id,
       rule,
-      time: String(payload.time || ''),
-      rated: payload.rated === true,
-      wall: payload.wall === true,
-      portal: payload.portal === true,
-      rating: payload.rated === true && !user.isGuest ? ratingOf(user.userId, rule) : INITIAL_RATING,
+      time: payload.time,
+      rated: payload.rated,
+      wall: payload.wall,
+      portal: payload.portal,
+      rating: payload.rated && !user.isGuest ? ratingOf(user.userId, rule) : INITIAL_RATING,
     });
     if (result.error) {
       socket.emit('match:error', { message: result.error, code: result.code });
@@ -164,7 +172,7 @@ function register(io, socket) {
     tick(); // pair right away if someone is already waiting
   });
 
-  socket.on('match:leave', () => {
+  onValidated(socket, 'match:leave', matchLeaveSchema, () => {
     queue.leave(user.userId);
     socket.emit('match:status', { waiting: false });
     scheduleHomeUpdate(io);

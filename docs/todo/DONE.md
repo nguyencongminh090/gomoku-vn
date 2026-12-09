@@ -3,6 +3,7 @@
 - ✅ **#590.** v2 engine-access: single global authorizer + purpose-blind lease sweep `[Model: Sonnet]` — [detail](B590-v2-engine-authorizer-purpose-blind.md)
 - ✅ **#589.** v2: rankings LCP no worse than v1 (static shell in the HTML) `[Model: Sonnet]` — [detail](F589-v2-rankings-lcp-static-shell.md)
 - ✅ **#580.** v2 SPA prototype: shell + rankings + room + multi-thread engine `[Model: Opus]` — [detail](F580-v2-spa-prototype.md)
+- ✅ **#581.** Zod boundaries + checkJs: lobby, match & remaining room sockets `[Model: Sonnet]` — [detail](F581-zod-sockets-lobby-room-match.md)
 - ✅ **#579.** Zod at REST/socket boundaries + checkJs/JSDoc, part 1 (tooling + one slice) `[Model: Sonnet]` — [detail](F579-zod-boundaries-checkjs.md)
 - ✅ **#578.** Tab-cap probe kicks a live tab whose pong takes longer than 2.5 s `[Model: Opus]` — [detail](B578-tab-cap-probe-kicks-slow-live-tab.md)
 - ✅ **#577.** Tab-cap probe admits a session revoked while it waits; aborted tab leaks a flood ref `[Model: Opus]` — [detail](B577-tab-cap-probe-stale-session.md)
