@@ -14,20 +14,33 @@
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
-const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title', 'replay.info'];
+const SHELL_KEYS = [
+  'shell.lobby', 'lobby.rankings', 'shell.learn', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title', 'replay.info',
+  'puzzles.eyebrow', 'puzzles.path_h1', 'puzzles.path_lead', 'puzzles.mine_h1', 'puzzles.editor_h1',
+];
 
 /** Same as client-v2/src/app.tsx NAV. */
-const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['puzzles', '/puzzles', 'shell.learn'], ['lab', '/lab', 'v2.lab']];
+
+const isNavActive = (navName, here) => navName === here
+  || (navName === 'puzzles' && (here === 'puzzles_mine' || here === 'puzzles_play' || here === 'puzzles_editor'));
 
 /** Same table as client-v2/src/router.ts PATHS. */
 const ROUTES = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
   '/replay': 'replay', '/replay.html': 'replay',
+  '/puzzles': 'puzzles', '/puzzles.html': 'puzzles',
+  '/puzzles/mine': 'puzzles_mine', '/puzzles-mine.html': 'puzzles_mine',
+  '/puzzles/new': 'puzzles_editor', '/puzzle-editor.html': 'puzzles_editor',
+  '/puzzle': 'puzzles_play', '/puzzle.html': 'puzzles_play',
 };
 
-/** Route name for an app path (`/u/<username>` → profile, `/replay/<id>` → replay), or null. */
-const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : (/^\/replay\/[^/]+$/.test(p) ? 'replay' : null));
+/** Route name for an app path (`/u/<username>` → profile, `/replay/<id>` → replay, `/puzzle/<id>` → puzzles_play), or null. */
+const routeFor = (p) => ROUTES[p]
+  ?? (/^\/u\/[^/]+$/.test(p) ? 'profile'
+    : (/^\/replay\/[^/]+$/.test(p) ? 'replay'
+      : (/^\/puzzle\/[^/]+$/.test(p) ? 'puzzles_play' : null)));
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -43,7 +56,7 @@ function shellLang(req) {
 function shellHtml(name, lang, text) {
   const t = (k) => esc(text[k] ?? k);
   const pre = lang === 'en' ? '/en/v2' : '/v2';
-  const links = NAV.map(([n, to, k]) => (n === name
+  const links = NAV.map(([n, to, k]) => (isNavActive(n, name)
     ? `<a class="is-active" aria-current="page" href="${pre}${to}">${t(k)}</a>`
     : `<a class="" href="${pre}${to}">${t(k)}</a>`)).join('');
   const nav = '<div id="status-banner" class="status-banner" aria-live="polite"></div>'
@@ -56,6 +69,9 @@ function shellHtml(name, lang, text) {
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
     case 'replay': return `${nav}<main id="view-replay" class="rp rp-page" role="main" aria-labelledby="rp-title"><div class="rp-bg rp-bg--panel" aria-hidden="true"></div><div class="rp-bg rp-bg--card" aria-hidden="true"></div><h1 id="rp-title" class="rp-sr">${t('replay.info')}</h1></main>`;
+    case 'puzzles': return `${nav}<div class="pz-page pz-index"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="pz-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="pz-h1">${t('puzzles.path_h1')}</h1><p class="pz-lead">${t('puzzles.path_lead')}</p><p id="pz-total" class="pz-help"></p></div></section></main></div>`;
+    case 'puzzles_mine': return `${nav}<div class="pz-page"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="mn-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="mn-h1">${t('puzzles.mine_h1')}</h1><p id="mn-count" class="pz-help"></p></div></section></main></div>`;
+    case 'puzzles_editor': return `${nav}<div class="pz-page"><main class="papp" role="main"><p class="pz-back"></p><div class="pintro"><h1 id="ed-h1" class="pz-title">${t('puzzles.editor_h1')}</h1></div></main></div>`;
     case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
     default: return nav;
   }
