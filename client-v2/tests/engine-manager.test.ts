@@ -208,4 +208,45 @@ describe('EngineManager', () => {
     c.m.dispose('socket');
     expect([c.m.state.value, c.m.stopReason.value, c.m.targetGameId, c.m.result.value, c.m.error.value]).toEqual(['idle', null, null, null, null]);
   });
+
+  test('host.start() calling dispose() → onState("ended") on load failure preserves ENGINE_LOAD_FAILED instead of silently disposing', async () => {
+    const emit = vi.fn();
+    let onStateCb!: (s: string) => void;
+    const realLikeHost: Host = {
+      state: 'idle', leaseId: null, variant: 'multi', worker: null, WorkerCtor: class {},
+      async start() {
+        this.state = 'loading';
+        this.leaseId = 'L-fail';
+        onStateCb('loading');
+        // Mirrors real EngineHost.start() catch block: dispose() transitions to 'ended' before returning { ok: false }.
+        this.dispose();
+        return { ok: false, code: 'ENGINE_LOAD_FAILED' };
+      },
+      dispose() {
+        this.leaseId = null;
+        if (this.state !== 'idle') { this.state = 'ended'; onStateCb('ended'); }
+      },
+    };
+    const m = new EngineManager({
+      createHost: (f) => { onStateCb = f; return realLikeHost; },
+      emit,
+      request: vi.fn(),
+      locks: locks as any,
+    });
+
+    expect(await m.start('g')).toBe(false);
+    await flush();
+    expect([m.state.value, m.error.value, m.stopReason.value, locks.held]).toEqual(['idle', 'ENGINE_LOAD_FAILED', null, false]);
+
+    // Unexpected rejection from host.start() must also release the lock and surface ENGINE_LOAD_FAILED.
+    const throwingHost: Host = {
+      state: 'idle', leaseId: null, variant: null, worker: null, WorkerCtor: class {},
+      start: async () => { throw new Error('boom'); },
+      dispose() {},
+    };
+    const m2 = new EngineManager({ createHost: () => throwingHost, emit, request: vi.fn(), locks: locks as any });
+    expect(await m2.start('g')).toBe(false);
+    await flush();
+    expect([m2.state.value, m2.error.value, locks.held]).toEqual(['idle', 'ENGINE_LOAD_FAILED', false]);
+  });
 });
