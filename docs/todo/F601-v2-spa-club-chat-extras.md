@@ -1,5 +1,5 @@
 # F601 — v2 SPA: club page extras left out of #596
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-10 (code 716e4908 on feature/v2-spa, not pushed)
 **Area:** `client-v2/src/pages/club.tsx`, `client-v2/tests/clubs.test.tsx` (branch `feature/v2-spa`)
 **From:** #596 (cut for size)   **Depends:** F596
 
