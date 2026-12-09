@@ -1,0 +1,26 @@
+# F595 — v2 SPA: Puzzles pages (browse, play, mine, editor)
+**Status:** OPEN
+**Area:** `client-v2/src/pages/puzzles*.tsx`, `client-v2/src/router.ts`, `server/v2/shell.js`, `client-v2/tests/**` (branch `feature/v2-spa`)
+**From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F592
+
+## Problem
+The four puzzle pages (`puzzles.html`, `puzzle.html`, `puzzles-mine.html`, `puzzle-editor.html`) are not yet ported to `client-v2`.
+
+## Scope
+1. Port `puzzles.html` (catalog, filters, difficulty/tags, solve status) and `puzzles-mine.html` (user's created/draft puzzles).
+2. Port `puzzle.html` (interactive solve flow, move validation, hints/solution replay) using the imperative board mount.
+3. Port `puzzle-editor.html` (board setup, solution tree authoring, validation, publish/edit).
+4. Add lazy routes, Vitest tests, and real-browser pass.
+
+## Don't
+- Do NOT bundle puzzle-editor code into the main shell chunk (keep it lazy-loaded).
+
+## Traps
+- Unsaved edits in `puzzle-editor` should warn before SPA route navigation.
+- Board click handlers and coordinate transforms must clean up on unmount.
+
+## Why this way
+All four pages share puzzle data types, board setup helpers, and REST endpoints (already Zod-typed in F585).
+
+## Done when
+- Parity with all 4 v1 puzzle pages; Vitest + `npm test` + real-browser pass green.
