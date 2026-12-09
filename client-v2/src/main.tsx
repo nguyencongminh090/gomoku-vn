@@ -5,14 +5,15 @@ import '@v1/css/components.css';
 import '@v1/css/platform-shell.css';
 import '@v1/css/platform.css';
 import './app.css';
-import { App } from './app';
+import { App, preloadPage } from './app';
 import './engine';
 import { initialLang, setLang } from './i18n';
-import { startRouter } from './router';
+import { route, startRouter } from './router';
 import { startRoomStore } from './room-store';
 import { connect } from './socket';
 
 startRouter();
 connect();        // before any text or component: the handshake overlaps the rest of the load
 startRoomStore(); // a deep link to a room joins now
-void setLang(initialLang()).then(() => render(<App />, document.getElementById('app')!));
+// #589: #app holds the server's static nav + heading; render() reuses those nodes once texts and page chunk are here.
+void Promise.all([setLang(initialLang()), preloadPage(route.value.name)]).then(() => render(<App />, document.getElementById('app')!));

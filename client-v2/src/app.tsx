@@ -1,5 +1,6 @@
 /** app.tsx — the shell that stays mounted: nav, connection banner, way back to a running game. */
-import { lazy, Suspense } from 'preact/compat';
+import { h, type ComponentType } from 'preact';
+import { Suspense } from 'preact/compat';
 import { useEffect, useRef } from 'preact/hooks';
 import { lang, setLang, t } from './i18n';
 import { elsewhere, notice } from './room-store';
@@ -9,9 +10,32 @@ import { Link } from './ui';
 import { Home } from './pages/home';
 import { Login } from './pages/login';
 
-const Rankings = lazy(() => import('./pages/rankings'));
-const Room = lazy(() => import('./pages/room'));
-const Lab = lazy(() => import('./pages/lab'));
+/**
+ * preact/compat's lazy() suspends on its first render even when the chunk is already loaded, and the Suspense
+ * fallback would replace the server's static shell (#589). This one renders at once after preload().
+ */
+function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+  let Comp: ComponentType | null = null;
+  let error: unknown = null;
+  let pending: Promise<void> | null = null;
+  const preload = () => (pending ??= load().then((m) => { Comp = m.default; }, (e) => { error = e; }));
+  const Page = () => {
+    if (Comp) return h(Comp, null);
+    if (error) throw error;
+    throw preload();
+  };
+  return Object.assign(Page, { preload });
+}
+
+const Rankings = lazyPage(() => import('./pages/rankings'));
+const Room = lazyPage(() => import('./pages/room'));
+const Lab = lazyPage(() => import('./pages/lab'));
+
+/** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
+export function preloadPage(name: RouteName): Promise<void> {
+  const page = name === 'rankings' ? Rankings : name === 'room' ? Room : name === 'lab' ? Lab : null;
+  return page ? page.preload() : Promise.resolve();
+}
 
 const NAV: Array<[RouteName, string, string]> = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
 
