@@ -1,0 +1,27 @@
+# F599 — v2 SPA: PC build artifact, VPS deploy/rollback & full cutover
+**Status:** OPEN
+**Area:** `ops/vps/update-gomoku.sh`, `server/v2/**`, `server/index.js`, `package.json`, `e2e/**`, `docs/knowledge/vps-production-topology.md` (branch `feature/v2-spa`)
+**From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F591–F598
+
+## Problem
+Production VPS (2 GB RAM) runs `npm ci --omit=dev` (no Vite) and must never ship a stale `dist/` (#109). Cutover from `/v2` to `/` requires a commit-hash-verified PC build artifact, safe SPA catch-all routing, full test/E2E/capacity parity, and a rehearsed instant switch back to `client/` v1.
+
+## Scope
+1. PC build script stamps `client-v2/dist` with git commit hash; `ops/vps/update-gomoku.sh` verifies hash match before restarting and refuses a mismatch.
+2. Wire v2 SPA catch-all on `/` behind a reversible env switch (keeping `client/` v1 intact for instant rollback) with COOP/COEP on every v2 HTML response.
+3. Exclude `/api`, `/socket.io`, `/og`, `/en/...` SEO `<head>`, `/oauth-complete.html`, `/offline.html`, `/diagnostic.html` from SPA catch-all; preserve `#415` direct `:3001` listener, `/diag` parity, and `GRACEFUL_DRAIN=1`.
+4. Port/replace client jsdom tests as needed, run full `npm test`, `client-v2` Vitest, Playwright E2E, `ws-check.js`, capacity test, VPS dry run, and rehearse switch back to v1.
+
+## Don't
+- Do NOT delete `client/` v1 during cutover or run `vite build` on the 2 GB VPS.
+- Do NOT touch prod SQLite schema incompatibly with v1 rollback.
+
+## Traps
+- COEP is fixed per document load: every v2 HTML response (incl. 404 and `/en/...` SPA routes) must send COOP/COEP or multi-thread engine breaks after SPA nav.
+- Cloudflare Web Analytics beacon: verify report POST on `dev.play3cr.win` or disable beacon on v2 per Owner Decision 2.
+
+## Why this way
+Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1. Refs: `docs/knowledge/vps-production-topology.md`, `features/v2-architecture/planning.md`.
+
+## Done when
+- Commit-hash deploy guard verified, all test/E2E/`ws-check.js`/capacity gates green, VPS dry run + v1 rollback rehearsal completed, ready to merge `feature/v2-spa` → `dev` → `main`.

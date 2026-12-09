@@ -182,3 +182,7 @@ Beacon: tag added to the HTML by hand, report POST intercepted. The edge does in
 **Found on the way:** [F586](../../docs/todo/F586-attachment-page-follows-spa-route.md) server keeps the page type from the handshake; [F587](../../docs/todo/F587-enginehost-cancel-and-release.md) `EngineHost` cannot cancel a start or give a lease back; [B588](../../docs/todo/B588-flaky-multi-tab-online-patch.md) flaky test, also on `dev`.
 
 **Freeze length (estimate, low confidence):** 4–6 weeks at one working session a day. Basis: the prototype took one long session for rankings and a reduced room; left are the rest of the room, about 15 user pages and the tournament match page, out of ~35k lines of `client/js`. Set the stop date after the first two ported pages give a real rate.
+
+## Step 4 kickoff (2026-12-09)
+- **Owner sign-off:** `client/` v1 features are frozen (urgent bugfixes only; backend work on `dev` continues). Exact freeze stop date will be set after measuring actual effort on the first two slices (**F591 + F592**).
+- **Order (Core-first, `feature/v2-spa`):** F591 (Room full) → F592 (Lobby/Home, Login, Rankings full & global DM/notifications shell; **stop-date checkpoint**) → F593 (Social, Profile, Settings) → F594 (Replay + engine) → F595 (Puzzles ×4) → F596 (Clubs ×2) → F597 (Tournament + Tournament Match) → F598 (Admin) → F599 (PC build artifact, VPS deploy/rollback, full cutover). Kept outside SPA catch-all: `oauth-complete.html`, `offline.html`, `diagnostic.html`.
