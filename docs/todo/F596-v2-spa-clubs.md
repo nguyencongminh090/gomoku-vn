@@ -1,5 +1,5 @@
 # F596 — v2 SPA: Clubs pages (directory & club detail)
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-10 (code 1e34400f on feature/v2-spa, not pushed); remainder in #601
 **Area:** `client-v2/src/pages/clubs.tsx`, `client-v2/src/pages/club.tsx`, `client-v2/src/router.ts`, `server/v2/shell.js`, `client-v2/tests/**` (branch `feature/v2-spa`)
 **From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F592
 
