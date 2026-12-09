@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -14,12 +15,14 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const svc = require('../managers/FriendService');
+const { validateQuery } = require('../contracts/http');
+const { friendSearchQuerySchema } = require('../contracts/social');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -48,9 +51,9 @@ router.get('/', ...member, h((req, res) => {
 
 const searchLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, keyGenerator });
 
-router.get('/search', ...member, searchLimiter, h((req, res) => {
+router.get('/search', ...member, searchLimiter, validateQuery(friendSearchQuerySchema), h((req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ results: svc.search(req.user.userId, req.query.q) });
+  res.json({ results: svc.search(req.user.userId, req.validatedQuery.q) });
 }));
 
 router.get('/code', ...member, h((req, res) => {

@@ -14,7 +14,8 @@
 //              manual/periodic audits (see .claude/rules/tracking-files.md).
 //   --hook     emits the Stop-hook JSON protocol on stdout instead of a plain
 //              report, and reads stop_hook_active from stdin to avoid looping.
-//   --codex    use Codex's Stop decision format with --hook.
+//   --codex        use Codex's Stop decision format with --hook.
+//   --antigravity  use Antigravity's Stop decision format with --hook.
 
 const fs = require('fs');
 const path = require('path');
@@ -95,36 +96,41 @@ function readHookStdin() {
 function main() {
   const isFull = process.argv.includes('--full');
   const isHook = process.argv.includes('--hook');
+  const isAntigravity = process.argv.includes('--antigravity');
+  const exitAllow = () => {
+    if (isHook && isAntigravity) process.stdout.write('{}\n');
+    process.exit(0);
+  };
 
   if (isHook) {
     const input = readHookStdin();
-    if (input && input.stop_hook_active === true) {
+    if (input && (input.stop_hook_active === true || input.continuationActive === true)) {
       // Already blocked once this turn — don't loop forever if the drift can't
       // or won't be fixed.
-      process.exit(0);
+      exitAllow();
     }
   }
 
-  if (!fs.existsSync(TODO_PATH)) process.exit(0);
+  if (!fs.existsSync(TODO_PATH)) exitAllow();
   const currentItems = parseIndex(readIfExists(TODO_PATH) + '\n' + readIfExists(DONE_PATH));
 
   let itemsToCheck = currentItems;
 
   if (!isFull) {
     const headTodo = gitShowHead('TODO.md');
-    if (headTodo === null) process.exit(0); // no safe baseline — fail open, don't block
+    if (headTodo === null) exitAllow(); // no safe baseline — fail open, don't block
     const headItems = parseIndex(headTodo + '\n' + (gitShowHead('docs/todo/DONE.md') || ''));
     itemsToCheck = new Map();
     for (const [code, done] of currentItems) {
       const wasDone = headItems.get(code) || false;
       if (done && !wasDone) itemsToCheck.set(code, true);
     }
-    if (itemsToCheck.size === 0) process.exit(0);
+    if (itemsToCheck.size === 0) exitAllow();
   }
 
   const mismatches = findMismatches(itemsToCheck);
 
-  if (mismatches.length === 0) process.exit(0);
+  if (mismatches.length === 0) exitAllow();
 
   if (isHook) {
     const list = mismatches.map((m) => `${m.code} (${m.reason})`).join(', ');
@@ -133,14 +139,18 @@ function main() {
       `+ a short summary/test note to each detail file now — or drop the ✅ if it was premature.`;
     const systemMessage = `Tracking-sync check blocked stop: ${mismatches.length} newly ✅ item(s) ` +
       `missing a detail-file status marker (${mismatches.map((m) => m.code).join(', ')}).`;
-    const response = process.argv.includes('--codex') ? { decision: 'block', reason, systemMessage } : {
-      hookSpecificOutput: {
-        hookEventName: 'Stop',
-        permissionDecision: 'deny',
-        permissionDecisionReason: reason,
-      },
-      systemMessage,
-    };
+    const response = isAntigravity
+      ? { decision: 'continue', reason }
+      : process.argv.includes('--codex')
+        ? { decision: 'block', reason, systemMessage }
+        : {
+            hookSpecificOutput: {
+              hookEventName: 'Stop',
+              permissionDecision: 'deny',
+              permissionDecisionReason: reason,
+            },
+            systemMessage,
+          };
     process.stdout.write(JSON.stringify(response));
     process.exit(0);
   }

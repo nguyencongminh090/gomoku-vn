@@ -52,7 +52,6 @@
   .detail-header > #detail-cancel-slot { width: 100%; justify-content: flex-start; }
   .manage-menu { left: 0; right: 0; }
 }
-}
 
 .detail-header__name { font-size: calc(26px * var(--fs-scale, 1)); font-weight: 800; color: var(--c-ink); letter-spacing: -0.02em; }
 .detail-header__meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }

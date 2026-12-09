@@ -1,0 +1,34 @@
+{
+  "design-gate": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/antigravity-hooks.cjs design-gate",
+        "timeout": 10
+      }
+    ]
+  },
+  "ui-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/antigravity-hooks.cjs ui-lint",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "tracking-sync": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../scripts/check-tracking-sync.js --hook --antigravity",
+        "timeout": 15
+      }
+    ]
+  }
+}

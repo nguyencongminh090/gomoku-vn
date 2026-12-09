@@ -1,8 +1,8 @@
 # gomoku-vn — agent rules
 
 Node/Express + socket.io + SQLite server (`server/`), vanilla ES-module client (`client/`, Vite build →
-`dist/`). Loaded by Claude Code and by Codex through `AGENTS.md`, so this file holds **hard rules
-and pointers only**. Claude Code loads path-scoped rules from `.claude/rules/`. In Codex, check
+`dist/`). Loaded by Claude Code and by Codex/Antigravity through `AGENTS.md`, so this file holds **hard rules
+and pointers only**. Claude Code loads path-scoped rules from `.claude/rules/`. In Codex and Antigravity, check
 the rule files' `paths` frontmatter and read the matching rules before editing. Load skills on demand.
 
 ## Commands
@@ -53,6 +53,8 @@ Precedence: this file, `.claude/rules/*` and user instructions > knowledge notes
 - **Subagents cost a cold start** (re-reading context). Use `Explore` only for sweeps that would take
   > 3 greps; never for a file you know. Implement inline. Spawn `general-purpose`/`Plan` only when
   asked, or for work that truly parallelizes. Only exception: SKILLS_TREE multi-query/copy work → Agent.
+- **Model + effort follow the item's `[Model: …]` tier** (Opus items stay on Opus; Gemini 4 Neon only
+  for Sonnet-tier/read-only work) → `.claude/rules/tracking-files.md` § Model tier.
 - **Skills load on demand** — invoke only the one that matches the task; don't preload.
 - **Write terse:** tracking text in English, index lines are titles, ≤ 40-line todo files, ≤ 30-line
   fix-log entries. Final replies: result + what's unverified; no re-narrating the diff.
@@ -65,7 +67,7 @@ Precedence: this file, `.claude/rules/*` and user instructions > knowledge notes
 | UI/UX + front-end + visual-style knowledge | `docs/knowledge/ui-ux/INDEX.md` |
 | Fix/test/feature-done discipline, root-cause precedents | `.claude/rules/testing.md` |
 | `?v=<hash>` cache-busting | `.claude/rules/cache-busting.md` + `scripts/cache-bust.js` |
-| Index/detail layout, status markers, task size, `[Model: …]` tier per task, templates (todo+fix-log+note) | `.claude/rules/tracking-files.md`, `docs/templates/` |
+| Index/detail layout, status markers, task size, `[Model: …]` tier + effort + Neon per task, templates (todo+fix-log+note) | `.claude/rules/tracking-files.md`, `docs/templates/` |
 | `features/<slug>/` design folders | `.claude/rules/design-intake.md` |
 | Room clock ↔ `/diag` coupling | `.claude/rules/diagnostic-page-sync.md` |
 | Branching, merges, `dev`↔`main`, stash recovery | `git-workflow` skill |

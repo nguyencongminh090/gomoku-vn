@@ -7,15 +7,18 @@ Read the `playwright-e2e-safety` skill first. The server has **no DB path overri
 1. Port 3000 must be free (`ss -ltn | grep :3000`). Never kill a server you didn't start.
 2. Move the real DB aside: `mv server/db/gomoku.db server/db/gomoku.db.pre-e2e` (+ `-wal`/`-shm` if present).
 3. Start the server under test with a localhost origin and a roomy auth limiter:
-   `CORS_ORIGIN=http://localhost:3000 AUTH_LIMITER_MAX=5000 node server/index.js`
+   `CORS_ORIGIN=http://localhost:3000 AUTH_LIMITER_MAX=5000 PLAIN_HTTP_TEST=1 node server/index.js`
    - `.env` sets `CORS_ORIGIN` to the production domain → without the override every localhost
      socket is rejected (`Socket handshake rejected: bad origin`).
+   - `PLAIN_HTTP_TEST=1` drops HSTS + `upgrade-insecure-requests` (server/config/csp.js `helmetOptions`). Without it **WebKit**
+     rewrites every `http://localhost` request to https and fails the TLS handshake (login never completes, every room
+     spec times out in `createRoom`). Chromium/Firefox exempt loopback. Never set it on a real deployment.
    - Default `AUTH_LIMITER_MAX` is 20 per window; the suite mints far more guests.
    - Outside the repo checkout (worktrees, no `.env`) set the SAME `JWT_SECRET` for the server **and** the `playwright test` process:
      `flood-protection` signs its own JWTs with `server/config.js` and otherwise fails with `AUTH_INVALID`.
    - Do **not** raise `MAX_ROOMS_PER_IP` — `leave-then-create-room.spec.ts` asserts the quota.
 4. `npx playwright test --project=chromium` (one worker is the config default; rooms/guests all come from one IP).
-   If the installed Chromium revision ≠ the one this Playwright wants, do **not** `playwright install`;
+   Playwright 1.65.2 wants Chromium rev 1255, which is installed. After an upgrade, if the installed revision ≠ the wanted one, do **not** `playwright install`;
    point at the existing binary: `PW_CHROMIUM_PATH=/run/media/ngmint/Data/Application/playwright/ms-playwright/chromium-<rev>/chrome-linux64/chrome`.
 5. Stop the server, delete the throwaway DB (+ sidecars), move the real one back, compare its checksum
    with the one taken before step 2.
@@ -31,7 +34,13 @@ Read the `playwright-e2e-safety` skill first. The server has **no DB path overri
 - Shell gotcha: `pkill -f "playwright test"` inside a bash command also matches (and kills) that
   shell. Kill by PID.
 
-## Known state (2026-11-24)
+## Known state (2026-12-09)
+All three projects (chromium, firefox, webkit), Playwright 1.65.2, isolated server with `PLAIN_HTTP_TEST=1` (`PORT=3102`, `GOMOKU_DB_PATH` temp file):
+192 tests → **186 passed, 6 skipped, 0 failed** (17.6 min, measured on dev 4b316f52). The 6 skips are Chromium-only mechanisms, `test.skip` on
+Firefox/WebKit (CDP network throttling in `game-optimistic-render`; `context.setOffline` not closing an open WebSocket in
+`reconnect-banner` and `real-player-gameplay`). Earlier suspect firefox `board-keyboard.spec.ts` (failed once) passed in this run.
+
+### Earlier state (2026-11-24, chromium only)
 Chromium, isolated server (`PORT=3102`, `GOMOKU_DB_PATH=/tmp/…`, `CORS_ORIGIN`, `AUTH_LIMITER_MAX=5000`, `PLAYWRIGHT_BASE_URL`, `PW_CHROMIUM_PATH` if the revision differs),
 56 specs: **56 pass** (6.0 min). Specs reach room actions via `goto('/index.html#rooms')` (`helpers/room.ts`
 `ROOM_URL_WITH_ID`/`createRoom`/`joinRoom`/`sit`), `helpers/board.ts` `cellPosition`, `helpers/actions.ts` `act`/`confirmAct`, and `helpers/fixtures.ts` (auto-leaves rooms and closes any unclosed contexts on teardown). Sign in with a FRESH
