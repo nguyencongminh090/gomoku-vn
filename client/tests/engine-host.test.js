@@ -131,6 +131,58 @@ describe('EngineHost.start', () => {
   });
 });
 
+describe('dispose cancels start and gives the lease back (#587)', () => {
+  test('while the files download: no worker is ever made, lease released, start → ENGINE_ENDED', async () => {
+    const waiting = [];
+    const finish = () => waiting.forEach((r) => r({ ok: true, status: 200, text: async () => 'g', arrayBuffer: async () => new ArrayBuffer(4) }));
+    host = makeHost({ fetchImpl: () => new Promise((r) => { waiting.push(r); }) });
+    const p = host.start({ purpose: 'analysis', gameId: 'g1' });
+    for (let i = 0; i < 20 && waiting.length < 3; i++) await flush();
+    host.dispose();
+    expect(socket.of('engine:release')).toEqual([{ leaseId: 'L1' }]);
+    finish();
+    expect(await p).toEqual({ ok: false, code: 'ENGINE_ENDED' });
+    expect(workers).toHaveLength(0);
+    expect(socket.of('engine:ready')).toEqual([]);
+    expect(host.state).toBe('ended');
+  });
+
+  test('while the worker loads: terminated, released once', async () => {
+    const p = host.start({ purpose: 'analysis' });
+    for (let i = 0; i < 20 && !workers.length; i++) await flush();
+    host.dispose(); host.dispose();
+    expect(await p).toEqual({ ok: false, code: 'ENGINE_ENDED' });
+    expect(workers[0].terminated).toBe(true);
+    expect(socket.of('engine:release')).toEqual([{ leaseId: 'L1' }]);
+    expect(socket.of('engine:ready')).toEqual([]);
+  });
+
+  test('while the request is pending: the late grant is handed back, nothing is fetched or listened to', async () => {
+    const p = host.start({ purpose: 'analysis' });
+    host.dispose();
+    expect(await p).toEqual({ ok: false, code: 'ENGINE_ENDED' });
+    expect(socket.of('engine:release')).toEqual([{ leaseId: 'L1' }]);
+    expect(fetches).toHaveLength(0);
+    expect(workers).toHaveLength(0);
+    expect(socket.count('engine:job')).toBe(0);
+  });
+
+  test('after ready: dispose releases; a new start works', async () => {
+    await startReady();
+    host.dispose();
+    expect(socket.of('engine:release')).toEqual([{ leaseId: 'L1' }]);
+    socket.reply = { ...GRANT, leaseId: 'L2' };
+    expect(await startReady()).toEqual({ ok: true, leaseId: 'L2' });
+  });
+
+  test('disconnected socket: nothing to release', async () => {
+    await startReady();
+    socket.connected = false;
+    host.dispose();
+    expect(socket.of('engine:release')).toEqual([]);
+  });
+});
+
 describe('job relay', () => {
   test('job commands → one worker cmd each, in order (blocks stay whole); output batched; move line flushes batch then engine:done', async () => {
     await startReady();

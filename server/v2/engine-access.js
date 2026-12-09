@@ -6,8 +6,6 @@
  *
  *   v2:analyze {leaseId, gameId, ply?}  C→S  ack {ok, ply, variant, threads, best, stats} | {ok:false, code}
  *                                            gameId 'lab' = one fixed position, to measure a device without a game
- *   v2:engine_release {leaseId}         C→S  the SPA left the engine's route: v1 leases end with the page's socket,
- *                                            v2 keeps its socket
  *
  * Owner rule (planning.md § EngineManager): no lease while the user is in a live game against a human, in any tab.
  * Checked when the lease is asked for, again per job, and by a sweep that ends a lease whose owner started a
@@ -117,11 +115,6 @@ async function analyze(socket, payload) {
   };
 }
 
-function release(socket, payload) {
-  const id = payload && payload.leaseId;
-  if (typeof id === 'string' && EngineHandler.getLeaseManager().owned(id, socket.id)) EngineHandler.revokeLease(id);
-}
-
 function sweep() {
   const leases = EngineHandler.getLeaseManager();
   for (const l of leases.list()) if (l.purpose === ANALYSIS && inLiveGame(l.userId)) EngineHandler.revokeLease(l.id);
@@ -138,11 +131,10 @@ function wire(io) {
         ack({ ok: false, code });
       });
     });
-    socket.on('v2:engine_release', (payload) => release(socket, payload));
   });
   const timer = setInterval(sweep, SWEEP_MS);
   timer.unref();
   return () => clearInterval(timer);
 }
 
-module.exports = { wire, authorize, analyze, release, sweep, inLiveGame, IN_LIVE_GAME };
+module.exports = { wire, authorize, analyze, sweep, inLiveGame, IN_LIVE_GAME };

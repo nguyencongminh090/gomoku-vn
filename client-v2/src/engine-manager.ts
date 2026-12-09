@@ -5,10 +5,8 @@
  *
  * One engine per browser: an exclusive Web Lock held from start() until dispose(). "Run it here" steals the lock and
  * takes the server lease; the other tab's lock request then rejects and that tab disposes itself.
- * The worker, the lease and the files belong to v1's EngineHost, which is used as it is. Two things it was not built
- * for, because v1 ends an engine by leaving the page, are handled here:
- *   - dispose() while start() is still running: the host would go on and spawn its worker → it gets NoWorker;
- *   - a lease dies only with its socket, and the SPA keeps its socket → `v2:engine_release`.
+ * The worker, the lease and the files belong to v1's EngineHost, which is used as it is: its dispose() cancels a
+ * running start(), terminates the worker and gives the lease back (`engine:release`, #587).
  */
 import { signal } from '@preact/signals';
 import type { Cell } from './types';
@@ -30,15 +28,12 @@ export interface EngineDeps {
   createHost(onState: (s: string) => void): Promise<Host> | Host;
   /** Acked emit; rejects on timeout. */
   request(ev: string, data: object, timeoutMs: number): Promise<any>;
-  emit(ev: string, data: object): void;
   locks?: Pick<LockManager, 'request'>;
 }
 
 export const ENGINE_LOCK = 'play3cr-engine';
 export const OTHER_TAB = 'ENGINE_LEASE_HELD'; // the server's own code for the same situation
 const ANALYZE_TIMEOUT_MS = 20_000;            // server: 8 s search + stop grace
-
-class NoWorker { constructor() { throw new Error('engine disposed'); } }
 
 export class EngineManager {
   readonly state = signal<EngineState>('idle');
@@ -148,10 +143,7 @@ export class EngineManager {
   }
 
   private drop(host: Host): void {
-    const leaseId = host.leaseId;
-    host.WorkerCtor = NoWorker;
     host.dispose();
-    if (leaseId) this.deps.emit('v2:engine_release', { leaseId });
   }
 
   /** Resolves once the lock is ours (or false). The lock itself is held until releaseLock(). */

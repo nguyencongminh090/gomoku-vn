@@ -32,11 +32,10 @@ beforeEach(() => { locks = fakeLocks(); });
 
 function tab(withLocks = true) {
   const hosts: FakeHost[] = [];
-  const emit = vi.fn();
   const request = vi.fn(async (): Promise<any> => ({ ok: true, ply: 1, variant: 'multi', threads: 4, best: null, stats: null }));
-  const m = new EngineManager({ createHost: (f) => { const h = new FakeHost(f); hosts.push(h); return h; }, emit, request, locks: withLocks ? locks as any : undefined });
+  const m = new EngineManager({ createHost: (f) => { const h = new FakeHost(f); hosts.push(h); return h; }, request, locks: withLocks ? locks as any : undefined });
   const up = async (takeover = false) => { const p = m.start('g', takeover); await flush(); hosts.at(-1)!.settle({ ok: true }); return p; };
-  return { m, hosts, emit, request, up };
+  return { m, hosts, request, up };
 }
 
 describe('EngineManager', () => {
@@ -56,25 +55,23 @@ describe('EngineManager', () => {
   });
 
   test('dispose ends worker, lease and lock, once', async () => {
-    const { m, hosts, emit, up } = tab();
+    const { m, hosts, up } = tab();
     await up();
     expect(locks.held).toBe(true);
     m.dispose('route'); m.dispose('hidden');
     await flush();
     expect(hosts[0]!.disposed).toBe(1);
-    expect(emit.mock.calls).toEqual([['v2:engine_release', { leaseId: 'L' }]]);
     expect(locks.held).toBe(false);
     expect(m.stopReason.value).toBe('route');
   });
 
-  test('dispose during loading: the late lease is released and no worker can be made', async () => {
-    const { m, hosts, emit } = tab();
+  test('dispose during loading: the host is disposed at once (it cancels start and releases the lease, #587)', async () => {
+    const { m, hosts } = tab();
     const p = m.start('g'); await flush();
     m.dispose('route');
-    expect(() => new (hosts[0]!.WorkerCtor as any)()).toThrow();
+    expect(hosts[0]!.disposed).toBe(1);
     hosts[0]!.settle({ ok: true });
     expect(await p).toBe(false);
-    expect(emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'L' });
     expect(m.state.value).toBe('disposed');
   });
 
@@ -170,7 +167,6 @@ describe('EngineManager', () => {
     const blockedLocks = { request: vi.fn(() => Promise.reject(new DOMException('blocked', 'SecurityError'))) };
     const m = new EngineManager({
       createHost: (f) => { const h = new FakeHost(f); hosts.push(h); return h; },
-      emit: vi.fn(),
       request: vi.fn(async (): Promise<any> => ({ ok: true, ply: 1, variant: 'multi', threads: 4, best: null, stats: null })),
       locks: blockedLocks as any,
     });
@@ -210,7 +206,6 @@ describe('EngineManager', () => {
   });
 
   test('host.start() calling dispose() → onState("ended") on load failure preserves ENGINE_LOAD_FAILED instead of silently disposing', async () => {
-    const emit = vi.fn();
     let onStateCb!: (s: string) => void;
     const realLikeHost: Host = {
       state: 'idle', leaseId: null, variant: 'multi', worker: null, WorkerCtor: class {},
@@ -229,7 +224,6 @@ describe('EngineManager', () => {
     };
     const m = new EngineManager({
       createHost: (f) => { onStateCb = f; return realLikeHost; },
-      emit,
       request: vi.fn(),
       locks: locks as any,
     });
@@ -244,7 +238,7 @@ describe('EngineManager', () => {
       start: async () => { throw new Error('boom'); },
       dispose() {},
     };
-    const m2 = new EngineManager({ createHost: () => throwingHost, emit, request: vi.fn(), locks: locks as any });
+    const m2 = new EngineManager({ createHost: () => throwingHost, request: vi.fn(), locks: locks as any });
     expect(await m2.start('g')).toBe(false);
     await flush();
     expect([m2.state.value, m2.error.value, locks.held]).toEqual(['idle', 'ENGINE_LOAD_FAILED', false]);

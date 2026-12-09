@@ -11,6 +11,7 @@
  *   engine:stop    {leaseId, jobId, hard|command} S→C  hard: terminate + respawn worker; command: send it (multi YXSTOP)
  *   engine:end     {leaseId, reason}            S→C  lease over: client terminates its worker
  *   engine:error   {leaseId, jobId?, code}      C→S  load failure / crash
+ *   engine:release {leaseId}                    C→S  host disposed: lease ends now (owner socket only, #587)
  *
  * The client is untrusted: every C→S event is checked for lease ownership (socket id), rate-limited and
  * size-capped; jobs are built only by the server (EngineService/JobFactory). Who may lease for a purpose is
@@ -204,6 +205,13 @@ function register(io, socket) {
     if (!s.transport.ready) { leaseManager().revoke(s.lease.id, END.CLIENT_ERROR); return 'ok'; }
     return s.transport.deliverError(p.jobId);
   }));
+
+  // #587: the owner gives the lease back (host disposed while the socket lives on). Owner socket only; no
+  // touch(), no strike: a stale or foreign id is ignored.
+  socket.on('engine:release', (payload) => {
+    const id = payload && payload.leaseId;
+    if (typeof id === 'string' && leaseManager().owned(id, socket.id)) leaseManager().revoke(id, END.RELEASED);
+  });
 
   socket.on('disconnect', () => {
     if (state.leases) state.leases.revokeBySocket(socket.id, END.DISCONNECT);

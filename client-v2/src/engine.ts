@@ -16,7 +16,6 @@ export const engine = new EngineManager({
     return new EngineHost(sock, { onState });
   },
   request,
-  emit: (ev, data) => getClient()?.emit(ev, data),
   locks: navigator.locks,
 });
 
