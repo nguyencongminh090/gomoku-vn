@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -12,11 +13,13 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { verifyToken } = require('../middleware/auth');
 const svc = require('../managers/DmService');
+const { validateBody, validateQuery } = require('../contracts/http');
+const { dmHistoryQuerySchema, dmSendBodySchema } = require('../contracts/dm');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -42,25 +45,22 @@ router.get('/', h((req, res) => {
 }));
 
 // By user id (lobby chat windows know ids, not usernames). Registered first; "/id/x" has two segments so it never shadows a username.
-router.get('/id/:userId', h((req, res) => {
+router.get('/id/:userId', validateQuery(dmHistoryQuerySchema), h((req, res) => {
   res.set('Cache-Control', 'no-store');
-  const before = parseInt(req.query.before, 10);
-  res.json(svc.historyById(req.user.userId, req.params.userId, Number.isInteger(before) ? before : undefined));
+  res.json(svc.historyById(req.user.userId, req.params.userId, req.validatedQuery.before));
 }));
 
 router.post('/id/:userId/read', h((req, res) => {
   res.json({ unread: svc.markReadById(req.user.userId, req.params.userId) });
 }));
 
-router.get('/:username', h((req, res) => {
+router.get('/:username', validateQuery(dmHistoryQuerySchema), h((req, res) => {
   res.set('Cache-Control', 'no-store');
-  const before = parseInt(req.query.before, 10);
-  res.json(svc.history(req.user.userId, req.params.username, Number.isInteger(before) ? before : undefined));
+  res.json(svc.history(req.user.userId, req.params.username, req.validatedQuery.before));
 }));
 
-router.post('/:username', express.json({ limit: '4kb' }), h((req, res) => {
-  const text = req.body && typeof req.body.text === 'string' ? req.body.text : '';
-  res.status(201).json(svc.send(req.user.userId, req.params.username, text));
+router.post('/:username', express.json({ limit: '4kb' }), validateBody(dmSendBodySchema), h((req, res) => {
+  res.status(201).json(svc.send(req.user.userId, req.params.username, req.validatedBody.text));
 }));
 
 router.post('/:username/read', h((req, res) => {
