@@ -1,6 +1,6 @@
 # 2026-12-09 19:00 — #593 v2 SPA: Social, Profile & Settings pages
 ## Prompt
-"do #593" (after #592 landed on `feature/v2-spa`; worktree `../gomoku-vn-wt-580`, uncommitted).
+"do #593" (after #592 landed on `feature/v2-spa`; code commit 87c8e594 in worktree `../gomoku-vn-wt-580`, not pushed).
 ## Root cause
 Port, not a bug. Traps met on the way:
 - `GET /api/dm` / `/api/dm/:username` returned `with` without `userId`, but the v2 DM drawer (`shell-store.openDm`) is keyed by id → `DmService.person()` now adds `userId`. `FriendService.person()` must NOT (friends-route test "no user ids"), so Social/Profile open a chat via `dm-open.ts` (history route → `with.userId`).

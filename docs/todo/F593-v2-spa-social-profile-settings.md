@@ -1,5 +1,5 @@
 # F593 — v2 SPA: Social, Profile & Settings pages
-**Status:** ✅ DONE 2026-12-09, code uncommitted in ../gomoku-vn-wt-580 (feature/v2-spa); see fix-log 2026-12-09-f593
+**Status:** ✅ DONE 2026-12-09, code 87c8e594 on feature/v2-spa (not pushed); see fix-log 2026-12-09-f593
 **Area:** `client-v2/src/pages/social.tsx`, `client-v2/src/pages/profile.tsx`, `client-v2/src/pages/settings.tsx`, `client-v2/src/router.ts`, `server/v2/shell.js`, `client-v2/tests/**` (branch `feature/v2-spa`)
 **From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F592
 
