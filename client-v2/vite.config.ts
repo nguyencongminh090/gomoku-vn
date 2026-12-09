@@ -13,6 +13,7 @@ const I18N_PREFIXES = [
   'home.', 'qm.', 'rooms.', 'lobby.', 'landing.', 'login.', 'modal.', 'notif.', 'private_chat.',
   'dm.', 'card.', 'friends.', 'challenge.', 'presence.', 'privacy.', 'shell.',
   'settings.', 'gset.', 'profile.', 'social.', 'badge.', 'clubs.', 'puzzles.level_', 'board.', 'avatar.', 'replay.', 'history.',
+  'tournaments.', 'tdetail.', 'tmatch.', 'sched.',
 ];
 const I18N_KEYS = new Set(['nav.logout', 'seo.title_profile', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
   // Room settings tab (F591): only these of v1's settings.* group.
@@ -59,7 +60,7 @@ function staticShell(): Plugin {
       const byFile = new Map(chunks.map((c) => [c.fileName, c]));
       const routes: Record<string, { js: string[]; css: string[] }> = {};
       for (const c of chunks) {
-        const m = /\/src\/pages\/(\w+)\.tsx$/.exec(c.facadeModuleId ?? '');
+        const m = /\/src\/pages\/([\w-]+)\.tsx$/.exec(c.facadeModuleId ?? '');
         if (!m || !c.isDynamicEntry) continue;
         const js = new Set<string>(); const css = new Set<string>();
         const walk = (f: string) => {

@@ -4,7 +4,7 @@
  */
 import { effect, signal } from '@preact/signals';
 import { GvnSession, SocketClient, type SocketClientApi } from './v1';
-import { route } from './router';
+import { route, type RouteName } from './router';
 import type { User } from './types';
 
 export const me = signal<User | null>(GvnSession.getUser());
@@ -27,6 +27,14 @@ export function onDisconnect(cb: () => void): () => void {
   return () => { const i = cleanups.indexOf(cb); if (i >= 0) cleanups.splice(i, 1); };
 }
 
+/** F586: server page-type allowlist (`server/contracts/room.js` pageSetSchema). */
+export function pageForRoute(name: RouteName): 'lobby' | 'room' | 'tournament' | 'tmatch' {
+  if (name === 'room') return 'room';
+  if (name === 'tournament') return 'tournament';
+  if (name === 'tournament-match') return 'tmatch';
+  return 'lobby';
+}
+
 /** Open the socket if this browser believes it is signed in. Idempotent. */
 export function connect(): SocketClientApi | null {
   if (client) return client;
@@ -42,9 +50,9 @@ export function connect(): SocketClientApi | null {
   let sent: string | null = null;
   let dirty = false;
   let first = true;
-  let currentPage: string = route.value.name === 'room' ? 'room' : 'lobby';
+  let currentPage: string = pageForRoute(route.value.name);
   stopPageEffect = effect(() => {
-    const page = route.value.name === 'room' ? 'room' : 'lobby';
+    const page = pageForRoute(route.value.name);
     currentPage = page;
     const sock = client?.socket;
     if (!sock) return;

@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { EnginePanel } from '../engine-panel';
 import { lang, t } from '../i18n';
 import { MoveNode, MoveTree, type MoveColor, type PortalPair, type WallCell } from '../move-tree';
-import { navigate, profilePath, route } from '../router';
+import { navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
 import type { BoardApi } from '../types';
 import { Avatar, Icon, Link } from '../ui';
@@ -392,7 +392,7 @@ export default function Replay() {
     stopAutoPlay();
     const g = gameRef.current;
     if (g?.tournament_id) {
-      window.location.href = `/tournament.html?id=${encodeURIComponent(String(g.tournament_id))}`;
+      navigate(tournamentPath(String(g.tournament_id)));
       return;
     }
     if (window.history.length > 1) window.history.back();

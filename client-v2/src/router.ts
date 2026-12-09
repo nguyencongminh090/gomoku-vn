@@ -1,7 +1,7 @@
 /** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
 import { signal } from '@preact/signals';
 
-export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'clubs' | 'club' | 'missing';
+export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'clubs' | 'club' | 'tournament' | 'tournament-match' | 'missing';
 export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
@@ -9,6 +9,8 @@ const PATHS: Record<string, RouteName> = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
   '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
+  '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
+  '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
 };
 const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
 
@@ -71,4 +73,17 @@ export function replayPath(id: string, opts: { source?: 'tournament'; move?: num
   if (typeof opts.move === 'number' && Number.isInteger(opts.move) && opts.move > 0) q.set('move', String(opts.move));
   const qs = q.toString();
   return `/replay/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
+}
+
+export function tournamentPath(id?: string, opts: { ready?: string; report?: string; pairing?: string } = {}): string {
+  if (!id) return '/tournaments';
+  const q = new URLSearchParams({ id });
+  if (opts.ready) q.set('ready', opts.ready);
+  if (opts.report) q.set('report', opts.report);
+  if (opts.pairing) q.set('pairing', opts.pairing);
+  return `/tournament?${q.toString()}`;
+}
+
+export function tournamentMatchPath(tournamentId: string, pairingId: string): string {
+  return `/tournament-match?${new URLSearchParams({ tournamentId, pairingId }).toString()}`;
 }

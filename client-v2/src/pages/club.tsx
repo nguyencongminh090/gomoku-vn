@@ -11,7 +11,7 @@ import { Chat, type Act } from '../club-chat';
 import { Crest, COLOR_KEYS, GenBanner, Rail, clubError, colorKey, useMine } from '../club-kit';
 import { P, fmtWhen, ic, type ChatSet, type ClubData, type HistoryRow, type Person } from '../club-util';
 import { lang, t } from '../i18n';
-import { clubPath, navigate, profilePath, route } from '../router';
+import { clubPath, navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
 import { Link } from '../ui';
 
@@ -178,14 +178,14 @@ export function Club() {
           {channel === 'events' && <Events club={club} base={base} member={member} staff={staff} act={act} load={load} />}
           {channel === 'tournaments' && (
             <section class="cl-panel cl-page" id="cb-panel-tournaments">
-              {staff && <div class="pform__row cl-page__top"><button type="button" class="pbtn pbtn--primary" id="cb-tournament-new" onClick={() => { try { sessionStorage.setItem('gvn_club_tournament', slug); } catch { /* no storage */ } location.href = '/index.html#tournaments'; }}>{t('clubs.tournament_new')}</button></div>}
+              {staff && <div class="pform__row cl-page__top"><button type="button" class="pbtn pbtn--primary" id="cb-tournament-new" onClick={() => { try { sessionStorage.setItem('gvn_club_tournament', slug); } catch { /* no storage */ } navigate('/tournaments'); }}>{t('clubs.tournament_new')}</button></div>}
               <div id="cb-tournaments" class="prows prows--tickets">
                 {club.tournaments.length ? club.tournaments.map((x) => {
                   const when = new Date(x.startedAt || x.createdAt).toLocaleDateString(lang.value);
                   const meta = x.format === 'team'
                     ? ['Đấu đội CLB', t(`clubs.tstatus_${x.status}`), x.teams?.length === 2 ? `${x.teams[0]!.name} đấu ${x.teams[1]!.name}` : `${x.teams?.length || 0}/2 hội nhóm`, when]
                     : [t(`clubs.tstatus_${x.status}`), `${x.players} ${t('clubs.tplayers')}`, when];
-                  return <a key={x.id} class="prow" href={`/tournament.html?id=${encodeURIComponent(x.id)}`}><div class="prow__body"><div class="prow__t">{x.name}</div><div class="prow__m prow__meta">{meta.map((s, i) => <span key={i}>{s}</span>)}</div></div></a>;
+                  return <Link key={x.id} class="prow" to={tournamentPath(x.id)}><div class="prow__body"><div class="prow__t">{x.name}</div><div class="prow__m prow__meta">{meta.map((s, i) => <span key={i}>{s}</span>)}</div></div></Link>;
                 }) : <p class="pnote">{t('clubs.no_tournaments')}</p>}
               </div>
             </section>
