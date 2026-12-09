@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -31,6 +32,16 @@ const {
   leaveLobby,
 } = require('../state');
 
+const { onValidated } = require('../../contracts/socket');
+const {
+  lobbySubscribeSchema,
+  lobbyUnsubscribeSchema,
+  lobbyOnlineQuerySchema,
+  lobbyRoomsQuerySchema,
+  roomCreateSchema,
+  roomJoinSchema,
+} = require('../../contracts/lobby');
+
 const ONLINE_SEARCH_MIN_INTERVAL_MS = 200; // #381
 
 // F573: throttle search / rooms paging per userId (not per socket) so multiple tabs don't multiply scans.
@@ -45,15 +56,15 @@ function cleanupUser(userId) {
  * Register lobby-domain event listeners on a socket.
  *
  * @param {import('socket.io').Server} io
- * @param {import('socket.io').Socket} socket
+ * @param {import('../../contracts/socket').AuthedSocket} socket
  */
 function register(io, socket) {
   const user = socket.user;
   const rateKey = (user && user.userId) || socket.id;
 
-  socket.on('lobby:subscribe', (payload) => {
+  onValidated(socket, 'lobby:subscribe', lobbySubscribeSchema, (payload) => {
     // #439: one room page per rule tab; a tab switch re-subscribes. No / unknown rule = every rule.
-    const channel = lobbyChannelOf(payload && typeof payload === 'object' ? payload.rule : undefined);
+    const channel = lobbyChannelOf(payload.rule);
     leaveLobby(socket);
     socket.join(LOBBY_ROOM);
     socket.join(lobbyRoomOf(channel));
@@ -65,9 +76,8 @@ function register(io, socket) {
   });
 
   // #381: the snapshot carries one page of the online list; search / "is this user online" is on demand.
-  socket.on('lobby:online_query', (payload, ack) => {
+  onValidated(socket, 'lobby:online_query', lobbyOnlineQuerySchema, (query, ack) => {
     if (typeof ack !== 'function') return;
-    const query = payload && typeof payload === 'object' ? payload : {};
     // A name search walks the whole online list; the client debounces at 250 ms, so anything
     // faster than this is not typing. The id lookup is O(ids) and is not throttled.
     if (!Array.isArray(query.ids)) {
@@ -76,6 +86,7 @@ function register(io, socket) {
       if (now >= last && now - last < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
       _lastOnlineSearch.set(rateKey, now);
     }
+    /** @type {any} */
     const out = queryOnlineUsers(query);
     // #497: a DM window with a FRIEND speaks the friend audience (planning §2d) — e.g. "Đang chơi, tạm rời trang"
     // instead of offline. Pull-only (the window asks), one friendship query per call; guests have no friends.
@@ -94,21 +105,21 @@ function register(io, socket) {
 
   // #382: the lobby mirrors one page of rooms; "show more" fetches the next page of the ranking.
   // #439: per rule, optionally sorted ({rule, offset, sort}).
-  socket.on('lobby:rooms_query', (payload, ack) => {
+  onValidated(socket, 'lobby:rooms_query', lobbyRoomsQuerySchema, (payload, ack) => {
     if (typeof ack !== 'function') return;
     const now = Date.now();
     // Ranks every room: same throttle as the name search above (a click, not a stream).
     const last = _lastRoomsQuery.get(rateKey) || 0;
     if (now >= last && now - last < ONLINE_SEARCH_MIN_INTERVAL_MS) { ack({ error: 'RATE_LIMITED' }); return; }
     _lastRoomsQuery.set(rateKey, now);
-    ack(queryLobbyRooms(payload && typeof payload === 'object' ? payload : {}));
+    ack(queryLobbyRooms(payload));
   });
 
-  socket.on('lobby:unsubscribe', () => {
+  onValidated(socket, 'lobby:unsubscribe', lobbyUnsubscribeSchema, () => {
     leaveLobby(socket);
   });
 
-  socket.on('room:create', (payload = {}) => {
+  onValidated(socket, 'room:create', roomCreateSchema, (payload) => {
     // roomIds currently sitting in DisconnectHandler's empty-room grace
     // window (state.js `emptyRoomGraceTimers` is keyed by userId, not
     // roomId, so collect the `.roomId` off each pending entry) — passed
@@ -118,6 +129,7 @@ function register(io, socket) {
     const graceRoomIds = new Set();
     for (const { roomId } of emptyRoomGraceTimers.values()) graceRoomIds.add(roomId);
 
+    /** @type {any} */
     const result = roomManager.createRoom(
       {
         userId: user.userId,
@@ -129,7 +141,7 @@ function register(io, socket) {
         // that proxy into one shared IP for quota purposes.
         ip: getClientIp(socket),
       },
-      payload.settings || {},
+      payload.settings,
       graceRoomIds
     );
 
@@ -154,15 +166,16 @@ function register(io, socket) {
     broadcastLobbyUpdate(io, room.roomId);
   });
 
-  socket.on('room:join', (payload = {}) => {
+  onValidated(socket, 'room:join', roomJoinSchema, (payload) => {
     if (!payload.roomId) {
       socket.emit('room:error', { message: 'Thiếu mã phòng.', code: 'MISSING_ROOM_ID' });
       return;
     }
 
+    /** @type {any} */
     const result = roomManager.joinRoom(
       { userId: user.userId, displayName: user.displayName, isGuest: user.isGuest },
-      payload.roomId
+      /** @type {any} */ (payload.roomId) // truthy, any type: RoomManager decides (ROOM_NOT_FOUND)
     );
 
     if (result.error) {
