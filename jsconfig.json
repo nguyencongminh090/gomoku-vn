@@ -12,7 +12,8 @@
     "resolveJsonModule": true
   },
   "include": [
-    "server/**/*.js"
+    "server/**/*.js",
+    "server/**/*.d.ts"
   ],
   "exclude": [
     "node_modules",

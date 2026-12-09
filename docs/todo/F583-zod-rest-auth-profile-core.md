@@ -1,5 +1,5 @@
 # F583 — Zod boundaries + `checkJs`: REST auth, profile, games & core routes
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 (uncommitted on `feature/583-zod-rest-auth-profile-core`)
 **Area:** `server/contracts/{auth,profile,games}.js`, `server/routes/{auth,profile,games,tournamentGames,presence,home,shell,health,engine-files}.js`
 **From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
 
@@ -28,3 +28,10 @@ Follows F579 (`validateBody`/`validateQuery`, per-file `// @ts-check`, pure cont
 - For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests cover valid/invalid query and body payloads (400 `BODY_INVALID` shape) without regressing existing route error codes.
+
+## Result
+- Contracts: `server/contracts/{common,auth,profile,games}.js` (common = `clampedIntQueryParam` moved from rankings + `lenientBodyObject`: non-object body reads as `{}`); `http.js` gained `fieldErrors` + `validateBody(schema, { onInvalid })` so routes keep their tested 400 codes.
+- Wired + `// @ts-check`: auth (register/login/upgrade-session; INVALID_CREDENTIALS untouched), profile (`PUT /` per-field codes; 4 history/rating queries; avatar upload untouched), games (list/stats query, report body), tournamentGames (page/limit), presence body. `home`, `shell`, `health`, `engine-files` read no body/query (only `req.params`), so they got `// @ts-check` only; no schema needed.
+- Compatibility: no new rejection. Queries never 400; `DAY_INVALID` is still checked after the 404/403 gates; `/games` + `/tournaments/:id/games` keep radix-less `parseInt`.
+- Added `server/types/express.d.ts` (`req.user`/`validatedQuery`); `jsconfig.json` includes `*.d.ts`. `rateLimit` import is cast (tests mock the module as a function).
+- Verification: `npm run typecheck` 0 errors; `contracts-rest-core.test.js` 47 tests; full `npm test` 352 suites / 6463 tests pass.

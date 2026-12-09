@@ -41,6 +41,12 @@ const {
   roomLeaveSchema,
   roomDetachSchema,
   roomTakeControlSchema,
+  roomSitSchema,
+  roomStandSchema,
+  roomReadySchema,
+  roomPresenceSchema,
+  roomSettingsSchema,
+  roomKickSchema,
 } = require('../../contracts/room');
 
 // Lazy-require GameHandler to avoid circular dependency at load time
@@ -158,9 +164,8 @@ function register(io, socket) {
     return reply({ ok: true, roomId });
   });
 
-  socket.on('room:sit', (/** @type {any} */ payload = {}) => {
-    const slot = parseInt(payload.slot, 10);
-    const result = roomManager.sitDown(user.userId, slot);
+  onValidated(socket, 'room:sit', roomSitSchema, (payload) => {
+    const result = roomManager.sitDown(user.userId, payload.slot);
     if (result.error) {
       socket.emit('room:error', { message: result.error, code: result.code });
       return;
@@ -170,7 +175,7 @@ function register(io, socket) {
     broadcastLobbyUpdate(io, result.room.roomId);
   });
 
-  socket.on('room:stand', () => {
+  onValidated(socket, 'room:stand', roomStandSchema, () => {
     const result = roomManager.standUp(user.userId);
     if (result.error) {
       socket.emit('room:error', { message: result.error, code: result.code });
@@ -186,21 +191,21 @@ function register(io, socket) {
   // fires often (every tab switch) and isn't worth surfacing a toast for a
   // stale/out-of-room event.
   // #372 / F573: site-wide away = ALL active tabs away; room presence = ANY tab on that room active.
-  const onPresence = (/** @type {any} */ payload = {}) => {
+  const onPresence = (/** @type {import('../../contracts/room').RoomPresencePayload} */ payload) => {
     // An evicted socket (replaced by another session/tab, still draining) must not overwrite live state.
     if (!isSocketActive(socket)) return;
-    const presence = payload.presence === 'away' ? 'away' : 'active';
+    const presence = payload.presence;
     setSocketPresence(socket, presence);
     const roomId = roomManager.getRoomIdByUser(user.userId);
     if (!roomId) return; // not in a room: the site-wide state above is all there is
     // #373 / F573 / B575: aggregate across all active tabs showing THIS room; a lobby tab never marks the table away.
     syncRoomPresence(io, user.userId, roomId);
   };
-  socket.on('room:presence', onPresence);
-  socket.on('presence:set', onPresence);
+  onValidated(socket, 'room:presence', roomPresenceSchema, onPresence);
+  onValidated(socket, 'presence:set', roomPresenceSchema, onPresence);
 
-  socket.on('room:settings', (/** @type {any} */ payload = {}) => {
-    const result = roomManager.updateSettings(user.userId, payload.settings || {});
+  onValidated(socket, 'room:settings', roomSettingsSchema, (payload) => {
+    const result = roomManager.updateSettings(user.userId, payload.settings);
     if (result.error) {
       socket.emit('room:error', { message: result.error, code: result.code });
       return;
@@ -224,7 +229,7 @@ function register(io, socket) {
     });
   });
 
-  socket.on('room:ready', () => {
+  onValidated(socket, 'room:ready', roomReadySchema, () => {
     const result = roomManager.confirmStart(user.userId);
     if (result.error) {
       socket.emit('room:error', { message: result.error, code: result.code });
@@ -247,8 +252,8 @@ function register(io, socket) {
     }
   });
 
-  socket.on('room:kick', (/** @type {any} */ payload = {}) => {
-    const targetId = payload.userId;
+  onValidated(socket, 'room:kick', roomKickSchema, (payload) => {
+    const targetId = /** @type {any} */ (payload.userId);
     if (!targetId) {
       socket.emit('room:error', { message: 'Thiếu thông tin người dùng.', code: 'MISSING_USER_INFO' });
       return;

@@ -13,6 +13,7 @@
  */
 
 const { z } = require('zod');
+const { anyPayload, lenientObject, rawField } = require('./common-lobby');
 
 const roomLeaveSchema = z.strictObject({}).optional();
 const roomDetachSchema = z.strictObject({}).optional();
@@ -37,9 +38,37 @@ const roomTakeControlAckSchema = z.union([
  * @typedef {import('zod').infer<typeof roomTakeControlAckSchema>} RoomTakeControlAck
  */
 
+// ── F581: remaining RoomHandler events (lenient; reproduce the pre-Zod coercion) ──────────────────
+const roomSitSchema = lenientObject({
+  slot: z.unknown().optional().transform((v) => parseInt(String(v), 10)), // NaN → INVALID_SEAT in RoomManager
+});
+const roomStandSchema = anyPayload;
+const roomReadySchema = anyPayload;
+const roomPresenceSchema = lenientObject({
+  presence: z.unknown().optional().transform((v) => (v === 'away' ? /** @type {'away'} */ ('away') : /** @type {'active'} */ ('active'))),
+});
+const roomSettingsSchema = lenientObject({
+  settings: z.unknown().optional().transform((v) => v || {}),
+});
+const roomKickSchema = lenientObject({ userId: rawField() }); // falsy → MISSING_USER_INFO in the handler
+
+/**
+ * @typedef {import('zod').infer<typeof roomSitSchema>} RoomSitPayload
+ * @typedef {import('zod').infer<typeof roomPresenceSchema>} RoomPresencePayload
+ * @typedef {import('zod').infer<typeof roomSettingsSchema>} RoomSettingsPayload
+ * @typedef {import('zod').infer<typeof roomKickSchema>} RoomKickPayload
+ */
+
 module.exports = {
   roomLeaveSchema,
   roomDetachSchema,
   roomTakeControlSchema,
   roomTakeControlAckSchema,
+  roomSitSchema,
+  roomStandSchema,
+  roomReadySchema,
+  roomPresenceSchema,
+  roomSettingsSchema,
+  roomKickSchema,
 };
+

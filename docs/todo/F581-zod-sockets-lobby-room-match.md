@@ -1,5 +1,5 @@
 # F581 — Zod boundaries + `checkJs`: lobby, match & remaining room sockets
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 (branch `feature/581-zod-lobby-room-match`, uncommitted)
 **Area:** `server/contracts/{lobby,room,match}.js`, `server/socket/handlers/{LobbyHandler,RoomHandler,MatchHandler}.js`, `server/socket/home-feed.js`
 **From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
 
@@ -30,3 +30,9 @@ Follows the F579 pattern (per-file `// @ts-check`, pure `server/contracts/*.js`,
 - For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests cover valid/invalid payloads (`bad_payload` ack + missing-ack drop) and preserve existing `LobbyHandler` / `RoomHandler` error codes.
+
+## Result
+- Added `server/contracts/{common-lobby,lobby,match}.js` + 6 room schemas in `room.js`; wired `onValidated` on all 18 listeners (Lobby 6, Room 7 incl. `presence:set`, Match 2, home-feed 2). `// @ts-check` on LobbyHandler, MatchHandler, home-feed, contracts.
+- Schemas are lenient normalisers (`lenientObject`: non-object payload -> `{}`, extra keys kept, old fallbacks reproduced); none can reject, so `bad_payload` is unreachable. `room:error`/`match:error` codes and ack shapes unchanged.
+- Pre-existing quirk kept: SocketHandler turns a lone function arg (ack as only argument) into `{}`, so that ack is never called (same as before).
+- Tests: `server/tests/contracts-lobby-room-match.test.js` 25 (unit + real Socket.IO, malformed-but-accepted, missing ack). `npm run typecheck` 0 errors.

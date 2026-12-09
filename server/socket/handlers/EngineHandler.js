@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 /**
  * Client-hosted engine socket protocol (#405, features/rapfi-engine/backend-design.md §3–§5).
@@ -27,6 +28,10 @@ const { ClientWasmTransport } = require('../../engine/transports/ClientWasmTrans
 const { defaultRegistry } = require('../../engine/purposes');
 const { resolveBuild, ENGINE_VARIANTS } = require('../../engine/build');
 const { ERR, END } = require('../../engine/constants');
+const { onValidated } = require('../../contracts/socket');
+const {
+  engineRequestSchema, engineReadySchema, engineLineSchema, engineDoneSchema, engineErrorSchema,
+} = require('../../contracts/engine');
 
 const MAX_TIMEOUTS = 2;          // consecutive job timeouts before the lease is ended (slow/silent client)
 const MAX_STRIKES = 3;           // oversize / malformed / over-rate events before the lease is ended
@@ -35,6 +40,7 @@ const RATE = Object.freeze({
   output: { limit: 30, windowMs: 1000 },     // line+done+error; the global flood cap is 50/s per socket
 });
 
+/** @type {any} */
 const state = {
   enabled: config.ENGINE_LEASES_ENABLED,
   leases: null,
@@ -50,7 +56,7 @@ const state = {
 
 function leaseManager() {
   if (!state.leases) {
-    state.leases = new LeaseManager({ secret: config.JWT_SECRET, maxLeases: config.ENGINE_MAX_LEASES });
+    state.leases = new LeaseManager(/** @type {any} */ ({ secret: config.JWT_SECRET, maxLeases: config.ENGINE_MAX_LEASES }));
     state.leases.on('end', onLeaseEnd);
     state.leases.startSweeper();
   }
@@ -135,12 +141,11 @@ function register(io, socket) {
     return s || null;
   };
 
-  socket.on('engine:request', async (payload, ack) => {
+  onValidated(socket, 'engine:request', engineRequestSchema, async (p, ack) => {
     const reply = ackOf(ack);
     try {
       if (!state.enabled) return reply({ ok: false, code: ERR.DISABLED });
       if (!allowRequest()) return reply({ ok: false, code: ERR.RATE_LIMITED });
-      const p = payload || {};
       const purpose = typeof p.purpose === 'string' ? p.purpose : '';
       const gameId = p.gameId == null ? null : String(p.gameId).slice(0, 64);
       if (!state.purposes.get(purpose)) return reply({ ok: false, code: ERR.UNKNOWN_PURPOSE });
@@ -174,7 +179,7 @@ function register(io, socket) {
     }
   });
 
-  socket.on('engine:ready', (payload) => {
+  onValidated(socket, 'engine:ready', engineReadySchema, (payload) => {
     const s = own(payload);
     if (!s || s.transport.ready) return;
     leaseManager().markReady(s.lease.id);
@@ -189,9 +194,11 @@ function register(io, socket) {
   // A rejected batch must never vanish silently: a dropped line corrupts the PV reducer and a dropped move
   // turns into a TIMEOUT. So any cap/rate violation fails the in-flight job explicitly (ENGINE_ERROR → caller
   // fallback) and counts a strike. engine:done skips the rate bucket: inFlight already allows one per job.
+  /** @type {(fn: (s: any, p: any) => string | null | undefined, opts?: { limited?: boolean }) => (payload: any) => void} */
   const output = (fn, { limited = true } = {}) => (payload) => {
     const s = own(payload);
     if (!s) return;
+    /** @type {string | null | undefined} */
     let r = limited && !allowOutput('output') ? ERR.RATE_LIMITED : null;
     if (!r) r = fn(s, payload);
     if (r === 'ok' || r === 'stale') return;
@@ -199,9 +206,9 @@ function register(io, socket) {
     strike(s, r);
   };
 
-  socket.on('engine:line', output((s, p) => s.transport.deliverLines(p.jobId, p.lines)));
-  socket.on('engine:done', output((s, p) => s.transport.deliverDone(p.jobId, p.moveLine), { limited: false }));
-  socket.on('engine:error', output((s, p) => {
+  onValidated(socket, 'engine:line', engineLineSchema, output((s, p) => s.transport.deliverLines(p.jobId, p.lines)));
+  onValidated(socket, 'engine:done', engineDoneSchema, output((s, p) => s.transport.deliverDone(p.jobId, p.moveLine), { limited: false }));
+  onValidated(socket, 'engine:error', engineErrorSchema, output((s, p) => {
     if (!s.transport.ready) { leaseManager().revoke(s.lease.id, END.CLIENT_ERROR); return 'ok'; }
     return s.transport.deliverError(p.jobId);
   }));
@@ -233,6 +240,7 @@ function revokeForGame(gameId, reason = END.GAME_OVER) { return state.leases ? s
 function getLeaseManager() { return leaseManager(); }
 
 /** Test seam. */
+/** @param {{ enabled?: boolean, buildOpts?: any, serviceOpts?: any, purposes?: any, leases?: any }} [opts] */
 function _configure({ enabled, buildOpts, serviceOpts, purposes, leases } = {}) {
   if (enabled !== undefined) state.enabled = enabled;
   if (buildOpts) { state.buildOpts = buildOpts; state.build = undefined; }
