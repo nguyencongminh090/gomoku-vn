@@ -1,0 +1,850 @@
+/** Room events and moves against a fake SocketClient, with v1's real board, codec and clock maths. */
+import { options, render } from 'preact';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { GameState } from '../src/types';
+
+const h = vi.hoisted(() => {
+  let handlers = new Map<string, Array<(...a: any[]) => void>>();
+  let user = { userId: 'me', displayName: 'Me', isGuest: true };
+  const engineReleased: string[] = [];
+  const engineStarts: Array<{ purpose: string; gameId: string; takeover?: boolean }> = [];
+  const makeClient = () => {
+    const map = new Map<string, Array<(...a: any[]) => void>>();
+    const c = {
+      socket: null as any, emit: vi.fn(), acks: [] as Array<{ ev: string; data: any; cb: (e: Error | null, r?: any) => void }>,
+      on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
+      emitAck(ev: string, data: any, _ms: number, cb: any) { c.acks.push({ ev, data, cb }); },
+      enter: vi.fn(), detach: vi.fn(), destroy: vi.fn(), bindStatusBanner() {}, _reportPresence: vi.fn(),
+    };
+    c.socket = { on: c.on, auth: {} as Record<string, unknown> };
+    handlers = map;
+    return c;
+  };
+  let client = makeClient();
+  let sharedCount = 0;
+  return {
+    get client() { return client; },
+    get user() { return user; },
+    engineStarts,
+    engineReleased,
+    setUser(u: typeof user) { user = u; },
+    shared() {
+      sharedCount++;
+      if (sharedCount > 1) client = makeClient();
+      return client;
+    },
+    fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)),
+  };
+});
+vi.mock('@v1/js/engine/engine-host.js', () => ({
+  EngineHost: class FakeEngineHost {
+    state = 'idle'; leaseId: string | null = null; variant: string | null = 'multi'; worker: unknown = null; WorkerCtor: unknown = class {};
+    constructor(public socket: any, public opts: { onState?: (s: string) => void } = {}) {}
+    async start(args: { purpose: string; gameId: string; takeover?: boolean }) {
+      h.engineStarts.push(args);
+      this.leaseId = `lease-${args.gameId}`;
+      this.state = 'ready';
+      return { ok: true, leaseId: this.leaseId };
+    }
+    dispose() { if (this.leaseId) h.engineReleased.push(this.leaseId); this.leaseId = null; this.state = 'disposed'; }
+  },
+}));
+vi.mock('../src/v1', async (orig) => {
+  const real = await orig<typeof import('../src/v1')>();
+  return {
+    ...real,
+    GvnSession: {
+      getUser: () => h.user,
+      setUser(u: any) { h.setUser(u); },
+      clearUser() {},
+      hasBelievedSession: () => true,
+      logout: async () => true,
+    },
+    SocketClient: { shared: () => h.shared() },
+  };
+});
+
+const store = await import('../src/room-store');
+const { engine, runEngine } = await import('../src/engine');
+const { EnginePanel } = await import('../src/engine-panel');
+const { connect, getClient, logout, me } = await import('../src/socket');
+const { navigate, roomPath, route } = await import('../src/router');
+const { MovedCodec } = await import('../src/v1');
+const { default: Room } = await import('../src/pages/room');
+const { Login } = await import('../src/pages/login');
+const encode = (MovedCodec as any).encode as (p: object) => unknown[];
+
+const ID = '#AAA';
+const user = (id: string, slot: 1 | 2) => ({ userId: id, displayName: id, slot, ready: false, presence: 'active', avatarUrl: null });
+const sync = (activeColor: 'black' | 'white') => ({ black: 600, white: 600, activeColor, running: true, deadline: Date.now() + 600_000, serverTime: Date.now() });
+const gameState = (o: Partial<GameState> = {}): GameState => ({
+  gameId: 'g1', roomId: ID, boardSize: 15, board: Array.from({ length: 15 }, () => Array(15).fill(0)), walls: [], portals: [], firstMoveZones: [],
+  players: [{ userId: 'me', displayName: 'me', color: 'BLACK' }, { userId: 'opp', displayName: 'opp', color: 'WHITE' }],
+  currentTurn: 'me', moveHistory: [], moveCount: 0, status: 'ongoing', result: null, undoOffer: null, rated: false, winningRule: 'freestyle', timerSync: sync('black'), ...o,
+});
+const joined = (o: object = {}) => ({ roomId: ID, roomName: 'r', hostId: 'me', users: [user('me', 1), user('opp', 2)], state: 'playing', readyDeadline: null, serverTime: Date.now(), settings: { boardSize: 15 }, ...o });
+const moved = (x: number, y: number, n: number) => h.fire('game:moved2', encode({
+  x, y, color: n % 2 ? 'BLACK' : 'WHITE', nextTurn: n % 2 ? 'opp' : 'me', moveCount: n, gameOver: false, result: null, timerSync: sync(n % 2 ? 'white' : 'black'),
+}));
+const sent = (ev: string) => h.client.emit.mock.calls.filter(([e]) => e === ev).length;
+const board = () => (document.getElementById('game-canvas') as any).__gboard;
+const flush = () => vi.advanceTimersByTimeAsync(20);
+
+let started = false;
+beforeEach(async () => {
+  vi.useFakeTimers({ now: 1_000_000 });
+  vi.stubGlobal('scrollTo', () => {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  document.body.innerHTML = '<div id="app"></div>';
+  h.setUser({ userId: 'me', displayName: 'Me', isGuest: true });
+  me.value = h.user;
+  if (!started) { connect(); store.startRoomStore(); started = true; }
+  else if (!getClient()) { connect(); }
+  navigate(roomPath(ID));
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  render(<Room />, document.getElementById('app')!);
+  await flush();
+  vi.clearAllMocks();
+  h.client.acks.length = 0;
+  h.engineStarts.length = 0;
+  h.engineReleased.length = 0;
+});
+afterEach(async () => { render(null, document.getElementById('app')!); navigate('/'); await flush(); engine.dispose('route'); store.elsewhere.value = null; vi.useRealTimers(); });
+
+test('moves and clock ticks render no component', async () => {
+  let renders = 0;
+  const o = options as any; const old = o.__r;
+  o.__r = (v: unknown) => { renders++; old?.(v); };
+  for (let n = 1; n <= 6; n++) { moved(n, n, n); await vi.advanceTimersByTimeAsync(1000); }
+  expect(store.currentGame()!.moveCount).toBe(6);
+  expect(document.querySelector('[data-testid=clock-black]')!.textContent).toBe('9:59');
+  expect(renders).toBe(0);
+  h.fire('game:ended', { result: { winner: 'me' } });
+  await flush();
+  expect(renders).toBeGreaterThan(0); // the counter does count
+  o.__r = old;
+});
+
+test('own move: stone at once, sent once, confirmed by the broadcast', () => {
+  board().onCellClick(7, 7);
+  board().onCellClick(8, 8); // one is in flight
+  expect(board().optimisticStone).toMatchObject({ x: 7, y: 7 });
+  expect(h.client.acks).toHaveLength(1);
+  moved(7, 7, 1);
+  expect(board().optimisticStone).toBeNull();
+  board().onCellClick(8, 8); // not my turn
+  expect(h.client.acks).toHaveLength(1);
+});
+
+test('refused move takes the stone back', () => {
+  board().onCellClick(7, 7);
+  h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });
+  expect(board().optimisticStone).toBeNull();
+  expect(store.chat.value.at(-1)?.text).toBe('no');
+});
+
+test('lost ack: one retry with the same move id, then a resync', () => {
+  board().onCellClick(7, 7);
+  h.client.acks[0]!.cb(new Error('timeout'));
+  expect(h.client.acks[1]!.data).toEqual(h.client.acks[0]!.data);
+  expect(sent('game:resync')).toBe(0);
+  h.client.acks[1]!.cb(new Error('timeout'));
+  expect([h.client.acks.length, sent('game:resync')]).toEqual([2, 1]);
+});
+
+test('acked but never broadcast → resync', async () => {
+  board().onCellClick(7, 7);
+  h.client.acks[0]!.cb(null, {});
+  await vi.advanceTimersByTimeAsync(2600);
+  expect(sent('game:resync')).toBe(1);
+});
+
+test('replayed move ignored, a gap resyncs', () => {
+  moved(1, 1, 1); moved(1, 1, 1);
+  expect([store.currentGame()!.moveHistory.length, sent('game:resync')]).toEqual([1, 0]);
+  moved(3, 3, 3);
+  expect([store.currentGame()!.moveCount, sent('game:resync')]).toEqual([1, 1]);
+});
+
+test('a silent opponent is asked about by the watchdog', async () => {
+  h.fire('room:joined', joined({ gameState: gameState({ currentTurn: 'opp' }), timerSync: sync('white') }));
+  await vi.advanceTimersByTimeAsync(84_000);
+  expect(sent('game:resync')).toBe(1);
+});
+
+test('view-only tab cannot move', () => {
+  h.fire('room:control', { roomId: ID, controlling: false });
+  board().onCellClick(7, 7);
+  expect(h.client.acks).toHaveLength(0);
+  h.fire('room:control', { roomId: ID, controlling: true });
+});
+
+test('room:updated merges a patch', () => {
+  h.fire('room:updated', { users: { upserts: [{ ...user('opp', 2), presence: 'disconnected' }], removed: [] } });
+  expect(store.room.value!.users.map((u) => u.presence)).toEqual(['active', 'disconnected']);
+  h.fire('room:updated', { users: { removed: ['opp'] } });
+  expect(store.room.value!.users).toHaveLength(1);
+  expect(store.room.value!.roomName).toBe('r');
+});
+
+test('leaving the route detaches and offers the way back; returning enters again', () => {
+  navigate('/rankings');
+  expect(h.client.detach).toHaveBeenCalledTimes(1);
+  expect([store.elsewhere.value, store.room.value]).toEqual([ID, null]);
+  navigate(roomPath(ID));
+  expect(h.client.enter).toHaveBeenCalledWith({ roomId: ID });
+  expect(store.elsewhere.value).toBeNull();
+});
+
+test('an unasked room:joined on another page never navigates', () => {
+  navigate('/rankings');
+  store.elsewhere.value = null;
+  h.fire('room:joined', joined({ gameState: gameState() }));
+  expect([route.value.name, store.elsewhere.value, store.room.value]).toEqual(['rankings', ID, null]);
+  h.fire('room:destroyed', { code: 'ROOM_GONE' }); // reconnect of a user who is in no room any more
+  expect([route.value.name, store.elsewhere.value]).toEqual(['rankings', null]);
+});
+
+test('room closed while in it → home with the reason', () => {
+  h.fire('room:destroyed', { message: 'closed' });
+  expect([route.value.name, store.notice.value, store.room.value]).toEqual(['home', 'closed', null]);
+});
+
+test('a join refused by the tab limit is sent again when admitted', () => {
+  navigate('/'); navigate(roomPath(ID));
+  h.client.enter.mockClear();
+  h.fire('session:me'); expect(h.client.enter).not.toHaveBeenCalled();
+  h.fire('session:tab_limit'); h.fire('session:me');
+  expect(h.client.enter).toHaveBeenCalledTimes(1);
+});
+
+test('logout in an active room clears state, stops timers, and re-entering after re-login joins again', async () => {
+  // Arm opponent turn watchdog + running clock + elsewhere banner.
+  h.fire('room:joined', joined({ gameState: gameState({ currentTurn: 'opp' }), timerSync: sync('white') }));
+  store.elsewhere.value = '#OTHER';
+  const oldClient = h.client;
+
+  expect(await logout()).toBe(true);
+  navigate('/login');
+
+  expect(oldClient.destroy).toHaveBeenCalledTimes(1);
+  expect(getClient()).toBeNull();
+  expect(store.room.value).toBeNull();
+  expect(store.game.value).toBeNull();
+  expect(store.currentGame()).toBeNull();
+  expect(store.elsewhere.value).toBeNull();
+  expect(store.clock.deadline).toBeNull();
+
+  // Advancing timers must not tick the stopped clock or fire the old turn watchdog.
+  const tickBefore = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(90_000);
+  expect(store.clock.values).toEqual(tickBefore);
+  expect(oldClient.emit).not.toHaveBeenCalledWith('game:resync', expect.anything());
+
+  // Re-login and open the same roomId: must emit enter() (room:join) on the new socket,
+  // and only one route→auth.page effect must remain active.
+  h.setUser({ userId: 'u2', displayName: 'User 2', isGuest: false });
+  me.value = h.user;
+  const newClient = connect()!;
+  expect(newClient).not.toBe(oldClient);
+
+  let authWrites = 0;
+  let authVal = newClient.socket!.auth;
+  Object.defineProperty(newClient.socket!, 'auth', {
+    get: () => authVal,
+    set: (v) => { authWrites++; authVal = v; },
+    configurable: true,
+  });
+
+  navigate(roomPath(ID));
+  expect(newClient.enter).toHaveBeenCalledWith({ roomId: ID });
+  expect(authWrites).toBe(1);
+});
+
+test('re-login as a different user destroys the old client and opens a new socket', async () => {
+  const oldClient = h.client;
+  store.elsewhere.value = ID;
+  navigate('/login');
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({ user: { userId: 'userB', displayName: 'User B', isGuest: false } }),
+  } as any);
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  const guestBtn = document.querySelector('[data-testid=guest]') as HTMLButtonElement;
+  guestBtn.click();
+  await flush();
+
+  fetchSpy.mockRestore();
+  expect(oldClient.destroy).toHaveBeenCalledTimes(1);
+  expect(getClient()).not.toBeNull();
+  expect(getClient()).not.toBe(oldClient);
+  expect(me.value?.userId).toBe('userB');
+  expect(store.room.value).toBeNull();
+  expect(store.elsewhere.value).toBeNull();
+});
+
+test('spectator analysing g1 disposes engine on rematch (g2) and later analyses g2, not g1', async () => {
+  const spectators = [{ userId: 'p1', displayName: 'P1', color: 'BLACK' as const }, { userId: 'p2', displayName: 'P2', color: 'WHITE' as const }];
+  h.fire('room:joined', joined({
+    users: [user('p1', 1), user('p2', 2)],
+    gameState: gameState({ gameId: 'g1', status: 'finished', players: spectators, result: { winner: 'p1' } }),
+    timerSync: sync('black'),
+  }));
+  await flush();
+
+  const run1 = runEngine('g1');
+  await flush();
+  const analyze1 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(analyze1?.data).toMatchObject({ leaseId: 'lease-g1', gameId: 'g1' });
+  analyze1!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: { line: [{ x: 7, y: 7 }], depth: 10, winrateBlack: 0.5, mateIn: null }, stats: { nps: 50_000 } });
+  await run1;
+  expect(engine.active).toBe(true);
+  expect(engine.targetGameId).toBe('g1');
+
+  // Players start Game 2 while spectator is watching: engine must dispose even though spectator is not in players.
+  h.fire('game:init', gameState({ gameId: 'g2', status: 'ongoing', players: spectators }));
+  expect(engine.active).toBe(false);
+  expect(engine.state.value).toBe('disposed');
+  expect(engine.stopReason.value).toBe('game');
+  expect(h.engineReleased).toEqual(['lease-g1']);
+
+  // Game 2 finishes; running analysis on g2 must open a lease for g2, not reuse g1.
+  h.fire('game:ended', { result: { winner: 'p2' } });
+  await flush();
+  h.client.acks.length = 0;
+  const run2 = runEngine('g2');
+  await flush();
+  const analyze2 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(h.engineStarts.map((s) => s.gameId)).toEqual(['g1', 'g2']);
+  expect(analyze2?.data).toMatchObject({ leaseId: 'lease-g2', gameId: 'g2' });
+  analyze2!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: null, stats: null });
+  await run2;
+});
+
+test('runEngine disposes previous target if switching games while active, and EnginePanel hides stale results', async () => {
+  const runLab = runEngine('lab');
+  await flush();
+  h.client.acks.find((a) => a.ev === 'v2:analyze')!.cb(null, {
+    ok: true, ply: 1, variant: 'multi', threads: 4,
+    best: { line: [{ x: 7, y: 7 }], depth: 12, winrateBlack: 0.5, mateIn: null },
+    stats: { nps: 100_000 },
+  });
+  await runLab;
+
+  // Render EnginePanel for a different gameId ('g2') while engine holds a result for 'lab'.
+  render(<EnginePanel gameId="g2" boardSize={17} />, document.getElementById('app')!);
+  await flush();
+  expect(document.querySelector('[data-testid=engine]')!.getAttribute('data-state')).toBe('idle');
+  expect(document.querySelector('[data-testid=engine-result]')).toBeNull();
+
+  // Calling runEngine('g2') while engine is still active on 'lab' must dispose 'lab' and start 'g2'.
+  h.client.acks.length = 0;
+  const runG2 = runEngine('g2');
+  await flush();
+  expect(h.engineReleased).toEqual(['lease-lab']);
+  expect(h.engineStarts.map((s) => s.gameId)).toEqual(['lab', 'g2']);
+  const analyzeG2 = h.client.acks.find((a) => a.ev === 'v2:analyze');
+  expect(analyzeG2?.data).toMatchObject({ leaseId: 'lease-g2', gameId: 'g2' });
+  analyzeG2!.cb(null, {
+    ok: true, ply: 0, variant: 'multi', threads: 4,
+    best: { line: [{ x: 8, y: 8 }], depth: 14, winrateBlack: 0.55, mateIn: null },
+    stats: { nps: 120_000 },
+  });
+  await runG2;
+  await flush();
+  expect(document.querySelector('[data-testid=engine-result]')).not.toBeNull();
+  expect(document.querySelector('[data-testid=engine-result] dd')!.textContent).toBe('I9');
+});
+
+test('reconnect room:joined with a live game stops an auto-resumed engine', async () => {
+  h.fire('room:joined', joined({ gameState: gameState({ gameId: 'g1', status: 'finished', result: { winner: 'me' } }), timerSync: sync('black') }));
+  const run1 = runEngine('g1');
+  await flush();
+  h.client.acks.find((a) => a.ev === 'v2:analyze')!.cb(null, { ok: true, ply: 0, variant: 'multi', threads: 4, best: null, stats: null });
+  await run1;
+  expect(engine.active).toBe(true);
+
+  // Socket drops and reconnects: session:me auto-restarts g1, then room:joined brings live g2.
+  h.fire('disconnect');
+  expect(engine.state.value).toBe('disposed');
+  h.fire('session:me');
+  expect(engine.active).toBe(true);
+  h.fire('room:joined', joined({ gameState: gameState({ gameId: 'g2', status: 'ongoing' }), timerSync: sync('black') }));
+  expect(engine.active).toBe(false);
+  expect(engine.stopReason.value).toBe('game');
+});
+
+test('room:error ALREADY_IN_ANOTHER_ROOM while entering #BBB preserves elsewhere pointing to #AAA', () => {
+  navigate(roomPath('#BBB'));
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.room.value).toBeNull();
+
+  h.fire('room:error', { code: 'ALREADY_IN_ANOTHER_ROOM', message: 'already in another room' });
+  expect(route.value.name).toBe('home');
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.notice.value).toBe('already in another room');
+});
+
+test('navigating away from #BBB before room:error preserves elsewhere pointing to #AAA', () => {
+  navigate(roomPath('#BBB'));
+  expect(store.elsewhere.value).toBe(ID);
+  expect(store.room.value).toBeNull();
+
+  // User backs out to Rankings before the server replies with room:error.
+  navigate('/rankings');
+  expect(route.value.name).toBe('rankings');
+  expect(store.elsewhere.value).toBe(ID);
+});
+
+test('room:joined resync clears stale draw/time offers while keeping server undoOffer', () => {
+  h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });
+  h.fire('game:time_offered', { from: 'opp', fromName: 'Opp', bonus: 60 });
+  expect(store.offers.value.draw).toBeDefined();
+  expect(store.offers.value.time).toBeDefined();
+
+  const undoOffer = { from: 'opp', fromName: 'Opp' };
+  h.fire('room:joined', joined({ gameState: gameState({ undoOffer }), timerSync: sync('black') }));
+  expect(store.offers.value).toEqual({ undo: undoOffer });
+
+  // Without undoOffer on resync, all offers are cleared.
+  h.fire('room:joined', joined({ gameState: gameState({ undoOffer: null }), timerSync: sync('black') }));
+  expect(store.offers.value).toEqual({ undo: undefined });
+});
+
+test('onMoved stops the clock when d.gameOver is true', async () => {
+  const before = document.querySelector('[data-testid=clock-white]')!.textContent;
+  h.fire('game:moved2', encode({
+    x: 7, y: 7, color: 'BLACK', nextTurn: 'opp', moveCount: 1,
+    gameOver: true, result: { winner: 'me' }, timerSync: sync('white'),
+  }));
+  expect(store.currentGame()!.status).toBe('finished');
+  const afterMove = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(afterMove);
+  expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe(before);
+});
+
+test('Offers only show to seated players in ongoing games and hide answer buttons on view-only tabs', async () => {
+  // Controlling seated player in ongoing game sees offer and both Accept/Decline buttons.
+  h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });
+  await flush();
+  const offer = document.querySelector('[data-testid=offer-draw]');
+  expect(offer).not.toBeNull();
+  expect(offer!.querySelectorAll('button')).toHaveLength(2);
+
+  // View-only sibling tab sees the offer notice without Accept/Decline buttons.
+  h.fire('room:control', { roomId: ID, controlling: false });
+  await flush();
+  const viewOnlyOffer = document.querySelector('[data-testid=offer-draw]');
+  expect(viewOnlyOffer).not.toBeNull();
+  expect(viewOnlyOffer!.querySelectorAll('button')).toHaveLength(0);
+
+  // Interrupted game hides offers even for controlling player.
+  h.fire('room:control', { roomId: ID, controlling: true });
+  h.fire('game:interrupted', { playerName: 'Opp', secondsLeft: 60 });
+  await flush();
+  expect(document.querySelector('[data-testid=offer-draw]')).toBeNull();
+
+  // Spectator in ongoing game never sees offer prompts or buttons.
+  const otherPlayers = [{ userId: 'p1', displayName: 'P1', color: 'BLACK' as const }, { userId: 'p2', displayName: 'P2', color: 'WHITE' as const }];
+  h.fire('room:joined', joined({ users: [user('p1', 1), user('p2', 2)], gameState: gameState({ players: otherPlayers, currentTurn: 'p1' }), timerSync: sync('black') }));
+  h.fire('game:draw_offered', { from: 'p1', fromName: 'P1' });
+  await flush();
+  expect(document.querySelector('[data-testid=offer-draw]')).toBeNull();
+});
+
+test('room:kicked clears elsewhere when away on another route, and game:swap2_state clears cancelled undo offer', () => {
+  // game:swap2_state with undoCancelled clears pending undo offer.
+  h.fire('game:undo_offered', { from: 'opp', fromName: 'Opp' });
+  expect(store.offers.value.undo).toBeDefined();
+  h.fire('game:swap2_state', {
+    board: store.currentGame()!.board,
+    currentTurn: 'me',
+    moveCount: 0,
+    swap2: { enabled: true, openingPhase: 'place3' },
+    players: store.currentGame()!.players,
+    undoCancelled: true,
+  });
+  expect(store.offers.value.undo).toBeUndefined();
+
+  // Leaving to another route sets elsewhere; room:kicked arriving while away must clear elsewhere.
+  navigate('/rankings');
+  expect(store.elsewhere.value).toBe(ID);
+  h.fire('room:kicked', { code: 'KICKED', message: 'kicked' });
+  expect(store.elsewhere.value).toBeNull();
+  expect(route.value.name).toBe('rankings');
+});
+
+test('room:joined resync, game:init, and game:interrupted without timerSync stop or reset the running clock', async () => {
+  // 1. Live game clock is running; resync arrives after the game finished (server cleaned up timerMap, so no timerSync).
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(store.clock.values.black).toBe(598);
+  h.fire('room:joined', joined({ gameState: gameState({ status: 'finished', result: { winner: 'me' } }) }));
+  const finishedValues = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(finishedValues);
+
+  // 2. Restart a live game, then resync with no active gameState resets and stops the clock.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(store.clock.values.black).toBe(599);
+  h.fire('room:joined', joined({ gameState: undefined }));
+  expect(store.clock.values).toEqual({ black: 0, white: 0 });
+  expect(store.clock.deadline).toBeNull();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual({ black: 0, white: 0 });
+
+  // 3. Double-disconnect game:init (otherStillAway: timer=null, no timerSync) stops any running local interval.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  const beforeInit = { ...store.clock.values };
+  h.fire('game:init', gameState({ timer: undefined, timerSync: undefined }));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(beforeInit);
+
+  // 4. game:interrupted without timerSync also stops the local countdown.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  const beforeInt = { ...store.clock.values };
+  h.fire('game:interrupted', { playerName: 'Opp', secondsLeft: 60 });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(beforeInt);
+});
+
+test('navigating to /room?id=... while login is in flight still joins the room once connect() runs', async () => {
+  expect(await logout()).toBe(true);
+  navigate('/login');
+  expect(getClient()).toBeNull();
+
+  let resolveDirect!: () => void;
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
+    if (String(url) === '/api/auth/guest') {
+      return Promise.resolve({ ok: true, json: async () => ({ user: { userId: 'u-nav', displayName: 'Nav', isGuest: true } }) } as any);
+    }
+    return new Promise((resolve) => { resolveDirect = () => resolve({ ok: true, status: 204 } as any); });
+  });
+
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=guest]') as HTMLButtonElement).click();
+  await flush();
+
+  // User navigates to /room?id=#ROOM2 while /v2/direct-route is still in flight (getClient() is still null).
+  navigate(roomPath('#ROOM2'));
+  expect(getClient()).toBeNull();
+
+  // Login finishes and opens the socket without re-navigating (sameRoute is false).
+  resolveDirect();
+  await flush();
+  fetchSpy.mockRestore();
+
+  expect(getClient()).not.toBeNull();
+  expect(h.client.enter).toHaveBeenCalledTimes(1);
+  expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#ROOM2' });
+});
+
+test('createRoom guards double-clicks and clears creating on route change or socket disconnect', () => {
+  navigate('/');
+  vi.clearAllMocks();
+
+  // Rapid double-click emits room:create only once while in flight.
+  store.createRoom({ ranked: false });
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(1);
+
+  // Navigating away clears creating, so an unsolicited room:joined later offers elsewhere instead of hijacking.
+  navigate('/rankings');
+  h.fire('room:joined', joined({ roomId: '#OLD1', gameState: gameState({ roomId: '#OLD1' }) }));
+  expect(route.value.name).toBe('rankings');
+  expect(store.elsewhere.value).toBe('#OLD1');
+
+  // Socket disconnect while creating also clears creating, allowing retry after reconnect and preventing hijack.
+  navigate('/');
+  store.elsewhere.value = null;
+  vi.clearAllMocks();
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(1);
+  h.fire('disconnect');
+  h.fire('room:joined', joined({ roomId: '#OLD2', gameState: gameState({ roomId: '#OLD2' }) }));
+  expect(route.value.name).toBe('home');
+  expect(store.elsewhere.value).toBe('#OLD2');
+
+  // After clearing, a fresh createRoom works and enters the newly created room.
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(2);
+  h.fire('room:joined', joined({ roomId: '#NEW1', gameState: undefined }));
+  expect(route.value.name).toBe('room');
+  expect(route.value.query.get('id')).toBe('#NEW1');
+});
+
+// ── F591: full room parity ─────────────────────────────────────────────────
+
+const { audio } = await import('../src/room-kit');
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid=${id}]`);
+const click = async (id: string) => { q(id)!.click(); await flush(); };
+const swap2State = (sw: object, o: object = {}) => h.fire('game:swap2_state', {
+  board: Array.from({ length: 15 }, () => Array(15).fill(0)), currentTurn: 'me', moveCount: 0,
+  players: [{ userId: 'me', displayName: 'me', color: null }, { userId: 'opp', displayName: 'opp', color: null }],
+  swap2: { enabled: true, colorsAssigned: false, firstPlayerId: 'me', secondPlayerId: 'opp', ...sw }, ...o,
+});
+const openingGame = () => h.fire('room:joined', joined({ gameState: gameState({
+  players: [{ userId: 'me', displayName: 'me', color: null }, { userId: 'opp', displayName: 'opp', color: null }],
+  swap2: { enabled: true, openingPhase: 'place3', colorsAssigned: false, firstPlayerId: 'me', secondPlayerId: 'opp' } as any,
+}), timerSync: sync('black') }));
+const sounds = () => {
+  const s = { move: vi.spyOn(audio!, 'playMoveSound').mockImplementation(() => {}), tick: vi.spyOn(audio!, 'playTimerTickSound').mockImplementation(() => {}),
+    win: vi.spyOn(audio!, 'playWinSound').mockImplementation(() => {}), lose: vi.spyOn(audio!, 'playLoseSound').mockImplementation(() => {}) };
+  return s;
+};
+
+test('Swap2: my placement goes to game:swap2_place with the next-colour preview; not my turn or a view-only tab sends nothing', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'place3' }, { nextColor: 'WHITE', lastStone: { x: 1, y: 1 } });
+  await flush();
+  expect(board().myColor).toBe('WHITE');
+  expect(board().lastMove).toEqual({ x: 1, y: 1 });
+  expect(q('opening')!.textContent).toBe('game.swap2_place_title');
+  // Clocks already run in the opening: first player = black.
+  expect(q('seat-1')!.querySelector('[data-testid=clock-black]')).not.toBeNull();
+  board().onCellClick(7, 7);
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_place', { x: 7, y: 7 });
+  expect(h.client.acks).toHaveLength(0); // never a game:move2
+  h.fire('room:control', { roomId: ID, controlling: false });
+  board().onCellClick(8, 8);
+  h.fire('room:control', { roomId: ID, controlling: true });
+  swap2State({ openingPhase: 'place3' }, { currentTurn: 'opp' });
+  board().onCellClick(9, 9);
+  expect(sent('game:swap2_place')).toBe(1);
+});
+
+test('Swap2 choices: second player picks a side, first player a colour; the opponent sees a hint', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'p2choice', secondPlayerId: 'me', firstPlayerId: 'opp' });
+  await flush();
+  await click('choice-place');
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'place' });
+  swap2State({ openingPhase: 'p1choice' }, { currentTurn: 'me' });
+  await flush();
+  await click('choice-white');
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'white' });
+  swap2State({ openingPhase: 'p1choice', firstPlayerId: 'opp', secondPlayerId: 'me' }, { currentTurn: 'opp' });
+  await flush();
+  expect(q('opening')!.textContent).toBe('game.swap2_opponent_choosing_color');
+  expect(q('act-undo')).not.toBeNull(); // undo stays open through the opening (#128)
+});
+
+test('Renju opening: steps come from renju-opening-ui, buttons and declare emit swap2_choice, zone and offers reach the board', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'offer', stoneColor: 'BLACK', zone: 2, offers: [{ x: 3, y: 3 }], offerN: 2 });
+  await flush();
+  expect(board().offers).toEqual([{ x: 3, y: 3 }]);
+  expect(board().firstMoveZones).toHaveLength(25);
+  expect(board().myColor).toBe('BLACK');
+  board().onCellClick(5, 5);
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_place', { x: 5, y: 5 });
+  swap2State({ openingPhase: 'opening', rule: 'taraguchi10', step: 'swap', zone: null });
+  await flush();
+  (q('opening')!.querySelector('[data-arg=swap]') as HTMLElement).click();
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'swap' });
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'declare', maxN: 4 });
+  await flush();
+  (q('opening')!.querySelector('[data-action=rxDeclare]') as HTMLElement).click();
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'declare', n: 2 });
+  // A spectator-like click while it's the opponent's step sends nothing.
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'swap' }, { currentTurn: 'opp' });
+  board().onCellClick(6, 6);
+  expect(sent('game:swap2_place')).toBe(1);
+});
+
+test('Renju: Black sees forbidden cells on its turn only; moves still render no component', async () => {
+  const b = Array.from({ length: 15 }, () => Array<number>(15).fill(0));
+  const put = (x: number, y: number, v: number) => { b[y]![x] = v; };
+  put(5, 7, 1); put(6, 7, 1); put(7, 5, 1); put(7, 6, 1); // (7,7) makes a double three
+  put(0, 0, 2); put(2, 0, 2); put(4, 0, 2); put(6, 0, 2);
+  h.fire('room:joined', joined({ settings: { boardSize: 15, winningRule: 'renju' }, gameState: gameState({ board: b, moveCount: 8, winningRule: 'renju' }), timerSync: sync('black') }));
+  await flush();
+  expect(board().forbidden).toContainEqual({ x: 7, y: 7 });
+  let renders = 0;
+  const o = options as any; const old = o.__r;
+  o.__r = (v: unknown) => { renders++; old?.(v); };
+  board().onCellClick(10, 10);
+  h.fire('game:moved2', encode({ x: 10, y: 10, color: 'BLACK', nextTurn: 'opp', moveCount: 9, gameOver: false, result: null, timerSync: sync('white') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  o.__r = old;
+  expect(renders).toBe(0);
+  expect(board().forbidden).toEqual([]); // White to move
+});
+
+test('requests: undo / time / draw (two taps) / resign (two taps); one at a time; rated hides undo and time', async () => {
+  await click('act-undo');
+  await click('act-time');
+  expect([sent('game:undo_request'), sent('game:request_time')]).toEqual([1, 1]);
+  await click('act-draw');
+  expect(sent('game:draw_offer')).toBe(0);
+  expect(q('confirm-prompt')!.textContent).toContain('room.confirm_draw');
+  await click('act-draw');
+  expect(sent('game:draw_offer')).toBe(1);
+  h.fire('game:draw_offered', { from: 'me' });
+  await flush();
+  expect((q('act-draw') as HTMLButtonElement).disabled).toBe(true);
+  expect(q('waiting-draw')).not.toBeNull();
+  store.request('draw');
+  expect(sent('game:draw_offer')).toBe(1);
+  await click('act-resign');
+  await vi.advanceTimersByTimeAsync(3100); // the arm runs out
+  await click('act-resign');
+  expect(sent('game:resign')).toBe(0);
+  await click('act-resign');
+  expect(sent('game:resign')).toBe(1);
+  h.fire('room:joined', joined({ gameState: gameState({ rated: true }), timerSync: sync('black') }));
+  await flush();
+  expect([q('act-undo'), q('act-time'), !!q('act-draw')]).toEqual([null, null, true]);
+  store.request('undo');
+  expect(sent('game:undo_request')).toBe(1);
+});
+
+test('view-only tab: no actions, no requests, no answers, no sounds', async () => {
+  const s = sounds();
+  h.fire('room:control', { roomId: ID, controlling: false });
+  await flush();
+  expect([q('act-draw'), q('act-resign')]).toEqual([null, null]);
+  store.request('undo'); store.resign(); store.answer('draw', true); store.openingChoice('black');
+  moved(1, 1, 1);
+  h.fire('game:ended', { result: { winner: 'me' } });
+  expect(h.client.emit).not.toHaveBeenCalled();
+  expect([s.move, s.win].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+  h.fire('room:control', { roomId: ID, controlling: true });
+});
+
+test('sounds: own move at the click and not again on confirm; opponent move on arrival; last 10 s beep; win / lose', async () => {
+  const s = sounds();
+  board().onCellClick(7, 7);
+  expect(s.move.mock.calls).toEqual([[false]]);
+  moved(7, 7, 1);
+  expect(s.move).toHaveBeenCalledTimes(1);
+  moved(8, 8, 2);
+  expect(s.move.mock.calls.at(-1)).toEqual([true]);
+  // My clock: 3 s left → one beep per tick; the opponent's low clock never beeps here.
+  h.fire('timer:sync', { black: 3, white: 600, activeColor: 'black', running: true, deadline: Date.now() + 3000, serverTime: Date.now() });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(s.tick).toHaveBeenCalledTimes(1);
+  h.fire('game:ended', { result: { winner: 'opp' } });
+  expect([s.win, s.lose].map((f) => f.mock.calls.length)).toEqual([0, 1]);
+});
+
+test('chat: messages, system codes, rating and series lines; send with ack retry; text stays text', async () => {
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: '&lt;b&gt;hi' });
+  h.fire('chat:message', { isSystem: true, code: 'SOME_EVENT', text: 'vi text' });
+  h.fire('rating:update', { category: 'freestyle', players: [{ userId: 'me', before: 1500, after: 1512, delta: 12 }] });
+  h.fire('series:update', { total: 3, score: { me: 1, opp: 0 } });
+  await flush();
+  const items = [...q('chat')!.querySelectorAll('li')].map((li) => li.textContent);
+  expect(items[0]).toBe('opproom.player_tag<b>hi');
+  expect(q('chat')!.querySelector('b b')).toBeNull(); // not parsed as markup
+  expect(items[1]).toBe('sys.some_event');
+  expect(items.slice(2)).toEqual(['sys.rating_update', 'series.status']);
+  const input = q('chat-input') as HTMLInputElement;
+  input.value = '  hello  '; input.dispatchEvent(new Event('input'));
+  await flush();
+  await click('chat-send');
+  expect(h.client.acks[0]).toMatchObject({ ev: 'chat:message', data: { text: 'hello' } });
+  expect(input.value).toBe('');
+  h.client.socket.connected = true;
+  h.client.acks[0]!.cb(new Error('timeout'));
+  h.client.acks[1]!.cb(new Error('timeout'));
+  h.client.acks[2]!.cb(new Error('timeout'));
+  h.client.socket.connected = false; // the fake socket has no emit for the page effect
+  expect(h.client.acks.map((a) => a.data.cid)).toEqual(Array(3).fill(h.client.acks[0]!.data.cid));
+  expect(store.chat.value.at(-1)!.text).toBe('⚠ room.chat_not_sent');
+});
+
+test('scores and spectators: game:ended carries the score table; host kicks a watching spectator outside a game', async () => {
+  h.fire('game:ended', { result: { winner: 'me' }, scoreTable: { me: { name: 'me', win: 1 }, opp: { name: 'opp', loss: 1 } }, scoreHistory: [{ players: [{ name: 'x', win: 2 }, { name: 'y', win: 1 }] }] });
+  h.fire('room:updated', { state: 'waiting', users: { upserts: [{ ...user('spec', 1), slot: null }, { ...user('away', 1), slot: null, presence: 'away' }] } });
+  await flush();
+  await click('tab-people');
+  expect([...q('score')!.querySelectorAll('tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
+  expect(q('score-history')!.textContent).toContain('2–1');
+  expect(q('spectators')!.textContent).toBe('specroom.kick'); // the away viewer is not listed (#373)
+  await click('kick-spec');
+  expect(h.client.emit).toHaveBeenCalledWith('room:kick', { userId: 'spec' });
+  h.fire('room:updated', { hostId: 'opp' });
+  await flush();
+  expect(q('kick-spec')).toBeNull();
+  store.kick('spec');
+  expect(sent('room:kick')).toBe(1);
+});
+
+test('settings: the host edits outside a game (whole set, Renju openings only on 15×15); others read a summary', async () => {
+  h.fire('room:updated', { state: 'waiting', settings: { boardSize: 17, winningRule: 'renju', timerMode: 'per_move', timerSeconds: 30, timerIncrementSeconds: 5 } });
+  await flush();
+  await click('tab-settings');
+  expect((q('set-opening')!.querySelector('[value=yamaguchi]') as HTMLOptionElement).disabled).toBe(true);
+  const sel = q('set-board') as HTMLSelectElement;
+  sel.value = '15'; sel.dispatchEvent(new Event('change'));
+  expect(h.client.emit).toHaveBeenLastCalledWith('room:settings', { settings: {
+    boardSize: 15, winningRule: 'renju', ruleWall: false, rulePortal: false, ruleSwap2: false, openingRule: null, ranked: true,
+    timerMode: 'per_move', timerSeconds: 30, timerIncrementSeconds: 0,
+  } });
+  h.fire('room:updated', { hostId: 'opp' });
+  await flush();
+  expect(q('settings-form')).toBeNull();
+  expect(q('settings-summary')!.textContent).toBe('settings.summary');
+  store.saveSettings({ boardSize: 19 });
+  expect(sent('room:settings')).toBe(1);
+});
+
+test('rematch: game:init clears the opening preview and offers; chat survives', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'place3' }, { nextColor: 'WHITE', lastStone: { x: 1, y: 1 } });
+  h.fire('game:undo_offered', { from: 'opp' });
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'kept' });
+  h.fire('game:init', gameState({ gameId: 'g2' }));
+  await flush();
+  expect([board().lastMove, board().myColor, store.offers.value.undo]).toEqual([null, 'BLACK', undefined]);
+  expect(q('opening')).toBeNull();
+  expect(q('act-draw')).not.toBeNull();
+  expect(store.chat.value.at(-1)?.text).toBe('kept'); // chat survives a rematch, cleared only on leave
+});
+
+test('settings: a second change before the server echo keeps the first one', async () => {
+  h.fire('room:updated', { state: 'waiting', settings: { boardSize: 17, winningRule: 'freestyle', timerMode: 'per_move', timerSeconds: 30 } });
+  await flush();
+  await click('tab-settings');
+  const board = q('set-board') as HTMLSelectElement;
+  board.value = '15'; board.dispatchEvent(new Event('change'));
+  await flush(); // re-rendered with the old settings (no echo yet)
+  const rule = q('set-rule') as HTMLSelectElement;
+  rule.value = 'renju'; rule.dispatchEvent(new Event('change'));
+  expect(h.client.emit.mock.calls.at(-1)![1]).toMatchObject({ settings: { boardSize: 15, winningRule: 'renju' } });
+});
+
+test('invite: the host lists online players and invites one; a refusal shows the server reason', async () => {
+  const calls: Array<{ url: string; body?: string }> = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body as string | undefined });
+    if (url.endsWith('/online')) return new Response(JSON.stringify({ players: [{ username: 'ann', displayName: 'Ann' }, { username: 'bob', displayName: 'Bob' }] }));
+    const to = JSON.parse(init!.body as string).to;
+    return to === 'ann' ? new Response('{}') : new Response(JSON.stringify({ error: 'busy' }), { status: 409 });
+  });
+  me.value = { ...h.user, isGuest: false };
+  await flush();
+  await click('invite-open');
+  await flush();
+  const buttons = () => [...q('invite')!.querySelectorAll<HTMLButtonElement>('li button')];
+  expect(buttons().map((b) => b.textContent)).toEqual(['room.invite_btn', 'room.invite_btn']);
+  buttons()[0]!.click(); await flush();
+  expect(JSON.parse(calls[1]!.body!)).toEqual({ to: 'ann', roomId: ID });
+  expect([buttons()[0]!.textContent, buttons()[0]!.disabled]).toEqual(['room.invite_sent', true]);
+  buttons()[1]!.click(); await flush();
+  expect(q('invite')!.querySelector('[role=alert]')!.textContent).toBe('busy');
+  expect(buttons()[1]!.disabled).toBe(false);
+  vi.unstubAllGlobals();
+  me.value = h.user;
+});
+
+test('a guest host gets no invite button', async () => {
+  expect(q('invite-open')).toBeNull();
+});

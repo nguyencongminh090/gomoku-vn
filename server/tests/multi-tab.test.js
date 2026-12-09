@@ -401,6 +401,8 @@ describe('DMs, notifications, sound dedup, account lock & logout', () => {
     await Promise.all([sync(b1), sync(b2)]);
     expect(got(b1, 'notify:new')).toHaveLength(1);
     expect(got(b2, 'notify:new')).toHaveLength(1);
+    expect(got(b2, 'notify:new')[0].data.silent).toBeUndefined();
+    expect(got(b1, 'notify:new')[0].data.silent).toBe(true);
     expect(got(b2, 'private_message:receive')[1].data.silent).toBeUndefined();
     expect(got(b1, 'private_message:receive')[1].data.silent).toBe(true);
 

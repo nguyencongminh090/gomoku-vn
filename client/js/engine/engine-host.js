@@ -44,6 +44,7 @@ export class EngineHost {
     this._batch = [];
     this._flushTimer = null;
     this._handlers = null;
+    this._gen = 0; // bumped by dispose(): a start() still running under an older value is cancelled (#587)
   }
 
   _set(state) { this.state = state; this.onState(state); }
@@ -53,25 +54,32 @@ export class EngineHost {
     if (this.state !== 'idle' && this.state !== 'ended') return { ok: false, code: 'ENGINE_HOST_BUSY' };
     const caps = this.probe();
     if (!caps.wasm || !caps.simd) return { ok: false, code: 'ENGINE_UNSUPPORTED' };
+    const gen = this._gen;
     this._set('requesting');
     const req = { purpose, gameId, variant: caps.threads ? 'multi' : 'single' };
     if (takeover) req.takeover = true;
     const grant = await this._request(req);
+    if (gen !== this._gen) { // disposed while asking: hand a late lease straight back, start nothing
+      if (grant && grant.ok) this.socket.emit('engine:release', { leaseId: grant.leaseId });
+      return { ok: false, code: 'ENGINE_ENDED' };
+    }
     if (!grant || !grant.ok) { this._set('idle'); return { ok: false, code: (grant && grant.code) || 'ENGINE_REQUEST_FAILED' }; }
     this.leaseId = grant.leaseId;
     this.variant = grant.variant === 'multi' && caps.threads ? 'multi' : 'single'; // the server may downgrade
     this._listen();
     this._set('loading');
     try {
-      this._files = await this._fetchFiles(grant);
+      const files = await this._fetchFiles(grant);
+      if (gen !== this._gen) return { ok: false, code: 'ENGINE_ENDED' }; // disposed while downloading: no worker
+      this._files = files;
       await this._spawn();
     } catch (e) {
-      if (this.leaseId !== grant.leaseId) return { ok: false, code: 'ENGINE_ENDED' };
+      if (gen !== this._gen || this.leaseId !== grant.leaseId) return { ok: false, code: 'ENGINE_ENDED' };
       this.socket.emit('engine:error', { leaseId: grant.leaseId, code: 'ENGINE_LOAD_FAILED' });
       this.dispose();
       return { ok: false, code: 'ENGINE_LOAD_FAILED' };
     }
-    if (this.leaseId !== grant.leaseId) return { ok: false, code: 'ENGINE_ENDED' }; // ended while loading
+    if (gen !== this._gen || this.leaseId !== grant.leaseId) return { ok: false, code: 'ENGINE_ENDED' }; // ended while loading
     const cores = (globalThis.navigator && globalThis.navigator.hardwareConcurrency) || 1;
     this.socket.emit('engine:ready', { leaseId: this.leaseId, info: { variant: this.variant, cores } });
     this._set('ready');
@@ -206,8 +214,10 @@ export class EngineHost {
     for (const [ev, fn] of Object.entries(this._handlers)) this.socket.on(ev, fn);
   }
 
-  /** Terminate the worker and forget the lease. Safe to call repeatedly. */
+  /** Terminate the worker, cancel a running start(), give the lease back and forget it. Safe to call repeatedly. */
   dispose() {
+    this._gen++;
+    if (this.leaseId && this.socket.connected !== false) this.socket.emit('engine:release', { leaseId: this.leaseId });
     if (this._handlers) {
       for (const [ev, fn] of Object.entries(this._handlers)) this.socket.off(ev, fn);
       this._handlers = null;

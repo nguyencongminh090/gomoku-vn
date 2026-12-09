@@ -1,0 +1,27 @@
+/** ui.tsx — small shared pieces. Classes come from v1's platform CSS. */
+import type { ComponentChildren } from 'preact';
+import { href, navigate } from './router';
+
+const SPRITE = '/assets/icons/phosphor-sprite.svg';
+
+export function Icon({ name }: { name: string }) {
+  return <svg class="icon" width="18" height="18" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
+}
+
+/** In-app link: a normal <a> (middle click, copy link), routed without a page load on a plain click. */
+export function Link({ to, children, ...rest }: { to: string; children: ComponentChildren; class?: string; 'aria-current'?: 'page' }) {
+  return (
+    <a {...rest} href={href(to)} onClick={(e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigate(to);
+    }}>{children}</a>
+  );
+}
+
+export function Avatar({ url, name, small, cls: extra }: { url: string | null; name: string; small?: boolean; cls?: string }) {
+  const cls = `pav${small ? ' pav--sm' : ''}${extra ? ` ${extra}` : ''}`;
+  return url
+    ? <span class={cls} aria-hidden="true"><img src={url} alt="" loading="lazy" /></span>
+    : <span class={cls} aria-hidden="true">{name.trim().slice(0, 2).toUpperCase()}</span>;
+}

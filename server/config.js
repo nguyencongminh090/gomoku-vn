@@ -272,6 +272,9 @@ const ENGINE_MAX_LEASES       = parseInt(process.env.ENGINE_MAX_LEASES, 10) || 2
 // there (#408). Empty by default: COEP blocks cross-origin subresources such as the Cloudflare beacon.
 const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 
+// v2 SPA prototype under /v2 (F580). OFF by default: test builds on the PC only, never production.
+const V2_ENABLED              = process.env.V2_ENABLED === 'true';
+
 // e2e only: WebKit applies `upgrade-insecure-requests` + HSTS to http://localhost (Chromium/Firefox exempt loopback),
 // so every asset becomes https://localhost and fails the TLS handshake. Set only on a throwaway local test server.
 const PLAIN_HTTP_TEST         = process.env.PLAIN_HTTP_TEST === '1' || process.env.PLAIN_HTTP_TEST === 'true';
@@ -374,4 +377,5 @@ module.exports = {
   ENGINE_BUILD_ID,
   ENGINE_MAX_LEASES,
   ENGINE_ISOLATED_PAGES,
+  V2_ENABLED,
 };
