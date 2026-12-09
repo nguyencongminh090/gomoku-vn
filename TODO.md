@@ -21,4 +21,3 @@ in the detail file / fix-log).
 - **#584.** Zod boundaries + checkJs: REST social routes (friends, dm, challenges, invites, notifications) `[Model: Sonnet]` — [detail](docs/todo/F584-zod-rest-social.md)
 - **#585.** Zod boundaries + checkJs: REST clubs, puzzles & admin routes `[Model: Sonnet]` — [detail](docs/todo/F585-zod-rest-clubs-puzzles-admin.md)
 - **#586.** Server must learn the page type when an SPA changes route `[Model: Sonnet]` — [detail](docs/todo/F586-attachment-page-follows-spa-route.md)
-- **#588.** Flaky multi-tab.test.js online_patch cases under full `npm test` `[Model: Sonnet]` — [detail](docs/todo/B588-flaky-multi-tab-online-patch.md)

@@ -864,6 +864,13 @@ const _onlineSnapshots = new WeakMap();
 const _onlineSnapshotSeen = new WeakMap();
 
 /**
+ * Per-io userIds that the patch baseline holds but a socket's snapshot did NOT (B588): a user who left
+ * and came back inside one debounce window is unchanged against the baseline, so no `joined` would
+ * ever reach a socket that subscribed in between. They are re-sent in the next patch (idempotent).
+ */
+const _onlineSnapshotMissing = new WeakMap();
+
+/**
  * Compare the live online list against what lobby clients were last sent.
  * @returns {{ joined: object[], left: string[] }}
  */
@@ -871,6 +878,7 @@ function _diffOnlineUsers(io) {
   const previous = _onlineSnapshots.get(io) || new Map();
   const next = new Map();
   const joined = [];
+  const missing = _onlineSnapshotMissing.get(io) || new Set();
 
   // #381: only the first page is mirrored on clients; a user pushed off it by an earlier name is
   // `left` for them (the count comes from `total`).
@@ -878,7 +886,7 @@ function _diffOnlineUsers(io) {
   for (const entry of page.users) {
     const serialized = JSON.stringify(entry);
     next.set(entry.userId, serialized);
-    if (previous.get(entry.userId) !== serialized) joined.push(entry);
+    if (previous.get(entry.userId) !== serialized || missing.has(entry.userId)) joined.push(entry);
   }
 
   const candidates = new Set(previous.keys());
@@ -891,6 +899,7 @@ function _diffOnlineUsers(io) {
   const prevTotal = _onlineTotals.get(io);
   _onlineSnapshots.set(io, next);
   _onlineSnapshotSeen.delete(io);
+  _onlineSnapshotMissing.delete(io);
   _onlineTotals.set(io, page.total);
   _onlinePageCache.delete(io); // a snapshot older than this baseline would miss what this patch carries
   // `total` rides along only while the list is truncated (or just stopped being), so a site that
@@ -936,6 +945,14 @@ function sendOnlineSnapshot(io, socket) {
   if (!_onlineSnapshotSeen.has(io)) _onlineSnapshotSeen.set(io, new Set());
   const seen = _onlineSnapshotSeen.get(io);
   for (const entry of users) seen.add(entry.userId);
+  if (_onlineUsersTimers.has(io)) { // a flush is pending: baseline and live may disagree (B588)
+    const have = new Set(users.map((u) => u.userId));
+    const baseline = _onlineSnapshots.get(io);
+    if (baseline) {
+      if (!_onlineSnapshotMissing.has(io)) _onlineSnapshotMissing.set(io, new Set());
+      for (const id of baseline.keys()) if (!have.has(id)) _onlineSnapshotMissing.get(io).add(id);
+    }
+  }
 }
 
 /**
