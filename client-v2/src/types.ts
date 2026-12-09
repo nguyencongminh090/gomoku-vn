@@ -15,13 +15,30 @@ export interface GameState {
   walls: Cell[]; portals: unknown[]; firstMoveZones: Cell[];
   currentTurn: string | null; moveHistory: Array<Cell & { color: Color }>; moveCount: number;
   status: 'ongoing' | 'interrupted' | 'finished'; result: GameResult | null; undoOffer: Offer | null;
-  rated: boolean; winningRule: string; swap2?: { enabled: boolean; openingPhase: string };
+  rated: boolean; winningRule: string; swap2?: Swap2 | null;
   timer?: { black: number; white: number }; timerSync?: TimerSync; controlling?: boolean;
 }
-export interface RoomUser { userId: string; displayName: string; slot: 1 | 2 | null; ready: boolean; presence: string; avatarUrl: string | null }
+/** gameState.swap2 = GameEngine.serialize(): Swap2, or a Renju opening (RenjuOpening.describe adds rule/step/zone/...). */
+export interface Swap2 {
+  enabled: boolean; openingPhase: string; colorsAssigned?: boolean; firstPlayerId?: string; secondPlayerId?: string;
+  rule?: string; step?: string; stoneColor?: Color | null; zone?: number | null; offers?: Cell[]; offerN?: number; maxN?: number;
+  tentativeBlackId?: string;
+}
+export interface RoomUser {
+  userId: string; displayName: string; slot: 1 | 2 | null; ready: boolean; presence: string; avatarUrl: string | null;
+  role?: string; isGuest?: boolean; canSit?: boolean;
+}
+export interface RoomSettings {
+  boardSize: number; winningRule?: string; ruleWall?: boolean; rulePortal?: boolean; ruleSwap2?: boolean; openingRule?: string | null;
+  ranked?: boolean; timerMode?: string; timerSeconds?: number; timerIncrementSeconds?: number;
+}
+export interface ScoreEntry { name?: string; win?: number; loss?: number; draw?: number }
+export interface ScorePair { players: Array<ScoreEntry | undefined> }
+export interface ChatMsg { from?: string; fromId?: string; text?: string; isSystem?: boolean; code?: string; vars?: Record<string, any> }
 export interface RoomData {
   roomId: string; roomName: string; hostId: string; users: RoomUser[]; state: string;
-  readyDeadline: number | null; serverTime: number; settings: { boardSize: number };
+  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean;
+  scoreTable?: Record<string, ScoreEntry>; scoreHistory?: ScorePair[];
   gameState?: GameState; timer?: { black: number; white: number }; timerSync?: TimerSync; controlling?: boolean;
 }
 export interface RoomPatch extends Partial<Omit<RoomData, 'users'>> { users?: { upserts?: RoomUser[]; removed?: string[] } }
@@ -59,4 +76,17 @@ export interface TimerSyncCoreApi {
   compensatedRemainingSec(deadline: number, now: number, halfRtt: number): number;
   displayShaveSec(halfRtt: number, prev: number): number;
   clockOffsetMs(serverTime: number, now: number): number;
+}
+export interface RenjuApi { forbiddenPoints(board: number[][]): Cell[] }
+export interface RenjuOpeningUIApi {
+  active(s: Swap2 | null | undefined): boolean;
+  clickActs(s: Swap2 | null | undefined): boolean;
+  zoneCells(size: number, zone: number | null | undefined): Cell[];
+  previewColor(s: Swap2): Color | null;
+  controlsHtml(s: Swap2, ctx: { mine: boolean; userId: string; t: (k: string, v?: Record<string, string | number>) => string }): string;
+}
+export type SoundChannel = 'move' | 'tick' | 'message';
+export interface AudioApi {
+  playMoveSound(isOpponent?: boolean): void; playWinSound(): void; playLoseSound(): void; playTimerTickSound(): void;
+  getChannelVolume(ch: SoundChannel): number; setChannelVolume(ch: SoundChannel, v: number): void; preview(ch: SoundChannel): void;
 }

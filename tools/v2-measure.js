@@ -153,7 +153,7 @@ async function moves(srv, pages, userId) {
     const S = await guest(browser, origin, watch, 'S', PHONE);
     const seed = await S.ctx.storageState(); await S.ctx.close();
     report.room = await loads(browser, seed, { v1: v1Room, v2: origin + roomPath }, 'board');
-    await B.page.click('[data-testid=resign]'); await A.page.waitForSelector('[data-testid=result]');
+    await B.page.click('[data-testid=act-resign]'); await B.page.click('[data-testid=act-resign]'); await A.page.waitForSelector('[data-testid=result]'); // resign = two taps (#216)
     await startAgain(A.page, B.page);
     await A.page.goto(v1Room); await B.page.goto(v1Room);
     await poll(() => srv.game(A.user.userId).status, 'ongoing', 15000);

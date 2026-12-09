@@ -140,7 +140,7 @@ test('refused move takes the stone back', () => {
   board().onCellClick(7, 7);
   h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });
   expect(board().optimisticStone).toBeNull();
-  expect(store.log.value.at(-1)).toBe('no');
+  expect(store.chat.value.at(-1)?.text).toBe('no');
 });
 
 test('lost ack: one retry with the same move id, then a resync', () => {
@@ -577,4 +577,274 @@ test('createRoom guards double-clicks and clears creating on route change or soc
   h.fire('room:joined', joined({ roomId: '#NEW1', gameState: undefined }));
   expect(route.value.name).toBe('room');
   expect(route.value.query.get('id')).toBe('#NEW1');
+});
+
+// ── F591: full room parity ─────────────────────────────────────────────────
+
+const { audio } = await import('../src/room-kit');
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid=${id}]`);
+const click = async (id: string) => { q(id)!.click(); await flush(); };
+const swap2State = (sw: object, o: object = {}) => h.fire('game:swap2_state', {
+  board: Array.from({ length: 15 }, () => Array(15).fill(0)), currentTurn: 'me', moveCount: 0,
+  players: [{ userId: 'me', displayName: 'me', color: null }, { userId: 'opp', displayName: 'opp', color: null }],
+  swap2: { enabled: true, colorsAssigned: false, firstPlayerId: 'me', secondPlayerId: 'opp', ...sw }, ...o,
+});
+const openingGame = () => h.fire('room:joined', joined({ gameState: gameState({
+  players: [{ userId: 'me', displayName: 'me', color: null }, { userId: 'opp', displayName: 'opp', color: null }],
+  swap2: { enabled: true, openingPhase: 'place3', colorsAssigned: false, firstPlayerId: 'me', secondPlayerId: 'opp' } as any,
+}), timerSync: sync('black') }));
+const sounds = () => {
+  const s = { move: vi.spyOn(audio!, 'playMoveSound').mockImplementation(() => {}), tick: vi.spyOn(audio!, 'playTimerTickSound').mockImplementation(() => {}),
+    win: vi.spyOn(audio!, 'playWinSound').mockImplementation(() => {}), lose: vi.spyOn(audio!, 'playLoseSound').mockImplementation(() => {}) };
+  return s;
+};
+
+test('Swap2: my placement goes to game:swap2_place with the next-colour preview; not my turn or a view-only tab sends nothing', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'place3' }, { nextColor: 'WHITE', lastStone: { x: 1, y: 1 } });
+  await flush();
+  expect(board().myColor).toBe('WHITE');
+  expect(board().lastMove).toEqual({ x: 1, y: 1 });
+  expect(q('opening')!.textContent).toBe('game.swap2_place_title');
+  // Clocks already run in the opening: first player = black.
+  expect(q('seat-1')!.querySelector('[data-testid=clock-black]')).not.toBeNull();
+  board().onCellClick(7, 7);
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_place', { x: 7, y: 7 });
+  expect(h.client.acks).toHaveLength(0); // never a game:move2
+  h.fire('room:control', { roomId: ID, controlling: false });
+  board().onCellClick(8, 8);
+  h.fire('room:control', { roomId: ID, controlling: true });
+  swap2State({ openingPhase: 'place3' }, { currentTurn: 'opp' });
+  board().onCellClick(9, 9);
+  expect(sent('game:swap2_place')).toBe(1);
+});
+
+test('Swap2 choices: second player picks a side, first player a colour; the opponent sees a hint', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'p2choice', secondPlayerId: 'me', firstPlayerId: 'opp' });
+  await flush();
+  await click('choice-place');
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'place' });
+  swap2State({ openingPhase: 'p1choice' }, { currentTurn: 'me' });
+  await flush();
+  await click('choice-white');
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'white' });
+  swap2State({ openingPhase: 'p1choice', firstPlayerId: 'opp', secondPlayerId: 'me' }, { currentTurn: 'opp' });
+  await flush();
+  expect(q('opening')!.textContent).toBe('game.swap2_opponent_choosing_color');
+  expect(q('act-undo')).not.toBeNull(); // undo stays open through the opening (#128)
+});
+
+test('Renju opening: steps come from renju-opening-ui, buttons and declare emit swap2_choice, zone and offers reach the board', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'offer', stoneColor: 'BLACK', zone: 2, offers: [{ x: 3, y: 3 }], offerN: 2 });
+  await flush();
+  expect(board().offers).toEqual([{ x: 3, y: 3 }]);
+  expect(board().firstMoveZones).toHaveLength(25);
+  expect(board().myColor).toBe('BLACK');
+  board().onCellClick(5, 5);
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_place', { x: 5, y: 5 });
+  swap2State({ openingPhase: 'opening', rule: 'taraguchi10', step: 'swap', zone: null });
+  await flush();
+  (q('opening')!.querySelector('[data-arg=swap]') as HTMLElement).click();
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'swap' });
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'declare', maxN: 4 });
+  await flush();
+  (q('opening')!.querySelector('[data-action=rxDeclare]') as HTMLElement).click();
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'declare', n: 2 });
+  // A spectator-like click while it's the opponent's step sends nothing.
+  swap2State({ openingPhase: 'opening', rule: 'yamaguchi', step: 'swap' }, { currentTurn: 'opp' });
+  board().onCellClick(6, 6);
+  expect(sent('game:swap2_place')).toBe(1);
+});
+
+test('Renju: Black sees forbidden cells on its turn only; moves still render no component', async () => {
+  const b = Array.from({ length: 15 }, () => Array<number>(15).fill(0));
+  const put = (x: number, y: number, v: number) => { b[y]![x] = v; };
+  put(5, 7, 1); put(6, 7, 1); put(7, 5, 1); put(7, 6, 1); // (7,7) makes a double three
+  put(0, 0, 2); put(2, 0, 2); put(4, 0, 2); put(6, 0, 2);
+  h.fire('room:joined', joined({ settings: { boardSize: 15, winningRule: 'renju' }, gameState: gameState({ board: b, moveCount: 8, winningRule: 'renju' }), timerSync: sync('black') }));
+  await flush();
+  expect(board().forbidden).toContainEqual({ x: 7, y: 7 });
+  let renders = 0;
+  const o = options as any; const old = o.__r;
+  o.__r = (v: unknown) => { renders++; old?.(v); };
+  board().onCellClick(10, 10);
+  h.fire('game:moved2', encode({ x: 10, y: 10, color: 'BLACK', nextTurn: 'opp', moveCount: 9, gameOver: false, result: null, timerSync: sync('white') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  o.__r = old;
+  expect(renders).toBe(0);
+  expect(board().forbidden).toEqual([]); // White to move
+});
+
+test('requests: undo / time / draw (two taps) / resign (two taps); one at a time; rated hides undo and time', async () => {
+  await click('act-undo');
+  await click('act-time');
+  expect([sent('game:undo_request'), sent('game:request_time')]).toEqual([1, 1]);
+  await click('act-draw');
+  expect(sent('game:draw_offer')).toBe(0);
+  expect(q('confirm-prompt')!.textContent).toContain('room.confirm_draw');
+  await click('act-draw');
+  expect(sent('game:draw_offer')).toBe(1);
+  h.fire('game:draw_offered', { from: 'me' });
+  await flush();
+  expect((q('act-draw') as HTMLButtonElement).disabled).toBe(true);
+  expect(q('waiting-draw')).not.toBeNull();
+  store.request('draw');
+  expect(sent('game:draw_offer')).toBe(1);
+  await click('act-resign');
+  await vi.advanceTimersByTimeAsync(3100); // the arm runs out
+  await click('act-resign');
+  expect(sent('game:resign')).toBe(0);
+  await click('act-resign');
+  expect(sent('game:resign')).toBe(1);
+  h.fire('room:joined', joined({ gameState: gameState({ rated: true }), timerSync: sync('black') }));
+  await flush();
+  expect([q('act-undo'), q('act-time'), !!q('act-draw')]).toEqual([null, null, true]);
+  store.request('undo');
+  expect(sent('game:undo_request')).toBe(1);
+});
+
+test('view-only tab: no actions, no requests, no answers, no sounds', async () => {
+  const s = sounds();
+  h.fire('room:control', { roomId: ID, controlling: false });
+  await flush();
+  expect([q('act-draw'), q('act-resign')]).toEqual([null, null]);
+  store.request('undo'); store.resign(); store.answer('draw', true); store.openingChoice('black');
+  moved(1, 1, 1);
+  h.fire('game:ended', { result: { winner: 'me' } });
+  expect(h.client.emit).not.toHaveBeenCalled();
+  expect([s.move, s.win].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+  h.fire('room:control', { roomId: ID, controlling: true });
+});
+
+test('sounds: own move at the click and not again on confirm; opponent move on arrival; last 10 s beep; win / lose', async () => {
+  const s = sounds();
+  board().onCellClick(7, 7);
+  expect(s.move.mock.calls).toEqual([[false]]);
+  moved(7, 7, 1);
+  expect(s.move).toHaveBeenCalledTimes(1);
+  moved(8, 8, 2);
+  expect(s.move.mock.calls.at(-1)).toEqual([true]);
+  // My clock: 3 s left → one beep per tick; the opponent's low clock never beeps here.
+  h.fire('timer:sync', { black: 3, white: 600, activeColor: 'black', running: true, deadline: Date.now() + 3000, serverTime: Date.now() });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(s.tick).toHaveBeenCalledTimes(1);
+  h.fire('game:ended', { result: { winner: 'opp' } });
+  expect([s.win, s.lose].map((f) => f.mock.calls.length)).toEqual([0, 1]);
+});
+
+test('chat: messages, system codes, rating and series lines; send with ack retry; text stays text', async () => {
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: '&lt;b&gt;hi' });
+  h.fire('chat:message', { isSystem: true, code: 'SOME_EVENT', text: 'vi text' });
+  h.fire('rating:update', { category: 'freestyle', players: [{ userId: 'me', before: 1500, after: 1512, delta: 12 }] });
+  h.fire('series:update', { total: 3, score: { me: 1, opp: 0 } });
+  await flush();
+  const items = [...q('chat')!.querySelectorAll('li')].map((li) => li.textContent);
+  expect(items[0]).toBe('opproom.player_tag<b>hi');
+  expect(q('chat')!.querySelector('b b')).toBeNull(); // not parsed as markup
+  expect(items[1]).toBe('sys.some_event');
+  expect(items.slice(2)).toEqual(['sys.rating_update', 'series.status']);
+  const input = q('chat-input') as HTMLInputElement;
+  input.value = '  hello  '; input.dispatchEvent(new Event('input'));
+  await flush();
+  await click('chat-send');
+  expect(h.client.acks[0]).toMatchObject({ ev: 'chat:message', data: { text: 'hello' } });
+  expect(input.value).toBe('');
+  h.client.socket.connected = true;
+  h.client.acks[0]!.cb(new Error('timeout'));
+  h.client.acks[1]!.cb(new Error('timeout'));
+  h.client.acks[2]!.cb(new Error('timeout'));
+  h.client.socket.connected = false; // the fake socket has no emit for the page effect
+  expect(h.client.acks.map((a) => a.data.cid)).toEqual(Array(3).fill(h.client.acks[0]!.data.cid));
+  expect(store.chat.value.at(-1)!.text).toBe('⚠ room.chat_not_sent');
+});
+
+test('scores and spectators: game:ended carries the score table; host kicks a watching spectator outside a game', async () => {
+  h.fire('game:ended', { result: { winner: 'me' }, scoreTable: { me: { name: 'me', win: 1 }, opp: { name: 'opp', loss: 1 } }, scoreHistory: [{ players: [{ name: 'x', win: 2 }, { name: 'y', win: 1 }] }] });
+  h.fire('room:updated', { state: 'waiting', users: { upserts: [{ ...user('spec', 1), slot: null }, { ...user('away', 1), slot: null, presence: 'away' }] } });
+  await flush();
+  await click('tab-people');
+  expect([...q('score')!.querySelectorAll('tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
+  expect(q('score-history')!.textContent).toContain('2–1');
+  expect(q('spectators')!.textContent).toBe('specroom.kick'); // the away viewer is not listed (#373)
+  await click('kick-spec');
+  expect(h.client.emit).toHaveBeenCalledWith('room:kick', { userId: 'spec' });
+  h.fire('room:updated', { hostId: 'opp' });
+  await flush();
+  expect(q('kick-spec')).toBeNull();
+  store.kick('spec');
+  expect(sent('room:kick')).toBe(1);
+});
+
+test('settings: the host edits outside a game (whole set, Renju openings only on 15×15); others read a summary', async () => {
+  h.fire('room:updated', { state: 'waiting', settings: { boardSize: 17, winningRule: 'renju', timerMode: 'per_move', timerSeconds: 30, timerIncrementSeconds: 5 } });
+  await flush();
+  await click('tab-settings');
+  expect((q('set-opening')!.querySelector('[value=yamaguchi]') as HTMLOptionElement).disabled).toBe(true);
+  const sel = q('set-board') as HTMLSelectElement;
+  sel.value = '15'; sel.dispatchEvent(new Event('change'));
+  expect(h.client.emit).toHaveBeenLastCalledWith('room:settings', { settings: {
+    boardSize: 15, winningRule: 'renju', ruleWall: false, rulePortal: false, ruleSwap2: false, openingRule: null, ranked: true,
+    timerMode: 'per_move', timerSeconds: 30, timerIncrementSeconds: 0,
+  } });
+  h.fire('room:updated', { hostId: 'opp' });
+  await flush();
+  expect(q('settings-form')).toBeNull();
+  expect(q('settings-summary')!.textContent).toBe('settings.summary');
+  store.saveSettings({ boardSize: 19 });
+  expect(sent('room:settings')).toBe(1);
+});
+
+test('rematch: game:init clears the opening preview and offers; chat survives', async () => {
+  openingGame();
+  swap2State({ openingPhase: 'place3' }, { nextColor: 'WHITE', lastStone: { x: 1, y: 1 } });
+  h.fire('game:undo_offered', { from: 'opp' });
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'kept' });
+  h.fire('game:init', gameState({ gameId: 'g2' }));
+  await flush();
+  expect([board().lastMove, board().myColor, store.offers.value.undo]).toEqual([null, 'BLACK', undefined]);
+  expect(q('opening')).toBeNull();
+  expect(q('act-draw')).not.toBeNull();
+  expect(store.chat.value.at(-1)?.text).toBe('kept'); // chat survives a rematch, cleared only on leave
+});
+
+test('settings: a second change before the server echo keeps the first one', async () => {
+  h.fire('room:updated', { state: 'waiting', settings: { boardSize: 17, winningRule: 'freestyle', timerMode: 'per_move', timerSeconds: 30 } });
+  await flush();
+  await click('tab-settings');
+  const board = q('set-board') as HTMLSelectElement;
+  board.value = '15'; board.dispatchEvent(new Event('change'));
+  await flush(); // re-rendered with the old settings (no echo yet)
+  const rule = q('set-rule') as HTMLSelectElement;
+  rule.value = 'renju'; rule.dispatchEvent(new Event('change'));
+  expect(h.client.emit.mock.calls.at(-1)![1]).toMatchObject({ settings: { boardSize: 15, winningRule: 'renju' } });
+});
+
+test('invite: the host lists online players and invites one; a refusal shows the server reason', async () => {
+  const calls: Array<{ url: string; body?: string }> = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body as string | undefined });
+    if (url.endsWith('/online')) return new Response(JSON.stringify({ players: [{ username: 'ann', displayName: 'Ann' }, { username: 'bob', displayName: 'Bob' }] }));
+    const to = JSON.parse(init!.body as string).to;
+    return to === 'ann' ? new Response('{}') : new Response(JSON.stringify({ error: 'busy' }), { status: 409 });
+  });
+  me.value = { ...h.user, isGuest: false };
+  await flush();
+  await click('invite-open');
+  await flush();
+  const buttons = () => [...q('invite')!.querySelectorAll<HTMLButtonElement>('li button')];
+  expect(buttons().map((b) => b.textContent)).toEqual(['room.invite_btn', 'room.invite_btn']);
+  buttons()[0]!.click(); await flush();
+  expect(JSON.parse(calls[1]!.body!)).toEqual({ to: 'ann', roomId: ID });
+  expect([buttons()[0]!.textContent, buttons()[0]!.disabled]).toEqual(['room.invite_sent', true]);
+  buttons()[1]!.click(); await flush();
+  expect(q('invite')!.querySelector('[role=alert]')!.textContent).toBe('busy');
+  expect(buttons()[1]!.disabled).toBe(false);
+  vi.unstubAllGlobals();
+  me.value = h.user;
+});
+
+test('a guest host gets no invite button', async () => {
+  expect(q('invite-open')).toBeNull();
 });

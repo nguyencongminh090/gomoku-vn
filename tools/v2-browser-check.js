@@ -151,7 +151,7 @@ async function main() {
     check('reload into the room resumes', await poll(() => status(B.page), 'ongoing', 15000) && await poll(() => status(A4), 'ongoing'));
 
     // Finish → analyse the finished game → rematch ends the engine.
-    await B.page.click('[data-testid=resign]');
+    await B.page.click('[data-testid=act-resign]'); await B.page.click('[data-testid=act-resign]'); // two taps (#216)
     await A4.waitForSelector('[data-testid=result]');
     await A4.click('[data-testid=engine-run]');
     await A4.waitForSelector('[data-testid=engine-result]', { timeout: 60000 });

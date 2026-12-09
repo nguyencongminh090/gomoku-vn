@@ -22,6 +22,8 @@ export class RoomClock {
   halfRttMs = 0;
   /** Live game: only then is a side "to move" or "low on time". */
   live = false;
+  /** Called after each local 1 s tick (the room's last-10-s beep). Never renders anything. */
+  onTick: (() => void) | null = null;
   private offset = 0;
   private shave = 0;
   private clamp: number | null = null;
@@ -97,6 +99,7 @@ export class RoomClock {
   private tick(): void {
     this.refresh();
     this.paint();
+    this.onTick?.();
     if (this.active && this.values[this.active] <= 0) this.stop(); // the server decides the timeout
   }
 
