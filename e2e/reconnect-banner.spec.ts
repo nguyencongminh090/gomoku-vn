@@ -13,8 +13,9 @@ import { authAsGuest } from './helpers/auth';
  * "Mất kết nối...").
  */
 test.describe('reconnect status banner', () => {
-  test('advances through reconnecting text and clears on reconnect', async ({ page, context }) => {
+  test('advances through reconnecting text and clears on reconnect', async ({ page, context, browserName }) => {
     test.setTimeout(90000);
+    test.skip(browserName !== 'chromium', 'context.setOffline does not close an already-open WebSocket in Firefox/WebKit, so the drop never happens');
     await authAsGuest(context, page);
 
     await page.goto('/index.html');
