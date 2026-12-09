@@ -1,11 +1,12 @@
 /** app.tsx — the shell that stays mounted: nav, connection banner, way back to a running game. */
 import { h, type ComponentType } from 'preact';
 import { Suspense } from 'preact/compat';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from './i18n';
 import { elsewhere, notice } from './room-store';
 import { tmatchElsewhere } from './tmatch-store';
 import { navigate, roomPath, route, switchPrefix, tournamentMatchPath, type RouteName } from './router';
+import { canAdmin } from './shell-store';
 import { logout, me, onClient, onDisconnect } from './socket';
 import { Link } from './ui';
 import { DmDrawer, ShellNavActions, ToastStack } from './shell-ui';
@@ -73,6 +74,7 @@ function Nav() {
       <div class="pnav__right">
         <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
         <ShellNavActions />
+        {me.value && !me.value.isGuest && canAdmin.value && <Link to="/admin" class="pbtn" data-testid="nav-admin">{t('shell.menu_admin')}</Link>}
         {me.value && !me.value.isGuest && <Link to="/social" class="pbtn" data-testid="nav-social">{t('shell.menu_social')}</Link>}
         <Link to="/settings" class="pbtn" data-testid="nav-settings">{t('settings.page_title')}</Link>
         {me.value
@@ -99,6 +101,70 @@ function StatusBanner() {
   return <div ref={el} id="status-banner" class="status-banner" aria-live="polite" />;
 }
 
+const ADMIN_TAB_PERMS = ['puzzle.review', 'cheat.review', 'rating.integrity', 'user.manage', 'club.manage', 'news.manage'] as const;
+
+interface AdminIdentity { role: string; permissions: string[] }
+type AdminMod = { default: ComponentType<AdminIdentity> };
+
+/**
+ * F598: gate /v2/admin behind /api/admin/me BEFORE dynamically importing ./pages/admin so
+ * non-admins never download admin code or admin i18n chunks.
+ */
+function AdminGate() {
+  const cur = me.value;
+  const userId = cur?.userId ?? null;
+  const isGuest = cur?.isGuest ?? false;
+  const [state, setState] = useState<
+    | { kind: 'loading' }
+    | { kind: 'denied'; key: 'admin.login' | 'admin.forbidden' | 'admin.error' }
+    | { kind: 'ready'; Comp: ComponentType<AdminIdentity>; identity: AdminIdentity }
+  >(() => (!userId || isGuest ? { kind: 'denied', key: 'admin.login' } : { kind: 'loading' }));
+
+  useEffect(() => {
+    if (!userId || isGuest) {
+      setState({ kind: 'denied', key: 'admin.login' });
+      return undefined;
+    }
+    let alive = true;
+    setState({ kind: 'loading' });
+    (async () => {
+      let info: AdminIdentity;
+      try {
+        const res = await fetch('/api/admin/me', { credentials: 'same-origin', cache: 'no-store' });
+        if (!alive) return;
+        if (res.status === 401 || res.status === 403) { setState({ kind: 'denied', key: 'admin.login' }); return; }
+        if (!res.ok) { setState({ kind: 'denied', key: 'admin.error' }); return; }
+        info = await res.json();
+      } catch {
+        if (alive) setState({ kind: 'denied', key: 'admin.error' });
+        return;
+      }
+      if (!alive) return;
+      const perms = Array.isArray(info?.permissions) ? info.permissions : [];
+      if (!ADMIN_TAB_PERMS.some((p) => perms.includes(p))) {
+        setState({ kind: 'denied', key: 'admin.forbidden' });
+        return;
+      }
+      try {
+        const mod: AdminMod = await import('./pages/admin');
+        if (!alive) return;
+        setState({ kind: 'ready', Comp: mod.default, identity: { role: info.role, permissions: perms } });
+      } catch {
+        if (alive) setState({ kind: 'denied', key: 'admin.error' });
+      }
+    })();
+    return () => { alive = false; };
+  }, [userId, isGuest]);
+
+  if (state.kind === 'ready') return h(state.Comp, state.identity);
+  return (
+    <main class="papp adm" role="main" aria-busy={state.kind === 'loading' || undefined}>
+      <div class="pintro"><h1>{t('admin.h1')}</h1></div>
+      {state.kind === 'denied' && <p id="adm-msg" class="pnote" role="alert" data-testid="admin-denied">{t(state.key)}</p>}
+    </main>
+  );
+}
+
 function Page() {
   const r = route.value;
   if (r.name === 'login' || ((r.name === 'room' || r.name === 'tournament-match') && !me.value)) return <Login />;
@@ -115,6 +181,7 @@ function Page() {
     case 'club': return <Club />;
     case 'tournament': return <Tournament />;
     case 'tournament-match': return <TournamentMatch />;
+    case 'admin': return <AdminGate />;
     default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
   }
 }

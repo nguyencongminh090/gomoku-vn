@@ -16,9 +16,13 @@ const I18N_PREFIXES = [
   'tournaments.', 'tdetail.', 'tmatch.', 'sched.',
 ];
 const I18N_KEYS = new Set(['nav.logout', 'seo.title_profile', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
+  // Admin auth-gate only (4 strings). Full admin.* / puzzles.* review dictionary loads in virtual:i18n-admin/* inside the lazy admin chunk.
+  'admin.h1', 'admin.login', 'admin.forbidden', 'admin.error',
   // Room settings tab (F591): only these of v1's settings.* group.
   ...['group_room', 'group_room_hint_host', 'group_room_hint_guest', 'group_personal', 'group_personal_hint', 'vol_move', 'vol_tick',
     'vol_message', 'summary', 'timer_move_low', 'timer_game_low', 'timer_blitz_low'].map((k) => `settings.${k}`)]);
+
+const ADMIN_I18N_PREFIXES = ['admin.', 'puzzles.'];
 
 const I18N_FILE = resolve(V1, 'js/i18n.js');
 
@@ -31,17 +35,25 @@ function v1Dict(lang: string): Record<string, string> {
   return dict;
 }
 
-/** `virtual:i18n/vi` | `virtual:i18n/en` → the filtered v1 dictionary of one language. */
+/** `virtual:i18n/vi` | `virtual:i18n/en` → the filtered v1 dictionary of one language; `virtual:i18n-admin/*` → admin-only keys. */
 function v1I18n(): Plugin {
   return {
     name: 'v1-i18n',
-    resolveId: (id) => (id.startsWith('virtual:i18n/') ? `\0${id}` : undefined),
+    resolveId: (id) => (id.startsWith('virtual:i18n/') || id.startsWith('virtual:i18n-admin/') ? `\0${id}` : undefined),
     load(id) {
-      if (!id.startsWith('\0virtual:i18n/')) return undefined;
-      this.addWatchFile(I18N_FILE);
-      const dict = v1Dict(id.split('/').pop()!);
-      const used = Object.entries(dict).filter(([k]) => I18N_KEYS.has(k) || I18N_PREFIXES.some((p) => k.startsWith(p)));
-      return `export default ${JSON.stringify(Object.fromEntries(used))}`;
+      if (id.startsWith('\0virtual:i18n/')) {
+        this.addWatchFile(I18N_FILE);
+        const dict = v1Dict(id.split('/').pop()!);
+        const used = Object.entries(dict).filter(([k]) => I18N_KEYS.has(k) || I18N_PREFIXES.some((p) => k.startsWith(p)));
+        return `export default ${JSON.stringify(Object.fromEntries(used))}`;
+      }
+      if (id.startsWith('\0virtual:i18n-admin/')) {
+        this.addWatchFile(I18N_FILE);
+        const dict = v1Dict(id.split('/').pop()!);
+        const used = Object.entries(dict).filter(([k]) => ADMIN_I18N_PREFIXES.some((p) => k.startsWith(p)));
+        return `export default ${JSON.stringify(Object.fromEntries(used))}`;
+      }
+      return undefined;
     },
   };
 }

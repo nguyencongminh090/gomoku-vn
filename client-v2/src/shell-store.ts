@@ -88,6 +88,7 @@ export const dmActivePeer = signal<string | null>(null);
 export const dmThreads = signal<Record<string, DmThread>>({});
 export const dmUnread = signal(0);
 export const dmError = signal('');
+export const canAdmin = signal(false);
 
 const MAX_TOASTS = 5;
 const INFO_TOAST_MS = 5000;
@@ -96,6 +97,7 @@ const POLL_MS = 60000;
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let toastSeq = 0;
+let adminCheckedFor: string | null = null;
 const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let soundHook: (() => void) | null = null;
 let audioLoading: Promise<{ playMessageSound?: () => void } | null> | null = null;
@@ -532,9 +534,25 @@ function onPrivateMessage(msg: WireDm): void {
 
 // ── Socket & lifecycle wiring ───────────────────────────────────────────────
 
+async function refreshAdminAccess(): Promise<void> {
+  if (!isMember()) { canAdmin.value = false; adminCheckedFor = null; return; }
+  const uid = myId();
+  if (!uid || adminCheckedFor === uid) return;
+  adminCheckedFor = uid;
+  try {
+    const res = await fetch('/api/admin/me', { credentials: 'same-origin' });
+    if (myId() !== uid) return;
+    if (!res.ok) { canAdmin.value = false; return; }
+    const d = await res.json().catch(() => null);
+    if (myId() !== uid) return;
+    canAdmin.value = !!(d && Array.isArray(d.permissions) && d.permissions.includes('admin.access'));
+  } catch { /* silent */ }
+}
+
 function clearAll(): void {
   for (const tm of toastTimers.values()) clearTimeout(tm);
   toastTimers.clear();
+  adminCheckedFor = null;
   batch(() => {
     notifications.value = [];
     notifUnread.value = 0;
@@ -546,6 +564,7 @@ function clearAll(): void {
     dmThreads.value = {};
     dmUnread.value = 0;
     dmError.value = '';
+    canAdmin.value = false;
   });
 }
 
@@ -560,8 +579,8 @@ onClient((c) => {
   };
   c.on('user:status', (d: { userId?: string; status?: string }) => { if (d?.status === 'offline') markOffline(d); });
   c.on('user:disconnected', markOffline);
-  c.on('session:me', () => { if (isMember()) void refreshNotifications(); });
-  if (isMember()) void refreshNotifications();
+  c.on('session:me', () => { if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); } });
+  if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); }
 });
 
 onDisconnect(clearAll);
@@ -569,7 +588,7 @@ onDisconnect(clearAll);
 export function startShellStore(): void {
   if (started) return;
   started = true;
-  if (isMember()) void refreshNotifications();
+  if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); }
   pollTimer = setInterval(() => { if (!document.hidden && isMember()) void refreshNotifications(); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isMember()) void refreshNotifications(); });
 }
