@@ -23,5 +23,4 @@ in the detail file / fix-log).
 - **#586.** Server must learn the page type when an SPA changes route `[Model: Sonnet]` — [detail](docs/todo/F586-attachment-page-follows-spa-route.md)
 - **#587.** EngineHost: cancel a running start(), give the lease back on dispose `[Model: Sonnet]` — [detail](docs/todo/F587-enginehost-cancel-and-release.md)
 - **#588.** Flaky multi-tab.test.js online_patch cases under full `npm test` `[Model: Sonnet]` — [detail](docs/todo/B588-flaky-multi-tab-online-patch.md)
-- **#589.** v2: rankings LCP no worse than v1 (static shell in the HTML) `[Model: Sonnet]` — [detail](docs/todo/F589-v2-rankings-lcp-static-shell.md)
 - **#590.** v2 engine-access: single global authorizer + purpose-blind lease sweep `[Model: Sonnet]` — [detail](docs/todo/B590-v2-engine-authorizer-purpose-blind.md)
