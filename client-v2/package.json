@@ -1,0 +1,23 @@
+{
+  "name": "play3cr-client-v2",
+  "private": true,
+  "type": "module",
+  "description": "v2 SPA prototype (F580). Own dependencies on purpose: production installs only the root package.",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "preact": "11.3.0",
+    "socket.io-client": "4.8.4"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
+}

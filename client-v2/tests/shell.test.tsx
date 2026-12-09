@@ -1,0 +1,58 @@
+/** #589: the server's static shell is App's first render — Preact keeps its nodes instead of replacing them. */
+import { render } from 'preact';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import vi_ from 'virtual:i18n/vi';
+import en_ from 'virtual:i18n/en';
+import { OWN } from '../src/texts';
+import * as shellMod from '../../server/v2/shell.js';
+
+vi.mock('../src/v1', async (orig) => {
+  const real = await orig<typeof import('../src/v1')>();
+  return {
+    ...real,
+    GvnSession: { getUser: () => null, setUser() {}, hasBelievedSession: () => false, logout: async () => true },
+    SocketClient: { shared: () => { throw new Error('no socket'); } },
+  };
+});
+
+const { shellHtml, SHELL_KEYS } = ((shellMod as any).default ?? shellMod) as { shellHtml: (n: string, l: string, t: object) => string; SHELL_KEYS: string[] };
+const { App, preloadPage } = await import('../src/app');
+const { navigate } = await import('../src/router');
+const { setLang } = await import('../src/i18n');
+
+const text = (l: 'vi' | 'en') => {
+  const all: Record<string, string> = { ...(l === 'vi' ? vi_ : en_), ...OWN[l] };
+  return Object.fromEntries(SHELL_KEYS.map((k) => [k, all[k]]));
+};
+
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', () => {});
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}) as any); // rankings data never arrives
+});
+afterEach(() => {
+  render(null, document.getElementById('app')!);
+  vi.restoreAllMocks();
+});
+
+test.each([
+  ['rankings', '/rankings', 'vi'], ['rankings', '/rankings', 'en'], ['home', '/', 'vi'], ['login', '/login', 'en'], ['lab', '/lab', 'vi'],
+  ['settings', '/settings', 'vi'], ['settings', '/settings', 'en'], ['social', '/social', 'vi'],
+  ['replay', '/replay/g1', 'vi'], ['replay', '/replay/g1', 'en'],
+] as const)('%s (%s, %s): nav, links and heading are the same nodes after render', async (name, path, l) => {
+  document.body.innerHTML = `<div id="app">${shellHtml(name, l, text(l))}</div>`;
+  const app = document.getElementById('app')!;
+  const before = { nav: app.querySelector('nav'), links: [...app.querySelectorAll('.pnav__links a')], h1: app.querySelector('h1'), banner: app.firstElementChild };
+  const h1Text = before.h1?.textContent;
+  navigate(path, { replace: true });
+  await Promise.all([setLang(l), preloadPage(name)]);
+
+  render(<App />, app);
+
+  expect(app.firstElementChild).toBe(before.banner);
+  expect(app.querySelector('nav')).toBe(before.nav);
+  expect([...app.querySelectorAll('.pnav__links a')]).toEqual(before.links);
+  expect(app.querySelector('h1')).toBe(before.h1);
+  expect(app.querySelector('h1')!.textContent).toBe(h1Text);
+  expect(app.querySelector('[aria-busy]')).toBeNull(); // no Suspense fallback
+  expect(app.querySelector('.pnav__links a.is-active')?.textContent ?? null).toBe(name === 'login' ? null : (before.links.find((a) => a.classList.contains('is-active'))?.textContent ?? null));
+});

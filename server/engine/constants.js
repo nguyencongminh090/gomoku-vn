@@ -40,7 +40,7 @@ const ERR = Object.freeze({
 /** Why a lease ended (engine:end.reason). */
 const END = Object.freeze({
   REVOKED: 'revoked', GAME_OVER: 'game_over', REPLACED: 'replaced', DISCONNECT: 'disconnect',
-  READY_TIMEOUT: 'ready_timeout', IDLE: 'idle', SLOW: 'slow', ABUSE: 'abuse', CLIENT_ERROR: 'client_error',
+  READY_TIMEOUT: 'ready_timeout', IDLE: 'idle', SLOW: 'slow', ABUSE: 'abuse', CLIENT_ERROR: 'client_error', RELEASED: 'released',
 });
 
 /** Error with a stable machine code (never a user-facing string). */

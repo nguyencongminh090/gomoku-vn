@@ -37,6 +37,9 @@ function fakeSocket(userId = 'u1') {
   return s;
 }
 const tick = () => new Promise((r) => setImmediate(r));
+const { defaultRegistry } = require('../engine/purposes');
+/** #590: authorizers are per purpose; most tests want one rule for all of them. */
+const authorizeAll = (fn) => { for (const name of defaultRegistry().keys()) EngineHandler.setAuthorizer(name, fn); };
 const base = () => ({ boardSize: 15, winningRule: 'freestyle', walls: [], portals: [], firstMoveZones: [], moves: [{ x: 7, y: 7 }] });
 
 let clock;
@@ -49,7 +52,7 @@ beforeEach(() => {
     serviceOpts: { stopGraceMs: 20 },
     leases: new LeaseManager({ secret: 's', now: () => clock.t, readyTimeoutMs: 1000, idleTtlMs: 5000 }),
   });
-  EngineHandler.setAuthorizer(() => true);
+  authorizeAll(() => true);
 });
 afterAll(() => EngineHandler._reset());
 
@@ -64,9 +67,9 @@ describe('engine:request', () => {
 
   test.each([
     ['disabled', () => EngineHandler._configure({ enabled: false }), { purpose: 'analysis' }, 'ENGINE_DISABLED'],
-    ['no authorizer', () => EngineHandler.setAuthorizer(null), { purpose: 'analysis' }, 'ENGINE_FORBIDDEN'],
-    ['authorizer code', () => EngineHandler.setAuthorizer(async () => 'ENGINE_HINT_FORBIDDEN'), { purpose: 'hint' }, 'ENGINE_HINT_FORBIDDEN'],
-    ['authorizer false', () => EngineHandler.setAuthorizer(() => false), { purpose: 'hint' }, 'ENGINE_FORBIDDEN'],
+    ['no authorizer', () => EngineHandler.setAuthorizer('analysis', null), { purpose: 'analysis' }, 'ENGINE_FORBIDDEN'],
+    ['authorizer code', () => EngineHandler.setAuthorizer('hint', async () => 'ENGINE_HINT_FORBIDDEN'), { purpose: 'hint' }, 'ENGINE_HINT_FORBIDDEN'],
+    ['authorizer false', () => EngineHandler.setAuthorizer('hint', () => false), { purpose: 'hint' }, 'ENGINE_FORBIDDEN'],
     ['unknown purpose', () => {}, { purpose: 'mine-bitcoin' }, 'ENGINE_UNKNOWN_PURPOSE'],
     ['unknown variant', () => {}, { purpose: 'analysis', variant: 'gpu' }, 'ENGINE_BAD_REQUEST'],
     ['no build', () => EngineHandler._configure({ buildOpts: { dir: path.join(dir, 'none') } }), { purpose: 'analysis' }, 'ENGINE_NO_BUILD'],
@@ -102,9 +105,23 @@ describe('engine:request', () => {
 
   test('authorizer sees user, purpose, gameId', async () => {
     const seen = [];
-    EngineHandler.setAuthorizer((a) => { seen.push([a.user.userId, a.purpose, a.gameId]); return true; });
+    EngineHandler.setAuthorizer('opponent', (a) => { seen.push([a.user.userId, a.purpose, a.gameId]); return true; });
     await fakeSocket('bob').request({ purpose: 'opponent', gameId: 42 });
     expect(seen).toEqual([['bob', 'opponent', '42']]);
+  });
+
+  test('#590: each purpose has its own authorizer, whatever the wiring order; unset purpose refused', async () => {
+    EngineHandler._reset();
+    EngineHandler._configure({ enabled: true, buildOpts: { dir }, leases: new LeaseManager({ secret: 's', now: () => clock.t }) });
+    expect(() => EngineHandler.setAuthorizer(() => true)).toThrow(TypeError);
+    EngineHandler.setAuthorizer('opponent', () => 'ENGINE_BOT_SAYS_NO');
+    EngineHandler.setAuthorizer('analysis', () => true);
+    expect(await fakeSocket('a').request({ purpose: 'opponent' })).toEqual({ ok: false, code: 'ENGINE_BOT_SAYS_NO' });
+    expect(await fakeSocket('b').request({ purpose: 'analysis' })).toMatchObject({ ok: true });
+    expect(await fakeSocket('c').request({ purpose: 'hint' })).toEqual({ ok: false, code: 'ENGINE_FORBIDDEN' });
+    EngineHandler.setAuthorizer('opponent', () => true); // re-wiring one purpose leaves the other alone
+    expect(await fakeSocket('d').request({ purpose: 'opponent' })).toMatchObject({ ok: true });
+    expect(await fakeSocket('e').request({ purpose: 'analysis' })).toMatchObject({ ok: true });
   });
 
   test('rate limit: 7th request in a minute refused', async () => {
@@ -320,6 +337,23 @@ describe('lease end', () => {
     expect(b.last('engine:end')).toBeUndefined();
     expect(EngineHandler.getLeaseManager().verifyToken(ra.token)).toBeNull();
     expect(EngineHandler.getLeaseManager().verifyToken(rb.token)).not.toBeNull();
+  });
+
+  test('#587 engine:release: owner ends its lease now; foreign socket, bad payload and stale id are ignored', async () => {
+    const a = fakeSocket('u1'); const thief = fakeSocket('u2');
+    const ra = await a.request({ purpose: 'hint', gameId: 'g1' });
+    thief.client('engine:release', { leaseId: ra.leaseId });
+    a.client('engine:release', undefined);
+    a.client('engine:release', { leaseId: 42 });
+    expect(a.last('engine:end')).toBeUndefined();
+    expect(EngineHandler.getLeaseManager().verifyToken(ra.token)).not.toBeNull();
+    a.client('engine:release', { leaseId: ra.leaseId });
+    expect(a.last('engine:end')).toEqual({ leaseId: ra.leaseId, reason: 'released' });
+    expect(EngineHandler.getLeaseManager().verifyToken(ra.token)).toBeNull();
+    a.client('engine:release', { leaseId: ra.leaseId }); // again: nothing happens
+    expect(a.sent.filter(([e]) => e === 'engine:end')).toHaveLength(1);
+    const rb = await a.request({ purpose: 'hint', gameId: 'g1' }); // the slot is free again
+    expect(rb.ok).toBe(true);
   });
 
   test('disconnect revokes the socket\'s leases (no grace); in-flight job resolves, not hangs', async () => {
