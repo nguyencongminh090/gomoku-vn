@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -21,13 +22,15 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { optionalUserId } = require('../utils/optional-user');
 const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const svc = require('../managers/PuzzleService');
+const { validateBody } = require('../contracts/http');
+const { puzzleObjectBodySchema, puzzleTitleBodySchema, puzzleSolveBodySchema } = require('../contracts/puzzles');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -43,8 +46,10 @@ const h = (fn) => (req, res, next) => {
     fn(req, res);
   } catch (err) {
     if (err instanceof svc.PuzzleError) {
+      /** @type {{ error: string, code: string, attemptsLeft?: number }} */
       const body = { error: err.message, code: err.code };
-      if (err.attemptsLeft !== undefined) body.attemptsLeft = err.attemptsLeft;
+      const { attemptsLeft } = /** @type {{ attemptsLeft?: number }} */ (err);
+      if (attemptsLeft !== undefined) body.attemptsLeft = attemptsLeft;
       return res.status(err.status).json(body);
     }
     next(err);
@@ -80,7 +85,7 @@ router.get('/renames', ...member, h((req, res) => {
   res.json(svc.renameLog(req.user.userId, req.query));
 }));
 
-router.post('/', ...write, h((req, res) => {
+router.post('/', ...write, validateBody(puzzleObjectBodySchema), h((req, res) => {
   res.status(201).json(svc.createPuzzle(req.user.userId, req.body));
 }));
 
@@ -89,12 +94,12 @@ router.get('/:id', h((req, res) => {
   res.json({ puzzle: svc.getPuzzle(optionalUserId(req), req.params.id) });
 }));
 
-router.put('/:id', ...write, h((req, res) => {
+router.put('/:id', ...write, validateBody(puzzleObjectBodySchema), h((req, res) => {
   res.json(svc.updatePuzzle(req.user.userId, req.params.id, req.body));
 }));
 
-router.patch('/:id/title', ...write, h((req, res) => {
-  res.json(svc.renamePuzzle(req.user.userId, req.params.id, (req.body || {}).title));
+router.patch('/:id/title', ...write, validateBody(puzzleTitleBodySchema), h((req, res) => {
+  res.json(svc.renamePuzzle(req.user.userId, req.params.id, req.validatedBody.title));
 }));
 
 router.delete('/:id', ...write, h((req, res) => {
@@ -111,12 +116,12 @@ router.get('/:id/solvers', h((req, res) => {
   res.json(svc.solvers(req.params.id));
 }));
 
-router.post('/:id/solve', ...write, h((req, res) => {
-  res.json(svc.solve(req.user.userId, req.params.id, (req.body || {}).moves));
+router.post('/:id/solve', ...write, validateBody(puzzleSolveBodySchema), h((req, res) => {
+  res.json(svc.solve(req.user.userId, req.params.id, req.validatedBody.moves));
 }));
 
-router.post('/:id/review', ...write, h((req, res) => {
-  res.json(svc.review(req.user.userId, req.params.id, req.body || {}));
+router.post('/:id/review', ...write, validateBody(puzzleObjectBodySchema), h((req, res) => {
+  res.json(svc.review(req.user.userId, req.params.id, req.body));
 }));
 
 module.exports = router;

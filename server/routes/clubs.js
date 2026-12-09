@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -35,7 +36,7 @@
 const fs = require('fs');
 const express = require('express');
 const sharp = require('sharp');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { optionalUserId } = require('../utils/optional-user');
@@ -44,6 +45,8 @@ const { rejectGuests } = require('../middleware/guest-guard');
 const { CATEGORIES } = require('../managers/RatingService');
 const svc = require('../managers/ClubService');
 const { CLUB_IMAGE_DIR, KINDS, imageFile } = require('../utils/club-image-store');
+const { validateBody, validateQuery } = require('../contracts/http');
+const { clubListQuerySchema, clubObjectBodySchema, clubRoleBodySchema, clubTextBodySchema, clubReportBodySchema, clubVoteBodySchema } = require('../contracts/clubs');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -62,18 +65,14 @@ const h = (fn) => (req, res, next) => {
   }
 };
 
-const category = (req) => (CATEGORIES.includes(req.query.category) ? req.query.category : CATEGORIES[0]);
-
-router.get('/', h((req, res) => {
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
-  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 30) : '';
-  const { total, clubs } = svc.listClubs({ q, page, limit, category: category(req) });
+router.get('/', validateQuery(clubListQuerySchema), h((req, res) => {
+  const { page, limit, q, category: rawCategory } = req.validatedQuery;
+  const { total, clubs } = svc.listClubs({ q, page, limit, category: CATEGORIES.includes(rawCategory) ? rawCategory : CATEGORIES[0] });
   res.json({ clubs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
 }));
 
-router.post('/', ...write, h((req, res) => {
-  res.status(201).json(svc.createClub(req.user.userId, req.body || {}));
+router.post('/', ...write, validateBody(clubObjectBodySchema), h((req, res) => {
+  res.status(201).json(svc.createClub(req.user.userId, req.body));
 }));
 
 router.get('/mine', verifyToken, h((req, res) => {
@@ -156,8 +155,8 @@ router.get('/:slug', h((req, res) => {
   res.json(svc.getClubDetail(req.params.slug, optionalUserId(req), req.query.category));
 }));
 
-router.put('/:slug', ...write, h((req, res) => {
-  svc.updateClub(req.user.userId, req.params.slug, req.body || {});
+router.put('/:slug', ...write, validateBody(clubObjectBodySchema), h((req, res) => {
+  svc.updateClub(req.user.userId, req.params.slug, req.body);
   res.json({ ok: true });
 }));
 
@@ -191,8 +190,8 @@ router.delete('/:slug/members/:username', ...write, h((req, res) => {
   res.json({ ok: true });
 }));
 
-router.put('/:slug/members/:username/role', ...write, h((req, res) => {
-  svc.setRole(req.user.userId, req.params.slug, target(req), (req.body || {}).role);
+router.put('/:slug/members/:username/role', ...write, validateBody(clubRoleBodySchema), h((req, res) => {
+  svc.setRole(req.user.userId, req.params.slug, target(req), req.validatedBody.role);
   res.json({ ok: true });
 }));
 
@@ -206,12 +205,12 @@ router.delete('/:slug/invites/:username', ...write, h((req, res) => {
   res.json({ ok: true });
 }));
 
-router.post('/:slug/moderation', ...write, h((req, res) => {
-  res.json(svc.moderate(req.user.userId, req.params.slug, req.body || {}));
+router.post('/:slug/moderation', ...write, validateBody(clubObjectBodySchema), h((req, res) => {
+  res.json(svc.moderate(req.user.userId, req.params.slug, req.body));
 }));
 
-router.post('/:slug/polls', ...write, h((req, res) => {
-  res.status(201).json(svc.createPoll(req.user.userId, req.params.slug, req.body || {}));
+router.post('/:slug/polls', ...write, validateBody(clubObjectBodySchema), h((req, res) => {
+  res.status(201).json(svc.createPoll(req.user.userId, req.params.slug, req.body));
 }));
 
 router.get('/:slug/events', h((req, res) => {
@@ -219,8 +218,8 @@ router.get('/:slug/events', h((req, res) => {
   res.json(svc.monthEvents(req.params.slug, optionalUserId(req), req.query.month));
 }));
 
-router.post('/:slug/events', ...write, h((req, res) => {
-  res.status(201).json(svc.createEvent(req.user.userId, req.params.slug, req.body || {}));
+router.post('/:slug/events', ...write, validateBody(clubObjectBodySchema), h((req, res) => {
+  res.status(201).json(svc.createEvent(req.user.userId, req.params.slug, req.body));
 }));
 
 router.delete('/:slug/events/:id', ...write, h((req, res) => {
@@ -254,8 +253,8 @@ router.get('/:slug/messages', ...readAuth, h((req, res) => {
   res.json(body);
 }));
 
-router.post('/:slug/messages', ...write, h((req, res) => {
-  res.status(201).json(svc.postMessage(req.user.userId, req.params.slug, (req.body || {}).text));
+router.post('/:slug/messages', ...write, validateBody(clubTextBodySchema), h((req, res) => {
+  res.status(201).json(svc.postMessage(req.user.userId, req.params.slug, req.validatedBody.text));
 }));
 
 router.delete('/:slug/messages/:id', ...write, h((req, res) => {
@@ -263,18 +262,17 @@ router.delete('/:slug/messages/:id', ...write, h((req, res) => {
   res.json({ ok: true });
 }));
 
-router.patch('/:slug/messages/:id', ...write, h((req, res) => {
-  res.json(svc.editMessage(req.user.userId, req.params.slug, req.params.id, (req.body || {}).text));
+router.patch('/:slug/messages/:id', ...write, validateBody(clubTextBodySchema), h((req, res) => {
+  res.json(svc.editMessage(req.user.userId, req.params.slug, req.params.id, req.validatedBody.text));
 }));
 
-router.post('/:slug/messages/:id/report', ...write, h((req, res) => {
-  svc.reportMessage(req.user.userId, req.params.slug, req.params.id, req.body?.reason);
+router.post('/:slug/messages/:id/report', ...write, validateBody(clubReportBodySchema), h((req, res) => {
+  svc.reportMessage(req.user.userId, req.params.slug, req.params.id, req.validatedBody.reason);
   res.json({ ok: true });
 }));
 
-router.post('/:slug/messages/:id/vote', ...write, h((req, res) => {
-  const option = (req.body || {}).option;
-  res.json({ poll: svc.votePoll(req.user.userId, req.params.slug, req.params.id, option === undefined ? NaN : option) });
+router.post('/:slug/messages/:id/vote', ...write, validateBody(clubVoteBodySchema), h((req, res) => {
+  res.json({ poll: svc.votePoll(req.user.userId, req.params.slug, req.params.id, req.validatedBody.option) });
 }));
 
 router.post('/:slug/messages/:id/close', ...write, h((req, res) => {

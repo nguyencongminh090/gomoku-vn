@@ -42,4 +42,16 @@ function lenientBodyObject(shape) {
   );
 }
 
-module.exports = { clampedIntQueryParam, lenientBodyObject };
+/**
+ * Pass-through object body for endpoints whose service validates every field itself (F585): a non-object body
+ * is read as `{}` (what `req.body || {}` gave), all keys are kept untouched.
+ */
+const passthroughBodySchema = z.preprocess(
+  (raw) => (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}),
+  z.looseObject({}),
+);
+
+/** A body field copied through unchanged (absent → `undefined`), as `(req.body || {}).field` did. */
+const rawField = () => z.unknown().optional();
+
+module.exports = { clampedIntQueryParam, lenientBodyObject, passthroughBodySchema, rawField };
