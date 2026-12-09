@@ -473,3 +473,39 @@ test('room:kicked clears elsewhere when away on another route, and game:swap2_st
   expect(store.elsewhere.value).toBeNull();
   expect(route.value.name).toBe('rankings');
 });
+
+test('room:joined resync, game:init, and game:interrupted without timerSync stop or reset the running clock', async () => {
+  // 1. Live game clock is running; resync arrives after the game finished (server cleaned up timerMap, so no timerSync).
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(store.clock.values.black).toBe(598);
+  h.fire('room:joined', joined({ gameState: gameState({ status: 'finished', result: { winner: 'me' } }) }));
+  const finishedValues = { ...store.clock.values };
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(finishedValues);
+
+  // 2. Restart a live game, then resync with no active gameState resets and stops the clock.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(store.clock.values.black).toBe(599);
+  h.fire('room:joined', joined({ gameState: undefined }));
+  expect(store.clock.values).toEqual({ black: 0, white: 0 });
+  expect(store.clock.deadline).toBeNull();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual({ black: 0, white: 0 });
+
+  // 3. Double-disconnect game:init (otherStillAway: timer=null, no timerSync) stops any running local interval.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  const beforeInit = { ...store.clock.values };
+  h.fire('game:init', gameState({ timer: undefined, timerSync: undefined }));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(beforeInit);
+
+  // 4. game:interrupted without timerSync also stops the local countdown.
+  h.fire('room:joined', joined({ gameState: gameState(), timerSync: sync('black') }));
+  await vi.advanceTimersByTimeAsync(1000);
+  const beforeInt = { ...store.clock.values };
+  h.fire('game:interrupted', { playerName: 'Opp', secondsLeft: 60 });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(store.clock.values).toEqual(beforeInt);
+});
