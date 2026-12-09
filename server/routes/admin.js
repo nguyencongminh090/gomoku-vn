@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -25,7 +26,7 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { verifyToken } = require('../middleware/auth');
@@ -38,6 +39,8 @@ const fairPlay = require('../managers/FairPlayPresence');
 
 const oversight = require('../managers/ClubOversight');
 const { ClubError } = require('../managers/ClubService');
+const { validateBody } = require('../contracts/http');
+const { adminObjectBodySchema, adminRoleBodySchema, adminLockBodySchema } = require('../contracts/admin');
 
 const router = express.Router();
 router.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 600, keyGenerator: (req) => ipKeyGenerator(getClientIpFromReq(req) || '') }));
@@ -68,8 +71,8 @@ router.get('/clubs', verifyToken, h((req, res) => {
 router.get('/clubs/:slug', verifyToken, h((req, res) => {
   res.set('Cache-Control', 'no-store').json(oversight.detail(req.user.userId, req.params.slug));
 }));
-router.post('/clubs/:slug/actions', ...write, h((req, res) => {
-  res.json(oversight.act(req.user.userId, req.params.slug, req.body || {}));
+router.post('/clubs/:slug/actions', ...write, validateBody(adminObjectBodySchema), h((req, res) => {
+  res.json(oversight.act(req.user.userId, req.params.slug, req.body));
 }));
 
 router.get('/users', verifyToken, h((req, res) => {
@@ -82,13 +85,13 @@ router.get('/users/:id', verifyToken, h((req, res) => {
   res.json(svc.getUser(req.user.userId, req.params.id));
 }));
 
-router.post('/users/:id/role', ...write, h((req, res) => {
-  res.json({ user: svc.setRole(req.user.userId, req.params.id, (req.body || {}).role) });
+router.post('/users/:id/role', ...write, validateBody(adminRoleBodySchema), h((req, res) => {
+  res.json({ user: svc.setRole(req.user.userId, req.params.id, req.validatedBody.role) });
 }));
 
-router.post('/users/:id/lock', ...write, h((req, res) => {
-  const { locked, reason } = req.body || {};
-  res.json({ user: svc.setLocked(req.user.userId, req.params.id, locked === true, reason) });
+router.post('/users/:id/lock', ...write, validateBody(adminLockBodySchema), h((req, res) => {
+  const { locked, reason } = req.validatedBody;
+  res.json({ user: svc.setLocked(req.user.userId, req.params.id, locked, reason) });
 }));
 
 router.get('/cheat-reports', verifyToken, h((req, res) => {
@@ -96,8 +99,8 @@ router.get('/cheat-reports', verifyToken, h((req, res) => {
   res.json(cheat.openReports(req.user.userId, req.query));
 }));
 
-router.post('/cheat-reports/:id/resolve', ...write, h((req, res) => {
-  res.json(cheat.resolve(req.user.userId, req.params.id, req.body || {}));
+router.post('/cheat-reports/:id/resolve', ...write, validateBody(adminObjectBodySchema), h((req, res) => {
+  res.json(cheat.resolve(req.user.userId, req.params.id, req.body));
 }));
 
 // Computed in a worker thread (B384): the permission check throws synchronously (→ h), the JSON arrives later.
@@ -121,12 +124,12 @@ router.get('/news', verifyToken, h((req, res) => {
   res.json(news.list(req.user.userId));
 }));
 
-router.post('/news', ...write, h((req, res) => {
-  res.status(201).json({ item: news.create(req.user.userId, req.body || {}) });
+router.post('/news', ...write, validateBody(adminObjectBodySchema), h((req, res) => {
+  res.status(201).json({ item: news.create(req.user.userId, req.body) });
 }));
 
-router.put('/news/:id', ...write, h((req, res) => {
-  res.json({ item: news.update(req.user.userId, req.params.id, req.body || {}) });
+router.put('/news/:id', ...write, validateBody(adminObjectBodySchema), h((req, res) => {
+  res.json({ item: news.update(req.user.userId, req.params.id, req.body) });
 }));
 
 router.delete('/news/:id', ...write, h((req, res) => {
