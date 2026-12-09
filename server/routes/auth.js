@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -32,12 +33,19 @@ const bcrypt  = require('bcrypt');
 const jwt     = require('jsonwebtoken');
 const crypto  = require('crypto');
 const { v4: uuidv4 } = require('uuid');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { clientInfoFromReq } = require('../utils/geo');
 const { OAuth2Client } = require('google-auth-library');
 const config  = require('../config');
+const { validateBody, fieldErrors } = require('../contracts/http');
+const {
+  DISPLAY_NAME_FORBIDDEN,
+  REGISTER_ERRORS, LOGIN_ERRORS, UPGRADE_SESSION_ERRORS,
+  registerBodySchema, loginBodySchema, upgradeSessionBodySchema,
+} = require('../contracts/auth');
 
 const router  = express.Router();
 
@@ -149,34 +157,6 @@ const DUMMY_PASSWORD_HASH = '$2b$12$eUr5s4pTKi0RtLu1yZOW8OcojkmfCDTKHECx1T910kJM
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Validate username: 3-20 chars, alphanumeric + underscore only. */
-function isValidUsername(u) {
-  return typeof u === 'string' && /^[a-zA-Z0-9_]{3,20}$/.test(u);
-}
-
-// Characters a display name may never contain: the five that are significant
-// in HTML/attribute/JS-string contexts, plus C0/C1 control characters (which
-// includes newlines and other invisible formatting).
-//
-// This is defence in depth, not the thing that stops XSS — every client render
-// path already escapes (`escapeHtml`/`escapeAttr`/`escapeJsString`) and stays
-// that way. This is a second layer at the source, so a future render site that
-// forgets to escape does not become exploitable through a stored name.
-//
-// Deliberately a **deny-list, not an ASCII allow-list**: display names are real
-// people's names, and this app's users are Vietnamese — `[a-zA-Z0-9 ]+` would
-// reject most of them ("Nguyễn Văn A"). Anything not on this list, accented
-// Vietnamese included, still goes through (instruction.md §B32).
-const DISPLAY_NAME_FORBIDDEN = /[<>&"']|[\u0000-\u001F\u007F-\u009F]/;
-
-/** Validate display name: 2-24 chars, no HTML-significant or control chars. */
-function isValidDisplayName(d) {
-  if (typeof d !== 'string') return false;
-  const trimmed = d.trim();
-  if (trimmed.length < 2 || trimmed.length > 24) return false;
-  return !DISPLAY_NAME_FORBIDDEN.test(trimmed);
-}
-
 /**
  * Turn a Google profile's `name` into a usable display name (TODO.md #97),
  * or null if nothing usable is left.
@@ -201,11 +181,6 @@ function sanitizeOAuthDisplayName(name) {
   const stripped = name.replace(new RegExp(DISPLAY_NAME_FORBIDDEN, 'g'), '').trim();
   if (stripped.length < 2 || stripped.length > 24) return null;
   return stripped;
-}
-
-/** Validate password: minimum 6 characters. */
-function isValidPassword(p) {
-  return typeof p === 'string' && p.length >= 6;
 }
 
 /**
@@ -281,28 +256,10 @@ function generateGuestName() {
 // ---------------------------------------------------------------------------
 // POST /api/auth/register
 // ---------------------------------------------------------------------------
-router.post('/register', async (req, res, next) => {
+router.post('/register', validateBody(registerBodySchema, { onInvalid: fieldErrors(REGISTER_ERRORS) }), async (req, res, next) => {
   try {
+    /** @type {import('../contracts/auth').RegisterBody} */
     const { username, password, displayName } = req.body;
-
-    if (!isValidUsername(username)) {
-      return res.status(400).json({
-        error: 'Tên đăng nhập phải từ 3-20 ký tự, chỉ gồm chữ cái, số và dấu gạch dưới.',
-        code: 'USERNAME_INVALID',
-      });
-    }
-    if (!isValidDisplayName(displayName)) {
-      return res.status(400).json({
-        error: 'Tên hiển thị phải từ 2-24 ký tự, không chứa < > & " \' hoặc ký tự điều khiển.',
-        code: 'DISPLAY_NAME_INVALID',
-      });
-    }
-    if (!isValidPassword(password)) {
-      return res.status(400).json({
-        error: 'Mật khẩu phải có ít nhất 6 ký tự.',
-        code: 'PASSWORD_TOO_SHORT',
-      });
-    }
 
     // Check uniqueness
     const existing = db.getUserByUsername(username);
@@ -346,19 +303,15 @@ router.post('/register', async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // POST /api/auth/login
 // ---------------------------------------------------------------------------
-router.post('/login', async (req, res, next) => {
+// The schema (typeof string AND non-empty) keeps a JSON object/array/number away from better-sqlite3 /
+// bcrypt as a bind value (#352); it fails with MISSING_CREDENTIALS only. Unknown user and wrong password
+// stay indistinguishable below (INVALID_CREDENTIALS).
+router.post('/login', validateBody(loginBodySchema, { onInvalid: fieldErrors(LOGIN_ERRORS) }), async (req, res, next) => {
   try {
+    /** @type {import('../contracts/auth').LoginBody} */
     const { username, password } = req.body;
 
-    // typeof, not just truthiness: a JSON object/array/number is truthy and
-    // would reach better-sqlite3 / bcrypt as a bind value and throw (#352).
-    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
-      return res.status(400).json({
-        error: 'Vui lòng nhập tên đăng nhập và mật khẩu.',
-        code: 'MISSING_CREDENTIALS',
-      });
-    }
-
+    /** @type {any} */
     const user = db.getUserByUsername(username);
 
     // Always run one bcrypt.compare, whether or not the account exists — see
@@ -470,12 +423,10 @@ router.post('/logout', (req, res, next) => {
 // old token's REMAINING lifetime instead of granting a fresh TTL: a migration
 // should move a session, not silently extend everyone's.
 // ---------------------------------------------------------------------------
-router.post('/upgrade-session', (req, res, next) => {
+router.post('/upgrade-session', validateBody(upgradeSessionBodySchema, { onInvalid: fieldErrors(UPGRADE_SESSION_ERRORS) }), (req, res, next) => {
   try {
-    const token = req.body && req.body.token;
-    if (!token || typeof token !== 'string') {
-      return res.status(400).json({ error: 'Thiếu token.', code: 'MISSING_TOKEN' });
-    }
+    /** @type {import('../contracts/auth').UpgradeSessionBody} */
+    const { token } = req.body;
 
     let payload;
     try {
@@ -533,7 +484,7 @@ router.get('/google', (req, res) => {
 
   const state = crypto.randomBytes(16).toString('hex');
   res.cookie(oauthStateCookieName(state), '1', {
-    ...baseCookieOptions(req, OAUTH_STATE_COOKIE_PATH),
+    .../** @type {import('express').CookieOptions} */ (baseCookieOptions(req, OAUTH_STATE_COOKIE_PATH)),
     maxAge: 5 * 60 * 1000, // 5 minutes — plenty for a consent-screen round trip
   });
 
@@ -569,7 +520,7 @@ router.get('/google/callback', async (req, res) => {
   const stateValid = typeof state === 'string' && OAUTH_STATE_RE.test(state);
   const cookieName = stateValid ? oauthStateCookieName(state) : null;
   const hasStateCookie = !!(cookieName && Object.prototype.hasOwnProperty.call(parseCookies(req.headers.cookie), cookieName));
-  if (cookieName) res.clearCookie(cookieName, baseCookieOptions(req, OAUTH_STATE_COOKIE_PATH));
+  if (cookieName) res.clearCookie(cookieName, /** @type {import('express').CookieOptions} */ (baseCookieOptions(req, OAUTH_STATE_COOKIE_PATH)));
 
   if (!code || typeof code !== 'string' || !stateValid || !hasStateCookie) {
     // A missing state cookie has two very different causes that look
@@ -597,8 +548,8 @@ router.get('/google/callback', async (req, res) => {
   try {
     const { tokens } = await googleClient.getToken({ code, redirect_uri: googleCallbackUrl(req) });
     const ticket = await googleClient.verifyIdToken({
-      idToken: tokens.id_token,
-      audience: config.GOOGLE_CLIENT_ID,
+      idToken: /** @type {string} */ (tokens.id_token),
+      audience: /** @type {string} */ (config.GOOGLE_CLIENT_ID),
     });
     const payload = ticket.getPayload();
 
@@ -608,6 +559,7 @@ router.get('/google/callback', async (req, res) => {
     }
 
     const loc = clientLoc(req);
+    /** @type {any} */
     let user = db.getUserByOAuthId('google', payload.sub);
     if (!user) {
       const userId = uuidv4();

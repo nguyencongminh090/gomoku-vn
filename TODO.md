@@ -17,7 +17,6 @@ in the detail file / fix-log).
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - **#581.** Zod boundaries + checkJs: lobby, match & remaining room sockets `[Model: Sonnet]` — [detail](docs/todo/F581-zod-sockets-lobby-room-match.md)
 - **#582.** Zod boundaries + checkJs: game, chat, engine & tournament sockets `[Model: Sonnet]` — [detail](docs/todo/F582-zod-sockets-game-chat-engine-tournament.md)
-- **#583.** Zod boundaries + checkJs: REST auth, profile, games & core routes `[Model: Sonnet]` — [detail](docs/todo/F583-zod-rest-auth-profile-core.md)
 - **#584.** Zod boundaries + checkJs: REST social routes (friends, dm, challenges, invites, notifications) `[Model: Sonnet]` — [detail](docs/todo/F584-zod-rest-social.md)
 - **#585.** Zod boundaries + checkJs: REST clubs, puzzles & admin routes `[Model: Sonnet]` — [detail](docs/todo/F585-zod-rest-clubs-puzzles-admin.md)
 - **#586.** Server must learn the page type when an SPA changes route `[Model: Sonnet]` — [detail](docs/todo/F586-attachment-page-follows-spa-route.md)
