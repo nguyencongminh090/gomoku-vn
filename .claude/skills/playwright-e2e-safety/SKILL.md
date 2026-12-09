@@ -49,6 +49,27 @@ echo $PLAYWRIGHT_BROWSERS_PATH
   `PLAYWRIGHT_BROWSERS_PATH="/run/media/ngmint/Data/Application/playwright/ms-playwright" node your-script.js`. This is a
   one-command workaround, not a persistent fix — check again in any *different* session.
 
+## Browser revision vs Playwright version
+
+`@playwright/test` is `^1.65.2`, which wants Chromium rev **1255** (`node_modules/playwright-core/browsers.json`); that
+rev is in the shared store, so a bare `chromium.launch()` / `npx playwright test` works. Verified 2026-12-09.
+
+After **any Playwright upgrade** compare the wanted rev with `ls /run/media/ngmint/Data/Application/playwright/ms-playwright/`.
+If it is missing (error `Executable doesn't exist … -<rev>`), that is **not** a reason to install. Use the newest installed
+full Chromium:
+
+- Specs: `PW_CHROMIUM_PATH=<store>/chromium-<rev>/chrome-linux64/chrome npx playwright test --project=chromium`
+  (`playwright.config.ts` maps it to `launchOptions.executablePath`).
+- Ad-hoc scripts: `chromium.launch({ executablePath: '<same path>' })`.
+- Or ask the user to install once, in a shell where `PLAYWRIGHT_BROWSERS_PATH` is set (see above).
+
+## Starting the server for a browser pass (also in worktrees, which have no `.env`)
+
+Prefer `GOMOKU_DB_PATH=<scratchpad>/x.db` over moving the real db (nothing real is touched; delete the file + `-wal`/`-shm`
+afterwards). Export a throwaway `JWT_SECRET` (config refuses to start without one), use a spare `PORT`, add
+`V2_ENABLED=true` for `/v2/` (build `client-v2` first: `cd client-v2 && npm run build`), and run it with `run_in_background`.
+For a **WebKit** run also set `PLAIN_HTTP_TEST=1` (WebKit upgrades http://localhost to https otherwise). Stop it by PID, then confirm the port is closed. Full recipe and CORS/limiter overrides: `e2e/README.md`.
+
 ## Authenticated pages need the real login UI flow, not just an API cookie
 
 `client/js/session.js`'s `requireAuth()` doesn't trust the cookie alone (it's HttpOnly, unreadable

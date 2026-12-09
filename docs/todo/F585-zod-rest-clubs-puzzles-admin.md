@@ -1,5 +1,5 @@
 # F585 — Zod boundaries + `checkJs`: REST clubs, puzzles & admin routes
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 (uncommitted on `feature/585-zod-rest-clubs-puzzles-admin`)
 **Area:** `server/contracts/{clubs,puzzles,admin}.js`, `server/routes/{clubs,puzzles,admin}.js`
 **From:** [F579](F579-zod-boundaries-checkjs.md), 2026-12-08   **Depends:** F579
 
@@ -28,3 +28,9 @@ Follows F579 pattern; these 3 files hold >60 endpoints so isolating them keeps d
 - For each event/route, a regression case asserting a malformed-but-accepted-today input still gets today's result (not 400 / `bad_payload`).
 - `npm run typecheck` and `npm test` green.
 - Jest tests verify valid/invalid payloads and 400 `BODY_INVALID` shape for `clubs`, `puzzles`, and `admin` routes.
+
+## Result
+- Contracts: `server/contracts/{clubs,puzzles,admin}.js` + `passthroughBodySchema`/`rawField` in `common.js`. Non-rejecting: no 400 added; `CLUB_*`/`PUZZLE_*`/`ADMIN_*` codes untouched.
+- Wired: all JSON body endpoints + clubs list query (`page/limit/q`). Services still own business validation; other query strings stay raw (services parse them). Raw image upload routes untouched. Auth/guest guards run before validation.
+- `// @ts-check` on the 3 routes + contracts; `PuzzleError.attemptsLeft` cast.
+- Verification: tsc 0 errors; `contracts-rest-clubs-puzzles-admin.test.js`; full `npm test` 358 suites / 6857 tests pass.

@@ -275,6 +275,10 @@ const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 // v2 SPA prototype under /v2 (F580). OFF by default: test builds on the PC only, never production.
 const V2_ENABLED              = process.env.V2_ENABLED === 'true';
 
+// e2e only: WebKit applies `upgrade-insecure-requests` + HSTS to http://localhost (Chromium/Firefox exempt loopback),
+// so every asset becomes https://localhost and fails the TLS handshake. Set only on a throwaway local test server.
+const PLAIN_HTTP_TEST         = process.env.PLAIN_HTTP_TEST === '1' || process.env.PLAIN_HTTP_TEST === 'true';
+
 // Graceful drain on deploy (F525, features/graceful-drain). OFF by default: SIGTERM then writes ongoing games to
 // a JSON file next to the DB and the next boot restores them. Older than the TTL = a stale file, ignored.
 const GRACEFUL_DRAIN          = process.env.GRACEFUL_DRAIN === '1' || process.env.GRACEFUL_DRAIN === 'true';
@@ -346,6 +350,7 @@ module.exports = {
   TAB_LIMIT_RECLAIM_SHIELD_MS,
   BCRYPT_ROUNDS,
   HTTP_PORT,
+  PLAIN_HTTP_TEST,
   LISTEN_BACKLOG,
   LISTEN_HOST,
   METRICS_PORT,

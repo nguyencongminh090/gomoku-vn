@@ -157,3 +157,35 @@ describe('Cross-origin isolation opt-in (#408)', () => {
     expect(run(parseIsolatedPages(''), '/analysis.html').h).toEqual({}); // nothing isolated by default
   });
 });
+
+describe('helmetOptions (WebKit on http://localhost, e2e)', () => {
+  const { helmetOptions } = require('../config/csp');
+  const helmet = require('helmet');
+  const express = require('express');
+  const http = require('http');
+  const headersOf = async (plain) => {
+    const app = express();
+    app.use(helmet(helmetOptions(cspDirectives, plain)));
+    app.get('/', (_q, r) => r.send('ok'));
+    const server = http.createServer(app);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      return await new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port: server.address().port, path: '/' }, (res) => { res.resume(); resolve(res.headers); }).on('error', reject);
+      });
+    } finally { server.close(); }
+  };
+
+  test('production default keeps HSTS and upgrade-insecure-requests', async () => {
+    const h = await headersOf(false);
+    expect(h['strict-transport-security']).toMatch(/max-age=/);
+    expect(h['content-security-policy']).toMatch(/upgrade-insecure-requests/);
+  });
+
+  test('PLAIN_HTTP_TEST drops only those two; the rest of the CSP stays', async () => {
+    const h = await headersOf(true);
+    expect(h['strict-transport-security']).toBeUndefined();
+    expect(h['content-security-policy']).not.toMatch(/upgrade-insecure-requests/);
+    expect(h['content-security-policy']).toMatch(/script-src 'self'/);
+  });
+});

@@ -85,3 +85,18 @@ node scripts/track.js log 5      # last 5 fix-log rows
 - **Sonnet** — scoped implementation whose todo file already states the approach (default).
 - **Opus** — architecture/security tradeoffs; multi-round root-cause diagnosis (proxy/infra, wire
   shape, timing) where an early fix tends to patch the visible layer.
+
+**Effort per tier** (set it explicitly: Opus 5.5 defaults to `medium`, Sonnet 5.5 to `high`):
+| Tier | Default effort | Raise to | When |
+|---|---|---|---|
+| Haiku | `low` | `medium` | output feeds a decision |
+| Sonnet | `medium` | `high` | > 3 files, or a test fails after the first fix |
+| Opus | `high` | `xhigh` | security, wire protocol, clock/socket, multi-round root cause; `max` only on explicit request |
+
+**Gemini 4 Neon** (`gemini-4-neon`, Antigravity; thinking Low/Medium/High/Extra High; 1M ctx like Claude):
+- May take a `[Model: Sonnet]` task at **High** when the todo states the approach and tests guard it.
+- Good for read-only sweeps/reviews over many files at **Extra High** (Low-effort review misses findings).
+- **Not** for `[Model: Opus]` tasks: weak on long multi-step work (MirrorCode 61% vs Sonnet 5.5 98%);
+  its lead on coding benchmarks is mostly Google-reported. Arena WebDev 2026-12-06: Opus 5.5 1818,
+  Sonnet 5.5 1772, Neon ≈ #7. Price/MTok: Neon $3/$15, Sonnet 5.5 $2/$10, Opus 5.5 $4/$20.
+- Re-check this paragraph when a new model ships or an in-repo Neon-vs-Claude trial is recorded.

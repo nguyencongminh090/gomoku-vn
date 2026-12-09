@@ -1,5 +1,5 @@
 # F586 — Server must learn the page type when an SPA changes route
-**Status:** DONE (server on dev; v2 emit on feature/v2-spa)
+**Status:** ✅ DONE 2026-12-09 (server `page:set` on dev 25739fc9; v2 emit on feature/v2-spa 02acd909, not on dev)
 **Area:** `server/socket/attachments.js`, `client-v2/src/socket.ts`
 **From:** F580, 2026-12-09   **Depends:** F580 pass verdict
 

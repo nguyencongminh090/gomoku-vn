@@ -20,7 +20,7 @@ const { Server }   = require('socket.io');
 const path         = require('path');
 
 const config         = require('./config');
-const { cspDirectives, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP, parseIsolatedPages, isolationMiddleware } = require('./config/csp');
+const { cspDirectives, helmetOptions, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP, parseIsolatedPages, isolationMiddleware } = require('./config/csp');
 const { createEngineFilesRouter } = require('./routes/engine-files');
 const EngineHandler = require('./socket/handlers/EngineHandler');
 const { staticOptions, socketIoClientOptions, setHtmlHeaders, REVALIDATE } = require('./config/staticCache');
@@ -89,9 +89,7 @@ if (directCfg.enabled) app.use(directRoute.expressGuard(directCfg.port));
 // non-pinned https://unpkg.com script; both are gone now, see
 // docs/fix-log.md). Directives live in ./config/csp.js so the policy itself
 // is unit-testable (server/tests/csp.test.js) without booting this server.
-app.use(helmet({
-  contentSecurityPolicy: { directives: directRoute.withDirectConnectSrc(cspDirectives, directCfg) },
-}));
+app.use(helmet(helmetOptions(directRoute.withDirectConnectSrc(cspDirectives, directCfg), config.PLAIN_HTTP_TEST)));
 
 // Compress text responses (TODO.md #105). Must be mounted BEFORE the static
 // handler and the routes below: compression works by wrapping res.write/end,

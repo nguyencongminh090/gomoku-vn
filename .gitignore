@@ -2,6 +2,9 @@ node_modules
 .venv/
 .agents/*
 .agents/local/
+!.agents/hooks.json
+!.agents/hooks/
+!.agents/hooks/**
 !.agents/skills/
 .agents/skills/*
 # Codex discovers these shared project skills through links to .claude/skills.
