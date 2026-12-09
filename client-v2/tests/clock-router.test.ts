@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatClock, RoomClock } from '../src/clock';
-import { href, parse, replayPath, roomPath } from '../src/router';
+import { href, navigate, parse, puzzleEditPath, puzzlePath, registerNavGuard, replayPath, roomPath, route } from '../src/router';
 import type { TimerSync } from '../src/types';
 
 const url = (s: string) => new URL(s, 'http://x');
@@ -10,7 +10,12 @@ describe('router', () => {
     ['/v2', 'home'], ['/v2/', 'home'], ['/en/v2/rankings', 'rankings'], ['/v2/rankings/', 'rankings'],
     ['/v2/login.html', 'login'], ['/v2/room?id=x', 'room'], ['/v2/replay/g1', 'replay'], ['/en/v2/replay/g1?move=3', 'replay'],
     ['/v2/replay?id=g2', 'replay'], ['/v2/admin', 'admin'], ['/v2/admin.html', 'admin'], ['/en/v2/admin', 'admin'],
-    ['/v2/replay/a/b', 'missing'], ['/v2/x', 'missing'], ['/v2x', 'missing'],
+    ['/v2/replay/a/b', 'missing'],
+    ['/v2/puzzles', 'puzzles'], ['/v2/puzzles.html', 'puzzles'],
+    ['/v2/puzzles/mine', 'puzzles_mine'], ['/v2/puzzles-mine.html', 'puzzles_mine'],
+    ['/v2/puzzles/new', 'puzzles_editor'], ['/v2/puzzle-editor.html', 'puzzles_editor'],
+    ['/v2/puzzle/42', 'puzzles_play'], ['/en/v2/puzzle/pz-1', 'puzzles_play'], ['/v2/puzzle.html?id=7', 'puzzles_play'],
+    ['/v2/puzzle/a/b', 'missing'], ['/v2/x', 'missing'], ['/v2x', 'missing'],
   ])(
     '%s → %s', (u, name) => expect(parse(url(u)).name).toBe(name));
   test('replay path decodes id and keeps source/move query', () => {
@@ -18,6 +23,24 @@ describe('router', () => {
     expect([p.name, p.query.get('id'), p.query.get('source'), p.query.get('move')]).toEqual(['replay', 'g#1', 'tournament', '4']);
   });
   test('a room id keeps its #', () => expect(parse(url('/v2' + roomPath('#AB1'))).query.get('id')).toBe('#AB1'));
+  test('puzzle paths encode id and registerNavGuard blocks SPA navigation unless forced', () => {
+    vi.stubGlobal('scrollTo', () => {});
+    const p1 = parse(url('/v2' + puzzlePath('pz#9')));
+    expect([p1.name, p1.query.get('id')]).toEqual(['puzzles_play', 'pz#9']);
+    const p2 = parse(url('/v2' + puzzleEditPath('pz#9')));
+    expect([p2.name, p2.query.get('id')]).toEqual(['puzzles_editor', 'pz#9']);
+    expect(puzzleEditPath()).toBe('/puzzles/new');
+
+    navigate('/puzzles/new', { replace: true, force: true });
+    const off = registerNavGuard(() => false);
+    expect(navigate('/puzzles')).toBe(false);
+    expect(route.value.name).toBe('puzzles_editor');
+    expect(navigate('/puzzles', { force: true })).toBe(true);
+    expect(route.value.name).toBe('puzzles');
+    off();
+    expect(navigate('/puzzles/mine')).toBe(true);
+    expect(route.value.name).toBe('puzzles_mine');
+  });
   test('links keep the language prefix', () => {
     history.replaceState(null, '', '/en/v2/'); expect(href('/lab')).toBe('/en/v2/lab');
     history.replaceState(null, '', '/v2/'); expect(href('/lab')).toBe('/v2/lab');

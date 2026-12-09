@@ -9,7 +9,10 @@ export function Icon({ name }: { name: string }) {
 }
 
 /** In-app link: a normal <a> (middle click, copy link), routed without a page load on a plain click. */
-export function Link({ to, children, ...rest }: { to: string; children: ComponentChildren; class?: string; 'aria-current'?: 'page'; 'aria-label'?: string; style?: Record<string, string> }) {
+export function Link({ to, children, ...rest }: {
+  to: string; children: ComponentChildren; id?: string; class?: string; hidden?: boolean; title?: string;
+  'aria-current'?: 'page'; 'aria-label'?: string; 'data-testid'?: string; style?: Record<string, string>;
+}) {
   return (
     <a {...rest} href={href(to)} onClick={(e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
