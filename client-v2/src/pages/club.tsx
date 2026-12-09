@@ -1,39 +1,19 @@
 /**
  * club.tsx — /c/<slug>: one club (client/club.html + club.js). Channels (#ch=<name>): chat, events, tournaments, board,
- * members, and for staff requests / settings / log. Chat is REST polling like v1 (a second socket would evict the lobby's).
- * Not ported yet (follow-up #601): month-grid calendar, message edit / report / @mention + "/" hints, poll live preview,
- * crop dialog for the avatar / banner upload (the server re-crops).
+ * members, and for staff requests / settings / log. The chat (club-chat.tsx) and the calendar (club-calendar.tsx) are REST
+ * polling like v1 (a second socket would evict the lobby's).
  */
-import ClubPolicyModule from '@v1/js/club-policy.js';
+import '@v1/js/avatar-crop.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
-import { Crest, COLOR_KEYS, GenBanner, Rail, clubError, colorKey, useMine, type ClubRef } from '../club-kit';
+import { Events } from '../club-calendar';
+import { Chat, type Act } from '../club-chat';
+import { Crest, COLOR_KEYS, GenBanner, Rail, clubError, colorKey, useMine } from '../club-kit';
+import { P, fmtWhen, ic, type ChatSet, type ClubData, type HistoryRow, type Person } from '../club-util';
 import { lang, t } from '../i18n';
 import { clubPath, navigate, profilePath, route } from '../router';
 import { me } from '../socket';
-import { Icon, Link } from '../ui';
-
-interface Policy {
-  isMember(r: string | null): boolean; isStaff(r: string | null): boolean; canModerate(r: string | null, target: string | null): boolean;
-  vnParts(at: string | number): { y: number; m: number; d: number; hh: number; mi: number } | null;
-  vnToIso(p: { y: number; m: number; d: number; hh: number; mi: number }): string | null;
-}
-const P = ((ClubPolicyModule as unknown as Policy | undefined)?.isMember ? ClubPolicyModule : (window as any).ClubPolicy) as Policy;
-
-interface Member { username: string; displayName: string; avatarUrl: string | null; role: string; rating: number | null; rank: number; mine?: boolean }
-interface Person { username: string; displayName: string; avatarUrl?: string | null }
-interface Poll { options: string[]; counts: number[]; total: number; myOption: number | null; closed: boolean; closesAt: string; canClose?: boolean }
-interface Msg { id: number; kind?: string; text: string; username?: string; displayName: string; avatarUrl: string | null; createdAt: string; mine?: boolean; meta?: { rule?: string; time?: string; to?: { displayName: string } }; poll?: Poll }
-interface EventRow { id: string; title: string; startsAt: string; going: number; mine?: boolean }
-interface Tournament { id: string; name: string; status: string; format?: string; players: number; startedAt?: string; createdAt: string; teams?: Array<{ name: string }> }
-interface HistoryRow { type: string; at: string; detail?: string; actor?: Person | null; target?: Person | null }
-interface Sanction { username: string; kind: string; untilAt?: string }
-interface ChatSet { [k: string]: boolean }
-interface ClubData extends ClubRef {
-  bannerUrl: string | null; description: string; announcement: string; joinPolicy: string; members: number; avgRating: number | null; rank: number | null;
-  myRole: string | null; invited?: boolean; leaderboard: Member[]; pending?: Person[]; invites?: Person[]; history?: HistoryRow[]; sanctions?: Sanction[];
-  weekly?: Array<Person & { rank: number; wins: number; played: number }>; events: EventRow[]; tournaments: Tournament[]; chat?: ChatSet; lastMessageId?: number;
-}
+import { Link } from '../ui';
 
 const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
 const CHANNELS = ['chat', 'events', 'tournaments', 'board', 'members'];
@@ -41,25 +21,7 @@ const STAFF_CHANNELS = ['requests', 'settings', 'log'];
 const ALL = [...CHANNELS, ...STAFF_CHANNELS];
 const ICONS: Record<string, string> = { chat: 'chat-circle', events: 'calendar', tournaments: 'flag-checkered', board: 'ranking', members: 'users-three', requests: 'user-plus', settings: 'gear-six', log: 'list-dashes' };
 const TAB_ALIAS: Record<string, string | null> = { overview: null, manage: 'requests' };
-const CHAT_POLL_MS = 8000;
-const CHAT_PAGE = 50;
 const MEMBERS_PANE_MAX = 50;
-const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
-const decode = (s: string) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-const fmtWhen = (iso: string) => { const d = new Date(iso); return `${d.toLocaleTimeString(lang.value, { hour: '2-digit', minute: '2-digit' })}, ${d.toLocaleDateString(lang.value, { day: '2-digit', month: '2-digit' })}`; };
-const pad = (n: number) => String(n).padStart(2, '0');
-const dayKey = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
-
-function dayLabel(iso: string): string {
-  const now = new Date();
-  const off = (n: number) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).toISOString());
-  const k = dayKey(iso);
-  if (k === off(0)) return t('clubs.day_today');
-  if (k === off(-1)) return t('clubs.day_yesterday');
-  if (k === off(1)) return t('clubs.day_tomorrow');
-  return new Date(iso).toLocaleDateString(lang.value, { weekday: 'long', day: '2-digit', month: '2-digit' });
-}
-
 function channelFromHash(staff: boolean): string {
   const m = /(?:^|[#&])(ch|tab)=([a-z]+)/.exec(location.hash);
   let name: string | null = m ? (m[1] === 'tab' ? (m[2]! in TAB_ALIAS ? TAB_ALIAS[m[2]!]! : m[2]!) : m[2]!) : null;
@@ -93,6 +55,8 @@ export function Club() {
   const [category, setCategory] = useState('freestyle');
   const [ch, setCh] = useState(() => channelFromHash(false));
   const [challenge, setChallenge] = useState<Person | null>(null);
+  const [latestOther, setLatestOther] = useState(0);
+  const peek = useRef(0);
   const cat = useRef(category);
   cat.current = category;
 
@@ -118,6 +82,30 @@ export function Club() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [staff]);
+  const SEEN = `gvn_club_seen_${slug}`;
+  const seen = (): number => { try { return Number(localStorage.getItem(SEEN)) || 0; } catch { return 0; } };
+  // Unread dot (B447): last-seen id per club on this device. First visit: history is not "unread" (written even when 0).
+  useEffect(() => {
+    if (!club || club.lastMessageId === undefined) return;
+    try { if (localStorage.getItem(SEEN) === null) localStorage.setItem(SEEN, String(club.lastMessageId)); } catch { /* no storage */ }
+    peek.current = Math.max(peek.current, club.lastMessageId);
+    setLatestOther((n) => Math.max(n, club.lastMessageId!));
+  }, [club?.lastMessageId, slug]);
+  useEffect(() => { peek.current = 0; setLatestOther(0); }, [slug]);
+  useEffect(() => {
+    if (!member || !club?.chat?.unreadDot || ch === 'chat') return;
+    const id = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`${base}/messages?after=${peek.current}`, { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const list = ((await res.json()) as { messages?: Array<{ id: number; mine?: boolean }> }).messages ?? [];
+        for (const m of list) { if (m.id > peek.current) peek.current = m.id; if (!m.mine) setLatestOther((n) => Math.max(n, m.id)); }
+      } catch { /* next poll retries */ }
+    }, 8000);
+    return () => clearInterval(id);
+  }, [member, club?.chat?.unreadDot, ch, slug]);
+  const unread = member && !!club?.chat?.unreadDot && ch !== 'chat' && latestOther > seen();
   const show = (name: string) => { if (channelFromHash(staff) !== name) history.replaceState(null, '', `${location.pathname}${location.search}#ch=${name}`); setCh(name); setMsg(''); };
 
   /** v1 act(): one call, the error text beside the page. Resolves to the reply body or null. */
@@ -166,7 +154,7 @@ export function Club() {
             (document.getElementById(`cb-ch-${visible[(at + d + visible.length) % visible.length]}`) as HTMLElement | null)?.focus();
           }}>
             <div class="cl-grp">{t('clubs.ch_group')}</div>
-            {CHANNELS.map((n) => <ChBtn key={n} n={n} on={channel === n} count={n === 'events' ? club.events.length : 0} onPick={show} />)}
+            {CHANNELS.map((n) => <ChBtn key={n} n={n} on={channel === n} count={n === 'events' ? club.events.length : 0} dot={n === 'chat' && unread} onPick={show} />)}
             {staff && <div class="cl-grp" id="cb-staff-grp">{t('clubs.manage')}</div>}
             {staff && STAFF_CHANNELS.map((n) => <ChBtn key={n} n={n} on={channel === n} count={n === 'requests' ? pendingN : 0} onPick={show} />)}
           </nav>
@@ -186,8 +174,8 @@ export function Club() {
             <button type="button" class="cl-ib" id="cb-copy" aria-label={t('clubs.copy_link')} title={t('clubs.copy_link')} onClick={copyLink}>{ic('copy')}</button>
           </header>
           <p id="cb-msg" class="cl-msg" role="status">{msg}</p>
-          {channel === 'chat' && (member ? <Chat club={club} slug={slug} base={base} act={act} load={load} setMsg={setMsg} onEvents={() => show('events')} /> : <Gate club={club} act={actLoad} />)}
-          {channel === 'events' && <Events club={club} member={member} staff={staff} act={act} load={load} />}
+          {channel === 'chat' && (member ? <Chat club={club} slug={slug} base={base} act={act} load={load} setMsg={setMsg} onEvents={() => show('events')} onNewest={(id) => setLatestOther((n) => Math.max(n, id))} /> : <Gate club={club} act={actLoad} />)}
+          {channel === 'events' && <Events club={club} base={base} member={member} staff={staff} act={act} load={load} />}
           {channel === 'tournaments' && (
             <section class="cl-panel cl-page" id="cb-panel-tournaments">
               {staff && <div class="pform__row cl-page__top"><button type="button" class="pbtn pbtn--primary" id="cb-tournament-new" onClick={() => { try { sessionStorage.setItem('gvn_club_tournament', slug); } catch { /* no storage */ } location.href = '/index.html#tournaments'; }}>{t('clubs.tournament_new')}</button></div>}
@@ -226,10 +214,11 @@ export function Club() {
   );
 }
 
-function ChBtn({ n, on, count, onPick }: { n: string; on: boolean; count: number; onPick: (n: string) => void }) {
+function ChBtn({ n, on, count, dot, onPick }: { n: string; on: boolean; count: number; dot?: boolean; onPick: (n: string) => void }) {
   return (
     <button type="button" class={`cl-ch${on ? ' is-on' : ''}`} id={`cb-ch-${n}`} data-ch={n} aria-current={on ? 'true' : undefined} onClick={() => onPick(n)}>
       {ic(ICONS[n]!)}<span class="cl-nm">{t(`clubs.ch_${n}`)}</span>
+      {dot && <span class="cl-dot" id="cb-chat-unread"><span class="cl-sr">{t('clubs.chat_unread')}</span></span>}
       {count > 0 && <span class="cl-count" id={n === 'events' ? 'cb-events-count' : 'cb-pending-count'}>{count}</span>}
     </button>
   );
@@ -279,278 +268,6 @@ function Gate({ club, act }: { club: ClubData; act: (m: string, p: string) => Pr
         </div>
       </div>
     </section>
-  );
-}
-
-// ── chat ───────────────────────────────────────────────────────────────────
-
-type Act = (method: string, path: string, body?: unknown, confirmKey?: string) => Promise<Record<string, any> | null>;
-
-function PollCard({ m, act, onChange }: { m: Msg; act: Act; onChange: (id: number, p: Poll) => void }) {
-  const p = m.poll!;
-  const vote = async (i: number) => {
-    const res = await act('POST', `/messages/${m.id}/vote`, { option: p.myOption === i ? null : i });
-    if (res?.poll) onChange(m.id, res.poll as Poll);
-  };
-  return (
-    <div class="cb-poll" data-id={m.id} data-open={p.closed ? '0' : '1'}>
-      <div class="cb-poll__opts">
-        {p.options.map((text, i) => {
-          const n = p.counts[i] || 0;
-          return (
-            <button key={i} type="button" class={`cb-poll__opt${p.myOption === i ? ' is-mine' : ''}`} disabled={p.closed} aria-pressed={p.myOption === i} style={{ '--pct': `${p.total ? Math.round((n / p.total) * 100) : 0}%` }} onClick={() => vote(i)}>
-              <span class="cb-poll__label">{p.myOption === i && ic('check-circle')}{decode(text)}</span><span class="cb-poll__n">{t('clubs.poll_votes', { n })}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div class="cb-poll__foot">
-        <span class="cl-count">{t('clubs.poll_total', { n: p.total })}</span>
-        <span class={`cl-count${p.closed ? '' : ' cb-poll__open'}`}>{p.closed ? t('clubs.poll_closed') : t('clubs.poll_until', { when: fmtWhen(p.closesAt) })}</span>
-        {p.canClose && <button type="button" class="cb-poll__link" onClick={async () => { const r = await act('POST', `/messages/${m.id}/close`, undefined, 'clubs.confirm_poll_close'); if (r?.poll) onChange(m.id, r.poll as Poll); }}>{t('clubs.poll_close')}</button>}
-      </div>
-    </div>
-  );
-}
-
-function Chat({ club, slug, base, act, load, setMsg, onEvents }: { club: ClubData; slug: string; base: string; act: Act; load: () => Promise<void>; setMsg: (s: string) => void; onEvents: () => void }) {
-  const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [older, setOlder] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [text, setText] = useState('');
-  const [pollOpen, setPollOpen] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [options, setOptions] = useState(['', '']);
-  const [delMsg, setDelMsg] = useState<Msg | null>(null);
-  const cur = useRef({ msgs, busy: false });
-  cur.current.msgs = msgs;
-  const scroller = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
-  const set = club.chat ?? {};
-  const roleOf = (u?: string) => club.leaderboard.find((x) => x.username === u)?.role ?? null;
-  const SEEN = `gvn_club_seen_${slug}`;
-
-  const fetchChat = async (mode: 'newest' | 'older' | 'newer') => {
-    if (cur.current.busy) return;
-    cur.current.busy = true;
-    try {
-      const list = cur.current.msgs;
-      let q = mode === 'older' ? `?before=${list[0]?.id ?? 0}` : mode === 'newer' ? `?after=${list[list.length - 1]?.id ?? 0}` : '';
-      if (mode === 'newer' && list.length) {
-        q += `&visible=${list.slice(-200).map((m) => m.id).join(',')}`;
-        const open = list.filter((m) => m.poll && !m.poll.closed).slice(-20).map((m) => m.id);
-        if (open.length) q += `&polls=${open.join(',')}`;
-      }
-      const res = await fetch(`${base}/messages${q}`, { credentials: 'same-origin' });
-      if (!res.ok) return;
-      const d = await res.json() as { messages: Msg[]; polls?: Record<string, Poll>; removed?: number[] };
-      const el = scroller.current;
-      stick.current = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-      setMsgs((prev) => {
-        let next = prev.filter((m) => !d.removed?.includes(m.id)).map((m) => (m.poll && d.polls?.[m.id] ? { ...m, poll: d.polls[m.id]! } : m));
-        if (mode === 'older') next = [...d.messages, ...next];
-        else if (mode === 'newer') next = [...next, ...d.messages.filter((x) => !next.some((m) => m.id === x.id))];
-        else next = d.messages;
-        return next;
-      });
-      if (mode === 'newest') { setLoaded(true); stick.current = true; }
-      if (mode !== 'newer') setOlder(d.messages.length >= CHAT_PAGE);
-      try { const last = d.messages[d.messages.length - 1]?.id; if (last && mode !== 'older' && last > (Number(localStorage.getItem(SEEN)) || 0)) localStorage.setItem(SEEN, String(last)); } catch { /* no storage */ }
-    } catch { /* next poll retries */ } finally { cur.current.busy = false; }
-  };
-  useEffect(() => { void fetchChat('newest'); }, [slug]);
-  useEffect(() => {
-    const id = setInterval(() => { if (!document.hidden) void fetchChat('newer'); }, CHAT_POLL_MS);
-    return () => clearInterval(id);
-  }, [slug]);
-  useEffect(() => { const el = scroller.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs]);
-
-  const send = async (e: Event) => {
-    e.preventDefault();
-    const v = text.trim();
-    if (!v) return;
-    const cmd = /^\/([a-z]+)(?:\s+([\s\S]*))?$/i.exec(v);
-    const word = cmd?.[1]?.toLowerCase();
-    if (word && ['lich', 'calendar'].includes(word) && !cmd?.[2]?.trim() && set.cmdCalendar) { setText(''); onEvents(); return; }
-    if (word && ['binhchon', 'poll'].includes(word) && set.cmdPoll) { setQuestion((cmd?.[2] ?? '').trim()); setOptions(['', '']); setPollOpen(true); setText(''); return; }
-    const sent = await act('POST', '/messages', { text: v });
-    if (!sent) return;
-    setText('');
-    stick.current = true;
-    if (sent.kind === 'pin') void load();
-    if (sent.kind === 'event') { await load(); onEvents(); return; }
-    await fetchChat('newer');
-  };
-  const sendPoll = async (e: Event) => {
-    e.preventDefault();
-    const r = await act('POST', '/polls', { question, options });
-    if (!r) return;
-    setPollOpen(false);
-    stick.current = true;
-    await fetchChat('newer');
-  };
-  const del = async (m: Msg) => {
-    setDelMsg(null);
-    if (!(await act('DELETE', `/messages/${m.id}`))) return;
-    setMsgs((p) => p.filter((x) => x.id !== m.id));
-    if (m.kind === 'pin') void load();
-  };
-  const canDelete = (m: Msg) => !!m.mine || P.canModerate(club.myRole, roleOf(m.username));
-
-  let prevDay = '';
-  const rows = msgs.flatMap((m) => {
-    const out: preact.VNode[] = [];
-    const dk = dayKey(m.createdAt);
-    if (dk !== prevDay) { prevDay = dk; out.push(<div key={`d${m.id}`} class="cl-day" role="separator">{dayLabel(m.createdAt)}</div>); }
-    const sys = m.kind === 'pin' || m.kind === 'challenge' || m.kind === 'poll';
-    const time = <time class="cb-chat__time" dateTime={m.createdAt} title={fmtWhen(m.createdAt)}>{new Date(m.createdAt).toLocaleTimeString(lang.value, { hour: '2-digit', minute: '2-digit' })}</time>;
-    const tools = canDelete(m) && (
-      <div class="cb-tools"><button type="button" class="cl-ib" aria-label={t('clubs.act_delete')} title={t('clubs.act_delete')} onClick={() => setDelMsg(m)}>{ic('trash')}</button></div>
-    );
-    out.push(
-      <div key={m.id} class={`cb-chat__msg${sys ? ' cb-chat__msg--sys' : ''}`} data-id={m.id}>
-        {sys ? (
-          <>
-            <span class="cb-chat__tile">{ic({ pin: 'megaphone', challenge: 'handshake', poll: 'check-square' }[m.kind!]!)}</span>
-            <div class="cb-chat__body">
-              <div class="cb-chat__sys-t">{m.kind === 'poll' ? t('clubs.sys_poll', { name: m.displayName }) : m.kind === 'pin' ? t('clubs.sys_pin', { name: m.displayName }) : t('clubs.sys_challenge', { name: m.displayName, to: m.meta?.to?.displayName ?? '' })}{time}</div>
-              {m.kind === 'challenge'
-                ? <div class="cb-chat__terms"><span class="cl-count">{t(`rule.${m.meta?.rule}`)}</span><span class="cl-count">{m.meta?.time ?? ''}</span><span class="cl-count">{t('clubs.sys_unrated')}</span></div>
-                : <div class={`cb-chat__text${m.kind === 'poll' ? ' cb-poll__q' : ''}`}>{decode(m.text)}</div>}
-              {m.kind === 'poll' && m.poll && <PollCard m={m} act={act} onChange={(id, p) => setMsgs((prev) => prev.map((x) => (x.id === id ? { ...x, poll: p } : x)))} />}
-            </div>
-          </>
-        ) : (
-          <>
-            <PersonAv m={m} cls="cl-av40" />
-            <div class="cb-chat__body">
-              <div class="cb-chat__who">
-                {m.username ? <Link to={profilePath(m.username)} class="cl-nm cb-chat__name">{m.displayName}</Link> : <b class="cl-nm cb-chat__name">{m.displayName}</b>}
-                {(roleOf(m.username) === 'owner' || roleOf(m.username) === 'officer') && <span class="cl-role">{t(`clubs.role_${roleOf(m.username)}`)}</span>}
-                {time}
-              </div>
-              <div class="cb-chat__text">{decode(m.text)}</div>
-            </div>
-          </>
-        )}
-        {tools}
-      </div>,
-    );
-    return out;
-  });
-
-  return (
-    <section class="cl-panel cl-panel--chat" id="cb-panel-chat">
-      <div id="cb-chat" class="cl-chat">
-        <div class="cl-stream" id="cb-stream" ref={scroller}>
-          {club.announcement && <div class="cl-pinned" id="cb-announce">{ic('megaphone')}<div><b>{t('clubs.pinned')}</b><p id="cb-announce-text">{club.announcement}</p></div></div>}
-          {older && <button type="button" class="pbtn pbtn--sm cl-older" id="cb-chat-older" onClick={() => void fetchChat('older')}>{t('clubs.chat_older')}</button>}
-          <div id="cb-chat-log" class="cl-log" role="log" aria-live="polite">{rows}</div>
-          {loaded && !msgs.length && <p id="cb-chat-empty" class="pnote cl-empty">{t('clubs.chat_empty')}</p>}
-        </div>
-        {pollOpen && (
-          <form id="cb-poll-form" class="ppanel pform" onSubmit={sendPoll}>
-            <h3 class="ph2">{t('clubs.poll_sheet_title')}</h3>
-            <label for="cb-question">{t('clubs.question')}</label>
-            <input id="cb-question" maxLength={140} autoComplete="off" value={question} onInput={(e) => setQuestion(e.currentTarget.value)} />
-            <span class="pform__label">{t('clubs.options')}</span>
-            {options.map((o, i) => <input key={i} aria-label={`${t('clubs.options')} ${i + 1}`} maxLength={50} autoComplete="off" value={o} onInput={(e) => setOptions(options.map((x, j) => (j === i ? e.currentTarget.value : x)))} />)}
-            {options.length < 6 && <button type="button" class="pbtn pbtn--sm" id="cb-add-option" onClick={() => setOptions([...options, ''])}>{t('clubs.add_option')}</button>}
-            <p class="cb-warn">{t('clubs.poll_note')}</p>
-            <div class="pform__row"><button type="submit" class="pbtn pbtn--primary">{t('clubs.publish_poll')}</button><button type="button" class="pbtn" id="cb-poll-cancel" onClick={() => setPollOpen(false)}>{t('clubs.cancel_draft')}</button></div>
-          </form>
-        )}
-        {delMsg && (
-          <div class="ppanel" id="cb-dlg-delete" role="alertdialog" aria-labelledby="cb-dlg-delete-h">
-            <h3 id="cb-dlg-delete-h" class="ph2">{t('clubs.delete_title_other', { name: delMsg.displayName })}</h3>
-            <div class="cb-quote">{decode(delMsg.text)}</div>
-            <p class="cb-warn">{t(delMsg.mine ? 'clubs.delete_warn_own' : 'clubs.delete_warn_staff')}</p>
-            <div class="pform__row"><button type="button" class="pbtn pbtn--danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</button><button type="button" class="pbtn" onClick={() => setDelMsg(null)}>{t('clubs.cancel_draft')}</button></div>
-          </div>
-        )}
-        <form id="cb-chat-form" class="cl-compose" onSubmit={send}>
-          <div class="cl-compose__box">
-            <input id="cb-chat-input" type="text" maxLength={500} autoComplete="off" placeholder={t('clubs.chat_placeholder')} aria-label={t('clubs.chat_placeholder')} value={text} onInput={(e) => { setText(e.currentTarget.value); setMsg(''); }} />
-            {set.cmdPoll && <button type="button" class="cl-ib" id="cb-poll-new" aria-label={t('clubs.new_poll')} title={t('clubs.new_poll')} onClick={() => { setQuestion(''); setOptions(['', '']); setPollOpen(true); }}>{ic('check-square')}</button>}
-            <button type="submit" class="cl-send" id="cb-chat-send" aria-label={t('clubs.chat_send')} title={t('clubs.chat_send')}>{ic('paper-plane-tilt')}</button>
-          </div>
-        </form>
-      </div>
-    </section>
-  );
-}
-
-// ── events ─────────────────────────────────────────────────────────────────
-
-/** Club times are Vietnam time (UTC+7): the form's date and time are read as VN wall time, never the viewer's zone (B450, B480). */
-function Events({ club, member, staff, act, load }: { club: ClubData; member: boolean; staff: boolean; act: Act; load: () => Promise<void> }) {
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('20:00');
-  const [err, setErr] = useState('');
-  const create = async (e: Event) => {
-    e.preventDefault();
-    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    const tm = /^(\d{2}):(\d{2})$/.exec(time);
-    const iso = d && tm ? P.vnToIso({ y: +d[1]!, m: +d[2]!, d: +d[3]!, hh: +tm[1]!, mi: +tm[2]! }) : null;
-    const problem = !title.trim() ? 'title' : !d ? 'day' : !tm ? 'time' : !iso ? 'day' : Date.parse(iso) <= Date.now() ? 'past' : '';
-    if (problem || !iso) { setErr(t(`clubs.event_err_${problem || 'day'}`)); return; }
-    setErr('');
-    if (await act('POST', '/events', { title: title.trim(), startsAt: iso })) { setAdding(false); setTitle(''); await load(); }
-  };
-  let prev = '';
-  return (
-    <section class="cl-panel cl-page" id="cb-panel-events">
-      <div class="cb-cal__bar">
-        {staff && <button type="button" class="pbtn pbtn--primary pbtn--sm" id="cb-event-new" onClick={() => setAdding(!adding)}>{ic('plus-circle')}<span>{t('clubs.event_new')}</span></button>}
-        <span class="cb-cal__tz">{ic('globe')}<span>{t('clubs.cal_tz')}</span></span>
-      </div>
-      {adding && (
-        <form id="cb-event-form" class="ppanel pform" onSubmit={create}>
-          <label for="cb-event-title">{t('clubs.event_title')}</label>
-          <input id="cb-event-title" maxLength={60} autoComplete="off" value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
-          <label for="cb-event-date">{t('clubs.event_day')}</label>
-          <input id="cb-event-date" type="date" value={date} onInput={(e) => setDate(e.currentTarget.value)} />
-          <label for="cb-event-time">{t('clubs.event_time')}</label>
-          <input id="cb-event-time" type="time" step={900} value={time} onInput={(e) => setTime(e.currentTarget.value)} />
-          <p class="cb-tzline">{ic('globe')}<span>{t('clubs.event_tz_note')}</span></p>
-          {err && <p class="cb-opt__err" role="alert">{err}</p>}
-          <div class="pform__row"><button type="submit" class="pbtn pbtn--primary">{t('clubs.event_new')}</button><button type="button" class="pbtn" onClick={() => setAdding(false)}>{t('clubs.cancel_draft')}</button></div>
-        </form>
-      )}
-      <div id="cb-events" class="cb-agenda__list">
-        {club.events.length ? club.events.flatMap((e) => {
-          const out: preact.VNode[] = [];
-          const dk = dayKey(e.startsAt);
-          if (dk !== prev) { prev = dk; out.push(<h3 key={`h${e.id}`} class="cb-agenda__h">{dayLabel(e.startsAt)}</h3>); }
-          const at = P.vnParts(e.startsAt);
-          const past = Date.parse(e.startsAt) <= Date.now();
-          out.push(
-            <div key={e.id} class={`cb-ev${past ? ' is-past' : ''}${e.mine ? ' is-going' : ''}`} data-event={e.id}>
-              <span class="cb-ev__time">{at ? `${pad(at.hh)}:${pad(at.mi)}` : '--:--'}<small>GMT+7</small></span>
-              <div class="cb-ev__body">
-                <div class="cb-ev__t">{e.title}</div>
-                <div class="cb-ev__m">{e.going ? t('clubs.event_going_n', { n: e.going }) : t('clubs.event_going_none')}</div>
-                <div class="cb-ev__acts">
-                  {past ? <span class="cl-count">{t('clubs.event_past')}</span> : member && <RsvpBtn e={e} act={act} load={load} />}
-                  {staff && <button type="button" class="cl-ib" aria-label={t('clubs.delete_event')} title={t('clubs.delete_event')} onClick={async () => { if (await act('DELETE', `/events/${encodeURIComponent(e.id)}`, undefined, 'clubs.confirm_delete_event')) await load(); }}>{ic('trash')}</button>}
-                </div>
-              </div>
-            </div>,
-          );
-          return out;
-        }) : <p class="cb-empty">{t('clubs.cal_empty_day')}</p>}
-      </div>
-    </section>
-  );
-}
-
-function RsvpBtn({ e, act, load }: { e: EventRow; act: Act; load: () => Promise<void> }) {
-  return (
-    <button type="button" class="pbtn pbtn--sm" aria-pressed={!!e.mine} title={t('clubs.event_join_hint')} onClick={async () => { if (await act(e.mine ? 'DELETE' : 'POST', `/events/${encodeURIComponent(e.id)}/rsvp`)) await load(); }}>
-      {e.mine && ic('check')}{t(e.mine ? 'clubs.event_going' : 'clubs.event_join')}
-    </button>
   );
 }
 
@@ -728,6 +445,7 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
   );
 }
 
+const IMAGES = { avatar: { aspect: 1, outWidth: 512 }, banner: { aspect: 4, outWidth: 1920 } };
 const CHAT_FLAGS = [['cmdPin', 'megaphone'], ['cmdChallenge', 'handshake'], ['cmdPoll', 'check-square'], ['cmdCalendar', 'calendar'], ['notifyMention', 'user-circle'], ['notifyAll', 'broadcast'], ['notifyPin', 'bell'], ['notifyPoll', 'bell'], ['remindEvents', 'bell'], ['unreadDot', 'circle']] as const;
 
 function Settings({ club, role, act, setMsg, base, onDelete }: { club: ClubData; role: string | null; act: Act; setMsg: (s: string) => void; base: string; onDelete: () => void }) {
@@ -746,7 +464,13 @@ function Settings({ club, role, act, setMsg, base, onDelete }: { club: ClubData;
     await act('PUT', '', body);
   };
   const upload = async (kind: 'avatar' | 'banner', file: File) => {
-    const res = await fetch(`${base}/${kind}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+    let blob: Blob | null = file;
+    const editor = (window as any).AvatarCrop as { open(f: File, o: { aspect: number; outWidth: number; titleKey: string; onError: (m: string) => void }): Promise<Blob | null> } | undefined;
+    if (editor) {
+      blob = await editor.open(file, { ...IMAGES[kind], titleKey: `clubs.${kind}_crop_title`, onError: setMsg });
+      if (!blob) return;
+    }
+    const res = await fetch(`${base}/${kind}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
     if (res.status === 401) { navigate('/login'); return; }
     if (res.ok) { setMsg(''); await act('GET', ''); } else setMsg(clubError(await res.json().catch(() => null)));
   };
