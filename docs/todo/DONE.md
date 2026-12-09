@@ -1,3 +1,4 @@
+- ✅ **#586.** Server must learn the page type when an SPA changes route `[Model: Sonnet]` — [detail](F586-attachment-page-follows-spa-route.md)
 - ✅ **#582.** Zod boundaries + checkJs: game, chat, engine & tournament sockets `[Model: Sonnet]` — [detail](F582-zod-sockets-game-chat-engine-tournament.md)
 - ✅ **#583.** Zod boundaries + checkJs: REST auth, profile, games & core routes `[Model: Sonnet]` — [detail](F583-zod-rest-auth-profile-core.md)
 - ✅ **#588.** Flaky multi-tab.test.js online_patch cases under full `npm test` `[Model: Sonnet]` — [detail](docs/todo/B588-flaky-multi-tab-online-patch.md)
