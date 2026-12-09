@@ -8,7 +8,7 @@ import '../modal.css';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { serverMessage, t } from '../i18n';
 import { createRoom, elsewhere } from '../room-store';
-import { navigate, roomPath } from '../router';
+import { navigate, roomPath, tournamentMatchPath, tournamentPath } from '../router';
 import { openDm } from '../shell-store';
 import { connect, getClient, me, onClient, refreshDirectRoute } from '../socket';
 import type { Coded, RoomSettings, User } from '../types';
@@ -1022,7 +1022,9 @@ export function Home() {
                   <span>{t(`home.match_${m.state}`)}</span>
                 </div>
               </div>
-              <a class="pbtn" href={`/tournament.html?id=${encodeURIComponent(m.tournamentId)}`}>{t('home.details')}</a>
+              {m.state === 'InProgress'
+                ? <Link class="pbtn pbtn--primary" to={tournamentMatchPath(m.tournamentId, m.pairingId)}>{t('tdetail.btn_enter_match')}</Link>
+                : <Link class="pbtn" to={tournamentPath(m.tournamentId)}>{t('home.details')}</Link>}
             </div>
           ))}
         </section>

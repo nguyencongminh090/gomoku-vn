@@ -1,0 +1,475 @@
+/**
+ * tournament-match.test.tsx — Vitest coverage for v2 Tournament Match store & page (F597):
+ *   - route parsing + page:set (F586)
+ *   - SPA enter / detach (F572) & leave to casual room without clobbering
+ *   - 0 Preact re-renders on moves (tmatch:moved2) and clock ticks
+ *   - #568 pause enforcement (tmatch:interrupted / disconnected on init blocks moves & stops clock)
+ *   - #558 series progression, between-games ready check-in & live absence countdown
+ *   - F573 multi-tab control (view-only, takeover, single-tab sound)
+ *   - Swap2 opening & Renju forbidden points
+ *   - Draw offer, two-tap resign, chat & spectator presence, #561 chained assignment
+ */
+import { options, render } from 'preact';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+const h = vi.hoisted(() => {
+  let handlers = new Map<string, Array<(...a: any[]) => void>>();
+  let reconnectCbs: Array<() => void> = [];
+  let user = { userId: 'u1', displayName: 'Alice', isGuest: false };
+  const sounds: string[] = [];
+  const makeClient = () => {
+    const map = new Map<string, Array<(...a: any[]) => void>>();
+    reconnectCbs = [];
+    const c = {
+      socket: null as any,
+      emit: vi.fn(),
+      acks: [] as Array<{ ev: string; data: any; cb: (e: Error | null, r?: any) => void }>,
+      on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
+      off(ev: string, cb: (...a: any[]) => void) { map.set(ev, (map.get(ev) ?? []).filter((f) => f !== cb)); return c; },
+      onReconnect(cb: () => void) { reconnectCbs.push(cb); },
+      emitAck(ev: string, data: any, _ms: number, cb: any) { c.acks.push({ ev, data, cb }); },
+      enter: vi.fn((place: { roomId?: string; tournamentId?: string; pairingId?: string }) => {
+        if (place.pairingId) c.socket.auth.tmatchPairingId = place.pairingId;
+      }),
+      detach: vi.fn(() => { delete c.socket.auth.tmatchPairingId; }),
+      destroy: vi.fn(),
+      bindStatusBanner() {},
+      _reportPresence: vi.fn(),
+    };
+    c.socket = {
+      connected: true,
+      auth: {} as Record<string, unknown>,
+      on: c.on,
+      off: c.off,
+      emit: vi.fn(),
+    };
+    handlers = map;
+    return c;
+  };
+  let client = makeClient();
+  const SocketClientStub: any = {
+    shared: () => client,
+    assignmentHandler: undefined as ((a: unknown) => boolean) | undefined,
+  };
+  return {
+    get client() { return client; },
+    get user() { return user; },
+    sounds,
+    SocketClientStub,
+    setUser(u: typeof user) { user = u; },
+    resetClient() { client = makeClient(); return client; },
+    fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)),
+    triggerReconnect: () => reconnectCbs.forEach((f) => f()),
+  };
+});
+
+vi.mock('../src/v1', async (orig) => {
+  const real = await orig<typeof import('../src/v1')>();
+  return {
+    ...real,
+    GvnSession: {
+      getUser: () => h.user,
+      setUser(u: any) { h.setUser(u); },
+      clearUser() {},
+      hasBelievedSession: () => true,
+      logout: async () => true,
+      assignedMatchUrl: (a: any) => (a ? `tournament.html?id=${a.tournamentId}&ready=${a.pairingId}` : null),
+    },
+    SocketClient: h.SocketClientStub,
+  };
+});
+
+const { setLang } = await import('../src/i18n');
+const { navigate, parse, route, tournamentMatchPath, tournamentPath } = await import('../src/router');
+const { connect, disconnect, me, pageForRoute } = await import('../src/socket');
+const { MovedCodec } = await import('../src/v1');
+const store = await import('../src/tmatch-store');
+const { default: TournamentMatchPage } = await import('../src/pages/tournament-match');
+
+const encode = (MovedCodec as any).encode as (p: object) => unknown[];
+const flush = () => vi.advanceTimersByTimeAsync(20);
+
+// Install fake audio into kit
+const realKit = await import('../src/tmatch-kit');
+store.installTMatchKit({
+  Renju: realKit.Renju,
+  RenjuOpeningUI: realKit.RenjuOpeningUI,
+  Coords: realKit.Coords,
+  audio: {
+    playMoveSound: (opp?: boolean) => h.sounds.push(opp ? 'move-opp' : 'move-own'),
+    playWinSound: () => h.sounds.push('win'),
+    playLoseSound: () => h.sounds.push('lose'),
+    playTimerTickSound: () => h.sounds.push('tick'),
+    getChannelVolume: () => 1,
+    setChannelVolume() {},
+    preview() {},
+  },
+});
+
+await setLang('en');
+store.startTMatchStore();
+
+const blankBoard = (n = 15) => Array.from({ length: n }, () => Array(n).fill(0));
+const makeInit = (over: Record<string, any> = {}) => ({
+  tournamentId: 'T1',
+  pairingId: 'P1',
+  gameId: 'G1',
+  roomId: 'match:P1',
+  boardSize: 15,
+  board: blankBoard(15),
+  players: [
+    { userId: 'u1', displayName: 'Alice', color: 'BLACK' },
+    { userId: 'u2', displayName: 'Bob', color: 'WHITE' },
+  ],
+  walls: [],
+  portals: [],
+  firstMoveZones: [],
+  currentTurn: 'u1',
+  moveHistory: [],
+  moveCount: 0,
+  status: 'ongoing',
+  result: null,
+  undoOffer: null,
+  rated: true,
+  winningRule: 'freestyle',
+  swap2: null,
+  timer: { black: 300, white: 300 },
+  timerSync: { black: 300, white: 300, activeColor: 'black', deadline: Date.now() + 300_000, serverTime: Date.now(), running: true },
+  series: null,
+  disconnected: [],
+  ...over,
+});
+
+let host: HTMLDivElement;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: 2_000_000 });
+  vi.stubGlobal('scrollTo', () => {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  h.setUser({ userId: 'u1', displayName: 'Alice', isGuest: false });
+  h.sounds.length = 0;
+  me.value = h.user;
+  h.resetClient();
+  navigate('/', { replace: true });
+  connect();
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  await flush();
+});
+
+afterEach(async () => {
+  render(null, host);
+  host.remove();
+  navigate('/', { replace: true });
+  await flush();
+  disconnect();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('tournament routes & page:set (F586)', () => {
+  test('parses tournament and tournament-match URLs and maps pageForRoute', () => {
+    expect(parse(new URL('/v2/tournaments', 'http://x')).name).toBe('tournament');
+    expect(parse(new URL('/v2/tournament?id=T1', 'http://x'))).toMatchObject({ name: 'tournament' });
+    expect(parse(new URL('/v2/tournament.html?id=T1', 'http://x')).query.get('id')).toBe('T1');
+    const tm = parse(new URL('/v2' + tournamentMatchPath('T1', 'P1'), 'http://x'));
+    expect([tm.name, tm.query.get('tournamentId'), tm.query.get('pairingId')]).toEqual(['tournament-match', 'T1', 'P1']);
+    expect(pageForRoute('tournament')).toBe('tournament');
+    expect(pageForRoute('tournament-match')).toBe('tmatch');
+    expect(pageForRoute('room')).toBe('room');
+    expect(pageForRoute('home')).toBe('lobby');
+  });
+
+  test('navigating to tournament and tournament-match emits page:set', () => {
+    h.client.socket.emit.mockClear();
+    navigate(tournamentPath('T1'));
+    expect(h.client.socket.emit).toHaveBeenCalledWith('page:set', { page: 'tournament' });
+    navigate(tournamentMatchPath('T1', 'P1'));
+    expect(h.client.socket.emit).toHaveBeenCalledWith('page:set', { page: 'tmatch' });
+    navigate('/');
+    expect(h.client.socket.emit).toHaveBeenCalledWith('page:set', { page: 'lobby' });
+  });
+});
+
+describe('F572 route enter / detach & absence grace', () => {
+  test('entering calls enter({tournamentId, pairingId}) and leaving triggers detach() + tmatchElsewhere', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    expect(h.client.enter).toHaveBeenCalledWith({ tournamentId: 'T1', pairingId: 'P1' });
+
+    h.fire('tmatch:init', makeInit());
+    expect(store.isLeaveLocked()).toBe(true);
+
+    // Leave via SPA nav while match is ongoing
+    navigate(tournamentPath('T1'));
+    expect(h.client.detach).toHaveBeenCalledTimes(1);
+    expect(store.tmatchElsewhere.value).toEqual({ tournamentId: 'T1', pairingId: 'P1' });
+    expect(store.matchMeta.value).toBeNull();
+
+    // Re-enter clears tmatchElsewhere
+    navigate(tournamentMatchPath('T1', 'P1'));
+    expect(store.tmatchElsewhere.value).toBeNull();
+  });
+
+  test('leaving tournament-match directly to /room emits tmatch:unsubscribe without calling full detach()', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', makeInit());
+    h.client.detach.mockClear();
+    h.client.socket.emit.mockClear();
+
+    navigate('/room?id=R1');
+    expect(h.client.detach).not.toHaveBeenCalled();
+    expect(h.client.socket.emit).toHaveBeenCalledWith('tmatch:unsubscribe', { pairingId: 'P1' });
+  });
+});
+
+describe('imperative board & clock (0 Preact re-renders per move / tick)', () => {
+  test('moves and clock ticks do not trigger Preact renders', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    let renders = 0;
+    const prev = (options as any)._render;
+    (options as any)._render = (vnode: any) => { renders++; prev?.(vnode); };
+    try {
+      h.fire('tmatch:moved2', encode({
+        x: 7, y: 7, color: 'BLACK', nextTurn: 'u2', moveCount: 1, gameOver: false, result: null,
+        timer: { black: 299, white: 300 },
+        timerSync: { black: 299, white: 300, activeColor: 'white', deadline: Date.now() + 300_000, serverTime: Date.now(), running: true },
+      }));
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(renders).toBe(0);
+    } finally {
+      (options as any)._render = prev;
+    }
+
+    expect(store.currentMatchState()?.moveCount).toBe(1);
+    expect(host.querySelector('[data-testid="tmatch-moves"] li')?.textContent).toContain('H8');
+    expect(host.querySelector('[data-testid="tmatch-clock-white"]')?.textContent).toBe('4:56');
+  });
+});
+
+describe('#568 pause enforcement & #566 disconnect grace', () => {
+  test('tmatch:interrupted locks moves, stops clock, shows away toast; tmatch:resumed unlocks', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    h.fire('tmatch:interrupted', {
+      pairingId: 'P1',
+      playerId: 'u2',
+      playerName: 'Bob',
+      secondsLeft: 60,
+      timerSync: { black: 295, white: 300, activeColor: 'black', deadline: null, serverTime: Date.now(), running: false },
+    });
+    await flush();
+
+    expect(store.currentMatchState()?.status).toBe('interrupted');
+    expect(store.awayNotices.value).toHaveLength(1);
+    expect(host.querySelector('[data-testid="tmatch-away-notice"]')).not.toBeNull();
+
+    // Attempting to play while interrupted must NOT send tmatch:move2
+    store.play(7, 7);
+    expect(h.client.acks).toHaveLength(0);
+
+    // Clock stays frozen while interrupted
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(host.querySelector('[data-testid="tmatch-clock-black"]')?.textContent).toBe('4:55');
+
+    // Resume restores ongoing and allows play
+    h.fire('tmatch:resumed', {
+      pairingId: 'P1',
+      playerId: 'u2',
+      playerName: 'Bob',
+      timerSync: { black: 295, white: 300, activeColor: 'black', deadline: Date.now() + 295_000, serverTime: Date.now(), running: true },
+    });
+    await flush();
+    expect(store.currentMatchState()?.status).toBe('ongoing');
+    expect(store.awayNotices.value).toHaveLength(0);
+
+    store.play(7, 7);
+    expect(h.client.acks).toHaveLength(1);
+    expect(h.client.acks[0]!.ev).toBe('tmatch:move2');
+  });
+
+  test('tmatch:init with disconnected players immediately enters interrupted state', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', makeInit({
+      disconnected: [{ playerId: 'u2', playerName: 'Bob', secondsLeft: 45 }],
+      timerSync: { black: 300, white: 300, activeColor: 'black', deadline: null, serverTime: Date.now(), running: false },
+    }));
+    expect(store.currentMatchState()?.status).toBe('interrupted');
+    store.play(7, 7);
+    expect(h.client.acks).toHaveLength(0);
+  });
+});
+
+describe('#558 series progression & absence countdown', () => {
+  test('between-games transition shows ready button + absence countdown and clears on next tmatch:init', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit({
+      series: { seriesMode: 'fixedCount', gameIndex: 0, seriesGameCount: 3, scores: null },
+    }));
+    await flush();
+
+    h.fire('tmatch:ended', {
+      pairingId: 'P1',
+      result: { winner: 'u1', reason: 'win' },
+      series: {
+        seriesComplete: false,
+        scores: [{ displayName: 'Alice', score: 1 }, { displayName: 'Bob', score: 0 }],
+        absenceUntil: Date.now() + 125_000,
+      },
+    });
+    await flush();
+
+    expect(h.sounds).toContain('win');
+    expect(store.isLeaveLocked()).toBe(true);
+    expect(host.querySelector('[data-testid="tmatch-series-overlay"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="tmatch-absence-countdown"]')?.textContent).toContain('2:05');
+
+    // Click ready -> emits tournament:ready and switches to waiting
+    (host.querySelector('[data-testid="tmatch-series-ready"]') as HTMLButtonElement).click();
+    await flush();
+    expect(h.client.emit).toHaveBeenCalledWith('tournament:ready', { tournamentId: 'T1', pairingId: 'P1' });
+    expect(host.querySelector('[data-testid="tmatch-series-waiting"]')).not.toBeNull();
+
+    // Next game tmatch:init clears transition overlay
+    h.fire('tmatch:init', makeInit({
+      gameId: 'G2',
+      series: { seriesMode: 'fixedCount', gameIndex: 1, seriesGameCount: 3, scores: [{ displayName: 'Alice', score: 1 }, { displayName: 'Bob', score: 0 }] },
+    }));
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-series-overlay"]')).toBeNull();
+  });
+
+  test('final series outcome uses seriesWinnerUserId / seriesIsDraw override and unlocks leave', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit({
+      series: { seriesMode: 'fixedCount', gameIndex: 1, seriesGameCount: 2, scores: [{ displayName: 'Alice', score: 1 }, { displayName: 'Bob', score: 0 }] },
+    }));
+    await flush();
+
+    // Bob wins game 2, tying the 2-game series 1-1 -> overall draw!
+    h.fire('tmatch:ended', {
+      pairingId: 'P1',
+      result: { winner: 'u2', reason: 'resign' },
+      series: { seriesComplete: true, seriesWinnerUserId: null, seriesIsDraw: true, scores: [{ displayName: 'Alice', score: 1 }, { displayName: 'Bob', score: 1 }] },
+    });
+    await flush();
+
+    expect(store.isLeaveLocked()).toBe(false);
+    expect(store.finalOutcome.value?.seriesOverride).toEqual({ winnerUserId: null, isDraw: true });
+    expect(host.querySelector('[data-testid="tmatch-result-overlay"]')).not.toBeNull();
+  });
+});
+
+describe('F573 multi-tab control, draw/resign, chat, spectators, #561 assignment', () => {
+  test('view-only sibling tab blocks actions/sounds and can take control', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    h.fire('tmatch:control', { pairingId: 'P1', controlling: false });
+    await flush();
+
+    expect(store.controlling.value).toBe(false);
+    expect(host.querySelector('[data-testid="tmatch-view-only"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="tmatch-actions"]')).toBeNull();
+
+    store.play(7, 7);
+    expect(h.client.acks).toHaveLength(0);
+
+    (host.querySelector('[data-testid="tmatch-take-control"]') as HTMLButtonElement).click();
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:take_control', { tournamentId: 'T1', pairingId: 'P1' });
+  });
+
+  test('draw offer flow & two-tap resign', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    h.fire('tmatch:draw_offered', { pairingId: 'P1', from: 'u2', fromName: 'Bob' });
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-draw-offer"]')).not.toBeNull();
+    (host.querySelector('[data-testid="tmatch-draw-decline"]') as HTMLButtonElement).click();
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:draw_decline', { tournamentId: 'T1', pairingId: 'P1' });
+    h.fire('tmatch:draw_declined', { pairingId: 'P1' });
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-draw-offer"]')).toBeNull();
+
+    // Two-tap resign
+    const resignBtn = host.querySelector('[data-testid="tmatch-act-resign"]') as HTMLButtonElement;
+    resignBtn.click();
+    await flush();
+    expect(h.client.emit).not.toHaveBeenCalledWith('tmatch:resign', expect.anything());
+    expect(host.querySelector('[data-testid="tmatch-confirm-prompt"]')).not.toBeNull();
+    resignBtn.click();
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:resign', { tournamentId: 'T1', pairingId: 'P1' });
+  });
+
+  test('chat sends tmatch:chat_message, decodes received text, tracks spectators, and spectator is never leave-locked', async () => {
+    h.setUser({ userId: 'spec1', displayName: 'Spec', isGuest: false });
+    me.value = h.user;
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    expect(store.isLeaveLocked()).toBe(false);
+    expect(host.querySelector('[data-testid="tmatch-actions"]')).toBeNull();
+
+    h.fire('tmatch:presence', { pairingId: 'P1', spectators: [{ userId: 'spec1', displayName: 'Spec' }] });
+    await flush();
+    expect(store.spectators.value).toHaveLength(1);
+
+    expect(store.sendChat('hi <all>')).toBe(true);
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:chat_message', { tournamentId: 'T1', pairingId: 'P1', text: 'hi <all>' });
+
+    h.fire('chat:message', { fromId: 'u2', from: 'Bob', text: 'gl &lt;hf&gt;' });
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-chat"]')?.textContent).toContain('gl <hf>');
+  });
+
+  test('#561 assignmentHandler keeps active match player on overlay and SPA-navigates otherwise', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    // Chained assignment while playing P1 -> stays here, stored on nextAssignment
+    const handled = h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P2', opponentName: 'Carol' });
+    expect(handled).toBe(true);
+    expect(route.value.name).toBe('tournament-match');
+    expect(store.nextAssignment.value?.pairingId).toBe('P2');
+
+    // Finish match -> overlay shows next match link
+    h.fire('tmatch:ended', { pairingId: 'P1', result: { winner: 'u1', reason: 'win' } });
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-next-note"]')?.textContent).toContain('Carol');
+
+    // On lobby -> assignmentHandler SPA-navigates to /tournament?id=T1&ready=P3
+    navigate('/');
+    const handled2 = h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P3', opponentName: 'Dave' });
+    expect(handled2).toBe(true);
+    expect(route.value.name).toBe('tournament');
+    expect(route.value.query.get('ready')).toBe('P3');
+  });
+
+  test('NO_ACTIVE_MATCH and tournament_cancelled redirect back to tournament detail', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:error', { code: 'NO_ACTIVE_MATCH', message: 'No active match' });
+    expect(route.value.name).toBe('tournament');
+    expect(route.value.query.get('id')).toBe('T1');
+
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', makeInit());
+    h.fire('tmatch:ended', { pairingId: 'P1', result: { winner: 'draw', reason: 'tournament_cancelled' } });
+    expect(route.value.name).toBe('tournament');
+    expect(route.value.query.get('id')).toBe('T1');
+  });
+});

@@ -28,7 +28,9 @@ describe('createV2Router', () => {
 
   test.each([
     ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
-    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200], ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200],
+    ['/v2/tournaments', 200], ['/v2/tournament?id=5', 200], ['/v2/tournament.html?id=5', 200], ['/v2/tournament-match?tournamentId=5&pairingId=p1', 200], ['/v2/tournament-match.html?tournamentId=5&pairingId=p1', 200],
+    ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
   ])('%s → %i, isolated and not indexed', async (p, status) => {
     const r = await get(p);
     expect(r.status).toBe(status);
@@ -42,8 +44,8 @@ describe('createV2Router', () => {
     expect(await (await get('/v2/assets/gone.js')).text()).toBe('Not found');
   });
   test('a v1 page it does not have opens in v1 with its query', async () => {
-    const r = await get('/v2/tournament.html?id=5');
-    expect([r.status, r.headers.get('location')]).toEqual([302, '/tournament.html?id=5']);
+    const r = await get('/v2/admin.html?tab=users');
+    expect([r.status, r.headers.get('location')]).toEqual([302, '/admin.html?tab=users']);
   });
   test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
     expect((await get(p)).status).toBe(418);
