@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -21,7 +22,8 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const sharp = require('sharp');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { optionalUserId } = require('../utils/optional-user');
@@ -33,6 +35,11 @@ const privacyGate = require('../managers/PrivacyGate');
 const achievements = require('../managers/Achievements');
 const database = require('../db/database');
 const { verifyToken } = require('../middleware/auth');
+const { validateBody, validateQuery, fieldErrors } = require('../contracts/http');
+const {
+  SKINS, DAY_RE, PROFILE_UPDATE_ERRORS,
+  profileUpdateBodySchema, profilePageQuerySchema, profileHistoryQuerySchema, ratingHistoryQuerySchema,
+} = require('../contracts/profile');
 const { CATEGORIES, PROVISIONAL_RD } = require('../managers/RatingService');
 
 const { AVATAR_DIR, avatarFile, removeFile: removeAvatarFile } = require('../utils/avatar-store');
@@ -41,9 +48,7 @@ const AVATAR_MAX_INPUT = 2 * 1024 * 1024;
 const AVATAR_MAX_BYTES = 30 * 1024;
 const AVATAR_QUALITY_STEPS = [70, 55, 40, 25];
 const MAX_INPUT_PIXELS = 24e6;
-const BIO_MAX = 280;
 const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp']);
-const SKINS = ['arena', 'zen', 'bento'];
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 const router = express.Router();
@@ -117,8 +122,6 @@ router.delete('/avatar', verifyToken, requireMember, writeLimiter, (req, res, ne
   }
 });
 
-const CITY_MAX = 40;
-const AUDIENCES = ['everyone', 'friends', 'nobody'];
 function privacyOf(u) {
   return {
     hideHistory: !!u.hide_history, hideBio: !!u.hide_bio, hideOnline: !!u.hide_online,
@@ -127,47 +130,23 @@ function privacyOf(u) {
   };
 }
 
-router.put('/', verifyToken, requireMember, writeLimiter, express.json({ limit: '4kb' }), (req, res, next) => {
+router.put('/', verifyToken, requireMember, writeLimiter, express.json({ limit: '4kb' }),
+  validateBody(profileUpdateBodySchema, { onInvalid: fieldErrors(PROFILE_UPDATE_ERRORS) }), (req, res, next) => {
   try {
-    const b = req.body || {};
+    /** @type {import('../contracts/profile').ProfileUpdateBody} */
+    const b = req.body;
+    /** @type {Record<string, any>} */
     const patch = {};
-    if (b.bio !== undefined) {
-      if (typeof b.bio !== 'string' || b.bio.length > BIO_MAX) {
-        return res.status(400).json({ error: `Giới thiệu tối đa ${BIO_MAX} ký tự.`, code: 'BIO_INVALID' });
-      }
-      patch.bio = b.bio.trim();
-    }
-    if (b.uiSkin !== undefined) {
-      if (!SKINS.includes(b.uiSkin)) return res.status(400).json({ error: 'Giao diện không hợp lệ.', code: 'SKIN_INVALID' });
-      patch.ui_skin = b.uiSkin;
-    }
-    for (const k of ['hideHistory', 'hideBio']) {
-      if (b[k] === undefined) continue;
-      if (typeof b[k] !== 'boolean') return res.status(400).json({ error: 'Giá trị không hợp lệ.', code: 'PRIVACY_INVALID' });
-      patch[k === 'hideHistory' ? 'hide_history' : 'hide_bio'] = b[k];
-    }
-    if (b.country !== undefined) {
-      if (typeof b.country !== 'string' || !/^([A-Z]{2})?$/.test(b.country)) {
-        return res.status(400).json({ error: 'Quốc gia không hợp lệ.', code: 'COUNTRY_INVALID' });
-      }
-      patch.country = b.country;
-    }
-    if (b.city !== undefined) {
-      // eslint-disable-next-line no-control-regex
-      if (typeof b.city !== 'string' || b.city.trim().length > CITY_MAX || /[\u0000-\u001f<>]/.test(b.city)) {
-        return res.status(400).json({ error: `Thành phố tối đa ${CITY_MAX} ký tự.`, code: 'CITY_INVALID' });
-      }
-      patch.city = b.city.trim();
-    }
-    for (const [k, col] of [['whoCanDm', 'who_can_dm'], ['whoCanChallenge', 'who_can_challenge'], ['whoCanFriend', 'who_can_friend']]) {
-      if (b[k] === undefined) continue;
-      if (!AUDIENCES.includes(b[k])) return res.status(400).json({ error: 'Giá trị không hợp lệ.', code: 'AUDIENCE_INVALID' });
-      patch[col] = b[k];
-    }
-    if (b.hideOnline !== undefined) {
-      if (typeof b.hideOnline !== 'boolean') return res.status(400).json({ error: 'Giá trị không hợp lệ.', code: 'PRIVACY_INVALID' });
-      patch.hide_online = b.hideOnline;
-    }
+    if (b.bio !== undefined) patch.bio = b.bio.trim();
+    if (b.uiSkin !== undefined) patch.ui_skin = b.uiSkin;
+    if (b.hideHistory !== undefined) patch.hide_history = b.hideHistory;
+    if (b.hideBio !== undefined) patch.hide_bio = b.hideBio;
+    if (b.country !== undefined) patch.country = b.country;
+    if (b.city !== undefined) patch.city = b.city.trim();
+    if (b.whoCanDm !== undefined) patch.who_can_dm = b.whoCanDm;
+    if (b.whoCanChallenge !== undefined) patch.who_can_challenge = b.whoCanChallenge;
+    if (b.whoCanFriend !== undefined) patch.who_can_friend = b.whoCanFriend;
+    if (b.hideOnline !== undefined) patch.hide_online = b.hideOnline;
     database.updateProfile(req.user.userId, patch);
     if (patch.hide_online !== undefined) require('../socket/state').setHideOnline(req.user.userId, patch.hide_online);
     res.json({ ok: true });
@@ -209,21 +188,18 @@ function dayRow(d) {
   return { day: d.day, games: d.games, wins: d.wins, draws: d.draws, losses: d.games - d.wins - d.draws };
 }
 
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const tzOf = (req) => {
-  const n = parseInt(req.query.tz, 10);
-  return Number.isFinite(n) ? Math.max(-720, Math.min(840, n)) : 0;
-};
 
 /** Resolve ?vs=<username> or ?guest=<name>; returns { opponent } or null once a 404 has been sent. */
 function opponentFromQuery(req, res) {
-  if (typeof req.query.vs === 'string') {
-    const other = database.getProfileByUsername(req.query.vs.slice(0, 40));
+  /** @type {import('../contracts/profile').ProfileHistoryQuery} */
+  const q = req.validatedQuery;
+  if (typeof q.vs === 'string') {
+    const other = database.getProfileByUsername(q.vs);
     if (!other) { res.status(404).json({ error: 'Không tìm thấy người chơi.', code: 'PROFILE_NOT_FOUND' }); return null; }
     return { opponent: { id: other.id } };
   }
-  if (typeof req.query.guest === 'string') {
-    return { opponent: { guest: req.query.guest.slice(0, 80) } };
+  if (typeof q.guest === 'string') {
+    return { opponent: { guest: q.guest } };
   }
   return { opponent: null };
 }
@@ -240,11 +216,11 @@ function historyOwner(req, res) {
   return user;
 }
 
-const pageOf = (req) => Math.max(1, parseInt(req.query.page, 10) || 1);
+const pageOf = (req) => req.validatedQuery.page;
 const paginationOf = (page, total) => ({ page, limit: GAMES_PAGE, total, totalPages: Math.ceil(total / GAMES_PAGE) });
 
 // Paginated head-to-head records (#484), same privacy switch as the game list.
-router.get('/:username/opponents', (req, res, next) => {
+router.get('/:username/opponents', validateQuery(profilePageQuerySchema), (req, res, next) => {
   try {
     const user = historyOwner(req, res);
     if (!user) return;
@@ -257,7 +233,7 @@ router.get('/:username/opponents', (req, res, next) => {
 });
 
 // Per-day head-to-head scores against one opponent (?vs=<username> or ?guest=<name>, optional ?tz=<min>).
-router.get('/:username/opponents/days', (req, res, next) => {
+router.get('/:username/opponents/days', validateQuery(profileHistoryQuerySchema), (req, res, next) => {
   try {
     const user = historyOwner(req, res);
     if (!user) return;
@@ -267,7 +243,7 @@ router.get('/:username/opponents/days', (req, res, next) => {
       return res.status(400).json({ error: 'Thiếu đối thủ.', code: 'OPPONENT_REQUIRED' });
     }
     const page = pageOf(req);
-    const tz = tzOf(req);
+    const tz = req.validatedQuery.tz;
     const days = database.getUserOpponentDays(user.id, resolved.opponent, GAMES_PAGE, (page - 1) * GAMES_PAGE, tz).map(dayRow);
     const total = database.countUserOpponentDays(user.id, resolved.opponent, tz);
     res.json({ days, pagination: paginationOf(page, total) });
@@ -279,7 +255,7 @@ router.get('/:username/opponents/days', (req, res, next) => {
 // Paginated game history (B202); ?vs=<username> or ?guest=<name> narrows to one opponent (#484),
 // optional ?day=YYYY-MM-DD (&tz=<min>) narrows further to one day.
 // Hidden history → only the owner sees it.
-router.get('/:username/games', (req, res, next) => {
+router.get('/:username/games', validateQuery(profileHistoryQuerySchema), (req, res, next) => {
   try {
     const user = historyOwner(req, res);
     if (!user) return;
@@ -288,14 +264,11 @@ router.get('/:username/games', (req, res, next) => {
     const resolved = opponentFromQuery(req, res);
     if (!resolved) return;
     const { opponent } = resolved;
-    let day = null;
-    if (typeof req.query.day === 'string' && req.query.day !== '') {
-      if (!DAY_RE.test(req.query.day)) {
-        return res.status(400).json({ error: 'Ngày không hợp lệ.', code: 'DAY_INVALID' });
-      }
-      day = req.query.day;
+    // Checked here, after the 404/403 gates above, so a hidden/unknown user still answers 404/403 first.
+    const { day, tz } = req.validatedQuery;
+    if (day !== null && !DAY_RE.test(day)) {
+      return res.status(400).json({ error: 'Ngày không hợp lệ.', code: 'DAY_INVALID' });
     }
-    const tz = tzOf(req);
     const total = opponent ? database.countUserGamesVs(user.id, opponent, day, tz) : database.getUserGameStats(user.id).games;
     const rows = opponent
       ? database.getUserGamesVs(user.id, opponent, GAMES_PAGE, offset, day, tz)
@@ -307,12 +280,12 @@ router.get('/:username/games', (req, res, next) => {
 });
 
 // Rating curve for the profile chart. Same privacy switch as the game list.
-router.get('/:username/rating-history', (req, res, next) => {
+router.get('/:username/rating-history', validateQuery(ratingHistoryQuerySchema), (req, res, next) => {
   try {
     const user = database.getProfileByUsername(String(req.params.username).slice(0, 40));
     if (!user) return res.status(404).json({ error: 'Không tìm thấy người chơi.', code: 'PROFILE_NOT_FOUND' });
-    const category = CATEGORIES.includes(req.query.category) ? req.query.category : CATEGORIES[0];
-    const days = Math.min(365, Math.max(7, parseInt(req.query.days, 10) || 90));
+    /** @type {import('../contracts/profile').RatingHistoryQuery} */
+    const { category, days } = req.validatedQuery;
     res.set('Cache-Control', 'no-store');
     if (user.hide_history && optionalUserId(req) !== user.id) {
       return res.json({ category, days, hidden: true, points: [], peak: null });
@@ -337,6 +310,7 @@ router.get('/card/:userId', (req, res, next) => {
       const r = database.getUserRanking(user.id, category);
       if (r) ratings.push({ category, rating: Math.round(r.rating), rank: r.rank, games: r.games, provisional: r.rd > PROVISIONAL_RD });
     }
+    /** @type {{ games: number, wins: number, draws: number } | null} */
     let stats = null;
     if (showHistory) {
       const s = database.getUserGameStats(user.id);
@@ -379,6 +353,7 @@ router.get('/:username', (req, res, next) => {
       }
     }
 
+    /** @type {{ games: number, wins: number, draws: number } | null} */
     let stats = null;
     let opponents = [];
     let opponentTotal = 0;

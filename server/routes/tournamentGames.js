@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -12,7 +13,8 @@
  */
 
 const express  = require('express');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
@@ -21,6 +23,9 @@ const { stmt } = require('../db/connection');
 const { verifyToken } = require('../middleware/auth');
 const tournamentManager = require('../managers/tournament/TournamentManager');
 const { buildTournamentDetail } = require('../managers/tournament/detail-payload');
+
+const { validateQuery } = require('../contracts/http');
+const { pageLimitQuerySchema } = require('../contracts/games');
 
 const router = express.Router();
 
@@ -40,10 +45,10 @@ router.use(tournamentGamesLimiter);
 // ---------------------------------------------------------------------------
 // GET /api/tournaments/:tournamentId/games — list a tournament's games
 // ---------------------------------------------------------------------------
-router.get('/tournaments/:tournamentId/games', (req, res, next) => {
+router.get('/tournaments/:tournamentId/games', validateQuery(pageLimitQuerySchema), (req, res, next) => {
   try {
-    const page  = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 20));
+    /** @type {import('../contracts/games').PageLimitQuery} */
+    const { page, limit } = /** @type {any} */ (req).validatedQuery;
     const offset = (page - 1) * limit;
 
     const games = database.getTournamentGames(req.params.tournamentId, limit, offset);
@@ -125,6 +130,7 @@ router.get('/tournaments/:tournamentId', verifyToken, (req, res, next) => {
 // ---------------------------------------------------------------------------
 router.get('/tournament-games/:id', (req, res, next) => {
   try {
+    /** @type {any} */
     const game = database.getTournamentGameById(req.params.id);
     if (!game) {
       return res.status(404).json({ error: 'Không tìm thấy ván đấu.', code: 'GAME_NOT_FOUND' });
