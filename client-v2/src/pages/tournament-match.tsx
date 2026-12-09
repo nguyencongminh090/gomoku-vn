@@ -109,7 +109,7 @@ function OpeningBanner() {
 function DrawPrompt() {
   const offer = store.drawOffer.value;
   const m = store.matchMeta.value;
-  if (!offer || !m || m.status !== 'ongoing') return null;
+  if (!offer || !m || (m.status !== 'ongoing' && m.status !== 'interrupted')) return null;
   if (offer.from === myId()) {
     return <p class="v2-box" data-testid="tmatch-draw-waiting">{t('game.draw_waiting')}</p>;
   }
@@ -143,7 +143,8 @@ function MatchActions() {
     return () => clearInterval(id);
   }, [armed]);
 
-  if (!m || !isPlayer || !store.controlling.value || m.status !== 'ongoing') return null;
+  // 'interrupted' too: the server only blocks moves during a grace pause (#568); resign/draw stay open (v1 parity).
+  if (!m || !isPlayer || !store.controlling.value || (m.status !== 'ongoing' && m.status !== 'interrupted')) return null;
 
   const tap = (what: 'draw' | 'resign', send: () => void) => {
     if (armed?.what === what && Date.now() < armed.until) { setArmed(null); send(); }
@@ -346,14 +347,16 @@ export default function TournamentMatchPage() {
               </>
             )}
           </div>
-          <Link
-            to={tournamentPath(tournamentId)}
-            class={`pbtn${locked ? ' v2-tm-back--locked' : ''}`}
-            aria-disabled={locked ? 'true' : undefined}
-            data-testid="tmatch-back"
-          >
-            <Icon name="ph-regular-arrow-left" /> {t('tmatch.back')}
-          </Link>
+          {/* Locked for a seated player until the pairing is decided (TODO #62/#88): a disabled button, not a styled link, so neither mouse nor keyboard can leave. */}
+          {locked ? (
+            <button type="button" class="pbtn v2-tm-back--locked" disabled data-testid="tmatch-back">
+              <Icon name="ph-regular-arrow-left" /> {t('tmatch.back')}
+            </button>
+          ) : (
+            <Link to={tournamentPath(tournamentId)} class="pbtn" data-testid="tmatch-back">
+              <Icon name="ph-regular-arrow-left" /> {t('tmatch.back')}
+            </Link>
+          )}
         </header>
 
         <Seat player={topPlayer} slot="top" />

@@ -304,6 +304,49 @@ describe('#568 pause enforcement & #566 disconnect grace', () => {
     store.play(7, 7);
     expect(h.client.acks).toHaveLength(0);
   });
+
+  // #597 review: the server keeps the engine 'ongoing' during grace and accepts resign/draw (only moves and
+  // the opening are blocked, #568); v1 kept the action bar visible while the opponent was away.
+  test('while interrupted, resign and draw offer stay available (only board moves are locked)', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit({
+      disconnected: [{ playerId: 'u2', playerName: 'Bob', secondsLeft: 45 }],
+      timerSync: { black: 300, white: 300, activeColor: 'black', deadline: null, serverTime: Date.now(), running: false },
+    }));
+    await flush();
+    expect(store.currentMatchState()?.status).toBe('interrupted');
+    const resignBtn = host.querySelector<HTMLButtonElement>('[data-testid="tmatch-act-resign"]');
+    expect(resignBtn).not.toBeNull();
+    h.client.emit.mockClear();
+    resignBtn!.click();
+    await flush();
+    host.querySelector<HTMLButtonElement>('[data-testid="tmatch-act-resign"]')!.click();
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:resign', { tournamentId: 'T1', pairingId: 'P1' });
+    store.offerDraw();
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:draw_offer', { tournamentId: 'T1', pairingId: 'P1' });
+  });
+});
+
+describe('#597 review: leave lock (TODO #62/#88)', () => {
+  test('a seated player cannot leave mid-match through the back control (mouse or keyboard)', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+    const back = host.querySelector<HTMLElement>('[data-testid="tmatch-back"]')!;
+    back.click();
+    back.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    expect(route.value.name).toBe('tournament-match');
+
+    // Released once the pairing is decided.
+    h.fire('tmatch:ended', { pairingId: 'P1', result: { winner: 'u1', reason: 'resign' } });
+    await flush();
+    const released = host.querySelector<HTMLAnchorElement>('[data-testid="tmatch-back"]')!;
+    expect(released.tagName).toBe('A');
+    expect(released.getAttribute('href')).toContain('/tournament?id=T1');
+  });
 });
 
 describe('#558 series progression & absence countdown', () => {
