@@ -541,3 +541,37 @@ test('navigating to /room?id=... while login is in flight still joins the room o
   expect(h.client.enter).toHaveBeenCalledTimes(1);
   expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#ROOM2' });
 });
+
+test('createRoom guards double-clicks and clears creating on route change or socket disconnect', () => {
+  navigate('/');
+  vi.clearAllMocks();
+
+  // Rapid double-click emits room:create only once while in flight.
+  store.createRoom({ ranked: false });
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(1);
+
+  // Navigating away clears creating, so an unsolicited room:joined later offers elsewhere instead of hijacking.
+  navigate('/rankings');
+  h.fire('room:joined', joined({ roomId: '#OLD1', gameState: gameState({ roomId: '#OLD1' }) }));
+  expect(route.value.name).toBe('rankings');
+  expect(store.elsewhere.value).toBe('#OLD1');
+
+  // Socket disconnect while creating also clears creating, allowing retry after reconnect and preventing hijack.
+  navigate('/');
+  store.elsewhere.value = null;
+  vi.clearAllMocks();
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(1);
+  h.fire('disconnect');
+  h.fire('room:joined', joined({ roomId: '#OLD2', gameState: gameState({ roomId: '#OLD2' }) }));
+  expect(route.value.name).toBe('home');
+  expect(store.elsewhere.value).toBe('#OLD2');
+
+  // After clearing, a fresh createRoom works and enters the newly created room.
+  store.createRoom({ ranked: false });
+  expect(sent('room:create')).toBe(2);
+  h.fire('room:joined', joined({ roomId: '#NEW1', gameState: undefined }));
+  expect(route.value.name).toBe('room');
+  expect(route.value.query.get('id')).toBe('#NEW1');
+});
