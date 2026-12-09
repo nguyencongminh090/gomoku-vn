@@ -32,6 +32,8 @@ describe('createV2Router', () => {
     ['/v2/tournaments', 200], ['/v2/tournament?id=5', 200], ['/v2/tournament.html?id=5', 200], ['/v2/tournament-match?tournamentId=5&pairingId=p1', 200], ['/v2/tournament-match.html?tournamentId=5&pairingId=p1', 200],
     ['/v2/admin', 200], ['/v2/admin.html', 200],
     ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+    ['/v2/puzzles', 200], ['/v2/puzzles/mine', 200], ['/v2/puzzles/new', 200], ['/v2/puzzle/42', 200], ['/v2/puzzle/a/b', 404],
+
   ])('%s → %i, isolated and not indexed', async (p, status) => {
     const r = await get(p);
     expect(r.status).toBe(status);
@@ -45,8 +47,8 @@ describe('createV2Router', () => {
     expect(await (await get('/v2/assets/gone.js')).text()).toBe('Not found');
   });
   test('a v1 page it does not have opens in v1 with its query', async () => {
-    const r = await get('/v2/puzzles.html?level=hard');
-    expect([r.status, r.headers.get('location')]).toEqual([302, '/puzzles.html?level=hard']);
+    const r = await get('/v2/club.html?slug=x');
+    expect([r.status, r.headers.get('location')]).toEqual([302, '/club.html?slug=x']);
   });
   test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
     expect((await get(p)).status).toBe(418);
@@ -105,8 +107,8 @@ describe('#589 static shell', () => {
     },
     i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
     text: {
-      vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
-      en: { 'shell.lobby': 'Home', 'lobby.rankings': 'Rankings', 'v2.lab': 'Device check', 'rankings.h1': 'Rankings', 'login.btn_login': 'Login' },
+      vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'shell.learn': 'Học', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
+      en: { 'shell.lobby': 'Home', 'lobby.rankings': 'Rankings', 'shell.learn': 'Learn', 'v2.lab': 'Device check', 'rankings.h1': 'Rankings', 'login.btn_login': 'Login' },
     },
   });
   beforeAll(async () => {
