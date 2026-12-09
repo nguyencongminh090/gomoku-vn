@@ -31,8 +31,9 @@ type LogEntry = { tMs: number; iso: string; actor: string; event: string; detail
 type Issue = { actor: string; kind: string; detail: string };
 
 test.describe('real-player gameplay simulation', () => {
-  test('two guests play a full game with chat and a mid-game reconnect', async ({ browser }) => {
+  test('two guests play a full game with chat and a mid-game reconnect', async ({ browser, browserName }) => {
     test.setTimeout(180_000);
+    test.skip(browserName !== 'chromium', 'the mid-game reconnect uses context.setOffline, which does not close an open WebSocket in Firefox/WebKit');
 
     const t0 = Date.now();
     const log: LogEntry[] = [];

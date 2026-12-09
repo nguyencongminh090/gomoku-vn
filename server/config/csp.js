@@ -87,7 +87,19 @@ function isolationMiddleware(pages) {
   };
 }
 
+/**
+ * helmet options. `plainHttp` (PLAIN_HTTP_TEST, e2e on http://localhost) drops the two headers that make WebKit
+ * rewrite every http://localhost request to https. Default (production) keeps helmet's HSTS + upgrade-insecure-requests.
+ */
+function helmetOptions(directives, plainHttp = false) {
+  if (!plainHttp) return { contentSecurityPolicy: { directives } };
+  return {
+    contentSecurityPolicy: { directives: { ...directives, upgradeInsecureRequests: null } },
+    strictTransportSecurity: false,
+  };
+}
+
 module.exports = {
-  cspDirectives, CF_INSIGHTS_SCRIPT, CF_INSIGHTS_REPORT, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP,
+  helmetOptions, cspDirectives, CF_INSIGHTS_SCRIPT, CF_INSIGHTS_REPORT, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP,
   ENGINE_COEP, parseIsolatedPages, isolationMiddleware,
 };
