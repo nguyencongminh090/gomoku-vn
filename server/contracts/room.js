@@ -18,6 +18,9 @@ const { anyPayload, lenientObject, rawField } = require('./common-lobby');
 const roomLeaveSchema = z.strictObject({}).optional();
 const roomDetachSchema = z.strictObject({}).optional();
 
+// F586: the SPA changed route; same allowlist as the handshake `page` (server/socket/attachments.js PAGES).
+const pageSetSchema = z.strictObject({ page: z.enum(['lobby', 'room', 'tournament', 'tmatch']) });
+
 const roomTakeControlSchema = z
   .strictObject({
     roomId: z.string().optional(),
@@ -62,6 +65,7 @@ const roomKickSchema = lenientObject({ userId: rawField() }); // falsy → MISSI
 module.exports = {
   roomLeaveSchema,
   roomDetachSchema,
+  pageSetSchema,
   roomTakeControlSchema,
   roomTakeControlAckSchema,
   roomSitSchema,

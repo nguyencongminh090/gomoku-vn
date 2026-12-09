@@ -86,6 +86,9 @@ function atMatch(socket, pairingId) { return _rec(socket).anywhere || isInMatch(
 
 // ── Page type (F573) ────────────────────────────────────────────────────────
 
+/** F586: an SPA route change tells the server which page this socket now shows (allowlist = the handshake's). */
+function setPage(socket, page) { if (PAGES.has(page)) _rec(socket).page = page; }
+
 /** Only the lobby page loads private-chat.js, so only it shows a DM and plays its sound. */
 function showsDm(socket) { const { page } = _rec(socket); return page === 'lobby' || page === null; }
 
@@ -102,7 +105,7 @@ function isBoardPage(socket) {
 function opensRooms(socket) { return showsDm(socket) || isRoomPage(socket); }
 
 module.exports = {
-  showsDm, isRoomPage, isBoardPage, opensRooms,
+  setPage, showsDm, isRoomPage, isBoardPage, opensRooms,
   attachRoom, detachRoom, isInRoom, isRoomPageOf, atRoom,
   attachMatch, detachMatch, isInMatch, atMatch,
 };
