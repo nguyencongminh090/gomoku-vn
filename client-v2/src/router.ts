@@ -1,14 +1,14 @@
 /** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
 import { signal } from '@preact/signals';
 
-export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'missing';
+export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'clubs' | 'club' | 'missing';
 export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
 const PATHS: Record<string, RouteName> = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
-  '/replay': 'replay', '/replay.html': 'replay',
+  '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
 };
 const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
 
@@ -20,6 +20,11 @@ export function parse(url: { pathname: string; search: string }): Route {
   if (u) {
     try { query.set('u', decodeURIComponent(u[1]!)); } catch { return { name: 'missing', query }; }
     return { name: 'profile', query };
+  }
+  const c = /^\/c\/([^/]+)$/.exec(p);
+  if (c) {
+    try { query.set('slug', decodeURIComponent(c[1]!)); } catch { return { name: 'missing', query }; }
+    return { name: 'club', query };
   }
   const rp = /^\/replay\/([^/]+)$/.exec(p);
   if (rp) {
@@ -55,6 +60,8 @@ export function switchPrefix(l: 'vi' | 'en'): void {
 }
 
 export const roomPath = (id: string): string => `/room?id=${encodeURIComponent(id)}`;
+
+export const clubPath = (slug: string, channel?: string): string => `/c/${encodeURIComponent(slug)}${channel ? `#ch=${channel}` : ''}`;
 
 export const profilePath = (username: string): string => `/u/${encodeURIComponent(username)}`;
 
