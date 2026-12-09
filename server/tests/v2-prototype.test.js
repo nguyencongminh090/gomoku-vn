@@ -91,6 +91,72 @@ describe('createV2Router', () => {
   });
 });
 
+describe('#589 static shell', () => {
+  let dir; let server; let base;
+  const INDEX = '<!DOCTYPE html>\n<html lang="vi">\n<head>\n  <script type="module" src="/v2/assets/index-1.js"></script>\n</head>\n<body class="pl">\n  <div id="app"></div>\n</body>\n</html>';
+  const manifest = (h1) => ({
+    routes: { rankings: { js: ['assets/rankings-1.js'], css: ['assets/rankings-1.css'] }, room: { js: ['assets/room-1.js'], css: [] } },
+    i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
+    text: {
+      vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
+      en: { 'shell.lobby': 'Home', 'lobby.rankings': 'Rankings', 'v2.lab': 'Device check', 'rankings.h1': 'Rankings', 'login.btn_login': 'Login' },
+    },
+  });
+  beforeAll(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-shell-'));
+    fs.writeFileSync(path.join(dir, 'index.html'), INDEX);
+    fs.writeFileSync(path.join(dir, 'shell.json'), JSON.stringify(manifest('Bảng <xếp> hạng')));
+    const app = express();
+    app.use(require('../seo/lang').enPrefix());
+    app.use('/v2', createV2Router({ distDir: dir }));
+    server = http.createServer(app).listen(0);
+    await new Promise((r) => server.once('listening', r));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  afterAll(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const page = async (p, headers = {}) => { const r = await fetch(base + p, { headers }); return { r, html: await r.text() }; };
+
+  test('rankings: heading + nav in #app, route CSS and chunk + dictionary preloaded, escaped, isolated', async () => {
+    const { r, html } = await page('/v2/rankings?category=renju');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('cross-origin-embedder-policy')).toBe(require('../config/csp').ENGINE_COEP);
+    expect(r.headers.get('vary')).toMatch(/Cookie/);
+    expect(html).toMatch('<html lang="vi"');
+    expect(html).toMatch('<link rel="stylesheet" crossorigin href="/v2/assets/rankings-1.css">');
+    expect(html).toMatch('<link rel="modulepreload" crossorigin href="/v2/assets/rankings-1.js">');
+    expect(html).toMatch('<link rel="modulepreload" crossorigin href="/v2/assets/vi-1.js">');
+    expect(html).not.toMatch('en-1.js');
+    expect(html).toMatch('<h1 id="rk-h1">Bảng &#60;xếp&#62; hạng</h1>');
+    expect(html).toMatch('<a class="is-active" aria-current="page" href="/v2/rankings">Xếp hạng</a>');
+    expect(html).not.toMatch(/<script>/); // CSP: no inline script
+  });
+  test.each([
+    ['/en/v2/rankings', {}, 'en'], ['/v2/rankings', { cookie: 'a=1; play3cr_lang=en' }, 'en'], ['/v2/rankings', { cookie: 'play3cr_lang=xx' }, 'vi'],
+  ])('%s %j → %s', async (p, headers, l) => {
+    const { html } = await page(p, headers);
+    expect(html).toMatch(`<html lang="${l}"`);
+    expect(html).toMatch(`/v2/assets/${l}-1.js`);
+    if (l === 'en') expect(html).toMatch('<a class="is-active" aria-current="page" href="/en/v2/rankings">Rankings</a>');
+  });
+  test('room: nav only (needs the session); unknown route: 404 with the nav', async () => {
+    const room = await page('/v2/room?id=X');
+    expect(room.html).toMatch('/v2/assets/room-1.js');
+    expect(room.html).not.toMatch('<h1');
+    const missing = await page('/v2/nope');
+    expect(missing.r.status).toBe(404);
+    expect(missing.html).toMatch('class="pnav v2-nav"');
+  });
+  test('a new build is picked up; a build without shell.json is served as is', async () => {
+    fs.writeFileSync(path.join(dir, 'shell.json'), JSON.stringify(manifest('Mới')));
+    fs.writeFileSync(path.join(dir, 'index.html'), INDEX.replace('index-1', 'index-2'));
+    fs.utimesSync(path.join(dir, 'index.html'), new Date(), new Date(Date.now() + 5000));
+    expect((await page('/v2/rankings')).html).toMatch('<h1 id="rk-h1">Mới</h1>');
+    fs.rmSync(path.join(dir, 'shell.json'));
+    fs.utimesSync(path.join(dir, 'index.html'), new Date(), new Date(Date.now() + 10000));
+    expect((await page('/v2/rankings')).html).toBe(INDEX.replace('index-1', 'index-2'));
+  });
+});
+
 describe('V2_ENABLED', () => {
   const read = (v) => {
     const old = process.env.V2_ENABLED;

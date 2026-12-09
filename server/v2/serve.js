@@ -17,11 +17,12 @@ const { ENGINE_COEP } = require('../config/csp');
 const directRoute = require('../socket/direct-route');
 const { geoFromHeaders } = require('../utils/geo');
 const { readSessionIdFromHeader } = require('../utils/session-cookie');
+const { ROUTES, shellLang, renderShell } = require('./shell');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 /** SPA routes. The .html names are what v1's shared SocketClient/session.js redirect to (relative URLs). */
-const SPA_ROUTES = new Set(['/', '/index.html', '/login', '/login.html', '/rankings', '/room', '/lab']);
+const SPA_ROUTES = new Set(Object.keys(ROUTES));
 
 const DIST = path.join(__dirname, '..', '..', 'client-v2', 'dist');
 
@@ -29,6 +30,22 @@ const DIST = path.join(__dirname, '..', '..', 'client-v2', 'dist');
 function createV2Router({ distDir = DIST, directCfg = null, sessionManager = null } = {}) {
   const router = express.Router();
   const indexFile = path.join(distDir, 'index.html');
+  const shellFile = path.join(distDir, 'shell.json');
+
+  // #589: one page per (route, language), rebuilt when a new build lands. No shell.json → the plain index.html.
+  let built = { mtime: -1, index: '', manifest: null, pages: new Map() };
+  function page(name, lang) {
+    const mtime = fs.statSync(indexFile).mtimeMs;
+    if (mtime !== built.mtime) {
+      let manifest = null;
+      try { manifest = JSON.parse(fs.readFileSync(shellFile, 'utf8')); } catch { /* older build */ }
+      built = { mtime, index: fs.readFileSync(indexFile, 'utf8'), manifest, pages: new Map() };
+    }
+    if (!built.manifest) return built.index;
+    const key = `${name}:${lang}`;
+    if (!built.pages.has(key)) built.pages.set(key, renderShell(built.index, built.manifest, name, lang));
+    return built.pages.get(key);
+  }
 
   router.use((req, res, next) => {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -75,8 +92,9 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
     if (!fs.existsSync(indexFile)) {
       return res.status(503).type('text/plain').send('v2 is not built: npm --prefix client-v2 run build');
     }
+    res.setHeader('Vary', 'Cookie'); // the shell's language may come from the play3cr_lang cookie
     res.status(SPA_ROUTES.has(p) ? 200 : 404);
-    return res.sendFile(indexFile, { cacheControl: false });
+    return res.type('html').send(page(ROUTES[p] || 'missing', shellLang(req)));
   });
 
   return router;

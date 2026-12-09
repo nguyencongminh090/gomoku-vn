@@ -1,0 +1,70 @@
+'use strict';
+
+/**
+ * shell.js — the v2 page's static first paint (#589). The SPA shows nothing until its JS and dictionary have loaded,
+ * so the server puts the nav and the page heading of the requested route into #app, in the reader's language, and
+ * preloads that route's chunk + dictionary. main.tsx waits for both, then Preact's render() reuses these nodes.
+ *
+ * The markup must be App's first render for the route (same elements, same order), or Preact replaces it and the
+ * page moves: client-v2/tests/shell.test.tsx checks the nodes survive. The nav's right part (name / login / language)
+ * depends on localStorage, so it is left out: it appears whole, nothing that is already on screen moves.
+ *
+ * `manifest` is dist/shell.json, written by client-v2/vite.config.ts: { routes: {name: {js, css}}, i18n: {vi, en},
+ * text: {vi: {key: text}, en: {…}} }.
+ */
+
+/** The texts the shell needs; the build copies exactly these into shell.json. */
+const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login'];
+
+/** Same as client-v2/src/app.tsx NAV. */
+const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
+
+/** Same table as client-v2/src/router.ts PATHS. */
+const ROUTES = {
+  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
+};
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The language the client will pick: URL prefix (#548), then the cookie v2's setLang writes (localStorage is not sent). */
+function shellLang(req) {
+  if (req.lang === 'en') return 'en';
+  if (/^\/en(\/|$)/.test(req.originalUrl || '')) return 'en';
+  const m = /(?:^|;\s*)play3cr_lang=(vi|en)(?:;|$)/.exec(String(req.headers.cookie || ''));
+  return m ? m[1] : 'vi';
+}
+
+/** #app's static content for route `name`. The room page needs the session, so it gets the nav only. */
+function shellHtml(name, lang, text) {
+  const t = (k) => esc(text[k] ?? k);
+  const pre = lang === 'en' ? '/en/v2' : '/v2';
+  const links = NAV.map(([n, to, k]) => (n === name
+    ? `<a class="is-active" aria-current="page" href="${pre}${to}">${t(k)}</a>`
+    : `<a class="" href="${pre}${to}">${t(k)}</a>`)).join('');
+  const nav = '<div id="status-banner" class="status-banner" aria-live="polite"></div>'
+    + `<nav class="pnav v2-nav"><a class="pnav__brand" href="${pre}/"><span class="pnav__word">Play<b>3CR</b></span></a>`
+    + `<div class="pnav__links">${links}</div></nav>`;
+  switch (name) {
+    case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div></main></div>`;
+    case 'home': return `${nav}<main class="papp v2-home"><h1>Play3CR v2</h1></main>`;
+    case 'login': return `${nav}<main class="papp v2-login"><h1>${t('login.btn_login')}</h1></main>`;
+    case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
+    default: return nav;
+  }
+}
+
+/** index.html → the page for (route, lang): <html lang>, route CSS + module preloads, static #app content. */
+function renderShell(indexHtml, manifest, name, lang, base = '/v2/') {
+  const r = manifest.routes?.[name] || { js: [], css: [] };
+  const dict = manifest.i18n?.[lang];
+  const head = [
+    ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
+    ...[...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`),
+  ].join('\n  ');
+  return indexHtml
+    .replace(/<html lang="[a-z]+"/, `<html lang="${lang}"`)
+    .replace('</head>', `  ${head}\n</head>`)
+    .replace('<div id="app"></div>', `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {})}</div>`);
+}
+
+module.exports = { SHELL_KEYS, ROUTES, shellLang, shellHtml, renderShell };
