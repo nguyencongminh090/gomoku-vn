@@ -117,6 +117,19 @@ describe('lobby:online_patch', () => {
     expect(patches(io)[0].left).toEqual(['x']);
   });
 
+  test('B588: a user who left and rejoined inside one window still reaches a socket that subscribed in between', () => {
+    const io = makeIo(); const late = makeSocket();
+    online('a');
+    sendOnlineSnapshot(io, makeSocket());            // baseline = [a]
+    offline('a'); broadcastOnlineUsers(io);          // window opens
+    jest.advanceTimersByTime(ONLINE_PAGE_CACHE_MS);
+    sendOnlineSnapshot(io, late);                    // late snapshot: []
+    expect(late.emitted[0].data).toEqual([]);
+    online('a');                                     // back, identical entry
+    jest.advanceTimersByTime(ONLINE_USERS_DEBOUNCE_MS - ONLINE_PAGE_CACHE_MS);
+    expect(ids(apply(late.emitted[0].data, patches(io)[0]))).toEqual(['a']);
+  });
+
   test('a subscriber whose snapshot already has the next patch converges (idempotent apply)', () => {
     const io = makeIo(); const early = makeSocket(); const late = makeSocket();
     online('a');

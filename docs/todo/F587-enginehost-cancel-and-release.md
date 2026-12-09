@@ -1,5 +1,5 @@
 # F587 — EngineHost: cancel a running start(), give the lease back on dispose
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-09 — code uncommitted in ../gomoku-vn-wt-580 (feature/v2-spa). EngineHost `_gen` cancel token + `engine:release` (END.RELEASED, owner only); NoWorker, `v2:engine_release`, EngineDeps.emit removed. jest engine-host/engine-handler/v2-prototype + vitest 81 pass. NOT run: tools/v2-browser-check.js "leaving during load" (real browser).
 **Area:** `client/js/engine/engine-host.js`, `server/socket/handlers/EngineHandler.js`, `client-v2/src/engine-manager.ts`, `server/v2/engine-access.js`
 **From:** F580, 2026-12-09   **Depends:** F580 pass verdict
 

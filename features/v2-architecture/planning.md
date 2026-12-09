@@ -136,7 +136,10 @@ The prototype must measure the real bundle size; library sizes quoted in review 
 ### Still open
 - Freeze length and stop date: set from the prototype's measured effort, before step 4.
 
-## Prototype results (F580, 2026-12-09) — no verdict yet: absence and v1 comparison on a phone missing
+## Prototype results (F580, 2026-12-09) — PASS with one condition
+**Verdict (owner, 2026-12-09): pass ("đạt").** Given in answer to two phone checks on Android: leaving a game shows the absence and returning resumes it; rankings does not feel slower than v1. Both are the owner's observation, without numbers.
+**Condition before the v1 freeze (step 4):** [F589](../../docs/todo/F589-v2-rankings-lcp-static-shell.md), rankings LCP. **Known risk:** Safari iOS was never tried.
+
 Branch `feature/v2-spa`, `client-v2/` + `server/v2/`, flag `V2_ENABLED`. Reproduce: `tools/v2-browser-check.js`, `tools/v2-measure.js`.
 Unless marked as a phone, everything below ran headless on the PC (7 engine threads). Playwright WebKit is not Safari on iOS.
 
@@ -144,14 +147,14 @@ Unless marked as a phone, everything below ran headless on the PC (7 engine thre
 |---|---|---|---|---|---|
 | `crossOriginIsolated` on first load, SPA navigation, deep links, `/en`, 404 | ok | ok | ok | ok on `/v2/lab` | waived |
 | Multi build runs (2M-node job) | 1.9–2.7 Mn/s | 0.28 Mn/s | 0.08–1.1 Mn/s, varies by run | 0.60 Mn/s, 7 threads (1 run) | waived |
-| Two tabs stay; route leave / tab close = absent; reconnect resumes; view-only + takeover | ok | ok | ok | pending | waived |
-| Route leave frees lease and worker, also during loading | ok | ok | lease only (tool cannot list workers) | pending | waived |
+| Two tabs stay; route leave / tab close = absent; reconnect resumes; view-only + takeover | ok | ok | ok | absence + resume ok (owner); rest not tried | waived |
+| Route leave frees lease and worker, also during loading | ok | ok | lease only (tool cannot list workers) | not tried | waived |
 | Beacon script loads and posts under COEP, no console error | ok | ok | ok | edge tag requested; report not confirmed | waived |
 
 WebKit speed is erratic (same job: depth 19 at 1.1 Mn/s, then depth 5 at 0.08 Mn/s), cause unknown: not checked on a real iPhone (waived, see below).
 Beacon: tag added to the HTML by hand, report POST intercepted. The edge does inject it on `dev.play3cr.win` (seen on Android); that its report is accepted is not confirmed.
 
-**Real phone, Chrome 158 on Android, 8 cores, via `dev.play3cr.win` (owner, 2026-12-09, `/v2/lab`, build `b3626c22-dirty`):** isolated, SharedArrayBuffer and Web Locks yes; engine multi, 7 threads, 602 kn/s, depth 17, load 1343 ms; TTFB 162 ms, DOMContentLoaded 757 ms; socket RTT p50/p95 80/84 ms. Second visit, one real game: move ack p50 112 ms, slowest 429 ms (n=11, so "p95" is the single worst move); own move → next frame p50 8 ms; socket RTT 89/94 ms; TTFB 138 ms, DOMContentLoaded 243 ms. `ready: board` 55.7 s is the wait for the game to start, not load time. Not measured: v1 on the same phone; absence on route leave was not reported.
+**Real phone, Chrome 158 on Android, 8 cores, via `dev.play3cr.win` (owner, 2026-12-09, `/v2/lab`, build `b3626c22-dirty`):** isolated, SharedArrayBuffer and Web Locks yes; engine multi, 7 threads, 602 kn/s, depth 17, load 1343 ms; TTFB 162 ms, DOMContentLoaded 757 ms; socket RTT p50/p95 80/84 ms. Second visit, one real game: move ack p50 112 ms, slowest 429 ms (n=11, so "p95" is the single worst move); own move → next frame p50 8 ms; socket RTT 89/94 ms; TTFB 138 ms, DOMContentLoaded 243 ms. `ready: board` 55.7 s is the wait for the game to start, not load time. Not measured in numbers: v1 on the same phone.
 
 **Safari iOS: not measured, the owner has no iPhone (2026-12-09).** Only evidence is Playwright WebKit on Linux. **Owner waived this criterion the same day** ("you can treat it as done, skip Iphone"): it no longer blocks the verdict. Waived, not passed: iPhone behaviour is unknown.
 
@@ -166,13 +169,13 @@ Beacon: tag added to the HTML by hand, report POST intercepted. The edge does in
 | Room: LCP | 2640 ms | 1058 ms | 468 ms | 393 ms |
 | Room: transfer / requests | 371 KB / 42 | 134 KB / 12 | | |
 
-- Rankings LCP is **worse** in v2: v1 has its heading in the HTML, v2 paints after JS. Fix before step 4: static shell in the served HTML.
+- Rankings LCP is **worse** in v2: v1 has its heading in the HTML, v2 paints after JS. Fix before step 4: static shell in the served HTML → F589.
 - In-app navigation to rankings: 190 ms (no v1 equivalent).
 - v2 does less than v1 (list below), so part of the gap will close as features are ported. Read it as "no framework penalty", not "twice as fast".
 
 **Moves** (CPU ÷4, localhost, n=24, p50 / p95): own stone v1 3.0/6.6 ms, v2 2.0/3.3; stone at the opponent v1 9.8/13.9, v2 5.8/7.6. A move or clock tick renders 0 components (Vitest).
 
-**Bundle, gzip:** shell 48.3 KB JS (Preact, Signals, socket.io-client, v1 board + socket client) + 17.8 KB CSS; one language 6.3–7.0 KB; rankings 2.3 + 3.2 CSS; room 1.7 + 0.6 CSS; engine code 2.7, on demand. Zod adds 0: types only.
+**Bundle, gzip:** shell 50.1 KB JS (Preact, Signals, socket.io-client, v1 board + socket client; initial `f386e65c` was 48.3 KB) + 17.8 KB CSS; one language 6.4–7.0 KB; rankings 2.6 + 3.2 CSS; room 1.7 + 0.6 CSS; engine code 2.7, on demand. Zod adds 0: types only.
 
 **Not in the prototype:** Swap2/Renju openings, chat input, sounds, score table, room settings/invites/kick, asking for undo/draw/time (answering works), rankings intro and ticker, DM/notifications, Google login, register form.
 
