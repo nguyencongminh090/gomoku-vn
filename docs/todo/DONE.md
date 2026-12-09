@@ -1,3 +1,4 @@
+- ✅ **#580.** v2 SPA prototype: shell + rankings + room + multi-thread engine `[Model: Opus]` — [detail](F580-v2-spa-prototype.md)
 - ✅ **#579.** Zod at REST/socket boundaries + checkJs/JSDoc, part 1 (tooling + one slice) `[Model: Sonnet]` — [detail](F579-zod-boundaries-checkjs.md)
 - ✅ **#578.** Tab-cap probe kicks a live tab whose pong takes longer than 2.5 s `[Model: Opus]` — [detail](B578-tab-cap-probe-kicks-slow-live-tab.md)
 - ✅ **#577.** Tab-cap probe admits a session revoked while it waits; aborted tab leaks a flood ref `[Model: Opus]` — [detail](B577-tab-cap-probe-stale-session.md)

@@ -1,5 +1,5 @@
 # F580 — v2 SPA prototype: shell + rankings + room + multi-thread engine
-**Status:** OPEN — built and measured on the PC 2026-12-09 ([results](../../features/v2-architecture/planning.md)); Chrome Android: isolation, engine, moves measured; Safari iOS waived by the owner (no device); pending: absence on route leave and v1 comparison on a phone, beacon report accepted, verdict
+**Status:** ✅ DONE 2026-12-09 — owner verdict: pass, with F589 before any v1 freeze; Safari iOS waived, not tested. Code on `feature/v2-spa` (`22954406`), not merged. [Results](../../features/v2-architecture/planning.md)
 **Area:** new `client-v2/**` (or `web/`), `vite.config.*`, `server/index.js` (v2 serving behind a flag), `server/config/csp.js`
 **From:** [features/v2-architecture § Order of work step 3](../../features/v2-architecture/planning.md#order-of-work), 2026-12-08   **Depends:** F572 ✅, F573 ✅
 
