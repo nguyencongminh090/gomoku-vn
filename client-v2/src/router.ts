@@ -1,7 +1,7 @@
 /** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
 import { signal } from '@preact/signals';
 
-export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'clubs' | 'club' | 'tournament' | 'tournament-match' | 'missing';
+export type RouteName = 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay' | 'clubs' | 'club' | 'tournament' | 'tournament-match' | 'admin' | 'missing';
 export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
@@ -11,6 +11,7 @@ const PATHS: Record<string, RouteName> = {
   '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
   '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
   '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
+  '/admin': 'admin', '/admin.html': 'admin',
 };
 const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
 

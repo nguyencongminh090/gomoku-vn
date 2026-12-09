@@ -26,6 +26,7 @@ const ROUTES = {
   '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
   '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
   '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
+  '/admin': 'admin', '/admin.html': 'admin',
 };
 
 /** Route name for an app path (`/u/<username>` → profile, `/replay/<id>` → replay), or null. */
@@ -65,7 +66,8 @@ function shellHtml(name, lang, text) {
 
 /** index.html → the page for (route, lang): <html lang>, route CSS + module preloads, static #app content. */
 function renderShell(indexHtml, manifest, name, lang, base = '/v2/') {
-  const r = manifest.routes?.[name] || { js: [], css: [] };
+  // F598: admin is gated behind /api/admin/me — never preload its chunks in the public static shell.
+  const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
   const head = [
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
