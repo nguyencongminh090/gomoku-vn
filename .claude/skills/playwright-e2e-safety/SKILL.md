@@ -68,7 +68,7 @@ full Chromium:
 Prefer `GOMOKU_DB_PATH=<scratchpad>/x.db` over moving the real db (nothing real is touched; delete the file + `-wal`/`-shm`
 afterwards). Export a throwaway `JWT_SECRET` (config refuses to start without one), use a spare `PORT`, add
 `V2_ENABLED=true` for `/v2/` (build `client-v2` first: `cd client-v2 && npm run build`), and run it with `run_in_background`.
-Stop it by PID, then confirm the port is closed. Full recipe and CORS/limiter overrides: `e2e/README.md`.
+For a **WebKit** run also set `PLAIN_HTTP_TEST=1` (WebKit upgrades http://localhost to https otherwise). Stop it by PID, then confirm the port is closed. Full recipe and CORS/limiter overrides: `e2e/README.md`.
 
 ## Authenticated pages need the real login UI flow, not just an API cookie
 

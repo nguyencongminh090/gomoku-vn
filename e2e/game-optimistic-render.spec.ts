@@ -177,8 +177,9 @@ test.describe('optimistic render for the mover\'s own stone (TODO.md #153)', () 
     await B.ctx.close();
   });
 
-  test('perceived latency under simulated ~500ms RTT', async ({ browser }) => {
+  test('perceived latency under simulated ~500ms RTT', async ({ browser, browserName }) => {
     test.setTimeout(90_000);
+    test.skip(browserName !== 'chromium', 'Network throttling uses CDP (Network.emulateNetworkConditions), Chromium only');
 
     // Throttled from BEFORE the socket connects (see makeGuestThrottled) —
     // CDP's Network.emulateNetworkConditions does not retroactively throttle
