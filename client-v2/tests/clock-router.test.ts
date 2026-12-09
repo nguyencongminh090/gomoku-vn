@@ -1,13 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { formatClock, RoomClock } from '../src/clock';
-import { href, parse, roomPath } from '../src/router';
+import { href, parse, replayPath, roomPath } from '../src/router';
 import type { TimerSync } from '../src/types';
 
 const url = (s: string) => new URL(s, 'http://x');
 
 describe('router', () => {
-  test.each([['/v2', 'home'], ['/v2/', 'home'], ['/en/v2/rankings', 'rankings'], ['/v2/rankings/', 'rankings'], ['/v2/login.html', 'login'], ['/v2/room?id=x', 'room'], ['/v2/x', 'missing'], ['/v2x', 'missing']])(
+  test.each([
+    ['/v2', 'home'], ['/v2/', 'home'], ['/en/v2/rankings', 'rankings'], ['/v2/rankings/', 'rankings'],
+    ['/v2/login.html', 'login'], ['/v2/room?id=x', 'room'], ['/v2/replay/g1', 'replay'], ['/en/v2/replay/g1?move=3', 'replay'],
+    ['/v2/replay?id=g2', 'replay'], ['/v2/replay/a/b', 'missing'], ['/v2/x', 'missing'], ['/v2x', 'missing'],
+  ])(
     '%s → %s', (u, name) => expect(parse(url(u)).name).toBe(name));
+  test('replay path decodes id and keeps source/move query', () => {
+    const p = parse(url('/v2' + replayPath('g#1', { source: 'tournament', move: 4 })));
+    expect([p.name, p.query.get('id'), p.query.get('source'), p.query.get('move')]).toEqual(['replay', 'g#1', 'tournament', '4']);
+  });
   test('a room id keeps its #', () => expect(parse(url('/v2' + roomPath('#AB1'))).query.get('id')).toBe('#AB1'));
   test('links keep the language prefix', () => {
     history.replaceState(null, '', '/en/v2/'); expect(href('/lab')).toBe('/en/v2/lab');

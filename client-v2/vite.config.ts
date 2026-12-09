@@ -12,7 +12,7 @@ const I18N_PREFIXES = [
   'rankings.', 'conn.', 'err.', 'start_modal.', 'game.', 'room.', 'sys.', 'series.', 'rule.',
   'home.', 'qm.', 'rooms.', 'lobby.', 'landing.', 'login.', 'modal.', 'notif.', 'private_chat.',
   'dm.', 'card.', 'friends.', 'challenge.', 'presence.', 'privacy.', 'shell.',
-  'settings.', 'gset.', 'profile.', 'social.', 'badge.', 'clubs.', 'puzzles.level_', 'board.', 'avatar.',
+  'settings.', 'gset.', 'profile.', 'social.', 'badge.', 'clubs.', 'puzzles.level_', 'board.', 'avatar.', 'replay.', 'history.',
 ];
 const I18N_KEYS = new Set(['nav.logout', 'seo.title_profile', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
   // Room settings tab (F591): only these of v1's settings.* group.

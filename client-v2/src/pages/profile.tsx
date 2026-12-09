@@ -9,7 +9,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
 import { countryName } from '../countries';
 import { lang, t } from '../i18n';
-import { navigate, profilePath, route } from '../router';
+import { navigate, profilePath, replayPath, route } from '../router';
 import { openDmByUsername } from '../dm-open';
 import { me } from '../socket';
 import { Avatar, Icon, Link } from '../ui';
@@ -85,7 +85,7 @@ function DayRows({ username, query, d }: { username: string; query: string; d: D
       </tr>
       {open && games.map((g) => (
         <tr key={g.id} class="pf-game">
-          <td class="pf-game__d num"><a href={`/replay/${encodeURIComponent(g.id)}`}>{g.endedAt ? new Date(g.endedAt).toLocaleTimeString(lang.value, { hour: '2-digit', minute: '2-digit' }) : ''}</a></td>
+          <td class="pf-game__d num"><Link to={replayPath(g.id)}>{g.endedAt ? new Date(g.endedAt).toLocaleTimeString(lang.value, { hour: '2-digit', minute: '2-digit' }) : ''}</Link></td>
           <td colSpan={3} class={`pf-res pf-res--${g.result}`}>{t(`profile.${g.result}`)}</td>
         </tr>
       ))}

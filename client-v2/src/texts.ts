@@ -13,6 +13,8 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.dm_title': 'Tin nhắn', 'v2.dm_empty': 'Chưa có cuộc trò chuyện nào.', 'v2.dm_back': 'Danh sách', 'v2.dm_open': 'Mở tin nhắn',
     'v2.filter_all': 'Tất cả', 'v2.filter_open': 'Đang mở', 'v2.filter_live': 'Đang chơi', 'v2.search_rooms': 'Tìm phòng hoặc người chơi…',
     'v2.challenge_accept': 'Chấp nhận', 'v2.challenge_decline': 'Từ chối', 'v2.challenge_gone': 'Lời thách đấu đã hết hạn.',
+    'v2.export': 'Xuất JSON', 'v2.exported': 'Đã xuất dữ liệu ván đấu', 'v2.engine_ply': 'Nước phân tích', 'v2.engine_eval': 'Đánh giá',
+    'v2.engine_line': 'Biến chính', 'v2.engine_login': 'Đăng nhập để phân tích bằng engine.',
   },
   en: {
     'v2.create': 'Create room', 'v2.create_rated': 'Create rated room', 'v2.join': 'Join room', 'v2.room_code': 'Room code', 'v2.lab': 'Device check', 'v2.sit': 'Sit here',
@@ -25,5 +27,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.dm_title': 'Messages', 'v2.dm_empty': 'No conversations yet.', 'v2.dm_back': 'Threads', 'v2.dm_open': 'Open messages',
     'v2.filter_all': 'All', 'v2.filter_open': 'Open', 'v2.filter_live': 'Live', 'v2.search_rooms': 'Search rooms or players…',
     'v2.challenge_accept': 'Accept', 'v2.challenge_decline': 'Decline', 'v2.challenge_gone': 'Challenge expired.',
+    'v2.export': 'Export JSON', 'v2.exported': 'Game JSON exported', 'v2.engine_ply': 'Analysed ply', 'v2.engine_eval': 'Eval',
+    'v2.engine_line': 'Line', 'v2.engine_login': 'Sign in to analyse with the engine.',
   },
 };

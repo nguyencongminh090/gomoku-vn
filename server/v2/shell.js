@@ -14,7 +14,7 @@
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
-const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title'];
+const SHELL_KEYS = ['shell.lobby', 'lobby.rankings', 'v2.lab', 'rankings.h1', 'login.btn_login', 'settings.page_title', 'social.chat_title', 'replay.info'];
 
 /** Same as client-v2/src/app.tsx NAV. */
 const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rankings'], ['lab', '/lab', 'v2.lab']];
@@ -23,10 +23,11 @@ const NAV = [['home', '/', 'shell.lobby'], ['rankings', '/rankings', 'lobby.rank
 const ROUTES = {
   '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
   '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
+  '/replay': 'replay', '/replay.html': 'replay',
 };
 
-/** Route name for an app path (`/u/<username>` is the profile page), or null. */
-const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : null);
+/** Route name for an app path (`/u/<username>` → profile, `/replay/<id>` → replay), or null. */
+const routeFor = (p) => ROUTES[p] ?? (/^\/u\/[^/]+$/.test(p) ? 'profile' : (/^\/replay\/[^/]+$/.test(p) ? 'replay' : null));
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -54,6 +55,7 @@ function shellHtml(name, lang, text) {
     case 'login': return `${nav}<main class="papp v2-login"><h1>${t('login.btn_login')}</h1></main>`;
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
+    case 'replay': return `${nav}<main id="view-replay" class="rp rp-page" role="main" aria-labelledby="rp-title"><div class="rp-bg rp-bg--panel" aria-hidden="true"></div><div class="rp-bg rp-bg--card" aria-hidden="true"></div><h1 id="rp-title" class="rp-sr">${t('replay.info')}</h1></main>`;
     case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
     default: return nav;
   }
