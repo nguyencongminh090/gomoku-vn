@@ -36,8 +36,8 @@ class TimerManager {
    * @param {number} [opts.incrementSeconds] — added to the player who just moved in blitz mode
    * @param {string} opts.blackPlayerId
    * @param {string} opts.whitePlayerId
-   * @param {function(io, roomId)} opts.onTick — called every second with current times
-   * @param {function(string)} opts.onTimeout — called with the playerId who timed out
+   * @param {Function} opts.onTick — called every second with current times
+   * @param {Function} opts.onTimeout — called with the playerId who timed out
    */
   constructor(opts) {
     this.roomId         = opts.roomId;

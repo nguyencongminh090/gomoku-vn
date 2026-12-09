@@ -32,8 +32,9 @@ const tournamentTimerMap = new Map();
 const tournamentGraceTimers = new Map();
 
 /**
- * @type {Map<string, {engine: object, tournamentId: string,
- *   entryByUserId: Map<string,string>, userIdByEntry: Map<string,string>}>}
+ * @type {Map<string, {engine: any, tournamentId: string,
+ *   entryByUserId: Map<string,string>, userIdByEntry: Map<string,string>,
+ *   startedAt?: number, _moveAcks?: any, [key: string]: any}>}
  * pairingId -> live match context, populated by TournamentMatchHandler.js
  * once a pairing reaches InProgress. Disjoint from RoomManager's rooms and
  * from state.js's timerMap/readyTimers — same "separate session model"

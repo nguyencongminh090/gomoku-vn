@@ -69,11 +69,14 @@ class GameEngine {
    * @param {object} opts
    * @param {string} opts.roomId
    * @param {number} opts.boardSize
-   * @param {Array<{userId:string, displayName:string, color:string}>} opts.players
+   * @param {Array<{userId:string, displayName:string, color:string|null, isGuest?:boolean}>} opts.players
    *   players[0] = slot 1 (BLACK), players[1] = slot 2 (WHITE)
    * @param {Array<{x:number,y:number}>} opts.walls
    * @param {Array<{a:{x:number,y:number}, b:{x:number,y:number}}>} opts.portals
    * @param {Array<{x:number,y:number}>} opts.firstMoveZones
+   * @param {string} [opts.winningRule]
+   * @param {string} [opts.openingRule]
+   * @param {boolean} [opts.ruleSwap2]
    */
   constructor(opts) {
     this.gameId    = uuidv4();
