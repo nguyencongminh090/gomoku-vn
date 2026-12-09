@@ -1,4 +1,5 @@
 - ✅ **#582.** Zod boundaries + checkJs: game, chat, engine & tournament sockets `[Model: Sonnet]` — [detail](F582-zod-sockets-game-chat-engine-tournament.md)
+- ✅ **#583.** Zod boundaries + checkJs: REST auth, profile, games & core routes `[Model: Sonnet]` — [detail](F583-zod-rest-auth-profile-core.md)
 - ✅ **#588.** Flaky multi-tab.test.js online_patch cases under full `npm test` `[Model: Sonnet]` — [detail](docs/todo/B588-flaky-multi-tab-online-patch.md)
 - ✅ **#587.** EngineHost: cancel a running start(), give the lease back on dispose `[Model: Sonnet]` — [detail](F587-enginehost-cancel-and-release.md)
 - ✅ **#590.** v2 engine-access: single global authorizer + purpose-blind lease sweep `[Model: Sonnet]` — [detail](B590-v2-engine-authorizer-purpose-blind.md)

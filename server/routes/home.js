@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 
 /**
@@ -17,7 +18,8 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+// The module is callable at runtime (and tests mock it as a function); the typings only expose the named export.
+const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (/** @type {any} */ (require('express-rate-limit')));
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { readSessionIdFromHeader } = require('../utils/session-cookie');
@@ -241,7 +243,5 @@ router.get('/', (req, res, next) => {
   }
 });
 
-module.exports = router;
-module.exports.buildHome = buildHome;
-module.exports.liveOf = liveOf; // B225: socket/home-feed.js pushes these between polls
-module.exports.playingCount = playingCount;
+// B225: socket/home-feed.js pushes liveOf/playingCount between polls.
+module.exports = Object.assign(router, { buildHome, liveOf, playingCount });
