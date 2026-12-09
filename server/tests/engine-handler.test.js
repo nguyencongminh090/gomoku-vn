@@ -339,6 +339,23 @@ describe('lease end', () => {
     expect(EngineHandler.getLeaseManager().verifyToken(rb.token)).not.toBeNull();
   });
 
+  test('#587 engine:release: owner ends its lease now; foreign socket, bad payload and stale id are ignored', async () => {
+    const a = fakeSocket('u1'); const thief = fakeSocket('u2');
+    const ra = await a.request({ purpose: 'hint', gameId: 'g1' });
+    thief.client('engine:release', { leaseId: ra.leaseId });
+    a.client('engine:release', undefined);
+    a.client('engine:release', { leaseId: 42 });
+    expect(a.last('engine:end')).toBeUndefined();
+    expect(EngineHandler.getLeaseManager().verifyToken(ra.token)).not.toBeNull();
+    a.client('engine:release', { leaseId: ra.leaseId });
+    expect(a.last('engine:end')).toEqual({ leaseId: ra.leaseId, reason: 'released' });
+    expect(EngineHandler.getLeaseManager().verifyToken(ra.token)).toBeNull();
+    a.client('engine:release', { leaseId: ra.leaseId }); // again: nothing happens
+    expect(a.sent.filter(([e]) => e === 'engine:end')).toHaveLength(1);
+    const rb = await a.request({ purpose: 'hint', gameId: 'g1' }); // the slot is free again
+    expect(rb.ok).toBe(true);
+  });
+
   test('disconnect revokes the socket\'s leases (no grace); in-flight job resolves, not hangs', async () => {
     const s = fakeSocket();
     const id = await readyLease(s);

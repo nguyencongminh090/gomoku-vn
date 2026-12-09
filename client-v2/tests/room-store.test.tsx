@@ -6,6 +6,7 @@ import type { GameState } from '../src/types';
 const h = vi.hoisted(() => {
   let handlers = new Map<string, Array<(...a: any[]) => void>>();
   let user = { userId: 'me', displayName: 'Me', isGuest: true };
+  const engineReleased: string[] = [];
   const engineStarts: Array<{ purpose: string; gameId: string; takeover?: boolean }> = [];
   const makeClient = () => {
     const map = new Map<string, Array<(...a: any[]) => void>>();
@@ -25,6 +26,7 @@ const h = vi.hoisted(() => {
     get client() { return client; },
     get user() { return user; },
     engineStarts,
+    engineReleased,
     setUser(u: typeof user) { user = u; },
     shared() {
       sharedCount++;
@@ -44,7 +46,7 @@ vi.mock('@v1/js/engine/engine-host.js', () => ({
       this.state = 'ready';
       return { ok: true, leaseId: this.leaseId };
     }
-    dispose() { this.leaseId = null; this.state = 'disposed'; }
+    dispose() { if (this.leaseId) h.engineReleased.push(this.leaseId); this.leaseId = null; this.state = 'disposed'; }
   },
 }));
 vi.mock('../src/v1', async (orig) => {
@@ -105,6 +107,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   h.client.acks.length = 0;
   h.engineStarts.length = 0;
+  h.engineReleased.length = 0;
 });
 afterEach(async () => { render(null, document.getElementById('app')!); navigate('/'); await flush(); engine.dispose('route'); store.elsewhere.value = null; vi.useRealTimers(); });
 
@@ -305,7 +308,7 @@ test('spectator analysing g1 disposes engine on rematch (g2) and later analyses 
   expect(engine.active).toBe(false);
   expect(engine.state.value).toBe('disposed');
   expect(engine.stopReason.value).toBe('game');
-  expect(h.client.emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'lease-g1' });
+  expect(h.engineReleased).toEqual(['lease-g1']);
 
   // Game 2 finishes; running analysis on g2 must open a lease for g2, not reuse g1.
   h.fire('game:ended', { result: { winner: 'p2' } });
@@ -340,7 +343,7 @@ test('runEngine disposes previous target if switching games while active, and En
   h.client.acks.length = 0;
   const runG2 = runEngine('g2');
   await flush();
-  expect(h.client.emit).toHaveBeenCalledWith('v2:engine_release', { leaseId: 'lease-lab' });
+  expect(h.engineReleased).toEqual(['lease-lab']);
   expect(h.engineStarts.map((s) => s.gameId)).toEqual(['lab', 'g2']);
   const analyzeG2 = h.client.acks.find((a) => a.ev === 'v2:analyze');
   expect(analyzeG2?.data).toMatchObject({ leaseId: 'lease-g2', gameId: 'g2' });

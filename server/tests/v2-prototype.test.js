@@ -227,13 +227,9 @@ describe('engine access', () => {
     expect(revoked).toEqual(['L', 'L']);
     expect(submit).not.toHaveBeenCalled();
   });
-  test('sweep leaves other leases alone; release is owner only', () => {
+  test('sweep leaves other leases alone', () => {
     access.sweep();
-    access.release(socket('s2'), { leaseId: 'L' });
-    access.release(socket(), undefined);
     expect(revoked).toEqual([]);
-    access.release(socket(), { leaseId: 'L' });
-    expect(revoked).toEqual(['L']);
   });
   test('#590: a non-analysis lease survives sweep while its owner plays a live game; analyze refuses it', async () => {
     lease.purpose = 'opponent';
@@ -329,7 +325,6 @@ describe('engine access', () => {
       const dead = Object.assign(socket('dead'), { connected: false, disconnected: true });
       io.emit('connection', dead);
       expect(dead.listenerCount('v2:analyze')).toBe(0);
-      expect(dead.listenerCount('v2:engine_release')).toBe(0);
     } finally {
       stop();
     }
