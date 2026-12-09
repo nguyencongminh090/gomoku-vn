@@ -207,7 +207,7 @@ test('Profile: head-to-head opens opponent → days → games lazily; hidden his
   expect(calls.some((c) => c.url.includes('/opponents/days?vs=carl'))).toBe(true);
   (app().querySelector('.pf-day') as HTMLElement).click();
   await flush();
-  expect(app().querySelector('.pf-game a')!.getAttribute('href')).toBe('/replay/g1');
+  expect(app().querySelector('.pf-game a')!.getAttribute('href')).toBe('/v2/replay/g1');
 
   render(null, app());
   calls.length = 0;

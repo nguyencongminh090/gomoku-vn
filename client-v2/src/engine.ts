@@ -22,19 +22,25 @@ export const engine = new EngineManager({
 /** Position the lab page analyses when there is no finished game (server/v2/engine-access.js). */
 export const LAB = 'lab';
 
-const place = () => `${route.value.name}:${route.value.query.get('id') ?? ''}`;
+const place = () => `${route.value.name}:${route.value.query.get('id') ?? ''}:${route.value.query.get('source') ?? ''}`;
 let last = place();
 let target: string | null = null;
+let targetPly: number | undefined;
 let resume = false; // the lease died with the socket: ask for a new one after the reconnect
 
-const stop = (reason: StopReason) => { resume = false; engine.dispose(reason); };
+const stop = (reason: StopReason) => {
+  resume = false;
+  if (reason === 'route' || reason === 'game' || reason === 'socket') { target = null; targetPly = undefined; }
+  engine.dispose(reason);
+};
 
 /** Start the engine if needed, then analyse. `gameId` = a saved (finished) game, or LAB. */
-export async function runEngine(gameId: string, takeover = false): Promise<void> {
+export async function runEngine(gameId: string, takeover = false, ply?: number): Promise<void> {
   target = gameId;
+  targetPly = ply;
   if (engine.active && engine.targetGameId !== gameId) engine.dispose('route');
   if (!engine.active && !(await engine.start(gameId, takeover))) return;
-  const r = await engine.analyze();
+  const r = await engine.analyze(ply);
   if (r) engineRun.value = { variant: r.variant, threads: r.threads, nps: r.stats?.nps ?? 0, depth: r.best?.depth ?? 0, loadMs: engine.loadMs };
 }
 
@@ -51,7 +57,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 export const stopForGame = (): void => stop('game');
 
 onDisconnect(() => {
-  target = null;
   stop('socket');
 });
 
@@ -60,6 +65,6 @@ onClient((c) => {
   c.on('session:me', () => {
     if (!resume || !target) return;
     resume = false;
-    void runEngine(target);
+    void runEngine(target, false, targetPly);
   });
 });

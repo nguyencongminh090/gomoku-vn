@@ -34,11 +34,12 @@ const Lab = lazyPage(() => import('./pages/lab'));
 const Social = lazyPage(() => import('./pages/social'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Profile = lazyPage(() => import('./pages/profile'));
+const Replay = lazyPage(() => import('./pages/replay'));
 
 /** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
 export function preloadPage(name: RouteName): Promise<void> {
   if (name === 'room' && !me.value) return Login.preload();
-  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile };
+  const pages: Partial<Record<RouteName, { preload(): Promise<void> }>> = { home: Home, login: Login, rankings: Rankings, room: Room, lab: Lab, social: Social, settings: Settings, profile: Profile, replay: Replay };
   const page = pages[name] ?? null;
   return page ? page.preload() : Promise.resolve();
 }
@@ -101,6 +102,7 @@ function Page() {
     case 'social': return <Social />;
     case 'settings': return <Settings />;
     case 'profile': return <Profile />;
+    case 'replay': return <Replay />;
     default: return <main class="papp"><h1>{t('v2.not_found')}</h1></main>;
   }
 }
