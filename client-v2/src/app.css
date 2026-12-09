@@ -18,9 +18,55 @@
 .v2-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-variant-numeric: tabular-nums; }
 .v2-facts dt { color: var(--c-ink-3); }
 .v2-facts dd { margin: 0; overflow-wrap: anywhere; }
+.v2-bell-btn { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; }
+
+/* Persistent shell DM drawer */
+.v2-dm { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(360px, calc(100vw - 24px)); height: min(480px, calc(100vh - 96px));
+  display: flex; flex-direction: column; background: var(--c-surface); color: var(--c-ink); border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg, 12px); box-shadow: var(--shadow-pop); overflow: hidden; }
+.v2-dm__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--c-border); }
+.v2-dm__peer { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-dm__back { min-height: 32px; padding: 4px 10px; font-size: var(--text-xs); }
+.v2-dm__close { margin-left: auto; min-width: 32px; min-height: 32px; padding: 0 8px; }
+.v2-dm__list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.v2-dm__empty { padding: 16px 8px; text-align: center; margin: 0; }
+.v2-dm__row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: var(--radius);
+  background: transparent; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+.v2-dm__row:hover, .v2-dm__row.is-unread { background: var(--c-fill); }
+.v2-dm__row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.v2-dm__row-body b, .v2-dm__row-body small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-dm__row-body small { color: var(--c-ink-3); font-size: var(--text-xs); }
+.v2-dm__row-badge { position: static; flex: none; }
+.v2-dm__log { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.v2-dm__msg { display: flex; justify-content: flex-start; }
+.v2-dm__msg.is-self { justify-content: flex-end; }
+.v2-dm__msg span { max-width: 82%; padding: 7px 11px; border-radius: 12px; background: var(--c-fill); color: var(--c-ink);
+  font-size: var(--text-sm); overflow-wrap: anywhere; }
+.v2-dm__msg.is-self span { background: var(--c-brand); color: var(--c-on-brand); }
+.v2-dm__err { margin: 0; padding: 4px 12px; }
+.v2-dm__form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--c-border); }
+.v2-dm__form input { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; font: inherit; color: var(--c-ink);
+  background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
+
+/* Persistent shell toast stack */
+.v2-toasts { position: fixed; right: 16px; top: 68px; z-index: 45; display: flex; flex-direction: column; gap: 8px;
+  width: min(360px, calc(100vw - 24px)); pointer-events: none; }
+.v2-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 12px; background: var(--c-surface);
+  color: var(--c-ink); border: 1px solid var(--c-border); border-left: 3px solid var(--c-brand); border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-pop); }
+.v2-toast--challenge, .v2-toast--room_invite { border-left-color: var(--c-accent); }
+.v2-toast__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.v2-toast__text { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.v2-toast__sub { margin: 0; font-size: var(--text-xs); color: var(--c-ink-3); }
+.v2-toast__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.v2-toast__acts .pbtn { min-height: 32px; padding: 4px 12px; font-size: var(--text-xs); }
+.v2-toast__x { border: 0; background: none; color: var(--c-ink-3); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; }
+
 @media (max-width: 768px) {
   .v2-nav { height: auto; flex-wrap: wrap; padding: 4px 12px; gap: 0 8px; }
   .v2-nav .pnav__links { display: flex; order: 1; flex-basis: 100%; }
   .v2-nav .pnav__links a { padding: 8px 6px; white-space: nowrap; }
   .v2-me { display: none; }
+  .v2-dm { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(70vh, 480px); }
+  .v2-toasts { right: 8px; left: 8px; width: auto; }
 }

@@ -70,8 +70,14 @@ let gs: GameState | null = null;
 let board: BoardApi | null = null;
 let current: string | null = null;   // the room this tab shows
 let creating = false;
+let expectedRoom: { id: string; until: number } | null = null;
 let tabLimited = false;
 let started = false;
+
+/** Mark a roomId as expected so an imminent server-pushed `room:joined` (quick match / accepted challenge) navigates here. */
+export function expectRoom(roomId: string): void {
+  if (roomId) expectedRoom = { id: roomId, until: Date.now() + 15000 };
+}
 // Swap2 opening extras from game:swap2_state (v1 keeps them as gameState._nextColor / _lastStone).
 let nextColor: Color | null = null;
 let lastStone: Cell | null = null;
@@ -487,8 +493,9 @@ function onReturn(): void {
 // ── Socket events ───────────────────────────────────────────────────────────
 
 function onJoined(d: RoomData): void {
+  const expected = !!expectedRoom && expectedRoom.id === d.roomId && Date.now() <= expectedRoom.until;
   if (d.roomId !== current) {
-    if (!creating) {
+    if (!creating && !expected) {
       // Pushed on connect because I am still in a room no tab shows. v1 sends the page there; here the player may be
       // on another route on purpose, so offer the way back instead.
       const g = d.gameState;
@@ -500,6 +507,7 @@ function onJoined(d: RoomData): void {
     current = d.roomId;
   }
   creating = false;
+  expectedRoom = null;
   const c = getClient();
   if (c?.socket) c.socket.auth = { ...(c.socket.auth as object), roomPage: true, roomId: d.roomId }; // reconnect = enter here again
   clearPending();
@@ -582,6 +590,10 @@ onClient((c) => {
   c.quietReconnectOk = () => !playing() && !room.value?.users.find((u) => u.userId === myId())?.ready; // #434
 
   c.on('room:joined', onJoined);
+  // Quick match (MatchHandler): sent ONLY to the one socket that queued, right before room:joined.
+  c.on('match:found', (d: { roomId?: string }) => {
+    if (d?.roomId) { expectRoom(d.roomId); }
+  });
   c.on('room:updated', onUpdated);
   c.on('room:control', (d: { roomId?: string; controlling: boolean }) => {
     if (!d || (d.roomId && d.roomId !== current)) return;
@@ -705,6 +717,7 @@ onClient((c) => {
 onDisconnect(() => {
   current = null;
   creating = false;
+  expectedRoom = null;
   tabLimited = false;
   sentAway = null;
   elsewhere.value = null;

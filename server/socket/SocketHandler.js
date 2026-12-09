@@ -169,9 +169,16 @@ function init(io) {
   PrivateChatHandler.setStore(DmService);
 
   // Live push for the bell & REST DMs (#198, F573): fan out to every active tab of the user.
+  // One preferred tab plays the sound; sibling tabs receive `silent: true` so they render the UI without double-chiming.
   require('../managers/NotificationService').setEmitter((userId, event, payload) => {
     if (event === 'private_message:receive') {
       PrivateChatHandler.deliverToRecipient(userId, payload);
+      return;
+    }
+    if (event === 'notify:new') {
+      const socks = getActiveSockets(userId);
+      const soundSock = socks.length > 1 ? pickPreferredSocket(userId) : socks[0];
+      for (const s of socks) s.emit(event, s === soundSock ? payload : { ...payload, silent: true });
       return;
     }
     emitToUser(userId, event, payload);

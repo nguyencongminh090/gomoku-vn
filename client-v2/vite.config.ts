@@ -8,14 +8,15 @@ import { OWN } from './src/texts';
 const V1 = resolve(import.meta.dirname, '../client');
 
 /** v1 keys the prototype uses. One text source: client/js/i18n.js, cut down at build time. */
-const I18N_PREFIXES = ['rankings.', 'conn.', 'err.', 'start_modal.', 'game.', 'room.', 'login.err_', 'sys.', 'series.', 'rule.'];
-const I18N_KEYS = new Set(['lobby.rankings', 'nav.logout', 'nav.leave', 'shell.lobby', 'login.btn_login', 'login.btn_guest',
-  'login.username', 'login.password', 'login.session_kicked', 'common.close_x',
-  // Room settings tab (F591): only these of v1's settings.* / modal.* groups.
+const I18N_PREFIXES = [
+  'rankings.', 'conn.', 'err.', 'start_modal.', 'game.', 'room.', 'sys.', 'series.', 'rule.',
+  'home.', 'qm.', 'rooms.', 'lobby.', 'landing.', 'login.', 'modal.', 'notif.', 'private_chat.',
+  'dm.', 'card.', 'friends.', 'challenge.', 'presence.', 'privacy.', 'shell.',
+];
+const I18N_KEYS = new Set(['nav.logout', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
+  // Room settings tab (F591): only these of v1's settings.* group.
   ...['group_room', 'group_room_hint_host', 'group_room_hint_guest', 'group_personal', 'group_personal_hint', 'vol_move', 'vol_tick',
-    'vol_message', 'summary', 'timer_move_low', 'timer_game_low', 'timer_blitz_low'].map((k) => `settings.${k}`),
-  ...['board_size', 'win_rule', 'rule_wall', 'rule_portal', 'opening', 'opening_renju_hint', 'timer_mode', 'per_move', 'per_game', 'blitz',
-    'time_label', 'time_plus', 'time_unit'].map((k) => `modal.${k}`)]);
+    'vol_message', 'summary', 'timer_move_low', 'timer_game_low', 'timer_blitz_low'].map((k) => `settings.${k}`)]);
 
 const I18N_FILE = resolve(V1, 'js/i18n.js');
 

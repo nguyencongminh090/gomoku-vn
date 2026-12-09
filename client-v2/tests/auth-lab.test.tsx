@@ -48,7 +48,7 @@ vi.mock('../src/v1', async (orig) => {
 });
 
 const { connect, disconnect, me, online } = await import('../src/socket');
-const { App } = await import('../src/app');
+const { App, preloadPage } = await import('../src/app');
 const { navigate, route } = await import('../src/router');
 const { engine, LAB, runEngine } = await import('../src/engine');
 const { Login } = await import('../src/pages/login');
@@ -218,6 +218,7 @@ test('disconnect clears #status-banner and neutralizes destroyed SocketClient la
   c._setStatus = realProto._setStatus.bind(c);
   c._tabLimit = 5;
 
+  await preloadPage('home');
   render(<App />, document.getElementById('app')!);
   await flush();
 
@@ -291,4 +292,52 @@ test('/v2/lab Ping ×20 ignores same-tick double-clicks before re-render disable
   pingBtn.click();
   await flush();
   expect(h.client.acks.filter((a) => a.ev === 'net:ping')).toHaveLength(1);
+});
+
+test('Login exposes Google OAuth link, handles ?error=oauth_failed, and validates/submits Register tab', async () => {
+  vi.stubGlobal('scrollTo', () => {});
+  navigate('/login?error=oauth_not_configured', { replace: true });
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+
+  // Plain link to /api/auth/google preserves /oauth-complete.html full-page OAuth callback
+  const google = document.querySelector('[data-testid=google-login]') as HTMLAnchorElement;
+  expect(google).not.toBeNull();
+  expect(google.getAttribute('href')).toBe('/api/auth/google');
+  // OAuth error banner rendered
+  expect(document.querySelector('.v2-error')).not.toBeNull();
+
+  // Switch to Register tab and test client-side validation
+  (document.querySelector('[data-testid=tab-register]') as HTMLButtonElement).click();
+  await flush();
+  const form = document.querySelector('[data-testid=form-register]') as HTMLFormElement;
+  expect(form).not.toBeNull();
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  expect(document.querySelectorAll('.v2-login__ferr').length).toBeGreaterThanOrEqual(3);
+
+  // Fill valid registration and verify POST /api/auth/register + /v2/direct-route
+  const calls: string[] = [];
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    calls.push(s);
+    if (s === '/api/auth/register') return { ok: true, json: async () => ({ user: { userId: 'uNew', displayName: 'New Player', isGuest: false } }) } as any;
+    return { ok: true, status: 204 } as any;
+  });
+  const setVal = (sel: string, v: string) => {
+    const el = form.querySelector(sel) as HTMLInputElement;
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  setVal('[name=username]', 'new_user');
+  setVal('[name=displayName]', 'New Player');
+  setVal('[name=password]', 'secret123');
+  setVal('[name=confirmPassword]', 'secret123');
+  await flush();
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  fetchSpy.mockRestore();
+
+  expect(calls.slice(0, 2)).toEqual(['/api/auth/register', '/v2/direct-route']);
+  expect(me.value?.userId).toBe('uNew');
 });

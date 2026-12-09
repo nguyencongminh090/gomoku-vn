@@ -1,0 +1,273 @@
+/** F592: persistent shell DM drawer, notification bell/panel, challenge/invite toasts, F573 single-tab sound/redirect, F586 page:set. */
+import { render } from 'preact';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { User } from '../src/types';
+
+const h = vi.hoisted(() => {
+  let handlers = new Map<string, Array<(...a: any[]) => void>>();
+  let storedUser: User | null = null;
+  const makeClient = () => {
+    const map = new Map<string, Array<(...a: any[]) => void>>();
+    const sockEmit = vi.fn();
+    const c = {
+      socket: null as any,
+      emit: vi.fn(),
+      emitAck: vi.fn(),
+      enter: vi.fn(),
+      detach: vi.fn(),
+      destroy: vi.fn(),
+      bindStatusBanner() {},
+      _reportPresence: vi.fn(),
+      on(ev: string, cb: (...a: any[]) => void) { map.set(ev, [...(map.get(ev) ?? []), cb]); return c; },
+    };
+    c.socket = {
+      on: c.on,
+      off(ev: string, cb: (...a: any[]) => void) { map.set(ev, (map.get(ev) ?? []).filter((f) => f !== cb)); },
+      emit: sockEmit,
+      connected: true,
+      auth: {},
+    };
+    handlers = map;
+    return c;
+  };
+  let client = makeClient();
+  return {
+    get client() { return client; },
+    setStoredUser(u: User | null) { storedUser = u; },
+    getStoredUser() { return storedUser; },
+    shared() { client = makeClient(); return client; },
+    fire(ev: string, d?: unknown) { (handlers.get(ev) ?? []).forEach((f) => f(d)); },
+  };
+});
+
+vi.mock('../src/v1', async (orig) => {
+  const real = await orig<typeof import('../src/v1')>();
+  return {
+    ...real,
+    GvnSession: {
+      getUser: () => h.getStoredUser(),
+      setUser: (u: User) => h.setStoredUser(u),
+      clearUser: () => h.setStoredUser(null),
+      hasBelievedSession: () => !!h.getStoredUser(),
+      logout: async () => true,
+    },
+    SocketClient: { shared: () => h.shared() },
+  };
+});
+
+const { connect, disconnect, me } = await import('../src/socket');
+const { App, preloadPage } = await import('../src/app');
+const { navigate, route } = await import('../src/router');
+const { startRoomStore } = await import('../src/room-store');
+const shell = await import('../src/shell-store');
+
+const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
+const flush = () => new Promise((r) => setTimeout(r, 20));
+
+beforeEach(async () => {
+  vi.stubGlobal('scrollTo', () => {});
+  document.body.innerHTML = '<div id="app"></div>';
+  disconnect();
+  shell._resetShellForTest();
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  navigate('/rankings', { replace: true });
+  await preloadPage('rankings');
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    if (s === '/api/notifications') return { ok: true, json: async () => ({ items: [], unread: 0, dmUnread: 0 }) } as any;
+    if (s === '/api/dm') return { ok: true, json: async () => ({ conversations: [] }) } as any;
+    if (s === '/api/rankings/me') return { ok: true, json: async () => ({ userId: 'u1', minGames: 5, ratings: {} }) } as any;
+    if (s === '/api/clubs/mine') return { ok: true, json: async () => ({ clubs: [] }) } as any;
+    return { ok: true, json: async () => ({ players: [], minGames: 5, pagination: { page: 1, total: 0, totalPages: 1 } }) } as any;
+  });
+  connect();
+  startRoomStore();
+});
+
+afterEach(() => {
+  render(null, document.getElementById('app')!);
+  disconnect();
+  shell._resetShellForTest();
+  vi.restoreAllMocks();
+});
+
+test('notify:new room_invite and challenge show interactive toasts; F573 plays sound only on non-silent tab', async () => {
+  const chimes = vi.fn();
+  shell.setShellSoundPlayer(chimes);
+  render(<App />, document.getElementById('app')!);
+  await flush();
+
+  // Primary tab (no silent): shows invite toast + chimes once
+  h.fire('notify:new', {
+    id: 10, type: 'room_invite', read: false, createdAt: new Date().toISOString(), unread: 1,
+    payload: { inviteId: 'inv1', roomName: 'Arena 1', from: { userId: 'u2', displayName: 'Bob' } },
+  });
+  await flush();
+  expect(document.querySelector('[data-testid=toast-room_invite]')).not.toBeNull();
+  expect(document.querySelector('[data-testid=notif-badge]')?.textContent).toBe('1');
+  expect(chimes).toHaveBeenCalledTimes(1);
+
+  // Sibling tab copy (silent: true): renders challenge toast + updates badge, 0 additional chimes
+  h.fire('notify:new', {
+    id: 11, type: 'challenge', read: false, createdAt: new Date().toISOString(), unread: 2, silent: true,
+    payload: { challengeId: 'ch1', rule: 'caro', time: '3+2', rated: true, from: { userId: 'u3', displayName: 'Carol' } },
+  });
+  await flush();
+  expect(document.querySelector('[data-testid=toast-challenge]')).not.toBeNull();
+  expect(document.querySelector('[data-testid=notif-badge]')?.textContent).toBe('2');
+  expect(chimes).toHaveBeenCalledTimes(1);
+});
+
+test('accepting a challenge toast POSTs accept and navigates to the room; 404 marks gone', async () => {
+  const goneInvite = {
+    id: 21, type: 'room_invite', read: false, createdAt: new Date().toISOString(), unread: 1,
+    payload: { inviteId: 'inv-gone', roomName: 'Old', from: { displayName: 'Bob' } },
+  };
+  let storedItems: any[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any, opts: any) => {
+    const s = String(url);
+    if (s === '/api/challenges/ch1/accept' && opts?.method === 'POST') return { ok: true, json: async () => ({ roomId: '#K9P' }) } as any;
+    if (s === '/api/room-invites/inv-gone/accept') return { ok: false, status: 404, json: async () => ({}) } as any;
+    if (s === '/api/notifications') return { ok: true, json: async () => ({ items: storedItems, unread: storedItems.length }) } as any;
+    if (s === '/api/rankings/me') return { ok: true, json: async () => ({ userId: 'u1', minGames: 5, ratings: {} }) } as any;
+    return { ok: true, json: async () => ({ items: [], unread: 0, players: [], minGames: 5, pagination: { page: 1, total: 0, totalPages: 1 } }) } as any;
+  });
+
+  render(<App />, document.getElementById('app')!);
+  await flush();
+
+  h.fire('notify:new', {
+    id: 20, type: 'challenge', read: false, createdAt: new Date().toISOString(), unread: 1,
+    payload: { challengeId: 'ch1', rule: 'freestyle', time: 'm60', rated: true, from: { displayName: 'Bob' } },
+  });
+  await flush();
+
+  const acceptBtn = document.querySelector('[data-testid=toast-challenge] .pbtn--primary') as HTMLButtonElement;
+  acceptBtn.click();
+  await flush();
+  expect(route.value.name).toBe('room');
+  expect(route.value.query.get('id')).toBe('#K9P');
+
+  // Expired invite → 404 marks gone
+  storedItems = [goneInvite];
+  h.fire('notify:new', goneInvite);
+  await flush();
+  (document.querySelector('[data-testid=notif-bell]') as HTMLButtonElement).click();
+  await flush();
+  const invAccept = document.querySelector('[data-testid=notif-invite] .pbtn--primary') as HTMLButtonElement;
+  invAccept.click();
+  await flush();
+  expect(shell.actionState.value['invite:inv-gone']?.gone).toBe(true);
+});
+
+test('challenge_accepted arms expectRoom so server room:joined redirects ONLY the tab that receives room:joined', async () => {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  expect(route.value.name).toBe('rankings');
+
+  h.fire('notify:new', {
+    id: 30, type: 'challenge_accepted', read: false, createdAt: new Date().toISOString(), unread: 1,
+    payload: { from: { displayName: 'Bob' }, roomId: '#SEAT' },
+  });
+  await flush();
+  // Notification alone does not redirect (non-preferred tabs never get room:joined)
+  expect(route.value.name).toBe('rankings');
+
+  // Preferred tab gets room:joined → navigates to #SEAT
+  h.fire('room:joined', {
+    roomId: '#SEAT', roomName: 'Match', hostId: 'u1', users: [], state: 'waiting',
+    readyDeadline: null, serverTime: Date.now(), settings: { boardSize: 17 },
+  });
+  await flush();
+  expect(route.value.name).toBe('room');
+  expect(route.value.query.get('id')).toBe('#SEAT');
+});
+
+test('DM drawer loads history, decodes entities, sends over socket, and respects F573 silent flag', async () => {
+  const chimes = vi.fn();
+  shell.setShellSoundPlayer(chimes);
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    if (s === '/api/dm') {
+      return {
+        ok: true,
+        json: async () => ({
+          conversations: [{
+            with: { userId: 'u2', username: 'bob', displayName: 'Bob', avatarUrl: null },
+            last: { text: 'Hi &lt;Alice&gt;', createdAt: new Date().toISOString() },
+            unread: 1,
+          }],
+        }),
+      } as any;
+    }
+    if (s === '/api/dm/id/u2') {
+      return {
+        ok: true,
+        json: async () => ({
+          with: { userId: 'u2', username: 'bob', displayName: 'Bob' },
+          messages: [{ id: 1, text: 'Hi &lt;Alice&gt;', mine: false, read: false, createdAt: new Date().toISOString() }],
+        }),
+      } as any;
+    }
+    if (s === '/api/dm/id/u2/read') return { ok: true, json: async () => ({ unread: 0 }) } as any;
+    if (s === '/api/rankings/me') return { ok: true, json: async () => ({ userId: 'u1', minGames: 5, ratings: {} }) } as any;
+    return { ok: true, json: async () => ({ items: [], unread: 0, dmUnread: 1, players: [], minGames: 5, pagination: { page: 1, total: 0, totalPages: 1 } }) } as any;
+  });
+
+  render(<App />, document.getElementById('app')!);
+  await flush();
+
+  // Incoming DM with silent: true updates badge without chiming
+  h.fire('private_message:receive', {
+    messageId: 'm-silent', fromUserId: 'u3', fromUsername: 'Carol', conversationWith: 'u3',
+    text: 'silent ping', timestamp: Date.now(), silent: true,
+  });
+  await flush();
+  expect(chimes).toHaveBeenCalledTimes(0);
+  expect(shell.dmThreads.value.u3?.messages).toHaveLength(1);
+
+  // Incoming DM without silent chimes once and pushes DM toast
+  h.fire('private_message:receive', {
+    messageId: 'm-loud', fromUserId: 'u3', fromUsername: 'Carol', conversationWith: 'u3',
+    text: 'loud ping', timestamp: Date.now(),
+  });
+  await flush();
+  expect(chimes).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[data-testid=toast-dm]')).not.toBeNull();
+
+  // Open drawer → loads conversations → click Bob → loads history + decodes &lt;Alice&gt; + marks read
+  (document.querySelector('[data-testid=dm-toggle]') as HTMLButtonElement).click();
+  await flush();
+  (document.querySelector('[data-testid=dm-thread-u2]') as HTMLButtonElement).click();
+  await flush();
+  expect(document.querySelector('[data-testid=dm-log]')?.textContent).toContain('Hi <Alice>');
+  expect(fetchSpy.mock.calls.some(([u]) => String(u) === '/api/dm/id/u2/read')).toBe(true);
+
+  // Send reply
+  const input = document.querySelector('.v2-dm__form input') as HTMLInputElement;
+  input.value = 'hello bob';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  (document.querySelector('.v2-dm__form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  expect(h.client.emit).toHaveBeenCalledWith('private_message:send', { toUserId: 'u2', text: 'hello bob' });
+
+  // Disconnect clears all DM/notification state
+  disconnect();
+  expect(shell.dmThreads.value).toEqual({});
+  expect(shell.notifications.value).toEqual([]);
+  expect(shell.toasts.value).toEqual([]);
+});
+
+test('F586 page:set fires on route changes between lobby/rankings and room', async () => {
+  const sockEmit = h.client.socket.emit as ReturnType<typeof vi.fn>;
+  sockEmit.mockClear();
+
+  navigate('/room?id=%23ABC');
+  await flush();
+  expect(sockEmit).toHaveBeenCalledWith('page:set', { page: 'room' });
+
+  navigate('/');
+  await flush();
+  expect(sockEmit).toHaveBeenCalledWith('page:set', { page: 'lobby' });
+});

@@ -1,0 +1,580 @@
+/**
+ * shell-store.ts — persistent shell state: notifications bell, incoming challenge/invite toasts, and global DM drawer.
+ *
+ * Wired to the tab's one socket via onClient/onDisconnect so everything survives route changes and resets cleanly on
+ * logout/account switch. Multi-tab F573 rules:
+ *   - All tabs receive DMs and notifications (bell, drawer, toasts stay in sync).
+ *   - Only the ONE server-chosen preferred tab (without `silent: true`) plays a sound.
+ *   - Only the ONE server-chosen preferred tab (or the tab where the user clicked Accept) auto-redirects to a room.
+ */
+import { batch, signal } from '@preact/signals';
+import { serverMessage, t } from './i18n';
+import { expectRoom } from './room-store';
+import { navigate, roomPath } from './router';
+import { getClient, me, onClient, onDisconnect } from './socket';
+import type { Coded } from './types';
+
+export interface NotifPayload {
+  from?: { userId?: string; username?: string; displayName?: string; avatarUrl?: string | null };
+  club?: { slug?: string; name?: string };
+  event?: { title?: string; startsAt?: string };
+  roomId?: string;
+  roomName?: string;
+  inviteId?: string;
+  challengeId?: string;
+  rule?: string;
+  time?: string;
+  rated?: boolean;
+  games?: number;
+}
+
+export interface NotifItem {
+  id: number;
+  type: string;
+  payload: NotifPayload;
+  read: boolean;
+  createdAt: string;
+  unread?: number;
+  silent?: boolean;
+}
+
+export interface DmMessage {
+  id: string;
+  fromUserId: string;
+  text: string;
+  mine: boolean;
+  timestamp: number;
+}
+
+export interface DmThread {
+  userId: string;
+  username?: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  messages: DmMessage[];
+  loadedHistory: boolean;
+  unread: number;
+  online?: boolean;
+  lastAt: number;
+  lastPreview: string;
+}
+
+export interface ShellToast {
+  id: string;
+  kind: 'info' | 'challenge' | 'room_invite' | 'dm';
+  text: string;
+  sub?: string;
+  challengeId?: string;
+  inviteId?: string;
+  notifId?: number;
+  peerId?: string;
+  peerName?: string;
+}
+
+export interface ActionStatus {
+  busy?: boolean;
+  err?: string;
+  gone?: boolean;
+}
+
+export const notifications = signal<NotifItem[]>([]);
+export const notifUnread = signal(0);
+export const notifOpen = signal(false);
+export const actionState = signal<Record<string, ActionStatus>>({});
+export const toasts = signal<ShellToast[]>([]);
+
+export const dmOpen = signal(false);
+export const dmActivePeer = signal<string | null>(null);
+export const dmThreads = signal<Record<string, DmThread>>({});
+export const dmUnread = signal(0);
+export const dmError = signal('');
+
+const MAX_TOASTS = 5;
+const INFO_TOAST_MS = 5000;
+const INTERACTIVE_TOAST_MS = 30000;
+const POLL_MS = 60000;
+
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let toastSeq = 0;
+const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let soundHook: (() => void) | null = null;
+let audioLoading: Promise<{ playMessageSound?: () => void } | null> | null = null;
+let profanity: { filterMessage(s: string): string } | null = null;
+let profanityLoading: Promise<{ filterMessage(s: string): string } | null> | null = null;
+let started = false;
+
+/** Test seam for asserting F573 single-tab sound gating without WebAudio. */
+export function setShellSoundPlayer(fn: (() => void) | null): void { soundHook = fn; }
+
+export function decodeWireText(raw: string | undefined | null): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function playMessageChime(): void {
+  if (soundHook) { soundHook(); return; }
+  const w = window as any;
+  if (w.audioManager && typeof w.audioManager.playMessageSound === 'function') {
+    try { w.audioManager.playMessageSound(); } catch { /* autoplay blocked */ }
+    return;
+  }
+  audioLoading ??= import('@v1/js/audio-manager.js').then((m: any) => {
+    const AudioCtor = m.default ?? w.audioManager?.constructor;
+    if (AudioCtor && typeof AudioCtor.MOVE_SAMPLE_URL === 'string' && !AudioCtor.MOVE_SAMPLE_URL.startsWith('/')) {
+      AudioCtor.MOVE_SAMPLE_URL = '/' + AudioCtor.MOVE_SAMPLE_URL;
+    }
+    return w.audioManager ?? null;
+  }, () => null);
+  void audioLoading.then((a) => { try { a?.playMessageSound?.(); } catch { /* autoplay blocked */ } });
+}
+
+export function warmDmProfanity(): void {
+  if (profanity) return;
+  profanityLoading ??= import('@v1/js/profanity-filter.js').then((m: any) => {
+    const f = m.default ?? (window as any).ProfanityFilter;
+    profanity = typeof f?.filterMessage === 'function' ? f : null;
+    return profanity;
+  }, () => null);
+}
+
+const isMember = () => !!me.value && !me.value.isGuest;
+const myId = () => me.value?.userId ?? '';
+
+// ── Toasts ──────────────────────────────────────────────────────────────────
+
+export function dismissToast(id: string): void {
+  const tm = toastTimers.get(id);
+  if (tm) { clearTimeout(tm); toastTimers.delete(id); }
+  toasts.value = toasts.value.filter((x) => x.id !== id);
+}
+
+export function pushToast(item: Omit<ShellToast, 'id'>, duration?: number): string {
+  const id = `t${++toastSeq}`;
+  const ms = duration ?? (item.kind === 'challenge' || item.kind === 'room_invite' ? INTERACTIVE_TOAST_MS : INFO_TOAST_MS);
+  const next = [...toasts.value, { ...item, id }];
+  while (next.length > MAX_TOASTS) {
+    const dropped = next.shift()!;
+    const tm = toastTimers.get(dropped.id);
+    if (tm) { clearTimeout(tm); toastTimers.delete(dropped.id); }
+  }
+  toasts.value = next;
+  toastTimers.set(id, setTimeout(() => dismissToast(id), ms));
+  return id;
+}
+
+// ── Notifications ───────────────────────────────────────────────────────────
+
+const CLUB_HASH: Record<string, string> = {
+  club_request: '#ch=requests', club_mention: '#ch=chat', club_all: '#ch=chat',
+  club_pin: '#ch=chat', club_poll: '#ch=chat', club_event: '#ch=events',
+};
+
+export function notifText(n: NotifItem): string {
+  const p = n.payload ?? {};
+  const vars: Record<string, string | number> = { name: p.from?.displayName ?? '' };
+  if (p.club?.name) vars.club = p.club.name;
+  if (p.roomName) vars.room = p.roomName;
+  if (p.event?.title) {
+    vars.event = p.event.title;
+    if (p.event.startsAt) {
+      vars.time = new Date(p.event.startsAt).toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  return t(`notif.${n.type}`, vars);
+}
+
+export function notifTarget(n: NotifItem): string {
+  const p = n.payload ?? {};
+  if (n.type === 'friend_accepted' && p.from?.username) return `/u/${encodeURIComponent(p.from.username)}`;
+  if (n.type === 'challenge_accepted' && p.roomId) return roomPath(p.roomId);
+  if (n.type.startsWith('club_') && p.club?.slug) return `/c/${encodeURIComponent(p.club.slug)}${CLUB_HASH[n.type] ?? ''}`;
+  if (n.type === 'dm' && p.from?.username) return `/social.html#dm=${encodeURIComponent(p.from.username)}`;
+  return '/social.html';
+}
+
+export async function refreshNotifications(): Promise<void> {
+  if (!isMember()) return;
+  try {
+    const res = await fetch('/api/notifications', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const d = await res.json() as { items?: NotifItem[]; unread?: number; dmUnread?: number };
+    batch(() => {
+      if (Array.isArray(d.items)) notifications.value = d.items;
+      if (typeof d.unread === 'number') notifUnread.value = d.unread;
+      if (typeof d.dmUnread === 'number') dmUnread.value = d.dmUnread;
+    });
+  } catch { /* offline: keep existing */ }
+}
+
+export async function markNotifRead(id: number | null): Promise<void> {
+  if (!isMember()) return;
+  try {
+    const res = await fetch('/api/notifications/read', {
+      method: 'POST', credentials: 'same-origin', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(id == null ? {} : { id }),
+    });
+    if (!res.ok) return;
+    const d = await res.json() as { unread?: number };
+    batch(() => {
+      notifications.value = notifications.value.map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
+      if (typeof d.unread === 'number') notifUnread.value = d.unread;
+    });
+  } catch { /* next poll reconciles */ }
+}
+
+function setAction(key: string, next: ActionStatus | null): void {
+  const copy = { ...actionState.value };
+  if (next) copy[key] = next;
+  else delete copy[key];
+  actionState.value = copy;
+}
+
+export async function answerRoomInvite(inviteId: string, accept: boolean, notifId?: number, toastId?: string): Promise<void> {
+  const key = `invite:${inviteId}`;
+  setAction(key, { busy: true });
+  const base = `/api/room-invites/${encodeURIComponent(inviteId)}`;
+  try {
+    const res = await fetch(accept ? `${base}/accept` : base, { method: accept ? 'POST' : 'DELETE', credentials: 'same-origin' });
+    if (res.ok) {
+      setAction(key, null);
+      if (toastId) dismissToast(toastId);
+      if (accept) {
+        const body = await res.json().catch(() => ({})) as { roomId?: string };
+        if (body.roomId) {
+          notifOpen.value = false;
+          expectRoom(body.roomId);
+          navigate(roomPath(body.roomId));
+        }
+      }
+      void refreshNotifications();
+      return;
+    }
+    if (res.status === 404) {
+      setAction(key, { gone: true });
+      if (toastId) dismissToast(toastId);
+      if (notifId != null) void markNotifRead(notifId);
+      return;
+    }
+    const body = await res.json().catch(() => ({})) as Coded;
+    setAction(key, { err: serverMessage(body) || t('notif.room_error') });
+  } catch {
+    setAction(key, { err: t('notif.room_error') });
+  }
+}
+
+export async function answerChallenge(challengeId: string, accept: boolean, notifId?: number, toastId?: string): Promise<void> {
+  const key = `challenge:${challengeId}`;
+  setAction(key, { busy: true });
+  const base = `/api/challenges/${encodeURIComponent(challengeId)}`;
+  try {
+    const res = await fetch(accept ? `${base}/accept` : base, { method: accept ? 'POST' : 'DELETE', credentials: 'same-origin' });
+    if (res.ok) {
+      setAction(key, null);
+      if (toastId) dismissToast(toastId);
+      if (accept) {
+        const body = await res.json().catch(() => ({})) as { roomId?: string };
+        if (body.roomId) {
+          notifOpen.value = false;
+          expectRoom(body.roomId);
+          navigate(roomPath(body.roomId));
+        }
+      }
+      void refreshNotifications();
+      return;
+    }
+    if (res.status === 404) {
+      setAction(key, { gone: true });
+      if (toastId) dismissToast(toastId);
+      if (notifId != null) void markNotifRead(notifId);
+      return;
+    }
+    const body = await res.json().catch(() => ({})) as Coded;
+    setAction(key, { err: serverMessage(body) || t('friends.error') });
+  } catch {
+    setAction(key, { err: t('friends.error') });
+  }
+}
+
+function challengeSummary(p: NotifPayload): string {
+  const parts: string[] = [];
+  if (p.rule) parts.push(t(`rankings.cat_${p.rule}`));
+  if (p.time) parts.push(p.time.startsWith('m') ? t('home.per_move', { s: p.time.slice(1) }) : p.time);
+  if (typeof p.rated === 'boolean') parts.push(t(p.rated ? 'room.mode_rated' : 'room.mode_friendly'));
+  return parts.join(' · ');
+}
+
+function onNotify(n: NotifItem): void {
+  if (!n) return;
+  batch(() => {
+    notifications.value = [n, ...notifications.value.filter((x) => x.id !== n.id)];
+    notifUnread.value = typeof n.unread === 'number' ? n.unread : notifUnread.value + 1;
+  });
+  const p = n.payload ?? {};
+  if (n.type === 'room_invite' && p.inviteId) {
+    pushToast({ kind: 'room_invite', text: notifText(n), inviteId: p.inviteId, notifId: n.id });
+    if (!n.silent) playMessageChime();
+  } else if (n.type === 'challenge' && p.challengeId) {
+    pushToast({ kind: 'challenge', text: notifText(n), sub: challengeSummary(p), challengeId: p.challengeId, notifId: n.id });
+    if (!n.silent) playMessageChime();
+  } else if (n.type === 'room_invite_declined') {
+    pushToast({ kind: 'info', text: notifText(n) });
+  } else if (n.type === 'challenge_accepted') {
+    if (p.roomId) expectRoom(p.roomId); // only the ONE preferred tab receiving room:joined from onSeated auto-navigates
+    pushToast({ kind: 'info', text: notifText(n) });
+  }
+}
+
+// ── DM Drawer ───────────────────────────────────────────────────────────────
+
+function recalcDmUnread(map: Record<string, DmThread>): void {
+  dmUnread.value = Object.values(map).reduce((sum, th) => sum + th.unread, 0);
+}
+
+export async function loadDmConversations(): Promise<void> {
+  if (!isMember()) return;
+  try {
+    const res = await fetch('/api/dm', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const d = await res.json() as {
+      conversations?: Array<{
+        with: { userId: string; username?: string; displayName: string; avatarUrl?: string | null };
+        last?: { text?: string; createdAt?: string };
+        unread?: number;
+      }>;
+    };
+    const next = { ...dmThreads.value };
+    for (const row of d.conversations ?? []) {
+      const uid = row.with.userId;
+      const cur = next[uid];
+      const preview = decodeWireText(row.last?.text ?? '');
+      const ts = row.last?.createdAt ? Date.parse(row.last.createdAt) || Date.now() : (cur?.lastAt ?? 0);
+      next[uid] = {
+        userId: uid,
+        username: row.with.username ?? cur?.username,
+        displayName: row.with.displayName || cur?.displayName || uid,
+        avatarUrl: row.with.avatarUrl ?? cur?.avatarUrl ?? null,
+        messages: cur?.messages ?? [],
+        loadedHistory: cur?.loadedHistory ?? false,
+        unread: dmOpen.value && dmActivePeer.value === uid ? 0 : (row.unread ?? cur?.unread ?? 0),
+        online: cur?.online,
+        lastAt: Math.max(cur?.lastAt ?? 0, ts),
+        lastPreview: preview || cur?.lastPreview || '',
+      };
+    }
+    dmThreads.value = next;
+    recalcDmUnread(next);
+  } catch { /* offline */ }
+}
+
+async function markDmRead(userId: string): Promise<void> {
+  if (!isMember()) return;
+  try {
+    const res = await fetch(`/api/dm/id/${encodeURIComponent(userId)}/read`, { method: 'POST', credentials: 'same-origin' });
+    if (res.ok) void refreshNotifications(); // clears the server-side `dm` bell entry immediately
+  } catch { /* ignore */ }
+}
+
+export async function openDm(userId: string, info?: { displayName?: string; username?: string; avatarUrl?: string | null; online?: boolean }): Promise<void> {
+  if (!userId || userId === myId()) return;
+  dmError.value = '';
+  const cur = dmThreads.value[userId];
+  const next: Record<string, DmThread> = {
+    ...dmThreads.value,
+    [userId]: {
+      userId,
+      username: info?.username ?? cur?.username,
+      displayName: info?.displayName ?? cur?.displayName ?? userId,
+      avatarUrl: info?.avatarUrl ?? cur?.avatarUrl ?? null,
+      messages: cur?.messages ?? [],
+      loadedHistory: cur?.loadedHistory ?? false,
+      unread: 0,
+      online: info?.online ?? cur?.online,
+      lastAt: cur?.lastAt ?? Date.now(),
+      lastPreview: cur?.lastPreview ?? '',
+    },
+  };
+  batch(() => {
+    dmThreads.value = next;
+    recalcDmUnread(next);
+    dmActivePeer.value = userId;
+    dmOpen.value = true;
+    notifOpen.value = false;
+  });
+  warmDmProfanity();
+  if (!isMember() || next[userId]?.loadedHistory) return;
+  try {
+    const res = await fetch(`/api/dm/id/${encodeURIComponent(userId)}`, { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const d = await res.json() as {
+      with?: { userId?: string; username?: string; displayName?: string; avatarUrl?: string | null };
+      messages?: Array<{ id: string | number; text: string; mine: boolean; read?: boolean; createdAt?: string }>;
+    };
+    const latest = dmThreads.value[userId];
+    if (!latest) return;
+    const seen = new Set(latest.messages.map((m) => m.id));
+    const older: DmMessage[] = [];
+    for (const m of d.messages ?? []) {
+      const id = String(m.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      older.push({
+        id,
+        fromUserId: m.mine ? myId() : userId,
+        text: decodeWireText(m.text),
+        mine: !!m.mine,
+        timestamp: m.createdAt ? Date.parse(m.createdAt) || Date.now() : Date.now(),
+      });
+    }
+    const merged = [...older, ...latest.messages];
+    const last = merged[merged.length - 1];
+    dmThreads.value = {
+      ...dmThreads.value,
+      [userId]: {
+        ...latest,
+        username: d.with?.username ?? latest.username,
+        displayName: d.with?.displayName ?? latest.displayName,
+        avatarUrl: d.with?.avatarUrl ?? latest.avatarUrl,
+        messages: merged,
+        loadedHistory: true,
+        lastAt: last?.timestamp ?? latest.lastAt,
+        lastPreview: last?.text ?? latest.lastPreview,
+      },
+    };
+    if ((d.messages ?? []).some((m) => !m.mine && !m.read)) void markDmRead(userId);
+  } catch { /* live-only fallback */ }
+}
+
+export function toggleDmDrawer(open?: boolean): void {
+  const next = open ?? !dmOpen.value;
+  dmOpen.value = next;
+  if (next) {
+    notifOpen.value = false;
+    void loadDmConversations();
+  }
+}
+
+export function toggleNotifPanel(open?: boolean): void {
+  const next = open ?? !notifOpen.value;
+  notifOpen.value = next;
+  if (next) {
+    dmOpen.value = false;
+    void refreshNotifications();
+  }
+}
+
+export function sendDm(toUserId: string, raw: string): boolean {
+  const text = raw.trim();
+  const c = getClient();
+  if (!text || !toUserId || !c) return false;
+  dmError.value = '';
+  const filtered = profanity ? profanity.filterMessage(text) : text;
+  c.emit('private_message:send', { toUserId, text: filtered });
+  return true;
+}
+
+interface WireDm {
+  messageId?: string;
+  fromUserId: string;
+  fromUsername?: string;
+  conversationWith?: string;
+  text: string;
+  timestamp?: number;
+  silent?: boolean;
+}
+
+function onPrivateMessage(msg: WireDm): void {
+  if (!msg || !msg.fromUserId) return;
+  const self = msg.fromUserId === myId();
+  const peerId = msg.conversationWith || (self ? '' : msg.fromUserId);
+  if (!peerId) return;
+  const id = String(msg.messageId || `${Date.now()}-${Math.random()}`);
+  const decoded = decodeWireText(msg.text);
+  const ts = msg.timestamp || Date.now();
+  const cur = dmThreads.value[peerId];
+  if (cur?.messages.some((m) => m.id === id)) return;
+
+  const viewingThis = dmOpen.value && dmActivePeer.value === peerId && !document.hidden;
+  const unreadDelta = !self && !viewingThis ? 1 : 0;
+  const displayName = cur?.displayName || (!self ? msg.fromUsername : '') || peerId;
+  const nextThread: DmThread = {
+    userId: peerId,
+    username: cur?.username,
+    displayName,
+    avatarUrl: cur?.avatarUrl ?? null,
+    messages: [...(cur?.messages ?? []), { id, fromUserId: msg.fromUserId, text: decoded, mine: self, timestamp: ts }],
+    loadedHistory: cur?.loadedHistory ?? false,
+    unread: viewingThis ? 0 : (cur?.unread ?? 0) + unreadDelta,
+    online: !self ? true : cur?.online,
+    lastAt: ts,
+    lastPreview: decoded,
+  };
+  const nextMap = { ...dmThreads.value, [peerId]: nextThread };
+  dmThreads.value = nextMap;
+  if (unreadDelta) dmUnread.value += unreadDelta;
+
+  if (!self) {
+    if (viewingThis) void markDmRead(peerId);
+    // F573: only the ONE preferred tab (no `silent: true`) chimes; all tabs update state & show unread.
+    if (!msg.silent) {
+      playMessageChime();
+      if (!viewingThis) {
+        pushToast({ kind: 'dm', text: `${displayName}: ${decoded.slice(0, 60)}`, peerId, peerName: displayName });
+      }
+    }
+  }
+}
+
+// ── Socket & lifecycle wiring ───────────────────────────────────────────────
+
+function clearAll(): void {
+  for (const tm of toastTimers.values()) clearTimeout(tm);
+  toastTimers.clear();
+  batch(() => {
+    notifications.value = [];
+    notifUnread.value = 0;
+    notifOpen.value = false;
+    actionState.value = {};
+    toasts.value = [];
+    dmOpen.value = false;
+    dmActivePeer.value = null;
+    dmThreads.value = {};
+    dmUnread.value = 0;
+    dmError.value = '';
+  });
+}
+
+onClient((c) => {
+  c.on('notify:new', onNotify);
+  c.on('private_message:receive', onPrivateMessage);
+  c.on('private_message:error', (d: Coded) => { dmError.value = serverMessage(d) || t('err.generic_error'); });
+  const markOffline = (d: { userId?: string }) => {
+    const uid = d?.userId;
+    if (!uid || !dmThreads.value[uid]) return;
+    dmThreads.value = { ...dmThreads.value, [uid]: { ...dmThreads.value[uid], online: false } };
+  };
+  c.on('user:status', (d: { userId?: string; status?: string }) => { if (d?.status === 'offline') markOffline(d); });
+  c.on('user:disconnected', markOffline);
+  c.on('session:me', () => { if (isMember()) void refreshNotifications(); });
+  if (isMember()) void refreshNotifications();
+});
+
+onDisconnect(clearAll);
+
+export function startShellStore(): void {
+  if (started) return;
+  started = true;
+  if (isMember()) void refreshNotifications();
+  pollTimer = setInterval(() => { if (!document.hidden && isMember()) void refreshNotifications(); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isMember()) void refreshNotifications(); });
+}
+
+export function _resetShellForTest(): void {
+  clearAll();
+  soundHook = null;
+}
