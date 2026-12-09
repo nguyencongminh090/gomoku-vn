@@ -1,0 +1,246 @@
+/**
+ * shell-ui.tsx — persistent shell chrome: notification bell + panel, DM drawer, and incoming challenge/invite toasts.
+ * Mounted once in App() so all routes share one bell, one DM drawer, and one toast stack without teardown.
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t } from './i18n';
+import { navigate } from './router';
+import {
+  actionState, answerChallenge, answerRoomInvite, dismissToast, dmActivePeer, dmError, dmOpen, dmThreads, dmUnread,
+  markNotifRead, notifOpen, notifTarget, notifText, notifUnread, notifications, openDm, sendDm, toggleDmDrawer,
+  toggleNotifPanel, toasts, warmDmProfanity, type NotifItem,
+} from './shell-store';
+import { me } from './socket';
+import { Avatar, Icon } from './ui';
+
+function NotifRow({ n }: { n: NotifItem }) {
+  const p = n.payload ?? {};
+  if (n.type === 'room_invite' && p.inviteId) {
+    const st = actionState.value[`invite:${p.inviteId}`] ?? {};
+    return (
+      <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-invite">
+        <span>{notifText(n)}</span>
+        <div class="pbell__acts">
+          {st.gone
+            ? <span class="pbell__err">{t('notif.room_gone')}</span>
+            : <>
+                <button type="button" class="pbell__act pbtn pbtn--primary" disabled={!!st.busy}
+                  onClick={() => void answerRoomInvite(p.inviteId!, true, n.id)}>{t('notif.room_accept')}</button>
+                <button type="button" class="pbell__act pbtn" disabled={!!st.busy}
+                  onClick={() => void answerRoomInvite(p.inviteId!, false, n.id)}>{t('notif.room_decline')}</button>
+                {st.err && <span class="pbell__err" role="status">{st.err}</span>}
+              </>}
+        </div>
+      </div>
+    );
+  }
+  if (n.type === 'challenge' && p.challengeId) {
+    const st = actionState.value[`challenge:${p.challengeId}`] ?? {};
+    return (
+      <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-challenge">
+        <span>{notifText(n)}</span>
+        <div class="pbell__acts">
+          {st.gone
+            ? <span class="pbell__err">{t('v2.challenge_gone')}</span>
+            : <>
+                <button type="button" class="pbell__act pbtn pbtn--primary" disabled={!!st.busy}
+                  onClick={() => void answerChallenge(p.challengeId!, true, n.id)}>{t('v2.challenge_accept')}</button>
+                <button type="button" class="pbell__act pbtn" disabled={!!st.busy}
+                  onClick={() => void answerChallenge(p.challengeId!, false, n.id)}>{t('v2.challenge_decline')}</button>
+                {st.err && <span class="pbell__err" role="status">{st.err}</span>}
+              </>}
+        </div>
+      </div>
+    );
+  }
+  if (n.type === 'dm' && p.from?.userId) {
+    return (
+      <button type="button" class={`pbell__item v2-bell-btn${n.read ? '' : ' is-unread'}`} onClick={() => {
+        if (!n.read) void markNotifRead(n.id);
+        void openDm(p.from!.userId!, { displayName: p.from!.displayName, username: p.from!.username, avatarUrl: p.from!.avatarUrl });
+      }}>{notifText(n)}</button>
+    );
+  }
+  const target = notifTarget(n);
+  const inApp = target.startsWith('/room?');
+  return (
+    <a class={`pbell__item${n.read ? '' : ' is-unread'}`} href={inApp ? `/v2${target}` : target} onClick={(e) => {
+      if (!n.read) void markNotifRead(n.id);
+      if (inApp) { e.preventDefault(); notifOpen.value = false; navigate(target); }
+    }}>{notifText(n)}</a>
+  );
+}
+
+/** Nav controls for signed-in users: DM drawer button (all signed-in) + Notification bell (members). */
+export function ShellNavActions() {
+  const user = me.value;
+  const bellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (notifOpen.value && bellRef.current && !bellRef.current.contains(e.target as Node)) notifOpen.value = false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (notifOpen.value) notifOpen.value = false;
+      else if (dmOpen.value) dmOpen.value = false;
+    };
+    document.addEventListener('click', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onKey); };
+  }, []);
+
+  if (!user) return null;
+  const member = !user.isGuest;
+  const dUnread = dmUnread.value;
+  const nUnread = notifUnread.value;
+  const items = notifications.value;
+
+  return (
+    <>
+      <button type="button" class="pnav__mode pbell__btn" data-testid="dm-toggle" aria-expanded={dmOpen.value}
+        aria-label={t('v2.dm_title') + (dUnread ? ` (${dUnread})` : '')} onClick={() => toggleDmDrawer()}>
+        <Icon name="ph-regular-chat-circle" />
+        {dUnread > 0 && <span class="pbell__badge" data-testid="dm-badge">{dUnread > 99 ? '99+' : dUnread}</span>}
+      </button>
+      {member && (
+        <div class="pbell" ref={bellRef}>
+          <button type="button" class="pnav__mode pbell__btn" data-testid="notif-bell" aria-haspopup="true" aria-expanded={notifOpen.value}
+            aria-label={t('notif.title') + (nUnread ? ` (${nUnread})` : '')}
+            onClick={(e) => { e.stopPropagation(); toggleNotifPanel(); }}>
+            <Icon name="ph-regular-bell" />
+            {nUnread > 0 && <span class="pbell__badge" data-testid="notif-badge">{nUnread > 99 ? '99+' : nUnread}</span>}
+          </button>
+          {notifOpen.value && (
+            <div class="pbell__panel" data-testid="notif-panel">
+              <div class="pbell__head">
+                <b>{t('notif.title')}</b>
+                <button type="button" class="pbell__link" disabled={nUnread === 0} onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</button>
+              </div>
+              {items.length === 0
+                ? <p class="pbell__empty">{t('notif.empty')}</p>
+                : items.slice(0, 8).map((n) => <NotifRow key={n.id} n={n} />)}
+              <a class="pbell__all" href="/social.html#notifs">{t('notif.open_social')}</a>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Persistent global DM drawer (slides over from the right, stays mounted across routes). */
+export function DmDrawer() {
+  const [draft, setDraft] = useState('');
+  const logRef = useRef<HTMLDivElement>(null);
+  const peerId = dmActivePeer.value;
+  const threads = dmThreads.value;
+  const active = peerId ? threads[peerId] : null;
+  const msgCount = active?.messages.length ?? 0;
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [peerId, msgCount, dmOpen.value]);
+
+  if (!dmOpen.value || !me.value) return null;
+  const sorted = Object.values(threads).sort((a, b) => b.lastAt - a.lastAt);
+
+  return (
+    <div class="v2-dm" role="dialog" aria-label={t('v2.dm_title')} data-testid="dm-drawer">
+      <header class="v2-dm__head">
+        {active
+          ? <button type="button" class="pbtn v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }}>← {t('v2.dm_back')}</button>
+          : <b>{t('v2.dm_title')}</b>}
+        {active && <span class="v2-dm__peer">{active.displayName}</span>}
+        <button type="button" class="pbtn v2-dm__close" aria-label={t('common.close_x')} onClick={() => toggleDmDrawer(false)}>×</button>
+      </header>
+      {!active ? (
+        <div class="v2-dm__list">
+          {sorted.length === 0
+            ? <p class="muted small v2-dm__empty">{t('v2.dm_empty')}</p>
+            : sorted.map((th) => (
+                <button key={th.userId} type="button" class={`v2-dm__row${th.unread ? ' is-unread' : ''}`}
+                  data-testid={`dm-thread-${th.userId}`}
+                  onClick={() => void openDm(th.userId)}>
+                  <Avatar url={th.avatarUrl ?? null} name={th.displayName} small />
+                  <span class="v2-dm__row-body">
+                    <b>{th.displayName}</b>
+                    <small>{th.lastPreview || (th.username ? `@${th.username}` : '')}</small>
+                  </span>
+                  {th.unread > 0 && <span class="pbell__badge v2-dm__row-badge">{th.unread}</span>}
+                </button>
+              ))}
+        </div>
+      ) : (
+        <>
+          <div class="v2-dm__log" ref={logRef} data-testid="dm-log">
+            {active.messages.map((m) => (
+              <div key={m.id} class={`v2-dm__msg${m.mine ? ' is-self' : ''}`}>
+                <span>{m.text}</span>
+              </div>
+            ))}
+          </div>
+          {dmError.value && <p class="v2-error small v2-dm__err" role="alert">{dmError.value}</p>}
+          {active.online === false && me.value.isGuest && <p class="muted small v2-dm__err">{t('private_chat.status_offline')}</p>}
+          <form class="v2-dm__form" onSubmit={(e) => {
+            e.preventDefault();
+            if (sendDm(active.userId, draft)) setDraft('');
+          }}>
+            <input type="text" maxLength={500} value={draft} placeholder={t('private_chat.ph_input')}
+              aria-label={t('private_chat.ph_input')} onFocus={warmDmProfanity}
+              onInput={(e) => setDraft(e.currentTarget.value)} />
+            <button type="submit" class="pbtn pbtn--primary" disabled={!draft.trim()}>{t('private_chat.btn_send')}</button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Global toast stack: incoming challenge/invite action toasts + DM/info toasts (reaches all tabs). */
+export function ToastStack() {
+  const list = toasts.value;
+  if (!list.length) return null;
+  return (
+    <div class="v2-toasts" aria-live="polite" data-testid="toast-stack">
+      {list.map((item) => {
+        const busy = item.inviteId
+          ? !!actionState.value[`invite:${item.inviteId}`]?.busy
+          : item.challengeId ? !!actionState.value[`challenge:${item.challengeId}`]?.busy : false;
+        return (
+          <div key={item.id} class={`v2-toast v2-toast--${item.kind}`} role="status" data-testid={`toast-${item.kind}`}>
+            <div class="v2-toast__body">
+              <p class="v2-toast__text">{item.text}</p>
+              {item.sub && <p class="v2-toast__sub">{item.sub}</p>}
+              {item.kind === 'room_invite' && item.inviteId && (
+                <div class="v2-toast__acts">
+                  <button type="button" class="pbtn pbtn--primary" disabled={busy}
+                    onClick={() => void answerRoomInvite(item.inviteId!, true, item.notifId, item.id)}>{t('notif.room_accept')}</button>
+                  <button type="button" class="pbtn" disabled={busy}
+                    onClick={() => void answerRoomInvite(item.inviteId!, false, item.notifId, item.id)}>{t('notif.room_decline')}</button>
+                </div>
+              )}
+              {item.kind === 'challenge' && item.challengeId && (
+                <div class="v2-toast__acts">
+                  <button type="button" class="pbtn pbtn--primary" disabled={busy}
+                    onClick={() => void answerChallenge(item.challengeId!, true, item.notifId, item.id)}>{t('v2.challenge_accept')}</button>
+                  <button type="button" class="pbtn" disabled={busy}
+                    onClick={() => void answerChallenge(item.challengeId!, false, item.notifId, item.id)}>{t('v2.challenge_decline')}</button>
+                </div>
+              )}
+              {item.kind === 'dm' && item.peerId && (
+                <div class="v2-toast__acts">
+                  <button type="button" class="pbtn pbtn--primary" onClick={() => {
+                    dismissToast(item.id);
+                    void openDm(item.peerId!, { displayName: item.peerName });
+                  }}>{t('v2.dm_open')}</button>
+                </div>
+              )}
+            </div>
+            <button type="button" class="v2-toast__x" aria-label={t('common.close_x')} onClick={() => dismissToast(item.id)}>×</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

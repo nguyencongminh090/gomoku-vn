@@ -188,3 +188,34 @@ test('Flag caches Intl.DisplayNames per language instead of constructing per row
   vi.unstubAllGlobals();
   lang.value = 'vi';
 });
+
+test('Rankings renders mover ticker inside .rk-arena (0 CLS) and runs/skips 5s intro once per session', async () => {
+  sessionStorage.clear();
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      category: 'freestyle', scope: 'all', minGames: 5,
+      players: [player(1, { delta7: 18 }), player(2, { delta7: -9 }), player(3, { delta7: 0 }), player(4, { delta7: 4 })],
+      pagination: { page: 1, limit: 50, total: 4, totalPages: 1 },
+    }),
+  } as any);
+
+  navigate('/rankings');
+  render(<Rankings />, document.getElementById('app')!);
+  await vi.advanceTimersByTimeAsync(150);
+
+  // Ticker is inside .rk-arena (below #rk-h1, so 0 CLS) and excludes 0-delta players (3 movers × 2 loop copies = 6)
+  const ticker = document.querySelector('.rk-arena [data-testid=rk-ticker]');
+  expect(ticker).not.toBeNull();
+  expect(ticker!.querySelectorAll('.rk-tk')).toHaveLength(6);
+
+  // Intro started once per session with #rk-skip; clicking skip ends it cleanly
+  expect(document.documentElement.classList.contains('rk-intro')).toBe(true);
+  const skip = document.getElementById('rk-skip') as HTMLButtonElement;
+  expect(skip).not.toBeNull();
+  skip.click();
+  await vi.advanceTimersByTimeAsync(150);
+  expect(document.documentElement.classList.contains('rk-intro')).toBe(false);
+  expect(document.getElementById('rk-skip')).toBeNull();
+  expect(sessionStorage.getItem('rk-intro')).toBe('1');
+});

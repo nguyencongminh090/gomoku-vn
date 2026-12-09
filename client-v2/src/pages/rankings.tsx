@@ -1,6 +1,10 @@
-/** rankings.tsx — client/rankings.html as a route: same API, markup classes and URL parameters. No intro or ticker. */
+/**
+ * rankings.tsx — client/rankings.html as a route: same API, markup classes, URL parameters,
+ * 5 s RK17 opening intro (once per session, skipped on input / reduced motion) and LÊN/XUỐNG mover ticker.
+ * The ticker lives inside .rk-arena (below #rk-h1) so revealing it after data loads causes 0 CLS (#589).
+ */
 import '@v1/css/rankings.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { RankingCategory, RankingPlayer, RankingsMeResponse, RankingsResponse, RankingsScope } from '../../../server/contracts/rankings';
 import { lang, t } from '../i18n';
 import { markReady } from '../metrics';
@@ -11,6 +15,9 @@ import { Avatar } from '../ui';
 const CATEGORIES: RankingCategory[] = ['freestyle', 'standard', 'caro', 'renju'];
 const NO_FLAG_GLYPHS = /Windows/.test(navigator.userAgent); // shows two letters there, like v1
 const SEARCH_DEBOUNCE_MS = 250;
+const INTRO_MS = 5000;
+const INTRO_KEY = 'rk-intro';
+const SKIP_EVENTS = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const;
 const regionNames = new Map<string, Intl.DisplayNames | null>();
 
 function regionLabel(cc: string, locale: string): string {
@@ -56,11 +63,13 @@ function Flag({ code }: { code: string }) {
   );
 }
 
-function Rating({ p }: { p: RankingPlayer }) {
+function Rating({ p, at }: { p: RankingPlayer; at: number }) {
   return (
     <>
       <span class="rk-sr">{p.rating}</span>
-      <span class="rk-flap" aria-hidden="true">{[...String(p.rating)].map((d, i) => <i key={i} class="rk-dg">{d}</i>)}</span>
+      <span class="rk-flap" aria-hidden="true">
+        {[...String(p.rating)].map((d, i) => <i key={i} class="rk-dg" data-v={d} data-at={String(at + i * 90)}>{d}</i>)}
+      </span>
       {p.provisional && <span class="ptbl__prov">?</span>}
     </>
   );
@@ -75,6 +84,17 @@ function emptyText(q: Query, min: number): string {
   return t(q.scope === 'all' ? 'rankings.empty' : `rankings.${q.scope}_empty`, { min });
 }
 
+function introWanted(): boolean {
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try {
+    if (sessionStorage.getItem(INTRO_KEY) === '1') return false;
+    sessionStorage.setItem(INTRO_KEY, '1');
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export default function Rankings() {
   const query = readQuery(route.value.query);
   const [data, setData] = useState<RankingsResponse | null>(null);
@@ -83,8 +103,28 @@ export default function Rankings() {
   const [hasClub, setHasClub] = useState(false);
   const [settledFor, setSettledFor] = useState<string | null>(null);
   const [qInput, setQInput] = useState(query.q);
+  const [introActive, setIntroActive] = useState(false);
   const qInputRef = useRef(qInput);
   qInputRef.current = qInput;
+
+  const introRef = useRef<{ timer: number; raf: number; on: boolean; tried: boolean }>({ timer: 0, raf: 0, on: false, tried: false });
+  const finishIntro = () => {
+    const st = introRef.current;
+    if (!st.on) return;
+    st.on = false;
+    clearTimeout(st.timer);
+    cancelAnimationFrame(st.raf);
+    document.documentElement.classList.remove('rk-intro');
+    setIntroActive(false);
+    for (const d of document.querySelectorAll<HTMLElement>('.rk-dg')) {
+      if (d.dataset.v != null) d.textContent = d.dataset.v;
+      d.classList.remove('is-flip');
+      delete d.dataset.done;
+    }
+    for (const ev of SKIP_EVENTS) window.removeEventListener(ev, finishIntro, true);
+  };
+
+  useEffect(() => () => finishIntro(), []);
 
   const userId = me.value && !me.value.isGuest ? me.value.userId : null;
   const metaSettled = !userId || settledFor === userId;
@@ -96,7 +136,10 @@ export default function Rankings() {
   const queryRef = useRef(effectiveQuery);
   queryRef.current = effectiveQuery;
 
-  const go = (patch: Partial<Query>) => navigate(queryPath({ ...queryRef.current, page: 1, ...patch }), { replace: true });
+  const go = (patch: Partial<Query>) => {
+    finishIntro();
+    navigate(queryPath({ ...queryRef.current, page: 1, ...patch }), { replace: true });
+  };
 
   useEffect(() => {
     if (query.q !== qInputRef.current.trim().slice(0, 30)) setQInput(query.q);
@@ -121,7 +164,39 @@ export default function Rankings() {
     return () => ac.abort();
   }, [path, waitScope]);
 
-  useEffect(() => { if (data) markReady('rankings'); }, [data]);
+  useEffect(() => {
+    if (!data) return;
+    markReady('rankings');
+    const st = introRef.current;
+    if (st.tried || !data.players.length || !introWanted()) return;
+    st.tried = true;
+    st.on = true;
+    document.documentElement.classList.add('rk-intro');
+    setIntroActive(true);
+    const digits = [...document.querySelectorAll<HTMLElement>('.rk-dg')];
+    const t0 = Date.now();
+    let last = 0;
+    const step = () => {
+      const now = Date.now();
+      const ms = now - t0;
+      const roll = now - last > 60;
+      if (roll) last = now;
+      for (const d of digits) {
+        if (d.dataset.done) continue;
+        if (ms >= Number(d.dataset.at || 0)) {
+          d.dataset.done = '1';
+          if (d.dataset.v != null) d.textContent = d.dataset.v;
+          d.classList.add('is-flip');
+        } else if (roll) {
+          d.textContent = String(Math.floor(Math.random() * 10));
+        }
+      }
+      if (st.on && ms < INTRO_MS) st.raf = requestAnimationFrame(step);
+    };
+    st.raf = requestAnimationFrame(step);
+    st.timer = window.setTimeout(finishIntro, INTRO_MS);
+    for (const ev of SKIP_EVENTS) window.addEventListener(ev, finishIntro, true);
+  }, [data]);
 
   useEffect(() => {
     setMine(null);
@@ -140,7 +215,11 @@ export default function Rankings() {
   const players = data?.players ?? [];
   const podium = effectiveQuery.q ? [] : players.filter((p) => p.rank <= 3);
   const rows = players.filter((p) => !podium.includes(p));
-  const my = mine?.ratings[effectiveQuery.category];
+  const movers = useMemo(
+    () => players.filter((p) => p.delta7).sort((a, b) => Math.abs(b.delta7) - Math.abs(a.delta7)).slice(0, 8),
+    [players],
+  );
+  const my = mine?.ratings?.[effectiveQuery.category];
   const pages = data?.pagination;
 
   return (
@@ -149,6 +228,9 @@ export default function Rankings() {
         <div class="pintro">
           <h1 id="rk-h1">{t('rankings.h1')}</h1>
           <p class="muted small">{pages && t('rankings.total', { n: pages.total })}</p>
+          {introActive && (
+            <button type="button" id="rk-skip" class="rk-skip" onClick={finishIntro}>{t('rankings.skip')}</button>
+          )}
         </div>
         <div class="rk-filters">
           <div class="pchips" role="tablist">
@@ -165,6 +247,20 @@ export default function Rankings() {
         {failed && <p class="pnote" role="alert">{t('rankings.error')}</p>}
         {players.length > 0 && (
           <section class="rk-arena" aria-labelledby="rk-h1">
+            {movers.length > 0 && (
+              <div id="rk-tick" class="rk-tick" aria-hidden="true" data-testid="rk-ticker">
+                <div class="rk-tick__in">
+                  {[0, 1].map((dup) => movers.map((p) => (
+                    <span key={`${dup}-${p.userId}`} class={`rk-tk ${p.delta7 > 0 ? 'up' : 'dn'}`}>
+                      <span class="rk-tk__tag">{t(p.delta7 > 0 ? 'rankings.tick_up' : 'rankings.tick_down')}</span>
+                      <b class="rk-tk__nm">{p.displayName}</b>
+                      <span class="rk-tk__d">{delta(p.delta7)}</span>
+                    </span>
+                  )))}
+                </div>
+              </div>
+            )}
+            <div class="rk-spot" aria-hidden="true" />
             {podium.length > 0 && (
               <ol class="rk-pod" aria-label="Top 3">
                 {podium.map((p) => (
@@ -173,7 +269,7 @@ export default function Rankings() {
                       {p.rank === 1 && <i class="rk-crown" />}
                       <Avatar url={p.avatarUrl} name={p.displayName} />
                       <div class="rk-c__id"><Flag code={p.country} /><a class="rk-c__nm" href={profile(p)}>{p.displayName}</a></div>
-                      <div class="rk-c__rt"><Rating p={p} /></div>
+                      <div class="rk-c__rt"><Rating p={p} at={3700 + (p.rank - 1) * 120} /></div>
                       <div class={`rk-d num${deltaCls(p.delta7)}`}>{delta(p.delta7)}</div>
                     </div>
                     <div class="rk-step" aria-hidden="true">{p.rank}</div>
@@ -189,17 +285,20 @@ export default function Rankings() {
                     <th scope="col" class="num ptbl__delta">{t('rankings.col_delta')}</th><th scope="col" class="ptbl__club">{t('rankings.col_club')}</th>
                     <th scope="col" class="num ptbl__games">{t('rankings.col_games')}</th>
                   </tr></thead>
-                  <tbody>
-                    {rows.map((p) => (
-                      <tr key={p.userId} class={p.userId === mine?.userId ? 'is-me' : ''}>
-                        <td>{p.rank}</td>
-                        <td><Avatar url={p.avatarUrl} name={p.displayName} small /><Flag code={p.country} /><a href={profile(p)}>{p.displayName}</a></td>
-                        <td class="num"><Rating p={p} /></td>
-                        <td class={`num ptbl__delta${deltaCls(p.delta7)}`}>{delta(p.delta7)}</td>
-                        <td class="ptbl__club">{p.club ? <a href={`/c/${encodeURIComponent(p.club.slug)}`}>{p.club.name}</a> : '—'}</td>
-                        <td class="num ptbl__games">{p.games}</td>
-                      </tr>
-                    ))}
+                  <tbody id="rk-body">
+                    {rows.map((p, idx) => {
+                      const k = Math.min(idx, 17);
+                      return (
+                        <tr key={p.userId} style={{ '--i': String(k) } as any} class={p.userId === mine?.userId ? 'is-me' : ''}>
+                          <td>{p.rank}</td>
+                          <td><Avatar url={p.avatarUrl} name={p.displayName} small /><Flag code={p.country} /><a href={profile(p)}>{p.displayName}</a></td>
+                          <td class="num"><Rating p={p} at={700 + k * 110} /></td>
+                          <td class={`num ptbl__delta${deltaCls(p.delta7)}`}>{delta(p.delta7)}</td>
+                          <td class="ptbl__club">{p.club ? <a href={`/c/${encodeURIComponent(p.club.slug)}`}>{p.club.name}</a> : '—'}</td>
+                          <td class="num ptbl__games">{p.games}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

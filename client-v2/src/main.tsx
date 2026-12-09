@@ -10,10 +10,12 @@ import './engine';
 import { initialLang, setLang } from './i18n';
 import { route, startRouter } from './router';
 import { startRoomStore } from './room-store';
+import { startShellStore } from './shell-store';
 import { connect } from './socket';
 
 startRouter();
 connect();        // before any text or component: the handshake overlaps the rest of the load
 startRoomStore(); // a deep link to a room joins now
+startShellStore();
 // #589: #app holds the server's static nav + heading; render() reuses those nodes once texts and page chunk are here.
 void Promise.all([setLang(initialLang()), preloadPage(route.value.name)]).then(() => render(<App />, document.getElementById('app')!));

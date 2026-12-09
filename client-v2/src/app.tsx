@@ -7,8 +7,7 @@ import { elsewhere, notice } from './room-store';
 import { navigate, roomPath, route, switchPrefix, type RouteName } from './router';
 import { logout, me, onClient, onDisconnect } from './socket';
 import { Link } from './ui';
-import { Home } from './pages/home';
-import { Login } from './pages/login';
+import { DmDrawer, ShellNavActions, ToastStack } from './shell-ui';
 
 /**
  * preact/compat's lazy() suspends on its first render even when the chunk is already loaded, and the Suspense
@@ -27,13 +26,16 @@ function lazyPage(load: () => Promise<{ default: ComponentType }>) {
   return Object.assign(Page, { preload });
 }
 
+const Home = lazyPage(() => import('./pages/home'));
+const Login = lazyPage(() => import('./pages/login'));
 const Rankings = lazyPage(() => import('./pages/rankings'));
 const Room = lazyPage(() => import('./pages/room'));
 const Lab = lazyPage(() => import('./pages/lab'));
 
 /** Loads the chunk of the route the document opened on, so the first render already has it. Never rejects. */
 export function preloadPage(name: RouteName): Promise<void> {
-  const page = name === 'rankings' ? Rankings : name === 'room' ? Room : name === 'lab' ? Lab : null;
+  if (name === 'room' && !me.value) return Login.preload();
+  const page = name === 'home' ? Home : name === 'login' ? Login : name === 'rankings' ? Rankings : name === 'room' ? Room : name === 'lab' ? Lab : null;
   return page ? page.preload() : Promise.resolve();
 }
 
@@ -57,6 +59,7 @@ function Nav() {
       </div>
       <div class="pnav__right">
         <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
+        <ShellNavActions />
         {me.value
           ? <><span class="v2-me" data-testid="me">{me.value.displayName}</span>
               <button type="button" class="pbtn" onClick={async () => { if (await logout()) navigate('/login'); }}>{t('nav.logout')}</button></>
@@ -106,6 +109,8 @@ export function App() {
       )}
       {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}
       <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /></Suspense>
+      <DmDrawer />
+      <ToastStack />
     </>
   );
 }

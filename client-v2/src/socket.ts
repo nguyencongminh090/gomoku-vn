@@ -40,14 +40,27 @@ export function connect(): SocketClientApi | null {
   // The handshake `page` is read on (re)connect; page:set (F586) updates the live socket on each route change.
   stopPageEffect?.();
   let sent: string | null = null;
+  let dirty = false;
+  let first = true;
+  let currentPage: string = route.value.name === 'room' ? 'room' : 'lobby';
   stopPageEffect = effect(() => {
     const page = route.value.name === 'room' ? 'room' : 'lobby';
+    currentPage = page;
     const sock = client?.socket;
     if (!sock) return;
     sock.auth = { ...(sock.auth as object), page };
-    if (page !== sent && sock.connected) { sent = page; sock.emit('page:set', { page }); }
+    if (sock.connected) {
+      if (page !== sent) { sent = page; dirty = false; sock.emit('page:set', { page }); }
+    } else if (!first) {
+      dirty = true;
+    }
+    first = false;
   });
-  s.on('connect', () => { sent = null; }); // the new handshake already carries auth.page
+  s.on('connect', () => {
+    const sock = client?.socket;
+    if (dirty && sock) { sent = currentPage; dirty = false; sock.emit('page:set', { page: currentPage }); }
+    else { sent = currentPage; }
+  });
   return client;
 }
 
