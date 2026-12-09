@@ -41,7 +41,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        // Escape hatch when the installed browser revision differs from what this
+        // Escape hatch (unneeded while the installed revision matches; see e2e/README.md) when it differs from what this
         // Playwright version expects and `playwright install` is off-limits
         // (playwright-e2e-safety skill): PW_CHROMIUM_PATH=/path/to/chrome
         ...(process.env.PW_CHROMIUM_PATH
