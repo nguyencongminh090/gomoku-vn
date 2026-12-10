@@ -486,3 +486,4 @@
 | 2026-12-10 08:13 | #603 v2 router: open redirect under V2_ROOT, `$` patterns expanded in the page head (code cb7a6ade on feature/v2-spa) | [detail](fix-log/2026-12-10-b603-v2-redirect-and-shell-replace.md) |
 | 2026-12-10 08:30 | #602 points 1+2: v2 landing h1 + body in the `/` shell for signed-out visitors, manifest + sw.js registration (code 1778a25d on feature/v2-spa) | [detail](fix-log/2026-12-10-f602-v2-landing-pwa.md) |
 | 2026-12-10 16:24 | #604 v2: phone stage swipe-up never opened the sheet; club page did not fold for the keyboard (code e834cf41) | [detail](fix-log/2026-12-10-f604-v2-swipe-up-and-club-keyboard.md) |
+| 2026-12-10 16:41 | #605 offline page "Thử lại" did nothing: CSP drops inline onclick; now a plain link, worker cache v2 | [detail](fix-log/2026-12-10-b605-offline-retry-csp.md) |

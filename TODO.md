@@ -17,4 +17,3 @@ in the detail file / fix-log).
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - **#599.** v2 SPA: PC build artifact, VPS deploy/rollback & full cutover `[Model: Opus]` — [detail](docs/todo/F599-v2-spa-build-deploy-cutover.md)
 - **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](docs/todo/F600-v2-spa-room-rail-extras.md)
-- **#605.** Offline page retry button blocked by CSP (inline onclick) `[Model: Sonnet]` — [detail](docs/todo/B605-offline-retry-blocked-by-csp.md)

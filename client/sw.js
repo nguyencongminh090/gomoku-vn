@@ -2,7 +2,7 @@
 // Minimal service worker: makes the site installable (PWA) and shows a friendly offline page for
 // failed page navigations. It deliberately caches NOTHING else — games are live (socket.io), and the
 // ?v= content-hash scheme + HTTP cache already handle assets. Changing this file re-installs it.
-const CACHE = 'play3cr-offline-v1';
+const CACHE = 'play3cr-offline-v2'; // bump when offline.html changes: it is cached at install only (#605)
 const OFFLINE_URL = 'offline.html';
 
 self.addEventListener('install', (e) => {
