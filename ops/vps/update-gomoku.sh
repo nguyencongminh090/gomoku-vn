@@ -87,7 +87,8 @@ if [ "$OLD" = "$NEW" ]; then
   if [ -d "$IN" ]; then swap_v2; echo "Code already up to date ($(git rev-parse --short HEAD)); v2 build swapped, no restart needed (the server re-reads it)."; exit 0; fi
   echo "Already up to date ($(git rev-parse --short HEAD)); nothing to restart."; exit 0
 fi
-git log --oneline "$OLD..$NEW" | head -20
+# -20 in git, not `| head -20`: under pipefail git's SIGPIPE (141) ended the deploy here, code pulled, no restart.
+git --no-pager log --oneline -20 "$OLD..$NEW"
 
 echo "== 4/6 npm ci (only if package-lock.json changed)"
 if ! git diff --quiet "$OLD" "$NEW" -- package-lock.json package.json; then npm ci --omit=dev || fail "npm ci (code already pulled to $NEW; rollback: git reset --hard $OLD && npm ci --omit=dev)"; else echo "lockfile unchanged, skipped"; fi
