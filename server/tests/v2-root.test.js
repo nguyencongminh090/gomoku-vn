@@ -274,7 +274,8 @@ describe('rollback: V2_ROOT off', () => {
       const r = await get(s, p);
       expect([r.status, r.headers.get('location')]).toEqual([302, to]);
     });
-  test.each(['/', '/room.html', '/puzzles', '/u/ana', '/admin', '/api/x'])('%s is untouched', async (p) => {
+  // '/Room?id=1' used to match (Express routes ignore case) and redirect to 'undefined?id=1': V2_ROOT on serves no /Room either.
+  test.each(['/', '/room.html', '/puzzles', '/u/ana', '/admin', '/api/x', '/Room?id=1', '/RANKINGS'])('%s is untouched', async (p) => {
     expect((await get(s, p)).status).toBe(418);
   });
 });
