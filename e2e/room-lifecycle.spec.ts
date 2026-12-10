@@ -1,5 +1,6 @@
-import { test, expect, Page } from './helpers/fixtures';
+import { test, expect, Page, UI_V2 } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
+import { ROOM_URL_WITH_ID, HOME_URL } from './helpers/room';
 
 /**
  * TEST-MATRIX.md rows 16 & 17 — room lifecycle around seating and host
@@ -35,7 +36,7 @@ async function createRoomAsHost(host: { page: Page }) {
     if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
   });
   await host.page.click('#modal-confirm');
-  await host.page.waitForURL(/room\.html/, { timeout: 15000 });
+  await host.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
   await expect(host.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
   const roomId = new URL(host.page.url()).searchParams.get('id');
   expect(roomId).toBeTruthy();
@@ -109,7 +110,7 @@ test.describe('Room lifecycle — ready-window cancel and host transfer', () => 
 
     // Host leaves; not seated, so no confirm() dialog / force-resign path.
     await A.page.click('#btn-leave');
-    await A.page.waitForURL(/index\.html/, { timeout: 10000 });
+    await A.page.waitForURL(HOME_URL, { timeout: 10000 });
 
     await B.page.waitForFunction(
       (id) => (window as any).RoomState.roomData.hostId === id,
@@ -123,7 +124,7 @@ test.describe('Room lifecycle — ready-window cancel and host transfer', () => 
     const bRole = await B.page.evaluate(() => (window as any).RoomState.myRole);
     expect(bRole).toBe('host');
     await B.page.click('.tab-btn[data-tab="tab-settings"]');
-    await expect(B.page.locator('#r-boardSize')).toBeVisible({ timeout: 10000 });
+    await expect(B.page.locator(UI_V2 ? '[data-testid="set-board"]' : '#r-boardSize')).toBeVisible({ timeout: 10000 });
 
     await A.ctx.close();
     await B.ctx.close();

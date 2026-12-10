@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { authAsGuest } from './helpers/auth';
 import { cellPosition } from './helpers/board';
+import { ROOM_URL_WITH_ID } from './helpers/room';
 
 /**
  * Full end-to-end simulation of two real players using the product through
@@ -134,7 +135,7 @@ test.describe('real-player gameplay simulation', () => {
       }
     });
     await A.page.click('#modal-confirm');
-    await A.page.waitForURL(/room\.html/, { timeout: 15000 });
+    await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     await expect(A.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const roomId = new URL(A.page.url()).searchParams.get('id');
     expect(roomId, 'room id should be present in the URL after creation').toBeTruthy();

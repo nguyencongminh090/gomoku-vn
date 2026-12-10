@@ -21,20 +21,26 @@ export interface E2EUser {
 }
 
 /** Store the user the way login.js's onAuthSuccess() does, before any page script runs. */
-export async function seedSession(ctx: BrowserContext, user: E2EUser) {
-  await ctx.addInitScript((u) => {
+export async function seedSession(ctx: BrowserContext, user: E2EUser, opts: { seedOnce?: boolean } = {}) {
+  await ctx.addInitScript(({ u, once }) => {
+    // seedOnce: per tab, only the first load — a later redirect to login must find what the app itself left.
+    if (once) {
+      if (sessionStorage.getItem('e2e_seeded')) return;
+      sessionStorage.setItem('e2e_seeded', '1');
+    }
     localStorage.setItem('gvn_user', JSON.stringify(u));
-  }, user);
+  }, { u: user, once: !!opts.seedOnce });
 }
 
 async function authAs(
   ctx: BrowserContext, page: Page, path: string, data: object | undefined, what: string,
+  opts: { seedOnce?: boolean } = {},
 ) {
   const res = await page.request.post(path, data ? { data } : undefined);
   expect(res.ok(), `${what} should succeed (${res.status()})`).toBeTruthy();
   const body = await res.json();
   expect(body.user && body.user.userId, `${what} response carries a user`).toBeTruthy();
-  await seedSession(ctx, body.user);
+  await seedSession(ctx, body.user, opts);
   return { user: body.user as E2EUser, displayName: body.user.displayName as string };
 }
 
@@ -59,10 +65,12 @@ export async function singleTapPlacement(ctx: BrowserContext) {
 }
 
 /** Register a fresh member account and sign `ctx` in as it. */
-export async function authAsMember(ctx: BrowserContext, page: Page, name = 'member', displayNameOverride?: string) {
+export async function authAsMember(
+  ctx: BrowserContext, page: Page, name = 'member', displayNameOverride?: string, opts: { seedOnce?: boolean } = {},
+) {
   const username = `${name}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const password = 'testpass123';
   const displayName = displayNameOverride ?? `${name}${Math.random().toString(36).slice(2, 6)}`;
-  const r = await authAs(ctx, page, '/api/auth/register', { username, password, displayName }, `${name} register`);
+  const r = await authAs(ctx, page, '/api/auth/register', { username, password, displayName }, `${name} register`, opts);
   return { ...r, username, password };
 }

@@ -12,7 +12,7 @@
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { RoomClock } from './clock';
 import { engine, stopForGame } from './engine';
-import { serverMessage, t } from './i18n';
+import { serverMessage, t, setLang } from './i18n';
 import { markReady, moveAckMs, movePaintMs } from './metrics';
 import type { MovesView } from './room-dom';
 import { navigate, roomPath, route } from './router';
@@ -90,6 +90,18 @@ const myId = () => me.value?.userId ?? '';
 const mine = () => gs?.players.find((p) => p.userId === myId());
 const sideOf = (c: Color): Side => (c === 'BLACK' ? 'black' : 'white');
 export const currentGame = (): GameState | null => gs;
+
+// The handle v1 exposes as window.RoomState (room.js), read-only: the e2e specs drive both UIs through it (#599).
+(window as any).setLanguage = setLang; // v1's i18n.js global
+(window as any).RoomState = {
+  get gameState() { return gs; },
+  get myUser() { return me.value; },
+  get roomData() { return room.value; },
+  get myRole() { return room.value?.users.find((u) => u.userId === me.value?.userId)?.role ?? null; },
+  get mySlot() { return room.value ? room.value.users.find((u) => u.userId === me.value?.userId)?.slot ?? null : null; },
+  get boardRenderer() { return board; },
+  get timerValues() { return clock.values; },
+};
 
 function push(line: ChatLine): void { chat.value = [...chat.value.slice(1 - CHAT_MAX), line]; }
 function say(text: string): void { if (text) push({ sys: true, text }); }
@@ -790,7 +802,13 @@ export function startRoomStore(): void {
   started = true;
   effect(() => {
     const id = routeRoomId();
-    untracked(() => { creating = false; follow(id); });
+    const bare = !id && route.value.name === 'room';
+    untracked(() => {
+      creating = false;
+      follow(id);
+      // #40: a bare /room has nothing to join, so nothing would ever end the entry overlay. Signed out, Login shows.
+      if (bare && getClient()) navigate('/', { replace: true });
+    });
   });
   document.addEventListener('visibilitychange', onReturn);
   window.addEventListener('focus', onReturn);
