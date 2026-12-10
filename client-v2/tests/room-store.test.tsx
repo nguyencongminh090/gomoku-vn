@@ -426,6 +426,14 @@ test('onMoved stops the clock when d.gameOver is true', async () => {
   expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe(before);
 });
 
+test('a finished game in the room offers no engine analysis (it lives on Replay)', async () => {
+  h.fire('room:joined', joined({ gameState: gameState({ gameId: 'g1', status: 'finished', result: { winner: 'me' } }), timerSync: sync('black') }));
+  await flush();
+  expect(document.querySelector('[data-testid=result]')).not.toBeNull();
+  expect(document.querySelector('[data-testid=engine]')).toBeNull();
+  expect(document.querySelector('[data-testid=engine-run]')).toBeNull();
+});
+
 test('Offers only show to seated players in ongoing games and hide answer buttons on view-only tabs', async () => {
   // Controlling seated player in ongoing game sees offer and both Accept/Decline buttons.
   h.fire('game:draw_offered', { from: 'opp', fromName: 'Opp' });

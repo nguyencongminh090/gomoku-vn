@@ -152,16 +152,14 @@ async function main() {
     await A4.goto(srv.url + roomPath);
     check('reload into the room resumes', await poll(() => status(B.page), 'ongoing', 15000) && await poll(() => status(A4), 'ongoing'));
 
-    // Finish → analyse the finished game → rematch ends the engine.
+    // Finish → no analysis in the room (it lives on Replay) → rematch.
     await B.page.click('[data-testid=act-resign]'); await B.page.click('[data-testid=act-resign]'); // two taps (#216)
     await A4.waitForSelector('[data-testid=result]');
-    await A4.click('[data-testid=engine-run]');
-    await A4.waitForSelector('[data-testid=engine-result]', { timeout: 60000 });
-    check('the finished game can be analysed', srv.leases().length === 1);
-    await shot(A4, 'room-analysis');
+    check('no engine button in the room', await A4.$('[data-testid=engine-run]') === null);
+    await shot(A4, 'room-finished');
     await A4.click('[data-testid=ready]');
     await B.page.click('[data-testid=ready]');
-    check('a new game ends the engine', await poll(() => srv.leases().length, 0) && await poll(() => status(A4), 'ongoing'));
+    check('a rematch starts', await poll(() => status(A4), 'ongoing'));
     await A4.click('[data-testid=leave]');
     check('leave returns home', await poll(() => new URL(A4.url()).pathname, '/v2/'), A4.url());
     await B.page.click('[data-testid=leave]');
