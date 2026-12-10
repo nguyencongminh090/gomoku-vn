@@ -39,6 +39,8 @@ export function pageForRoute(name: RouteName): 'lobby' | 'room' | 'tournament' |
 export function connect(): SocketClientApi | null {
   if (client) return client;
   if (!me.value && !GvnSession.hasBelievedSession()) return null;
+  // Kicked: the session is revoked. A socket here would be refused and reload login.html, losing the notice (v1's login opens none).
+  try { if (sessionStorage.getItem('gvn_kicked_notice')) return null; } catch { /* storage blocked */ }
   client = SocketClient.shared();
   const s = client.socket;
   if (!s) { client = null; return null; }

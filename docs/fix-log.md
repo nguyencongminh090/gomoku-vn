@@ -496,3 +496,4 @@
 | 2026-12-10 18:15 | Correction: 2026-12-10-f599-update-script-sigpipe wrongly said the bug was on main; update-gomoku.sh is dev-only (a6aaed31), no main PR | [detail](fix-log/2026-12-10-f599-sigpipe-entry-correction.md) |
 | 2026-12-10 20:56 | #599 v2: seat clocks were blank for a frame when first shown (room + tournament match) | [detail](fix-log/2026-12-10-f599-v2-clock-blank-frame.md) |
 | 2026-12-10 20:56 | #599 v2: bare /room (no ?id=) stayed on the entry overlay for good | [detail](fix-log/2026-12-10-f599-v2-bare-room.md) |
+| 2026-12-10 20:56 | #599 v2: a kicked member lost the "other device" notice and landed in the lobby | [detail](fix-log/2026-12-10-f599-v2-kicked-notice.md) |

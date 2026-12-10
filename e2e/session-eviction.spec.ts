@@ -1,7 +1,6 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember, seedSession } from './helpers/auth';
 import { createRoom, joinRoom, sit, HOME_URL, LOGIN_URL } from './helpers/room';
-import { UI_V2 } from './helpers/fixtures';
 
 /**
  * TEST-MATRIX.md row 20 — single-session-per-user eviction (#68) & same-session
@@ -17,13 +16,12 @@ import { UI_V2 } from './helpers/fixtures';
 
 test.describe('Session eviction & multi-tab (F573)', () => {
   test('logging in as the same user from a second connection evicts the first', async ({ browser }) => {
-    test.fixme(UI_V2, '#599 e2e port: v2 loses the kicked notice and bounces a kicked member to the lobby');
     test.setTimeout(60_000);
 
     const ctxA = await browser.newContext();
     const pageA: Page = await ctxA.newPage();
 
-    const { username, password } = await authAsMember(ctxA, pageA, 'qauser');
+    const { username, password } = await authAsMember(ctxA, pageA, 'qauser', undefined, { seedOnce: true });
 
     await pageA.goto('/index.html#rooms');
     await expect(pageA.locator('#btn-create')).toBeVisible({ timeout: 15000 });
@@ -51,12 +49,11 @@ test.describe('Session eviction & multi-tab (F573)', () => {
   });
 
   test('same session in two tabs stays live (member & guest); second device evicts BOTH tabs', async ({ browser }) => {
-    test.fixme(UI_V2, '#599 e2e port: v2 loses the kicked notice and bounces a kicked member to the lobby');
     test.setTimeout(60_000);
 
     const ctxA = await browser.newContext();
     const tab1 = await ctxA.newPage();
-    const { username, password } = await authAsMember(ctxA, tab1, 'mtab');
+    const { username, password } = await authAsMember(ctxA, tab1, 'mtab', undefined, { seedOnce: true });
 
     await tab1.goto('/index.html#rooms');
     await expect(tab1.locator('#btn-create')).toBeVisible({ timeout: 15000 });
