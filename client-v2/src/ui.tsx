@@ -4,8 +4,8 @@ import { href, navigate } from './router';
 
 const SPRITE = '/assets/icons/phosphor-sprite.svg';
 
-export function Icon({ name }: { name: string }) {
-  return <svg class="icon" width="18" height="18" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
+export function Icon({ name, class: cls }: { name: string; class?: string }) {
+  return <svg class={cls ? `icon ${cls}` : 'icon'} width="18" height="18" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
 }
 
 /** In-app link: a normal <a> (middle click, copy link), routed without a page load on a plain click. */

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Real-browser pass for F594 (v2 Replay + post-game engine analysis). Real server on a throwaway DB,
- * two members, real Rapfi WASM engine leases, no mocks.
+ * Real-browser pass for F594 (v2 Replay). Real server on a throwaway DB,
+ * two members, no mocks.
  *   npm --prefix client-v2 run build
- *   ENGINE_FILES_DIR=/path/to/server/engine-files node tools/v2-replay-check.js [--browser chromium] [--port 3106]
+ *   node tools/v2-replay-check.js [--browser chromium] [--port 3106]
  */
 const { boot, launch, member, startGame, clickCell, poll, arg } = require('./v2-harness');
 
@@ -117,12 +117,9 @@ async function main() {
     await a.click('#btn-delete-branch');
     check('delete branch removes variation', await poll(() => a.locator('#rp-moves .rp-var').count(), 0));
 
-    // Share & export
+    // Share (v1 has no export and no engine on a replay, #604 E4)
     await a.click('#rp-share');
     check('share shows toast', await poll(async () => !(await a.locator('#rp-toast').isHidden()), true));
-    await a.click('#rp-export');
-    check('export shows toast', await poll(async () => /xuất|JSON/i.test(await a.textContent('#rp-toast')), true));
-
     // Cheat report (pick the opponent's seat so the server doesn't reject self-report with 400)
     await a.click('#rr-open');
     const blackText = await a.textContent('#rr-black');
@@ -130,63 +127,6 @@ async function main() {
     await a.fill('#rr-reason', 'test report');
     await a.click('#rr-submit');
     check('cheat report submitted', await poll(async () => /Đã gửi|sent/i.test(await a.textContent('#rr-msg')), true), await a.textContent('#rr-msg'));
-
-    // Post-game engine analysis at current ply (3)
-    await a.click('[data-testid=engine-run]');
-    await a.waitForSelector('[data-testid=engine-result]', { timeout: 60000 });
-    const run = await a.$eval('[data-testid=engine-result]', (e) => ({
-      variant: e.dataset.variant,
-      threads: Number(e.dataset.threads),
-      ply: Number(e.dataset.ply),
-    }));
-    report.numbers.engine = run;
-    check('engine runs multi-thread at current ply', run.variant === 'multi' && run.threads > 1 && run.ply === 3, run);
-    check('one engine lease held', srv.leases().length === 1, srv.leases().length);
-
-    // Stepping moves on the same replay keeps the engine ready (no accidental dispose from URL sync)
-    await a.click('#btn-prev');
-    check('stepping moves keeps engine ready', (await engineState(a)) === 'ready' && srv.leases().length === 1);
-
-    // Switching to another replay ID disposes old engine and clears stale result
-    await a.evaluate((id) => {
-      const link = document.createElement('a');
-      link.href = `/v2/replay/${id}`;
-      document.body.appendChild(link);
-    }, g2);
-    // Navigate via SPA (profile or direct goto — test SPA popstate/link)
-    await a.goto(`${srv.url}/v2/u/${A.username}`);
-    await a.waitForSelector('[data-testid=pf-content]');
-    check('route leave from replay releases lease', await poll(() => srv.leases().length, 0), srv.leases().length);
-    if (kind !== 'webkit') {
-      check('route leave ends every worker', await poll(() => a.workers().length, 0), a.workers().length);
-    }
-
-    // Open g1 then SPA-navigate straight to g2 while engine is active (game switch cleanup)
-    await a.goto(`${srv.url}/v2/replay/${g1}?move=2`);
-    await a.waitForSelector('#rp-moves .rp-mv');
-    await a.click('[data-testid=engine-run]');
-    await a.waitForSelector('[data-testid=engine-result]', { timeout: 60000 });
-    check('engine active on g1 before switch', srv.leases().length === 1);
-    await a.evaluate((id) => {
-      window.history.pushState(null, '', `/v2/replay/${id}`);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }, g2);
-    await poll(() => srv.leases().length, 0);
-    check('switching replay IDs disposes lease and clears result', srv.leases().length === 0 && (await a.locator('[data-testid=engine-result]').count()) === 0);
-    if (kind !== 'webkit') {
-      check('switching replay IDs ends workers', await poll(() => a.workers().length, 0), a.workers().length);
-    }
-
-    // Live game in tab 1 denies engine lease cleanly on replay tab 2 (ENGINE_IN_LIVE_GAME)
-    const A2 = await A.ctx.newPage();
-    watch(A2, 'A2');
-    await startGame(a, B.page, srv.url);
-    await A2.goto(`${srv.url}/v2/replay/${g1}?move=2`);
-    await A2.waitForSelector('[data-testid=engine-run]');
-    await A2.click('[data-testid=engine-run]');
-    check('ENGINE_IN_LIVE_GAME denied cleanly while live game open', await poll(async () => (await A2.innerText('[data-testid=engine]')).includes('ENGINE_IN_LIVE_GAME'), true));
-    check('no lease leaked on denial', srv.leases().length === 0, srv.leases().length);
-    await A2.close();
 
     // Deep links + English prefix + missing game error
     for (const p of [`/v2/replay/${g1}`, `/en/v2/replay/${g1}?move=2`]) {

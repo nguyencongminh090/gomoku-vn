@@ -1,15 +1,15 @@
 /** app.tsx — the shell that stays mounted: nav, connection banner, way back to a running game. */
 import { h, type ComponentType } from 'preact';
 import { Suspense } from 'preact/compat';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { lang, setLang, t } from './i18n';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from './i18n';
+import { Nav } from './nav';
 import { elsewhere, notice } from './room-store';
 import { tmatchElsewhere } from './tmatch-store';
-import { navigate, roomPath, route, switchPrefix, tournamentMatchPath, type RouteName } from './router';
-import { canAdmin } from './shell-store';
-import { logout, me, onClient, onDisconnect } from './socket';
-import { Link } from './ui';
-import { DmDrawer, ShellNavActions, ToastStack } from './shell-ui';
+import { navigate, roomPath, route, tournamentMatchPath, type RouteName } from './router';
+import { me, onClient, onDisconnect } from './socket';
+import { scopeRouteCss } from './route-css';
+import { DmDrawer, ToastStack } from './shell-ui';
 
 /**
  * preact/compat's lazy() suspends on its first render even when the chunk is already loaded, and the Suspense
@@ -56,50 +56,6 @@ export function preloadPage(name: RouteName): Promise<void> {
   };
   const page = pages[name] ?? null;
   return page ? page.preload() : Promise.resolve();
-}
-
-const NAV: Array<[RouteName, string, string]> = [
-  ['home', '/', 'shell.lobby'],
-  ['rankings', '/rankings', 'lobby.rankings'],
-  ['puzzles', '/puzzles', 'shell.learn'],
-  ['tournament', '/tournaments', 'shell.tournaments_short'],
-  ['clubs', '/clubs', 'shell.clubs_short'],
-  ['lab', '/lab', 'v2.lab'],
-];
-
-const isNavActive = (navName: RouteName, here: RouteName): boolean =>
-  navName === here || (navName === 'puzzles' && (here === 'puzzles_mine' || here === 'puzzles_play' || here === 'puzzles_editor'));
-
-function toggleLang() {
-  const next = lang.value === 'vi' ? 'en' : 'vi';
-  switchPrefix(next);
-  void setLang(next);
-}
-
-function Nav() {
-  const here = route.value.name;
-  return (
-    <nav class="pnav v2-nav">
-      <Link to="/" class="pnav__brand"><span class="pnav__word">Play<b>3CR</b></span></Link>
-      <div class="pnav__links">
-        {NAV.map(([name, to, key]) => {
-          const active = isNavActive(name, here);
-          return <Link key={name} to={to} class={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>{t(key)}</Link>;
-        })}
-      </div>
-      <div class="pnav__right">
-        <button type="button" class="pbtn" onClick={toggleLang}>{lang.value === 'vi' ? 'EN' : 'VI'}</button>
-        <ShellNavActions />
-        {me.value && !me.value.isGuest && canAdmin.value && <Link to="/admin" class="pbtn" data-testid="nav-admin">{t('shell.menu_admin')}</Link>}
-        {me.value && !me.value.isGuest && <Link to="/social" class="pbtn" data-testid="nav-social">{t('shell.menu_social')}</Link>}
-        <Link to="/settings" class="pbtn" data-testid="nav-settings">{t('settings.page_title')}</Link>
-        {me.value
-          ? <><Link to="/profile" class="v2-me" data-testid="me">{me.value.displayName}</Link>
-              <button type="button" class="pbtn" onClick={async () => { if (await logout()) navigate('/login'); }}>{t('nav.logout')}</button></>
-          : <Link to="/login" class="pnav__login">{t('login.btn_login')}</Link>}
-      </div>
-    </nav>
-  );
 }
 
 /** SocketClient writes the text and toggles .visible itself. */
@@ -181,9 +137,12 @@ function AdminGate() {
   );
 }
 
+/** The routes that show Login: it is v1's page of its own, without the nav. server/v2/shell.js does the same. */
+const showsLogin = (name: RouteName): boolean => name === 'login' || ((name === 'room' || name === 'tournament-match') && !me.value);
+
 function Page() {
   const r = route.value;
-  if (r.name === 'login' || ((r.name === 'room' || r.name === 'tournament-match') && !me.value)) return <Login />;
+  if (showsLogin(r.name)) return <Login />;
   switch (r.name) {
     case 'home': return <Home />;
     case 'rankings': return <Rankings />;
@@ -206,11 +165,21 @@ function Page() {
   }
 }
 
+/**
+ * Mounted next to Page inside Suspense: its layout effect runs only once the page's chunk (and so its CSS) is in,
+ * then the sheets of other routes go off (route-css.ts). Login brings its own inline sheet: no route sheet is on.
+ */
+function CssScope() {
+  const name = showsLogin(route.value.name) ? 'login' : route.value.name;
+  useLayoutEffect(() => { scopeRouteCss(name); }, [name]);
+  return null;
+}
+
 export function App() {
   return (
     <>
       <StatusBanner />
-      <Nav />
+      {!showsLogin(route.value.name) && route.value.name !== 'room' && route.value.name !== 'tournament-match' && <Nav />}
       {elsewhere.value && (
         <div class="v2-return" role="alert">
           <span>{t('v2.back_to_game')}</span>
@@ -224,7 +193,7 @@ export function App() {
         </div>
       )}
       {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}
-      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /></Suspense>
+      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /></Suspense>
       <DmDrawer />
       <ToastStack />
     </>

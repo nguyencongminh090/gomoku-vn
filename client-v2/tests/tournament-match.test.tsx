@@ -347,6 +347,18 @@ describe('#597 review: leave lock (TODO #62/#88)', () => {
     expect(released.tagName).toBe('A');
     expect(released.getAttribute('href')).toContain('/tournament?id=T1');
   });
+
+  test('the bar\'s ⚙ opens v1\'s settings panel over the match, without leaving it (#604 mimic (a))', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+    const gear = host.querySelector<HTMLButtonElement>('.topnav__right #btn-settings.topnav__btn--icon')!;
+    expect(gear).not.toBeNull();
+    gear.click();
+    await vi.waitFor(() => expect(document.querySelector('#gset-overlay.visible .gset-panel')).not.toBeNull());
+    expect(route.value.name).toBe('tournament-match');
+  });
 });
 
 describe('#558 series progression & absence countdown', () => {

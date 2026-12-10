@@ -19,6 +19,8 @@ const report = { browser: kind, checks: {}, numbers: {}, console: [] };
 const check = (name, ok, detail) => { report.checks[name] = ok ? 'ok' : `FAIL ${JSON.stringify(detail ?? null)}`; };
 const iso = (p) => p.evaluate(() => globalThis.crossOriginIsolated === true);
 const status = (p) => p.getAttribute('.v2-room', 'data-status');
+// The lab has no nav link (v1 has no such page, #604): an in-app navigation, as the router does it.
+const toLab = (p) => p.evaluate(() => { history.pushState(null, '', '/v2/lab'); dispatchEvent(new PopStateEvent('popstate')); });
 const seatPresence = (p, n) => p.getAttribute(`[data-testid=seat-${n}]`, 'data-presence');
 const engineState = (p) => p.getAttribute('[data-testid=engine]', 'data-state');
 
@@ -48,7 +50,7 @@ async function main() {
     }
 
     // ── Engine on the lab page ──
-    await A.page.click('a[href$="/v2/lab"]');
+    await toLab(A.page);
     await A.page.click('[data-testid=engine-run]');
     await A.page.waitForSelector('[data-testid=engine-result]', { timeout: 60000 });
     const run = await A.page.$eval('[data-testid=engine-result]', (e) => ({ variant: e.dataset.variant, threads: Number(e.dataset.threads), text: e.innerText }));
@@ -82,7 +84,7 @@ async function main() {
     await A.page.waitForTimeout(1500); // Chromium lists terminated pthread workers for up to ~2 s, hence the poll
     check('leaving during load leaves no lease and no worker', srv.leases().length === 0 && (kind === 'webkit' || await poll(workers, 0)), { l: srv.leases().length, w: workers() });
     // The socket drops: the lease dies with it, a new one is asked for after the reconnect.
-    await A.page.click('a[href$="/v2/lab"]');
+    await toLab(A.page);
     await A.page.click('[data-testid=engine-run]');
     await poll(() => engineState(A.page), 'ready', 60000);
     const lease1 = srv.leases()[0].id;
@@ -116,7 +118,7 @@ async function main() {
 
     // Another tab alive (A3), the game tab changes route → absent.
     const sid = await A.page.evaluate(() => window.__gvnSharedClient.socket.id);
-    await A.page.click('a[href$="/v2/rankings"]');
+    await A.page.click('.rnav__brand'); // the room's own bar, no site nav (#604)
     check('leaving the game route pauses the casual game', await poll(() => status(B.page), 'interrupted'));
     check('the opponent sees an absence', await poll(() => seatPresence(B.page, 1), 'disconnected'), await seatPresence(B.page, 1));
     check('the leaver is offered the way back', await A.page.isVisible('.v2-return'));
@@ -168,7 +170,7 @@ async function main() {
     const C = await member(browser, srv.url, watch, 'C');
     const D = await member(browser, srv.url, watch, 'D');
     await startGame(C.page, D.page, srv.url, { rated: true });
-    await C.page.click('a[href$="/v2/rankings"]');
+    await C.page.click('.rnav__brand');
     check('rated: route leave shows an absence, game stays ongoing', await poll(() => seatPresence(D.page, 1), 'disconnected') && await status(D.page) === 'ongoing');
     await C.page.click('.v2-return button');
     check('rated: back at the board', await poll(async () => (await seatPresence(D.page, 1)) !== 'disconnected', true));

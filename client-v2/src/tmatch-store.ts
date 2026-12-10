@@ -14,6 +14,7 @@
  */
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { RoomClock } from './clock';
+import { movesView, type MovesView } from './room-dom';
 import { stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
 import { navigate, route, tournamentMatchPath, tournamentPath } from './router';
@@ -118,7 +119,7 @@ interface TMatchGameState extends Omit<GameState, 'players'> {
 
 let gs: TMatchGameState | null = null;
 let board: BoardApi | null = null;
-let moveListHost: HTMLElement | null = null;
+let moves: MovesView | null = null;
 let current: TMatchTarget | null = null;
 let nextColor: Color | null = null;
 let lastStone: Cell | null = null;
@@ -191,46 +192,13 @@ function publishMeta(): void {
 
 // ── Imperative move list (0 Preact re-renders per move) ─────────────────────
 
-function formatMoveCoord(x: number, y: number, size: number): string {
-  return kit?.Coords ? kit.Coords.label(x, y, size) : `${x},${y}`;
-}
+const syncMoves = (): void => { moves?.update(gs?.moveHistory ?? [], gs?.boardSize ?? 15); };
 
-function rebuildMoveList(): void {
-  const el = moveListHost;
-  if (!el) return;
-  const history = gs?.moveHistory || [];
-  if (!history.length) {
-    el.innerHTML = `<li class="moves__empty">${t('room.moves_empty')}</li>`;
-    return;
-  }
-  const size = gs!.boardSize;
-  const last = history.length - 1;
-  el.innerHTML = history.map((m, i) => {
-    const pc = typeof pieceSvg === 'function' ? pieceSvg(m.color === 'BLACK' ? 1 : 2, 'moves-grid__pc') : '';
-    return `<li${i === last ? ' class="moves-grid__cur"' : ''}><em>${i + 1}.</em>${pc}<b>${formatMoveCoord(m.x, m.y, size)}</b></li>`;
-  }).join('');
-  el.scrollTop = el.scrollHeight;
-}
-
-function appendMoveItem(index: number): void {
-  const el = moveListHost;
-  if (!el || !gs) return;
-  const m = gs.moveHistory[index];
-  const cells = el.querySelectorAll('li:not(.moves__empty)').length;
-  if (!m || index === 0 || cells !== index) { rebuildMoveList(); return; }
-  el.querySelector('.moves-grid__cur')?.classList.remove('moves-grid__cur');
-  const pc = typeof pieceSvg === 'function' ? pieceSvg(m.color === 'BLACK' ? 1 : 2, 'moves-grid__pc') : '';
-  const li = document.createElement('li');
-  li.className = 'moves-grid__cur';
-  li.innerHTML = `<em>${index + 1}.</em>${pc}<b>${formatMoveCoord(m.x, m.y, gs.boardSize)}</b>`;
-  el.appendChild(li);
-  el.scrollTop = el.scrollHeight;
-}
-
-export function mountMoveList(el: HTMLElement): () => void {
-  moveListHost = el;
-  rebuildMoveList();
-  return () => { if (moveListHost === el) moveListHost = null; };
+export function mountMoves(list: HTMLElement, pane: HTMLElement, grid: HTMLElement): () => void {
+  const view = movesView(list, pane, () => t('room.moves_empty'), grid);
+  moves = view;
+  syncMoves();
+  return () => { if (moves === view) moves = null; };
 }
 
 // ── Imperative board (outside Preact) ───────────────────────────────────────
@@ -315,7 +283,11 @@ function applied(): void {
 export function mountBoard(host: HTMLElement): () => void {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'match-canvas';
-  host.appendChild(svg);
+  const wrap = document.createElement('div'); // v1's wrapper: board.js sizes the board from it
+  wrap.className = 'board-canvas-wrap';
+  wrap.id = 'board-wrap';
+  wrap.appendChild(svg);
+  host.appendChild(wrap);
   let clickMode = 'double';
   try { if (localStorage.getItem('gomoku_click_mode') === 'single') clickMode = 'single'; } catch { /* ignore */ }
   const b = new BoardRenderer(svg, {
@@ -466,7 +438,7 @@ function reset(): void {
   lastStone = null;
   awayPlayers = new Map();
   clock.reset();
-  if (moveListHost) moveListHost.innerHTML = '';
+  moves?.update([], 0);
   batch(() => {
     matchMeta.value = null;
     series.value = null;
@@ -556,7 +528,7 @@ function onInit(data: TMatchGameState & { series?: SeriesInfo | null; disconnect
   else if (gs.status !== 'ongoing') clock.stop();
 
   applied();
-  rebuildMoveList();
+  syncMoves();
 }
 
 function onMoved(arr: unknown[]): void {
@@ -581,7 +553,7 @@ function onMoved(arr: unknown[]): void {
 
   // Ordinary move: ONLY imperative board + clock + move list (0 Preact re-renders!).
   applied();
-  appendMoveItem(gs.moveHistory.length - 1);
+  syncMoves();
   if (data.gameOver) publishMeta();
 }
 
@@ -601,7 +573,7 @@ function onSwap2State(data: Partial<TMatchGameState> & { pairingId: string; open
   clearOptimistic();
   publishMeta();
   applied();
-  rebuildMoveList();
+  syncMoves();
 }
 
 function onEnded(data: {

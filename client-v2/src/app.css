@@ -1,15 +1,13 @@
 /* Shell pieces v1 has no class for. */
 .pav img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.v2-nav { gap: 16px; }
-.v2-me { font-size: var(--text-sm); font-weight: 600; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.v2-home, .v2-login { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
-.v2-login form { display: grid; gap: 12px; width: min(100%, 320px); }
-.v2-login label { display: grid; gap: 4px; font-size: var(--text-sm); }
-.v2-login input { min-height: 44px; padding: 0 12px; box-sizing: border-box; font: inherit; color: var(--c-ink); background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
+.v2-home { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.page-split { visibility: hidden; } /* until pages/login.tsx has v1's login.css on the page */
 .v2-error { color: var(--c-error); }
 .v2-notice, .v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
 .v2-notice:empty { display: none; }
+/* On the home screen v1's nav floats over the top of the page: a banner or notice sits below it, or it is covered. */
+body.zen-lobby.is-home #pl-shell + :is(.v2-return, .v2-notice) { position: relative; z-index: 11; top: 56px; }
 .v2-box { margin: 0; padding: 12px; background: var(--c-surface); border-radius: var(--radius-lg); }
 .v2-box p { margin: 0 0 8px; }
 .v2-box p:last-child { margin: 0; }
@@ -63,10 +61,10 @@
 .v2-toast__x { border: 0; background: none; color: var(--c-ink-3); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px 6px; }
 
 @media (max-width: 768px) {
-  .v2-nav { height: auto; flex-wrap: wrap; padding: 4px 12px; gap: 0 8px; }
-  .v2-nav .pnav__links { display: flex; order: 1; flex-basis: 100%; }
-  .v2-nav .pnav__links a { padding: 8px 6px; white-space: nowrap; }
-  .v2-me { display: none; }
-  .v2-dm { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(70vh, 480px); }
+  .v2-dm { right: 8px; left: 8px; bottom: 72px; width: auto; height: min(70vh, 480px); }
   .v2-toasts { right: 8px; left: 8px; width: auto; }
 }
+.v2-err { color: var(--c-danger-fill); }
+/* Preact wrappers that must not become a box of their own inside v1's flex and grid layouts (#604). */
+.v2-contents { display: contents; }
+#game-controls .v2-engine { flex: 1 1 100%; min-width: 0; }

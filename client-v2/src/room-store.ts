@@ -119,7 +119,11 @@ function clockSide(g: GameState, userId: string): Side | null {
 export function mountBoard(host: HTMLElement): () => void {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'game-canvas';
-  host.appendChild(svg);
+  const wrap = document.createElement('div');
+  wrap.className = 'board-canvas-wrap';
+  wrap.id = 'board-wrap';
+  wrap.appendChild(svg);
+  host.appendChild(wrap);
   let clickMode = 'double';
   try { if (localStorage.getItem('gomoku_click_mode') === 'single') clickMode = 'single'; } catch { /* storage blocked */ }
   const b = new BoardRenderer(svg, { boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode, onCellClick: cellClick });

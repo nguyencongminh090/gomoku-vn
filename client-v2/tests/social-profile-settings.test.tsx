@@ -69,7 +69,17 @@ test('/u/a/b and a malformed name are not profiles', () => {
 
 // ── settings ────────────────────────────────────────────────────────────────
 
+const GUEST = { userId: 'g1', displayName: 'Guest', isGuest: true };
+
+test('Settings: a visitor without a session is sent to the login page, as in v1', async () => {
+  navigate('/settings');
+  render(<Settings />, app());
+  await flush();
+  expect(route.value.name).toBe('login');
+});
+
 test('Settings (guest): no profile tab; click mode and sound go to the same keys as v1', async () => {
+  me.value = GUEST;
   navigate('/settings');
   render(<Settings />, app());
   await flush();
@@ -86,6 +96,7 @@ test('Settings (guest): no profile tab; click mode and sound go to the same keys
 });
 
 test('Settings: language switch updates the cookie and URL prefix without a reload', async () => {
+  me.value = GUEST;
   history.replaceState(null, '', '/v2/settings');
   navigate('/settings', { replace: true });
   render(<Settings />, app());
@@ -101,6 +112,7 @@ test('Settings: language switch updates the cookie and URL prefix without a relo
 });
 
 test('Settings: only a /room path is accepted as ?return= (no open redirect)', async () => {
+  me.value = GUEST;
   for (const [ret, shown] of [['/room?id=ABC', true], ['//evil.example', false], ['https://evil.example', false], ['/room\\x', false]] as const) {
     history.replaceState(null, '', '/v2/settings');
     route.value = parse({ pathname: '/v2/settings', search: `?return=${encodeURIComponent(ret)}` });

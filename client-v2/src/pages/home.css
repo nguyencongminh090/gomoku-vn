@@ -1,97 +1,14 @@
-/* home.css — Lobby / Home route styles (loaded lazily with home.tsx, 0 cost on /v2/rankings). */
-.v2-home { width: min(100%, 1180px); align-items: stretch; gap: 18px; }
-.v2-home__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 16px; }
-.v2-home__head h1 { margin: 0; }
-.v2-home__stats { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--text-sm); color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
-.v2-home__stat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--c-surface); border: 1px solid var(--c-border); }
-.v2-home__stat b { color: var(--c-ink); }
-.v2-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-success); display: inline-block; }
-.v2-dot--live { background: var(--c-accent); }
+/*
+ * home.css — v1's lobby sheets in client/index.html's order (#604).
+ * One file on purpose: imported one by one from home.tsx, Vite moved lobby.css + shell.css (shared with the room) into
+ * a chunk loaded after home-hero.css, so shell.css's `.zen-hero__eyebrow { display: none }` beat the landing's phone rule.
+ */
+@import '@v1/css/lobby.css';
+@import '@v1/css/lobby-zen.css';
+@import '@v1/css/shell.css';
+@import '@v1/css/rules-guide.css';
+@import '@v1/css/rooms-hall.css';
+@import '@v1/css/rooms-h.css';
+@import '@v1/css/home-hero.css';
+@import '@v1/css/home-lamp.css';
 
-/* Signed-out landing */
-.v2-land { display: grid; gap: 16px; padding: 20px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg, 14px); }
-.v2-land__eyebrow { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--c-brand-text); }
-.v2-land__title { margin: 0; font-size: var(--text-xl, 28px); font-weight: 800; line-height: 1.2; text-wrap: balance; }
-.v2-land__pitch { margin: 0; color: var(--c-ink-2); max-width: 65ch; }
-.v2-land__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
-.v2-land__grid li { padding: 14px; border-radius: var(--radius); background: var(--c-fill); }
-.v2-land__grid h2 { margin: 0 0 6px; font-size: var(--text-base, 15px); }
-.v2-land__grid p { margin: 0; font-size: var(--text-sm); color: var(--c-ink-2); }
-
-/* News + Active game banner */
-.v2-news { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); }
-.v2-news__item { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--c-ink); text-decoration: none; margin: 0; }
-.v2-news__tag { padding: 2px 7px; border-radius: 6px; font-size: var(--text-xs); font-weight: 700; background: var(--c-fill); color: var(--c-brand-text); }
-.v2-active-banner { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--c-surface);
-  border: 1px solid var(--c-brand); border-left: 4px solid var(--c-brand); border-radius: var(--radius-lg, 12px); }
-.v2-active-banner h2 { margin: 0; font-size: var(--text-sm); color: var(--c-ink-2); }
-.v2-active-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.v2-active-row__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--text-xs); color: var(--c-ink-3); }
-
-/* Quick match + Actions bar */
-.v2-qm { display: grid; gap: 12px; padding: 16px; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg, 14px); }
-.v2-qm__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.v2-qm__select { min-height: 40px; padding: 0 10px; font: inherit; font-size: var(--text-sm); color: var(--c-ink); background: var(--c-field);
-  border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
-.v2-qm__searching { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 12px; border-radius: var(--radius); background: var(--c-fill); font-size: var(--text-sm); }
-.v2-qm__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--c-ink-3); margin: 0; }
-.v2-home__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.v2-code-form { display: inline-flex; align-items: center; gap: 6px; }
-.v2-code-form input { width: 120px; min-height: 38px; padding: 0 10px; font: inherit; text-transform: uppercase;
-  color: var(--c-ink); background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
-
-/* Live featured games strip */
-.v2-live-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
-.v2-live-card { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--c-border);
-  border-radius: var(--radius); background: var(--c-surface); color: inherit; cursor: pointer; text-align: left; font: inherit; }
-.v2-live-card:hover { border-color: var(--c-brand); }
-.v2-live-mini { width: 54px; height: 42px; flex: none; border-radius: 6px; background: var(--board-bg); }
-.v2-live-mini path { stroke: var(--board-line); stroke-width: .7; fill: none; }
-.v2-live-card__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); }
-.v2-live-card__info b { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Main 2-column grid: Room list + Online users mirror */
-.v2-lobby-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
-.v2-rooms, .v2-roster { display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--c-surface);
-  border: 1px solid var(--c-border); border-radius: var(--radius-lg, 14px); min-width: 0; }
-.v2-rooms__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.v2-rooms__tab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--c-border);
-  border-radius: 999px; background: transparent; color: var(--c-ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
-.v2-rooms__tab[aria-selected="true"] { background: var(--c-brand); color: var(--c-on-brand); border-color: var(--c-brand); }
-.v2-rooms__tab-n { font-size: var(--text-xs); opacity: .85; font-variant-numeric: tabular-nums; }
-.v2-rooms__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.v2-rooms__search { flex: 1; min-width: 160px; }
-.v2-rooms__search input { width: 100%; min-height: 36px; padding: 0 10px; box-sizing: border-box; font: inherit; font-size: var(--text-sm);
-  color: var(--c-ink); background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
-.v2-rooms__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.v2-room-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-bg); }
-.v2-room-card__top { display: flex; align-items: center; gap: 8px; }
-.v2-room-card__code { font-weight: 800; font-variant-numeric: tabular-nums; }
-.v2-room-card__st { padding: 2px 7px; border-radius: 999px; font-size: var(--text-xs); font-weight: 700; background: var(--c-fill); color: var(--c-ink-2); }
-.v2-room-card__st.is-open { color: var(--c-success); }
-.v2-room-card__st.is-live { color: var(--c-accent); }
-.v2-room-card__eye { font-size: var(--text-xs); color: var(--c-ink-3); }
-.v2-room-card__join { margin-left: auto; min-height: 32px; padding: 4px 12px; font-size: var(--text-xs); }
-.v2-room-card__seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--text-sm); }
-.v2-room-card__seat { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.v2-room-card__seat-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v2-room-card__seat.is-empty { color: var(--c-ink-3); font-style: italic; }
-.v2-room-card__elo { font-size: var(--text-xs); color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
-.v2-room-card__foot { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--text-xs); color: var(--c-ink-3); border-top: 1px solid var(--c-border); padding-top: 6px; }
-.v2-rooms__empty { text-align: center; padding: 24px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--c-ink-2); }
-
-/* Online users mirror */
-.v2-roster__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.v2-roster__head h2 { margin: 0; font-size: var(--text-base, 15px); }
-.v2-roster__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 520px; overflow-y: auto; }
-.v2-roster__group { font-size: var(--text-xs); font-weight: 700; color: var(--c-ink-3); padding: 6px 4px 2px; }
-.v2-roster__row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius);
-  background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
-.v2-roster__row:hover { background: var(--c-fill); }
-.v2-roster__row.is-me { cursor: default; opacity: .85; }
-.v2-roster__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v2-roster__rank { font-size: var(--text-xs); color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
-
-@media (max-width: 860px) {
-  .v2-lobby-grid { grid-template-columns: 1fr; }
-}

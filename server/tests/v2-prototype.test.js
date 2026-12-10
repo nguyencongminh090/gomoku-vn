@@ -147,13 +147,17 @@ describe('#589 static shell', () => {
     expect(html).toMatch(`/v2/assets/${l}-1.js`);
     if (l === 'en') expect(html).toMatch('<a class="is-active" aria-current="page" href="/en/v2/rankings">Rankings</a>');
   });
-  test('room: nav only (needs the session); unknown route: 404 with the nav', async () => {
+  test('room: no site nav (v1 own bar); unknown route: 404 with the nav', async () => {
     const room = await page('/v2/room?id=X');
     expect(room.html).toMatch('/v2/assets/room-1.js');
-    expect(room.html).not.toMatch('<h1');
+    expect(room.html).toMatch('class="page-split"'); // signed out: the login shell
+    expect(room.html).not.toMatch('class="pnav');
+    const signed = await page('/v2/room?id=X', { cookie: `${require('../config').SESSION_COOKIE_NAME}=abc` });
+    expect(signed.html).not.toMatch('<h1');
+    expect(signed.html).not.toMatch('class="pnav');
     const missing = await page('/v2/nope');
     expect(missing.r.status).toBe(404);
-    expect(missing.html).toMatch('class="pnav v2-nav"');
+    expect(missing.html).toMatch('class="pnav"');
   });
   test('F598 admin: static shell never preloads admin JS/CSS chunks', async () => {
     const adm = await page('/v2/admin');

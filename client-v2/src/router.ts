@@ -8,7 +8,8 @@ export type RouteName =
   | 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay'
   | 'clubs' | 'club' | 'tournament' | 'tournament-match' | 'admin'
   | 'puzzles' | 'puzzles_play' | 'puzzles_mine' | 'puzzles_editor' | 'missing';
-export interface Route { name: RouteName; query: URLSearchParams }
+/** `hash` picks a view inside a page, as in v1 (`/#rooms`). */
+export interface Route { name: RouteName; query: URLSearchParams; hash: string }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
 const PATHS: Record<string, RouteName> = {
@@ -28,7 +29,11 @@ const PREFIX = /^(?:\/en(?=\/|$))?(?:\/v2(?=\/|$))?/;
 /** '/v2' when the page was opened under the prototype prefix, '' at the root. */
 export const appBase = (): string => (/^(?:\/en)?\/v2(?=\/|$)/.test(location.pathname) ? '/v2' : '');
 
-export function parse(url: { pathname: string; search: string }): Route {
+export function parse(url: { pathname: string; search: string; hash?: string }): Route {
+  return { ...match(url), hash: url.hash ?? '' };
+}
+
+function match(url: { pathname: string; search: string }): Omit<Route, 'hash'> {
   const p = url.pathname.replace(PREFIX, '').replace(/(.)\/+$/, '$1') || '/';
   const query = new URLSearchParams(url.search);
   // /u/<username> (v1's public profile URL) → the profile route with the name in `u`; bare /profile is the viewer's own.
@@ -107,7 +112,7 @@ export function startRouter(): void {
 
 /** Same route under the other language's prefix (#548: the URL language wins on reload). */
 export function switchPrefix(l: 'vi' | 'en'): void {
-  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search);
+  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search + location.hash);
   lastUrl = location.pathname + location.search + location.hash;
 }
 

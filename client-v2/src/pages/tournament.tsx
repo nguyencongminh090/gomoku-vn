@@ -1,14 +1,15 @@
 /**
  * tournament.tsx — Tournament List (/tournaments) and Tournament Detail (/tournament?id=...)
  * Full parity port of client/js/tournaments.js + client/tournament.html + client/js/tournament-detail.js.
- */
+ */ // before tournament.css: v1 loads lobby + shell sheets first
 import './tournament.css';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { serverMessage, t } from '../i18n';
 import { clubPath, href, navigate, replayPath, route, tournamentMatchPath, tournamentPath } from '../router';
 import { pushToast } from '../shell-store';
 import { connect, getClient, me, onClient } from '../socket';
 import { TournamentStandings } from '../tournament-bracket';
+import { Home } from './home';
 import {
   aroundWindow, byStateThenTime, computeLiveTeamStandings, computeStandings, dayParts, FINISHED_STATES,
   fmtScore, formatDateTime, formatHoursRemaining, formatLabel, groupByDay, hasTime, isAutoQueue, isOpenRR,
@@ -52,13 +53,30 @@ function ClubAvatar({ tag, color, name, cls = 'pav--sm' }: { tag?: string | null
   return <span class={`pav ${cls}`} style={color ? { background: `var(--club-${color}, ${color})` } : undefined} aria-hidden="true">{label}</span>;
 }
 
+/** v1's body class for this view (its sheets scope on it); the platform class `pl` is not on those v1 pages. */
+function useBodyClass(name: string) {
+  useLayoutEffect(() => {
+    const b = document.body.classList;
+    b.remove('pl');
+    b.add(name);
+    return () => { b.remove(name); b.add('pl'); };
+  }, [name]);
+}
+
+/** v1's hand-drawn ink stroke under a page title. */
+const Stroke = ({ cls = '' }: { cls?: string }) => (
+  <svg class={`tm4-stroke${cls}`} viewBox="0 0 220 14" aria-hidden="true"><path d="M3 9 C 40 3, 70 12, 110 7 S 180 3, 217 8" /></svg>
+);
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Tournament List View (/tournaments)
 // ═══════════════════════════════════════════════════════════════════════════
 
 function TournamentListView() {
   const user = me.value;
+  useBodyClass('zen-lobby');
   const [list, setList] = useState<TournamentSummary[]>([]);
+  const [listed, setListed] = useState(false);
   const [liveMap, setLiveMap] = useState<Map<string, number>>(new Map());
   const [myMatches, setMyMatches] = useState<HomeMyMatch[] | null>(null);
   const [pending, setPending] = useState<Map<string, 'register' | 'unregister'>>(new Map());
@@ -126,6 +144,7 @@ function TournamentListView() {
         for (const x of d?.tournaments || []) map.set(x.tournamentId, x);
         settle();
         setList(Array.from(map.values()));
+        setListed(true);
       };
       const onPatch = (d: { upserts?: TournamentSummary[]; removed?: string[] }) => {
         let touchesMe = false;
@@ -251,21 +270,29 @@ function TournamentListView() {
   let primaryLeft = nextMatch ? 0 : 1;
 
   return (
-    <main class="v2-tourn-wrap tm4-page" role="main" data-testid="tournament-list-page">
-      <div class="v2-tourn-list-head">
-        <h1>{t('shell.tournaments_short')}</h1>
-        {user && !user.isGuest && (
-          <button type="button" class="tm4-btn tm4-btn--tonal" id="btn-create-tournament" data-testid="btn-create-tournament" onClick={() => setCreateOpen(true)}>
-            <Icon name="ph-regular-plus" /> {t('tournaments.btn_create')}
-          </button>
-        )}
-      </div>
+    <div class="lobby-layout lobby-layout--single" data-testid="tournament-list-page">
+    <main class="lobby" role="main">
+      <header class="zen-hero lobby-bar">
+        <div>
+          <span class="zen-hero__eyebrow">{t('lobby.eyebrow_tournaments')}</span>
+          <h1 class="zen-hero__title">{t('lobby.title_tournaments')}</h1>
+          <Stroke cls=" tm4-stroke--hero" />
+          {listed && (
+            <p class="zen-hero__sub">
+              {list.length === 0 ? t('lobby.hero_tournaments_empty') : t('lobby.hero_tournaments').split('{n}').flatMap((part, i) => (i ? [<b>{list.length}</b>, part] : [part]))}
+            </p>
+          )}
+        </div>
+        <div class="lobby-bar__actions">
+          {user && !user.isGuest && (
+            <button type="button" class="link-action link-action--primary" id="btn-create-tournament" data-testid="btn-create-tournament" onClick={() => setCreateOpen(true)}>
+              <Icon name="ph-regular-plus-circle" /> <span>{t('tournaments.btn_create')}</span>
+            </button>
+          )}
+        </div>
+      </header>
 
-      {!user && (
-        <p class="pnote">
-          <Link to="/login" class="pbtn pbtn--primary">{t('login.btn_login')}</Link>
-        </p>
-      )}
+      <div class="tab-panel is-active tm4" id="panel-tournaments">
 
       {/* Next match hero */}
       {nextMatch && (() => {
@@ -324,11 +351,7 @@ function TournamentListView() {
         );
       })()}
 
-      {list.length === 0 && user && (
-        <div class="empty-tournaments" id="tournament-list">
-          <span class="room-list__empty-text">{t('tournaments.empty')}</span>
-        </div>
-      )}
+      {!nextMatch && user && !user.isGuest && myMatches && <p class="tm4-nomatch" id="t-nomatch">{t('tournaments.no_next_match')}</p>}
 
       {mine.length > 0 && (
         <section class="tm4-sec" id="t-mine">
@@ -344,6 +367,7 @@ function TournamentListView() {
       {open.length > 0 && (
         <section class="tm4-sec" id="t-open">
           <h2>{t('tournaments.sec_open')}</h2>
+          <p class="tm4-sub">{t('tournaments.sec_open_sub')}</p>
           {renderDays(open, (x) => {
             if (x.format === 'team') {
               return x.registrationOpen !== false
@@ -425,7 +449,15 @@ function TournamentListView() {
       )}
 
       <CreateTournamentModal open={createOpen} clubSlug={clubSlug} onClose={() => { setCreateOpen(false); setClubSlug(null); }} onSubmit={doCreate} />
+      {listed && list.length === 0 && (
+        <div class="tm4-empty" id="tournament-list">
+          <p class="tm4-empty__t">{t('tournaments.no_tournaments')}</p>
+          <p class="tm4-sub">{t('tournaments.no_tournaments_sub')}</p>
+        </div>
+      )}
+      </div>
     </main>
+    </div>
   );
 }
 
@@ -696,6 +728,7 @@ type ActiveModal =
   | { kind: 'cancel' };
 
 function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
+  useBodyClass('tm4-page');
   const user = me.value;
   const [tour, setTour] = useState<TournamentDetail | null>(null);
   const [pairings, setPairings] = useState<TournamentPairing[]>([]);
@@ -900,14 +933,16 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   };
 
   if (loading && !tour) {
-    return <main class="v2-tourn-wrap tm4-detail" role="main"><p class="pnote">{t('history.loading')}</p></main>;
+    return <div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main"><p class="pnote">{t('history.loading')}</p></main></div>;
   }
   if (!tour) {
     return (
-      <main class="v2-tourn-wrap tm4-detail" role="main">
+      <div class="lobby-layout lobby-layout--single">
+      <main class="lobby tm4-detail" role="main">
         <Link to="/tournaments" class="tm4-back"><Icon name="ph-regular-arrow-left" /><span>{t('tdetail.back')}</span></Link>
         <p class="pnote">{t('err.tournament_not_found')}</p>
       </main>
+      </div>
     );
   }
 
@@ -918,6 +953,15 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   const myEnt = myEntryOf(tour);
   const isOrg = !!user && tour.organizerId === user.userId;
   const isMinePairing = (p: TournamentPairing) => !!myEnt && (p.player1EntryId === myEnt.entryId || p.player2EntryId === myEnt.entryId);
+
+  // v1 draftSteps(): what follows round 1, by format.
+  const laterRounds: [string, string] = tour.format === 'double_elim'
+    ? [t('tdetail.step_rounds_de_t'), t('tdetail.step_rounds_de')]
+    : openRR && !isAuto
+      ? [t('tdetail.step_rr_open_t'), t('tdetail.step_rr_open')]
+      : tour.format === 'round_robin'
+        ? [t('tdetail.step_rounds_next'), t('tdetail.step_rounds_rr')]
+        : [(tour.totalRounds ?? 0) > 1 ? t('tdetail.step_rounds_range', { n: tour.totalRounds! }) : t('tdetail.step_rounds_next'), t('tdetail.step_rounds_swiss')];
 
   const openMatch = (pairingId: string) => navigate(tournamentMatchPath(tour.tournamentId, pairingId));
 
@@ -1141,7 +1185,8 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   };
 
   return (
-    <main class="v2-tourn-wrap tm4-detail" role="main" data-testid="tournament-detail-page">
+    <div class="lobby-layout lobby-layout--single">
+    <main class="lobby tm4-detail" role="main" data-testid="tournament-detail-page">
       <Link to="/tournaments" class="tm4-back"><Icon name="ph-regular-arrow-left" /><span>{t('tdetail.back')}</span></Link>
 
       <header class="tm4-head">
@@ -1184,6 +1229,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             )}
           </div>
         </div>
+        <Stroke />
         <div class="tm4-facts tm4-head__facts" id="detail-meta">
           <span class="tm4-status"><Icon name={`ph-regular-${STATUS_ICON[tour.status] || 'calendar'}`} /><b>{statusBadgeInfo(tour.status).label}</b></span>
           <span><b>{formatLabel(tour.format)}</b></span>
@@ -1316,6 +1362,9 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
         <section class="tm4-sec" id="path">
           <h2>{isDraft ? t(myEnt ? 'tdetail.sec_path' : 'tdetail.sec_path_draft') : t('tdetail.sec_path')}</h2>
           {isDraft ? (
+            <>
+            {/* v1 keeps #path-sum on the page, empty while registration is open: its margin spaces the timeline. */}
+            <div class="tm4-facts tm4-path__sum" />
             <ol class="tm4-tl">
               <li class={myEnt ? 'is-done' : 'is-now'}>
                 <span class="tm4-node">{myEnt ? <Icon name="ph-regular-check" /> : '1'}</span>
@@ -1332,7 +1381,15 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                     {hasTime(rs.startsAt)
                       ? `${t('tdetail.step_start_auto', { when: whenLabel(rs.startsAt) })}${leftLabel(rs.startsAt) ? ` (${leftLabel(rs.startsAt)})` : ''}`
                       : (pFrom ? t('tdetail.step_start_on', { weekday: pFrom.weekday, date: pFrom.date }) : t('tdetail.step_start_manual'))}
+                    {rs.schedulingWindowMs && !openRR && !isAuto ? ` ${t('tdetail.step_window', { n: Math.round(rs.schedulingWindowMs / 3_600_000) })}` : ''}
                   </span>
+                </div>
+              </li>
+              <li>
+                <span class="tm4-node">3</span>
+                <div class="tm4-step">
+                  <b class="tm4-step__main">{laterRounds[0]}</b>
+                  <span class="tm4-step__sub">{laterRounds[1]}</span>
                 </div>
               </li>
               <li>
@@ -1346,6 +1403,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                 </div>
               </li>
             </ol>
+            </>
           ) : (() => {
             let w = 0, d = 0, l = 0;
             const doneIdx = myPairingsList.map((p, i) => (FINISHED_STATES.has(p.state) ? i : -1)).filter((i) => i >= 0);
@@ -1732,10 +1790,13 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
         onSubmit={(reason) => getClient()?.emit('tournament:cancel', { tournamentId: tour.tournamentId, reason })}
       />
     </main>
+    </div>
   );
 }
 
 export default function TournamentPage() {
   const id = route.value.query.get('id');
-  return id ? <TournamentDetailView key={id} tournamentId={id} /> : <TournamentListView />;
+  if (id) return <TournamentDetailView key={id} tournamentId={id} />;
+  // v1's list is part of index.html: a visitor without a session gets the public landing (#604 E3).
+  return me.value ? <TournamentListView /> : <Home />;
 }

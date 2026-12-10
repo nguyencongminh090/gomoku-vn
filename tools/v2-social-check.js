@@ -28,6 +28,7 @@ async function main() {
     const a = A.page;
 
     // ── Settings: tabs, look, language without reload, profile save ──
+    await a.click('[data-testid=me]');
     await a.click('[data-testid=nav-settings]');
     await a.waitForSelector('.pset');
     await a.evaluate(() => { window.__same = true; });

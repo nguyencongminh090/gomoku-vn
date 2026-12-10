@@ -10,7 +10,7 @@
  *
  * Prints one JSON report; exit 0 only when every check passed.
  */
-const { boot, launch, guest, clickCell, poll, arg } = require('./v2-harness');
+const { boot, launch, guest, clickCell, poll, arg, createRoom } = require('./v2-harness');
 
 const kind = arg('--browser', 'chromium');
 const shots = arg('--shots', null);
@@ -62,8 +62,7 @@ async function main() {
     const B = await guest(browser, srv.url, watch, 'B');
 
     // ── Swap2: host turns it on before anyone sits, then a real opening ──
-    await A.page.click('[data-testid=create]');
-    await A.page.waitForSelector('[data-testid=sit-1]');
+    await createRoom(A.page);
     await setSetting(A.page, 'set-opening', 'swap2');
     check('host settings reach the server', await poll(() => srv.io && A.page.$eval('[data-testid=set-opening]', (e) => e.value), 'swap2'));
     await A.page.click('[data-testid=tab-chat]');
@@ -85,7 +84,7 @@ async function main() {
     await shot(second.page, 'swap2-choice');
     await second.page.click('[data-testid=choice-white]');
     check('opening resolved to play', await poll(async () => !(await A.page.$('[data-testid=opening]')) && !!(await A.page.$('[data-testid=act-resign]')), true));
-    check('pieces on seat cards', await poll(() => A.page.$$eval('.v2-seat__piece', (e) => e.length), 2));
+    check('pieces on seat cards', await poll(() => A.page.$$eval('.seatcard__piece', (e) => e.length), 2));
     // swap2 choice "white": the second player is White, so the first player (Black) moves next.
     // Swap2 "go white": the second player takes White, and White (2 black + 1 white on the board) moves next.
     // `black` / `white` below = the side to move first / second from here on (names kept short).
@@ -124,15 +123,15 @@ async function main() {
     await white.page.click('[data-testid=act-undo]');
     await black.page.waitForSelector('[data-testid=offer-undo]');
     check('own undo request shows waiting', await poll(async () => !!(await white.page.$('[data-testid=waiting-undo]')), true));
-    await black.page.click('[data-testid=offer-undo] .pbtn--primary');
+    await black.page.click('[data-testid=offer-undo] .gtoast__btn--ok');
     check('undo applied on both boards', await poll(async () => (await gb(black.page, 'b.board[12][12]')) === 0 && (await gb(white.page, 'b.board[12][12]')) === 0, true));
 
     // ── #600: move list follows undo; 👏 once on each side ──
     await white.page.click('[data-testid=tab-moves]');
-    const moveCells = () => white.page.$$eval('[data-testid=moves] li > span:not(.v2-moves__n)', (e) => e.map((x) => x.textContent).filter(Boolean));
+    const moveCells = () => white.page.$$eval('#moves-list li > span:not(.moves__n)', (e) => e.map((x) => x.textContent).filter(Boolean));
     const history = () => gb(white.page, 'b.moveHistory.length');
     check('move list matches the board', await poll(async () => (await moveCells()).length === (await history()), true), await moveCells());
-    check('newest move highlighted', (await white.page.$eval('[data-testid=moves] .is-cur', (e) => e.textContent)) === (await moveCells()).at(-1));
+    check('newest move highlighted', (await white.page.$eval('#moves-list .moves__cur', (e) => e.textContent)) === (await moveCells()).at(-1));
     await shot(white.page, 'moves');
     await white.page.click('[data-testid=tab-chat]');
     await white.page.click('[data-testid=react]');
@@ -145,7 +144,7 @@ async function main() {
     check('draw needs a second tap', !!(await white.page.$('[data-testid=confirm-prompt]')) && !(await black.page.$('[data-testid=offer-draw]')));
     await white.page.click('[data-testid=act-draw]');
     await black.page.waitForSelector('[data-testid=offer-draw]');
-    await black.page.click('[data-testid=offer-draw] .pbtn:not(.pbtn--primary)');
+    await black.page.click('[data-testid=offer-draw] .gtoast__btn:not(.gtoast__btn--ok)');
     check('draw declined clears both', await poll(async () => !(await black.page.$('[data-testid=offer-draw]')) && !(await white.page.$('[data-testid=waiting-draw]')), true));
 
     // ── View-only sibling tab: no actions, silent ──
@@ -176,14 +175,14 @@ async function main() {
     await white.page.click('[data-testid=act-resign]');
     check('resign ends the game', await poll(() => status(black.page), 'finished') && await poll(() => status(white.page), 'finished'));
     check('win / lose sounds', (await sounds(black.page)).win === 1 && (await sounds(white.page)).lose === 1, [await sounds(black.page), await sounds(white.page)]);
-    await A.page.click('[data-testid=tab-people]');
-    check('score table after a result', await poll(() => A.page.$$eval('[data-testid=score] tr', (r) => r.length), 2));
+    // As v1: on desktop the score sits in the left column; the score table is the phone sheet's tab.
     check('score hero and crosstable', await poll(async () => !!(await A.page.$('[data-testid=score-hero] [data-testid=crosstable]')), true));
     await shot(A.page, 'score');
 
     // ── #600: QR and the rules of this table, in both languages' keys ──
+    await A.page.click('[data-testid=room-menu]');
     await A.page.click('[data-testid=qr-open]');
-    check('QR code drawn', await poll(async () => !!(await A.page.$('[data-testid=qr] .v2-qr__img svg path')), true));
+    check('QR code drawn', await poll(async () => !!(await A.page.$('[data-testid=qr] .room-qr__img svg path')), true));
     await shot(A.page, 'qr');
     await A.page.keyboard.press('Escape');
     await A.page.click('[data-testid=rules-open]');
@@ -197,13 +196,13 @@ async function main() {
     await A.page.waitForSelector('[data-testid=sheet-open]');
     const wide = () => A.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check('phone: no horizontal overflow', (await wide()) <= 0, await wide());
-    const tops = await A.page.$$eval('.v2-seats > *', (e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+    const tops = await A.page.$$eval('.seatcard', (e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
     check('phone: both seats on one row', tops.length === 2 && tops[0] === tops[1], tops);
     check('phone: closed sheet is hidden', await poll(() => A.page.isVisible('[data-testid=sheet]'), false));
     // The clock must stay whole next to the stand button, and the shell bar must take one row.
-    const clipped = await A.page.$$eval('.v2-seat__clock, .v2-seats .pbtn', (e) => e.filter((x) => { const c = x.closest('.v2-seat').getBoundingClientRect(); const r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > c.right + 1; }).length);
+    const clipped = await A.page.$$eval('.seatcard__clock, .seatcard__sit', (e) => e.filter((x) => { const c = x.closest('.seatcard').getBoundingClientRect(); const r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > c.right + 1; }).length);
     check('phone: nothing clipped in the seat cards', clipped === 0, clipped);
-    check('phone: site links back after the game', await A.page.isVisible('.v2-nav .pnav__links'));
+    check('phone: site links back after the game', await A.page.isVisible('.rnav__brand'));
     await shot(A.page, 'phone');
     await B.page.click('[data-testid=tab-chat]');
     await B.page.fill('[data-testid=chat-input]', 'hello phone');
@@ -215,6 +214,8 @@ async function main() {
     check('phone: sheet opens on the chat, badge cleared', await poll(async () => (await A.page.isVisible('[data-testid=chat]')) && !(await A.page.$('[data-testid=unread]')), true));
     await A.page.waitForTimeout(300);
     await shot(A.page, 'phone-sheet');
+    await A.page.click('[data-testid=tab-people]');
+    check('phone: score table after a result', await poll(() => A.page.$$eval('[data-testid=score] tbody tr', (r) => r.length), 2));
     await A.page.keyboard.press('Escape');
     check('phone: Escape closes the sheet', await poll(() => A.page.isVisible('[data-testid=sheet]'), false));
     await A.page.setViewportSize({ width: 1280, height: 720 });
@@ -235,8 +236,8 @@ async function main() {
       await poll(() => gb(rb.page, `b.board[${whiteMoves[i][1]}][${whiteMoves[i][0]}]`), 2);
     }
     await rb.page.setViewportSize({ width: 390, height: 844 });
-    const nav = await rb.page.$eval('.v2-nav', (e) => e.getBoundingClientRect().height);
-    check('phone: mid-game the shell bar is one row without site links', nav <= 64 && !(await rb.page.isVisible('.v2-nav .pnav__links')), nav);
+    const nav = await rb.page.$eval('.rnav', (e) => e.getBoundingClientRect().height);
+    check('phone: mid-game the shell bar is one row without site links', nav <= 64 && !(await rb.page.isVisible('.ptabbar')), nav);
     check('phone: sheet stays closed after a resize', await poll(() => rb.page.isVisible('[data-testid=sheet]'), false));
     await shot(rb.page, 'phone-live');
     await rb.page.setViewportSize({ width: 1280, height: 720 });
@@ -249,7 +250,7 @@ async function main() {
     // ── Taraguchi-10: first step = the centre stone ──
     await setSetting(A.page, 'set-opening', 'taraguchi10');
     await rematch(A, B);
-    check('renju opening controls', await poll(async () => !!(await A.page.$('.v2-opening .swap2-hint')) && !!(await B.page.$('.v2-opening .swap2-hint')), true));
+    check('renju opening controls', await poll(async () => !!(await A.page.$('#game-controls .swap2-hint')) && !!(await B.page.$('#game-controls .swap2-hint')), true));
     const [tp, to] = await mover(A, B);
     await clickCell(tp.page, 7, 7);
     check('taraguchi centre stone placed', await poll(() => gb(to.page, 'b.board[7][7]'), 1));
@@ -267,7 +268,7 @@ async function main() {
     check('match end offers home', !!(await C.page.$('[data-testid=match-home]')));
     await shot(C.page, 'match-end');
     await C.page.click('[data-testid=match-home]');
-    check('home button leaves the match', await poll(async () => !!(await C.page.$('[data-testid=create]')), true));
+    check('home button leaves the match', await poll(async () => !!(await C.page.$('[data-testid=rooms-section]')), true));
   } catch (e) {
     report.error = e.stack || String(e);
   } finally {

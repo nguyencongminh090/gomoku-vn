@@ -122,7 +122,7 @@ describe('F598 admin auth gating', () => {
 
     expect(document.querySelector('[data-testid=admin-console]')).toBeNull();
     expect(document.querySelector('[data-testid=admin-denied]')?.textContent).toMatch(/Đăng nhập/i);
-    expect(fetchSpy.mock.calls.map(([u]) => String(u))).toEqual(['/api/admin/me']);
+    expect(fetchSpy.mock.calls.map(([u]) => String(u)).filter((u) => u !== '/api/rankings/me')).toEqual(['/api/admin/me']);
   });
 
   test('regular member (empty permissions) is rejected with forbidden message and sees no tabs', async () => {
@@ -139,7 +139,7 @@ describe('F598 admin auth gating', () => {
     expect(document.querySelector('[data-testid=admin-console]')).toBeNull();
     expect(document.querySelector('[data-testid=admin-denied]')?.textContent).toMatch(/không có quyền/i);
     expect(document.querySelector('[data-testid=nav-admin]')).toBeNull();
-    expect(fetchSpy.mock.calls.map(([u]) => String(u))).toEqual(['/api/admin/me']);
+    expect(fetchSpy.mock.calls.map(([u]) => String(u)).filter((u) => u !== '/api/rankings/me')).toEqual(['/api/admin/me']);
   });
 
   test('network error on /api/admin/me reports an error cleanly', async () => {
@@ -207,9 +207,8 @@ describe('F598 permissions, hash routing, and quick links', () => {
     // Admin-only endpoints were never fetched
     expect(calls.some((u) => u.startsWith('/api/admin/users'))).toBe(false);
     expect(calls.some((u) => u.startsWith('/api/admin/news'))).toBe(false);
-    // Diagnostics link points outside /v2 to /diagnostic.html
-    const diag = document.querySelector('[data-testid=adm-link-diag]') as HTMLAnchorElement;
-    expect(diag?.getAttribute('href')).toBe('/diagnostic.html');
+    // v1's admin header is the title and the role only (#604 C6): no row of links
+    expect(document.querySelector('[data-testid^=adm-link]')).toBeNull();
   });
 });
 

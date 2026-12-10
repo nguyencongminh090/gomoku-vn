@@ -98,7 +98,7 @@ export function ShellNavActions() {
 
   return (
     <>
-      <button type="button" class="pnav__mode pbell__btn" data-testid="dm-toggle" aria-expanded={dmOpen.value}
+      <button type="button" class="pnav__mode pbell__btn pchat__btn" data-testid="dm-toggle" aria-expanded={dmOpen.value}
         aria-label={t('v2.dm_title') + (dUnread ? ` (${dUnread})` : '')} onClick={() => toggleDmDrawer()}>
         <Icon name="ph-regular-chat-circle" />
         {dUnread > 0 && <span class="pbell__badge" data-testid="dm-badge">{dUnread > 99 ? '99+' : dUnread}</span>}

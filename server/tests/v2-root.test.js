@@ -145,7 +145,7 @@ describe('#602: the landing is in the HTML of / for visitors without a session',
   const cookie = `${require('../config').SESSION_COOKIE_NAME}=abc`;
   test.each([['/', 'Chơi cờ caro online với người thật'], ['/en/', 'Play gomoku online against real people']])('%s', async (p, title) => {
     const html = await (await get(v2, p)).text();
-    expect(html).toContain(`<h1 class="v2-land__title">${title}</h1>`);
+    expect(html).toContain(`<h1 class="zen-hero__title pland__title" id="pland-title">${title}</h1>`);
     expect(html).toContain('data-testid="public-landing"');
     expect(html).not.toContain('<h1>Play3CR v2</h1>');
   });
@@ -154,7 +154,7 @@ describe('#602: the landing is in the HTML of / for visitors without a session',
     expect(res.headers.get('vary')).toContain('Cookie');
     const html = await res.text();
     expect(html).not.toContain('public-landing');
-    expect(html).toContain('<h1>Play3CR</h1>');
+    expect(html).toContain('data-testid="rooms-section"'); // #604: v1's lobby box, no v2 heading
   });
   test('prototype mode: the page cache keeps the two variants apart', async () => {
     const a = express();
@@ -232,6 +232,30 @@ test('renderShell keeps `$` sequences literal', () => {
   expect(html).toContain(`<title>${nasty}</title>`);
   expect(html).toContain(`href="/v2/${nasty}"`);
   expect(html).toContain('<h1 id="rk-h1">a $&#38; b $` c $&#39; d $$ e</h1>');
+});
+
+test('renderShell writes every route\'s CSS files for the SPA to scope sheets by route (#604)', () => {
+  const manifest = { routes: { rankings: { js: [], css: ['assets/rankings-1.css'] }, home: { js: [], css: ['assets/home-1.css'] } }, i18n: {}, text: { vi: {} } };
+  const html = renderShell(INDEX, manifest, 'rankings', 'vi');
+  const m = /<script type="application\/json" id="v2-route-css">([^<]*)<\/script>/.exec(html);
+  expect(JSON.parse(m[1])).toEqual({ rankings: ['assets/rankings-1.css'], home: ['assets/home-1.css'] });
+  expect(html).toContain('<link rel="stylesheet" crossorigin href="/v2/assets/rankings-1.css">');
+  expect(html).not.toContain('href="/v2/assets/home-1.css"');
+});
+
+test('signed out, the tournament list shell is the landing, as the client renders it (#604 E3: no jump)', () => {
+  const manifest = { routes: { tournament: { js: [], css: [] } }, i18n: {}, text: { vi: {} } };
+  const INDEX_PL = INDEX.replace('<body class="pl">', '<body class="pl pshell">');
+  const out = renderShell(INDEX_PL, manifest, 'tournament', 'vi', { list: true });
+  expect(out).toContain('<body class="zen-lobby pshell is-home">');
+  expect(out).toContain('pland');
+  // A tournament page (?id=) goes on to the login page: no landing left behind in the DOM.
+  const detail = renderShell(INDEX_PL, manifest, 'tournament', 'vi');
+  expect(detail).toContain('<body class="pl pshell">');
+  expect(detail).not.toContain('pland');
+  const inn = renderShell(INDEX_PL, manifest, 'tournament', 'vi', { signedIn: true, list: true });
+  expect(inn).toContain('<body class="pl pshell">');
+  expect(inn).not.toContain('pland');
 });
 
 describe('rollback: V2_ROOT off', () => {

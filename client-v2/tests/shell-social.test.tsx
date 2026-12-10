@@ -150,6 +150,8 @@ test('accepting a challenge toast POSTs accept and navigates to the room; 404 ma
   expect(route.value.query.get('id')).toBe('#K9P');
 
   // Expired invite → 404 marks gone
+  // The room has v1's own bar, without the site bell (#604).
+  navigate('/');
   storedItems = [goneInvite];
   h.fire('notify:new', goneInvite);
   await flush();

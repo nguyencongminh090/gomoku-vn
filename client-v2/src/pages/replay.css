@@ -1,14 +1,9 @@
 /* replay.css — v2 layout adjustments on top of @v1/css/replay.css. */
 
-.rp-engine { padding: 10px 12px; border-radius: var(--m-r, 12px); background: var(--c-surface-2); border: 1px solid var(--c-border); font-size: var(--text-sm); }
-.rp-engine .v2-facts { font-size: var(--text-xs); gap: 2px 12px; }
-.rp-engine .pbtn { min-height: 36px; padding: 6px 12px; font-size: var(--text-xs); }
-.rp-engine__login { margin: 0; color: var(--c-ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
 @media (min-width: 861px) {
   .rp.rp-page {
     height: calc(100dvh - 56px);
-    grid-template-rows: auto auto auto auto auto auto minmax(90px, 1fr) auto auto auto;
+    grid-template-rows: auto auto auto auto auto auto minmax(90px, 1fr) auto auto;
     grid-template-areas:
       "board back"
       "board players"
@@ -17,9 +12,7 @@
       "board opts"
       "board listhead"
       "board list"
-      "board engine"
       "board foot"
       "board err";
   }
-  .rp-engine { grid-area: engine; max-height: 220px; overflow: auto; }
 }
