@@ -32,4 +32,5 @@ A-lite gets the real wins (persistent SPA shell, Vite bundling, TS + Zod contrac
 
 ## Done when
 - Prototype pass criteria met; v1 freeze length signed off before step 4.
+- v2 UI layout the same as v1 (owner requirement 2026-12-10, F604).
 - Full parity on the v2 branch: backend + frontend tests, Playwright E2E, `ws-check.js`, capacity test, VPS dry run, rehearsed switch back to v1.
