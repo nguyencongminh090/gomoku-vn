@@ -1,7 +1,7 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
 import { cellPosition } from './helpers/board';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TEST-MATRIX.md row 15 — a user who joins a room without sitting (`room:sit`)
@@ -57,8 +57,7 @@ test.describe('Spectator join', () => {
 
     // A and B sit, ready up, and start a game — the spectator should observe
     // the game state flip to 'ongoing' without ever sitting.
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await A.page.click('#start-modal-btn');
     await B.page.click('#start-modal-btn');

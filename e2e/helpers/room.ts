@@ -39,3 +39,13 @@ export async function joinRoom(page: Page, roomUrl: string) {
 }
 
 export const sit = (page: Page, slot: 1 | 2) => page.locator(`[data-slot="${slot}"] .seatcard__sit`).click();
+
+/**
+ * `a` takes seat 1, then `b` takes seat 2 — only once `b` shows seat 1 as taken. A's `room:updated` redraws
+ * b's seat cards, and Firefox fires no click when the pressed button is replaced mid-press (#599).
+ */
+export async function sitBoth(a: Page, b: Page) {
+  await sit(a, 1);
+  await expect(b.locator('[data-slot="1"] .seatcard__sit')).toHaveCount(0);
+  await sit(b, 2);
+}

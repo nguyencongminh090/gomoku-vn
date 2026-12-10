@@ -1,6 +1,6 @@
 import { test, expect, Page, BrowserContext } from './helpers/fixtures';
 import { cellPosition } from './helpers/board';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TODO.md #152 — `game:move` recovers from a silently dropped packet.
@@ -98,6 +98,8 @@ test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
       await page.goto('/login.html');
       await page.click('#btn-guest');
       await page.waitForURL((u) => !u.pathname.endsWith('login.html'), { timeout: 20000 });
+      // WebKit reports a fetch cancelled by the next goto() as a pageerror, even when it is caught.
+      await page.waitForLoadState('networkidle');
       const displayName = await page.evaluate(
         () => JSON.parse(localStorage.getItem('gvn_user') || '{}').displayName || '');
       expect(displayName, `${actor} guest login`).toBeTruthy();
@@ -121,8 +123,7 @@ test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
     await B.page.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await expect(B.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await A.page.click('#start-modal-btn');

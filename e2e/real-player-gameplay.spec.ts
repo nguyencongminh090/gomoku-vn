@@ -160,6 +160,7 @@ test.describe('real-player gameplay simulation', () => {
     // ── Both sit down in their slots ──
     await A.page.locator('[data-slot="1"] .seatcard__sit').click();
     record('PlayerA', 'sit_down', { slot: 1 });
+    await expect(B.page.locator('[data-slot="1"] .seatcard__sit')).toHaveCount(0);
     await B.page.locator('[data-slot="2"] .seatcard__sit').click();
     record('PlayerB', 'sit_down', { slot: 2 });
 
