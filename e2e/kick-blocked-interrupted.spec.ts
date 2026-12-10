@@ -64,9 +64,8 @@ test.describe('Kick blocked during interrupted state', () => {
 
     // The server sets room.state = 'interrupted' immediately but only pushes
     // it to clients via 'game:interrupted' (client/js/room-socket.js updates
-    // RoomState.gameState.status, not roomData.state) — no room:updated is
-    // emitted at grace-start. roomData.state itself is only refreshed on the
-    // next room:updated broadcast, so assert on gameState.status here.
+    // RoomState.gameState.status, not roomData.state). A presence room:updated
+    // may follow, before or after the kick below, so assert on gameState.status.
     await B.page.waitForFunction(() => (window as any).RoomState?.gameState?.status === 'interrupted', null, { timeout: 10000 });
 
     // Host attempts to kick the disconnected player while interrupted.
@@ -74,7 +73,11 @@ test.describe('Kick blocked during interrupted state', () => {
       return new Promise((resolve) => {
         const client = (window as any).RoomClient;
         const onError = (d: any) => { cleanup(); resolve({ error: d.message }); };
-        const onKicked = () => { cleanup(); resolve({ unexpected: 'room:updated after kick' }); };
+        // The disconnect's own presence patch can arrive here too: only a patch that removes the target is a kick.
+        const onKicked = (d: any) => {
+          if (!d.users?.removed?.includes(targetUserId)) return;
+          cleanup(); resolve({ unexpected: 'target removed by the kick' });
+        };
         function cleanup() {
           client.socket.off('room:error', onError);
           client.socket.off('room:updated', onKicked);

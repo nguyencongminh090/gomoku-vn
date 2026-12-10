@@ -44,5 +44,5 @@ Found: update-gomoku.sh SIGPIPE stop (fix-log 2026-12-10-f599-update-script-sigp
 - v2 chromium: 60 pass, 3 skip (`test.fixme`), 1 fail `kick-blocked-interrupted` (passed in an earlier run: flaky or last edit, not checked).
 - v1 chromium: stopped at ~25/64; one failure (`leave-then-create-room`, our URL regex) fixed, NOT rerun.
 - client-v2 vitest 294/294 and `npm test` 7067/7067 at commit time.
-- Next: rerun v1 full + that spec on both; firefox/webkit; TEST-MATRIX/e2e README note.
-- Fixme: `room-no-id-fallback` = real v2 gap (`/room` without id stays on entry overlay). `session-eviction` x2 = probably a TEST artifact (`seedSession` re-seeds `gvn_user` every load while v2 connects on /login): seed once on v2, un-fixme, rerun before calling it a bug.
+- (fixed since) Fixme: `room-no-id-fallback` = real v2 gap (`/room` without id stays on entry overlay). `session-eviction` x2 = probably a TEST artifact (`seedSession` re-seeds `gvn_user` every load while v2 connects on /login): seed once on v2, un-fixme, rerun before calling it a bug.
+- Later 2026-12-10: 3 v2 bugs fixed (fix-log f599-v2-bare-room, -kicked-notice, -clock-blank-frame), no fixme left; chromium v2 64/64 and v1 64/64, vitest 298/298, `npm test` 7067/7067. Next: firefox/webkit on both UIs; TEST-MATRIX note.
