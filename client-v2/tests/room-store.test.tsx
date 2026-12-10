@@ -848,3 +848,13 @@ test('invite: the host lists online players and invites one; a refusal shows the
 test('a guest host gets no invite button', async () => {
   expect(q('invite-open')).toBeNull();
 });
+
+test('a pushed room (quick match) is joined, or the server refuses every game action', () => {
+  navigate('/');
+  vi.clearAllMocks();
+  h.fire('match:found', { roomId: '#QM1' });
+  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true }));
+  expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#QM1' });
+  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true })); // its answer
+  expect(h.client.enter).toHaveBeenCalledTimes(1);
+});

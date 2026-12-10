@@ -494,6 +494,9 @@ function onReturn(): void {
 
 function onJoined(d: RoomData): void {
   const expected = !!expectedRoom && expectedRoom.id === d.roomId && Date.now() <= expectedRoom.until;
+  // A room the server pushed (quick match, accepted challenge): this socket has not joined it, so every game action
+  // would be refused. v1 joins by loading room.html; here the join is sent below.
+  const pushed = d.roomId !== current && !creating;
   if (d.roomId !== current) {
     if (!creating && !expected) {
       // Pushed on connect because I am still in a room no tab shows. v1 sends the page there; here the player may be
@@ -510,6 +513,7 @@ function onJoined(d: RoomData): void {
   expectedRoom = null;
   const c = getClient();
   if (c?.socket) c.socket.auth = { ...(c.socket.auth as object), roomPage: true, roomId: d.roomId }; // reconnect = enter here again
+  if (pushed) c?.enter({ roomId: d.roomId });
   clearPending();
   clock.serverTime(d.serverTime);
   const { gameState, timer, timerSync, ...data } = d;
