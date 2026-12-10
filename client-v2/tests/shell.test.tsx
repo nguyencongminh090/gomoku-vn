@@ -58,3 +58,15 @@ test.each([
   expect(app.querySelector('[aria-busy]')).toBeNull(); // no Suspense fallback
   expect(app.querySelector('.pnav__links a.is-active')?.textContent ?? null).toBe(name === 'login' ? null : (before.links.find((a) => a.classList.contains('is-active'))?.textContent ?? null));
 });
+
+test.each([['/v2', '/v2/rankings'], ['', '/rankings']] as const)('#599: shell links under app base "%s" are the links App renders', async (base, at) => {
+  history.replaceState(null, '', at);
+  document.body.innerHTML = `<div id="app">${(shellHtml as any)('rankings', 'vi', text('vi'), base)}</div>`;
+  const app = document.getElementById('app')!;
+  const hrefs = () => [...app.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+  const before = hrefs();
+  expect(before).toContain(`${base}/rankings`);
+  await Promise.all([setLang('vi'), preloadPage('rankings')]);
+  render(<App />, app);
+  expect(hrefs().slice(0, before.length)).toEqual(before);
+});

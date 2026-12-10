@@ -5,7 +5,7 @@
 import './tournament.css';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { serverMessage, t } from '../i18n';
-import { clubPath, navigate, replayPath, route, tournamentMatchPath, tournamentPath } from '../router';
+import { clubPath, href, navigate, replayPath, route, tournamentMatchPath, tournamentPath } from '../router';
 import { pushToast } from '../shell-store';
 import { connect, getClient, me, onClient } from '../socket';
 import { TournamentStandings } from '../tournament-bracket';
@@ -312,7 +312,7 @@ function TournamentListView() {
                 </div>
               </div>
               <div class="tm4-cta">
-                <a class="tm4-btn tm4-btn--primary tm4-btn--lg" href={`/v2${to}`} onClick={(e) => {
+                <a class="tm4-btn tm4-btn--primary tm4-btn--lg" href={href(to)} onClick={(e) => {
                   e.preventDefault();
                   if (isReady) storeReadyIntent(m.tournamentId, m.pairingId);
                   navigate(to);
