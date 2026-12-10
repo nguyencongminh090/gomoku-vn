@@ -3,6 +3,7 @@
 /**
  * db/connection.js — opens the single SQLite connection, runs migrations, starts timers (#258).
  * Every db/<domain>.js module requires this; never open a second connection (breaks temp-DB tests).
+ * Sole exception: checkpoint.js opens DB_PATH in a worker for the WAL checkpoint (#607).
  */
 
 const path        = require('path');
@@ -60,17 +61,19 @@ try {
   logger.error('[DB] game_moves backfill failed:', err);
 }
 
-// Periodic WAL checkpoint to prevent unbounded growth. unref(): the HTTP server keeps the process
-// alive; this timer must not, or every script/test that loads the DB never exits on its own.
-const walTimer = setInterval(() => {
+// Periodic WAL checkpoint to prevent unbounded growth — in a worker thread, its fsyncs stalled the game loop (#607).
+require('./checkpoint').startCheckpointScheduler(DB_PATH);
+
+// F520: cheap; re-ANALYZEs only tables whose size changed a lot since the last stats. Stays on this connection:
+// optimize decides from the queries this connection has run. unref(): must not keep scripts/tests alive.
+const optimizeTimer = setInterval(() => {
   try {
-    db.pragma('wal_checkpoint(PASSIVE)');
-    db.pragma('optimize'); // F520: cheap; re-ANALYZEs only tables whose size changed a lot since the last stats
+    db.pragma('optimize');
   } catch (err) {
-    logger.error('[DB] WAL checkpoint failed:', err);
+    logger.error('[DB] optimize failed:', err);
   }
 }, 60 * 60 * 1000); // Every hour
-walTimer.unref();
+optimizeTimer.unref();
 
 // Daily online backup + rotation (#254). No-op in tests.
 require('./backup').startBackupScheduler(db, { dir: path.join(__dirname, 'backups') });
