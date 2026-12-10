@@ -16,6 +16,8 @@
  */
 
 const express = require('express');
+// Express 4's bundled `send`/`mime@1.6` maps `.avif` to `application/octet-stream`, which fails under Helmet's `nosniff` (#606).
+express.static.mime.define({ 'image/avif': ['avif'] }, true);
 const fs = require('fs');
 const path = require('path');
 const { ENGINE_COEP } = require('../config/csp');

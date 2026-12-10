@@ -117,6 +117,13 @@ describe('express.static wiring (real client/ files)', () => {
     expect(res.headers.get('cache-control')).toBe(IMMUTABLE);
   });
 
+  test('AVIF photos are served as image/avif (not application/octet-stream) and immutable (#606)', async () => {
+    const res = await fetch(`${baseUrl}/assets/photos/home-hero-1280.avif`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/^image\/avif\b/);
+    expect(res.headers.get('cache-control')).toBe(IMMUTABLE);
+  });
+
   test('index.html is served no-cache, not max-age=0 and not immutable', async () => {
     const res = await fetch(`${baseUrl}/index.html`);
     expect(res.status).toBe(200);

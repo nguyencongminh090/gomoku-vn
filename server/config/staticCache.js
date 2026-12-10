@@ -1,7 +1,11 @@
 'use strict';
 
 const crypto = require('crypto');
+const express = require('express');
 const fs = require('fs');
+
+// Express 4's bundled `send`/`mime@1.6` maps `.avif` to `application/octet-stream`, which fails under Helmet's `nosniff` (#606).
+express.static.mime.define({ 'image/avif': ['avif'] }, true);
 
 /**
  * staticCache.js — Cache-Control policy for the static client assets
