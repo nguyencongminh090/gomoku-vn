@@ -326,6 +326,47 @@ function readTemplate(file) {
   return html;
 }
 
+const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/brand/og-default.png`;
+
+/**
+ * `file` with per-entity meta in `lang` (vi|en). Pure: the v1 route (seoPage) and the v2 root shell (#599) both
+ * call it, so both send the same <head>. Throws only when the template can't be read.
+ * @param {string} file absolute template path
+ * @param {string} kind replay|profile|puzzle|tournament
+ * @param {object} params loader params
+ * @param {'vi'|'en'} lang
+ */
+function seoHtml(file, kind, params, lang) {
+  const html = readTemplate(file);
+  let meta = null;
+  try { meta = metaFor(kind, params, lang); } catch (_) { meta = null; } // DB hiccup → generic page, never a 500
+  if (!meta && lang === 'en') meta = { ...GENERIC_EN[kind], image: DEFAULT_IMAGE, robots: 'noindex, follow', lang };
+  const out = injectHead(html, meta ? buildHead(meta) : null);
+  return lang === 'en' ? setHtmlLang(out, 'en') : out;
+}
+
+/**
+ * A static page (lobby, login, rankings, puzzles, clubs, club) in `lang` (#548). vi: the template's own block +
+ * hreflang; en: the block rebuilt from STATIC_EN. Pure, shared with the v2 root shell (#599).
+ */
+function staticSeoHtml(file, page, lang) {
+  const html = readTemplate(file);
+  const def = STATIC_EN[page];
+  if (lang === 'en') {
+    const m = {
+      title: def.title, description: def.description, url: def.path ? langUrl(def.path, 'en') : null,
+      alternates: def.path ? alternates(def.path) : null, ogType: 'website', image: DEFAULT_IMAGE,
+      imageAlt: 'Play3CR — Play gomoku online', lang: 'en',
+    };
+    return setHtmlLang(injectHead(html, buildHead(m)), 'en');
+  }
+  if (!def.path) return html;
+  const links = alternates(def.path)
+    .map((x) => `<link rel="alternate" hreflang="${escapeHtml(x.hreflang)}" href="${escapeHtml(x.href)}" />`).join('\n  ');
+  const at = html.indexOf(CLOSE);
+  return at < 0 ? html : `${html.slice(0, at)}${links}\n  ${html.slice(at)}`;
+}
+
 /**
  * Express handler serving `file` with per-entity meta.
  * @param {string} file absolute template path
@@ -336,47 +377,24 @@ function readTemplate(file) {
 function seoPage(file, kind, paramsOf, setHeaders) {
   return (req, res, next) => {
     let html;
-    try { html = readTemplate(file); } catch (err) { return next(err); }
-    const lang = req.lang === 'en' ? 'en' : 'vi';
-    let meta = null;
-    try { meta = metaFor(kind, paramsOf(req), lang); } catch (_) { meta = null; } // DB hiccup → generic page, never a 500
-    if (!meta && lang === 'en') meta = { ...GENERIC_EN[kind], image: DEFAULT_IMAGE, robots: 'noindex, follow', lang };
+    try { html = seoHtml(file, kind, paramsOf(req), req.lang === 'en' ? 'en' : 'vi'); } catch (err) { return next(err); }
     if (setHeaders) setHeaders(res);
-    const out = injectHead(html, meta ? buildHead(meta) : null);
-    res.type('html').send(lang === 'en' ? setHtmlLang(out, 'en') : out);
+    res.type('html').send(html);
   };
 }
 
-const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/brand/og-default.png`;
-
-/**
- * Express handler for a static page (lobby, login, rankings, puzzles, clubs, club) in the request's
- * language (#548). vi: the template's own block + hreflang; en: the block rebuilt from STATIC_EN.
- */
+/** Express handler for a static page in the request's language (#548); see staticSeoHtml. */
 function staticSeoPage(file, page, setHeaders) {
-  const def = STATIC_EN[page];
   return (req, res, next) => {
     let html;
-    try { html = readTemplate(file); } catch (err) { return next(err); }
+    try { html = staticSeoHtml(file, page, req.lang === 'en' ? 'en' : 'vi'); } catch (err) { return next(err); }
     if (setHeaders) setHeaders(res);
-    if (req.lang === 'en') {
-      const m = {
-        title: def.title, description: def.description, url: def.path ? langUrl(def.path, 'en') : null,
-        alternates: def.path ? alternates(def.path) : null, ogType: 'website', image: DEFAULT_IMAGE,
-        imageAlt: 'Play3CR — Play gomoku online', lang: 'en',
-      };
-      return res.type('html').send(setHtmlLang(injectHead(html, buildHead(m)), 'en'));
-    }
-    if (!def.path) return res.type('html').send(html);
-    const links = alternates(def.path)
-      .map((a) => `<link rel="alternate" hreflang="${escapeHtml(a.hreflang)}" href="${escapeHtml(a.href)}" />`).join('\n  ');
-    const at = html.indexOf(CLOSE);
-    res.type('html').send(at < 0 ? html : `${html.slice(0, at)}${links}\n  ${html.slice(at)}`);
+    res.type('html').send(html);
   };
 }
 
 module.exports = {
   OPEN, CLOSE, TITLE_MAX, DESC_MAX, entityTitle, escapeHtml, jsonLdText, clean, cardVersion, dateVi,
-  loadCard, metaFor, buildHead, injectHead, seoPage, staticSeoPage, resultSentence, ogImageUrl, PATH_OF,
+  loadCard, metaFor, buildHead, injectHead, seoHtml, staticSeoHtml, seoPage, staticSeoPage, resultSentence, ogImageUrl, PATH_OF,
   _templates: templates,
 };

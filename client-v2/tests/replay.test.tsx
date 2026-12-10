@@ -246,7 +246,7 @@ describe('v2 Replay page (F594)', () => {
     const black = document.getElementById('replay-black')!;
     expect(black.querySelector('.rp-name')!.textContent).toBe('Lan <b>Anh</b>');
     expect(black.querySelector('b')).toBeNull();
-    expect(black.querySelector('a.rp-name')!.getAttribute('href')).toBe('/v2/u/lan_anh');
+    expect(black.querySelector('a.rp-name')!.getAttribute('href')).toBe('/u/lan_anh');
     expect(black.querySelector('.pav--rp img')!.getAttribute('src')).toBe('/api/profile/avatar/u1.webp?v=3');
     expect(black.querySelector('.rp-rating')!.textContent).toBe('1535');
     expect(black.querySelector('.rp-win')).not.toBeNull();

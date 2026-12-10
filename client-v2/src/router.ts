@@ -1,4 +1,7 @@
-/** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
+/**
+ * router.ts — routes on the History API. `/x` and `/en/x` are the same route in two languages. The SPA lives at `/v2`
+ * (prototype) or at `/` (V2_ROOT, #599): the same build serves both, so the base is read from the URL the page opened on.
+ */
 import { signal } from '@preact/signals';
 
 export type RouteName =
@@ -9,8 +12,8 @@ export interface Route { name: RouteName; query: URLSearchParams }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
 const PATHS: Record<string, RouteName> = {
-  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
-  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
+  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/rankings.html': 'rankings', '/room': 'room', '/room.html': 'room', '/lab': 'lab',
+  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile', '/profile.html': 'profile',
   '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
   '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
   '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
@@ -20,7 +23,10 @@ const PATHS: Record<string, RouteName> = {
   '/puzzles/new': 'puzzles_editor', '/puzzle-editor.html': 'puzzles_editor',
   '/puzzle': 'puzzles_play', '/puzzle.html': 'puzzles_play',
 };
-const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
+const PREFIX = /^(?:\/en(?=\/|$))?(?:\/v2(?=\/|$))?/;
+
+/** '/v2' when the page was opened under the prototype prefix, '' at the root. */
+export const appBase = (): string => (/^(?:\/en)?\/v2(?=\/|$)/.test(location.pathname) ? '/v2' : '');
 
 export function parse(url: { pathname: string; search: string }): Route {
   const p = url.pathname.replace(PREFIX, '').replace(/(.)\/+$/, '$1') || '/';
@@ -70,7 +76,7 @@ function allowNavigate(to: string): boolean {
 
 /** App path ('/rankings?x=1') → real URL, keeping the language prefix of the current one. */
 export function href(to: string): string {
-  return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/v2' + to;
+  return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + appBase() + to;
 }
 
 export function navigate(to: string, opts: { replace?: boolean; force?: boolean } = {}): boolean {

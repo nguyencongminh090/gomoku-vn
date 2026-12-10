@@ -28,6 +28,7 @@ Secrets (JWT, Google keys, tokens, passphrases): **the user enters them; never p
 6. `npm audit --omit=dev` (#529): a new high/critical in a runtime dep with a non-breaking fix → `npm audit fix` on a `fix/*` branch first, or note why it can wait. Record only actionable items.
 
 ## 2. Deploy
+v2 SPA changed or `V2_ROOT=true` on the VPS (#599): first `ops/vps/push-v2-dist.sh` on the PC (clean tree at the VPS upstream tip); `update-gomoku.sh` refuses a missing/mismatched build before touching anything. Switch/rollback of `/`: `~/v2-switch.sh on|off` (restart: user's go).
 `ssh deploy@$VPS '~/update-gomoku.sh'` (prompts) or `… -y` after the user's go. It: lock → refuse dirty tree → `~/backup-gomoku.sh`
 → `git pull --ff-only` → `npm ci --omit=dev` only if package*.json changed → `pm2 restart gomoku --update-env` → GET `/` = 200 (retries) + log tail.
 No new commits = exits after the backup with no restart. On any failure it stops and prints the rollback command.

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
 import { openDmByUsername } from '../dm-open';
 import { serverMessage, t } from '../i18n';
-import { profilePath } from '../router';
+import { href, profilePath } from '../router';
 import { dmThreads, loadDmConversations, markNotifRead, notifications, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
 import { me } from '../socket';
 import type { Coded } from '../types';
@@ -327,7 +327,7 @@ function Notifs({ onBack }: { onBack: () => void }) {
         {items.map((n) => {
           const target = notifTarget(n);
           return (
-            <a key={n.id} class={`pbell__item${n.read ? '' : ' is-unread'}`} href={target.startsWith('/room?') ? `/v2${target}` : target}
+            <a key={n.id} class={`pbell__item${n.read ? '' : ' is-unread'}`} href={target.startsWith('/room?') ? href(target) : target}
               onClick={() => { if (!n.read) void markNotifRead(n.id); }}>{notifText(n)}</a>
           );
         })}

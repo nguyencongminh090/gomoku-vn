@@ -29,8 +29,8 @@ const isNavActive = (navName, here) => navName === here
 
 /** Same table as client-v2/src/router.ts PATHS. */
 const ROUTES = {
-  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
-  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
+  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/rankings.html': 'rankings', '/room': 'room', '/room.html': 'room', '/lab': 'lab',
+  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile', '/profile.html': 'profile',
   '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
   '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
   '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
@@ -58,10 +58,13 @@ function shellLang(req) {
   return m ? m[1] : 'vi';
 }
 
-/** #app's static content for route `name`. The room page needs the session, so it gets the nav only. */
-function shellHtml(name, lang, text) {
+/**
+ * #app's static content for route `name`. The room page needs the session, so it gets the nav only.
+ * `app` is where the SPA lives: '/v2' (prototype) or '' (V2_ROOT, #599); client-v2/src/router.ts href() does the same.
+ */
+function shellHtml(name, lang, text, app = '/v2') {
   const t = (k) => esc(text[k] ?? k);
-  const pre = lang === 'en' ? '/en/v2' : '/v2';
+  const pre = (lang === 'en' ? '/en' : '') + app;
   const links = NAV.map(([n, to, k]) => (isNavActive(n, name)
     ? `<a class="is-active" aria-current="page" href="${pre}${to}">${t(k)}</a>`
     : `<a class="" href="${pre}${to}">${t(k)}</a>`)).join('');
@@ -83,8 +86,16 @@ function shellHtml(name, lang, text) {
   }
 }
 
-/** index.html → the page for (route, lang): <html lang>, route CSS + module preloads, static #app content. */
-function renderShell(indexHtml, manifest, name, lang, base = '/v2/') {
+/** The v2 index.html's own <title> and noindex, replaced by v1's SEO tags at `/` (#599). */
+const OWN_HEAD = /[ \t]*<title>[\s\S]*?<\/title>\s*|[ \t]*<meta name="robots" content="noindex" \/>\s*/g;
+
+/**
+ * index.html → the page for (route, lang): <html lang>, route CSS + module preloads, static #app content.
+ * opts.base: URL prefix of the built files (always '/v2/': one artifact serves both modes).
+ * opts.app: where the SPA's pages live ('/v2' or '' at the root, #599).
+ * opts.seo: v1's SEO tags for this URL (server/v2/seo-head.js); given, they replace index.html's title + noindex.
+ */
+function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v2', seo = null } = {}) {
   // F598: admin is gated behind /api/admin/me — never preload its chunks in the public static shell.
   const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
@@ -92,10 +103,11 @@ function renderShell(indexHtml, manifest, name, lang, base = '/v2/') {
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
     ...[...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`),
   ].join('\n  ');
-  return indexHtml
+  const html = seo ? indexHtml.replace(OWN_HEAD, '').replace('</head>', `  ${seo.join('\n  ')}\n</head>`) : indexHtml;
+  return html
     .replace(/<html lang="[a-z]+"/, `<html lang="${lang}"`)
     .replace('</head>', `  ${head}\n</head>`)
-    .replace('<div id="app"></div>', `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {})}</div>`);
+    .replace('<div id="app"></div>', `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {}, app)}</div>`);
 }
 
 module.exports = { SHELL_KEYS, ROUTES, routeFor, shellLang, shellHtml, renderShell };
