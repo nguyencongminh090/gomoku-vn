@@ -25,3 +25,9 @@ Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1.
 
 ## Done when
 - Commit-hash deploy guard verified, all test/E2E/`ws-check.js`/capacity gates green, VPS dry run + v1 rollback rehearsal completed, ready to merge `feature/v2-spa` → `dev` → `main`.
+
+## Progress 2026-12-10 (code 0e700ce3 on `feature/v2-spa`; dev → v2-spa merge 37290b5a brought #595 in)
+- Done: build stamp + deploy guard + switch + SEO parity + rollback aliases + PC dry run; details in fix-log 2026-12-10-f599-v2-root-deploy.
+- Deviation: one artifact (Vite base stays `/v2/`, assets under /v2/assets in both modes) instead of a `/`-based build: the switch needs no rebuild.
+- First VPS deploy order: copy `ops/vps/update-gomoku.sh` + `v2-switch.sh` to `~deploy/` (live copies, not pulled), then `push-v2-dist.sh`, then update.
+- Done also: v1 E2E 64/64 (flag off), capacity PASS (flag on). Open for "Done when": VPS dry run + rollback rehearsal on the VPS (owner go), porting v1 Playwright specs to v2 pages. Prod flip blocked by F602.
