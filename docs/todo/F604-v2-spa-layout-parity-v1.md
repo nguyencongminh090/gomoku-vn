@@ -37,4 +37,5 @@ Detail of each session: [diff note](../../features/v2-architecture/F604-layout-d
   nav "Đo máy", rooms search/state filters, instant create; asked to mimic v1 for ⚙ settings, modals, swipe, iOS lift.
 - 2026-12-10 [session 2](../../features/v2-architecture/F604-layout-diffs.md#session-2-2026-12-10): in-app-nav CSS, tmatch ⚙, create + challenge modals.
 - 2026-12-10 [session 3](../../features/v2-architecture/F604-layout-diffs.md#session-3-2026-12-10): user card, tab swipe, stage swipe-up, iOS lift.
-- Next (new session): [fixes](../../features/v2-architecture/F604-layout-diffs.md#next-session-owner-2026-12-10-continue-fix-in-a-new-session), then owner sign-off.
+- 2026-12-10 [session 4](../../features/v2-architecture/F604-layout-diffs.md#session-4-2026-12-10): phone stage swipe-up, club keyboard fold; owner kept the v2 Google link, in-room ⚙ tab, DM drawer.
+- 2026-12-10 committed e834cf41, merged into `dev` 516cb826 (not pushed). Next: owner sign-off.
