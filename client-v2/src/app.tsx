@@ -14,18 +14,34 @@ import { DmDrawer, ToastStack } from './shell-ui';
 /**
  * preact/compat's lazy() suspends on its first render even when the chunk is already loaded, and the Suspense
  * fallback would replace the server's static shell (#589). This one renders at once after preload().
+ * A failed import (a deploy replaced the chunk, a network drop) is not thrown: nothing above Page catches it, so the
+ * whole app would unmount. Page shows LoadFailed instead; once that unmounts (the user went to another page) the next
+ * render of this page calls load() again.
  */
-function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+export function lazyPage(load: () => Promise<{ default: ComponentType }>) {
   let Comp: ComponentType | null = null;
-  let error: unknown = null;
+  let failed = false;
   let pending: Promise<void> | null = null;
-  const preload = () => (pending ??= load().then((m) => { Comp = m.default; }, (e) => { error = e; }));
+  const preload = () => (pending ??= (failed = false, load().then((m) => { Comp = m.default; }, () => { failed = true; pending = null; })));
   const Page = () => {
     if (Comp) return h(Comp, null);
-    if (error) throw error;
+    if (failed) return <LoadFailed onUnmount={() => { failed = false; }} />;
     throw preload();
   };
   return Object.assign(Page, { preload });
+}
+
+/** A reload, not an in-page retry: a browser may keep the failed module, and a new deploy means new chunk names. */
+function LoadFailed({ onUnmount }: { onUnmount: () => void }) {
+  useLayoutEffect(() => onUnmount, []); // layout: registered at once, so an unmount right after the render still retries
+  return (
+    <main class="papp" data-testid="page-load-failed">
+      <div role="alert">
+        <h1>{t('v2.page_load_failed')}</h1>
+        <button type="button" class="pbtn pbtn--primary" onClick={() => location.reload()}>{t('v2.reload')}</button>
+      </div>
+    </main>
+  );
 }
 
 const Home = lazyPage(() => import('./pages/home'));

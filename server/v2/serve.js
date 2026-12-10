@@ -212,7 +212,8 @@ const V1_ALIASES = {
 };
 
 function v1AliasRouter() {
-  const router = express.Router();
+  // Case-sensitive like the V1_ALIASES lookup and shell.js ROUTES: `/Room` must not match and redirect to `undefined`.
+  const router = express.Router({ caseSensitive: true });
   router.get(Object.keys(V1_ALIASES), (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.redirect(302, `${req.lang === 'en' ? '/en' : ''}${V1_ALIASES[trim(req.path)]}${searchOf(req)}`);

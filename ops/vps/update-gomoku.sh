@@ -48,12 +48,25 @@ else
   echo "v2 not served at / (V2_ROOT off) and no new build: skipped"
 fi
 
-# Old dist -> dist.prev, dist.incoming -> dist. Hashed chunks of the last 7 days are carried over, so tabs opened
-# before the swap still lazy-load their pages (Vite file names never collide).
+# Old dist -> dist.prev, dist.incoming -> dist. Chunks of replaced builds are carried over for 7 days, so tabs opened
+# before the swap still lazy-load their pages (Vite file names never collide). The 7 days count from the swap that
+# retired a chunk, not from its build (rsync keeps build mtimes): every chunk of the live build is carried with its
+# mtime set to now; a chunk carried earlier keeps that mtime and drops out after 7 days. OWN_ASSETS (dist root, not
+# served) lists a build's own chunks; a live build without it counts all its chunks as its own.
+OWN=OWN_ASSETS
 swap_v2() {
   [ -d "$IN" ] || return 0
+  if [ -d "$IN/assets" ]; then (cd "$IN/assets" && find . -type f) > "$IN/$OWN"; else : > "$IN/$OWN"; fi
   if [ -d "$V2/dist/assets" ]; then
-    (cd "$V2/dist/assets" && find . -type f -mtime -7) | rsync -a --ignore-existing --files-from=- "$V2/dist/assets/" "$IN/assets/"
+    (cd "$V2/dist/assets" && find . -type f) | while IFS= read -r f; do
+      [ -e "$IN/assets/$f" ] && continue
+      if [ ! -f "$V2/dist/$OWN" ] || grep -qxF "$f" "$V2/dist/$OWN"; then retired_now=1
+      elif [ -n "$(find "$V2/dist/assets/$f" -mtime -7)" ]; then retired_now=0
+      else continue; fi
+      mkdir -p "$(dirname "$IN/assets/$f")"
+      cp -p "$V2/dist/assets/$f" "$IN/assets/$f"
+      if [ "$retired_now" = 1 ]; then touch "$IN/assets/$f"; fi
+    done
   fi
   rm -rf "$V2/dist.prev"
   if [ -d "$V2/dist" ]; then mv "$V2/dist" "$V2/dist.prev"; fi

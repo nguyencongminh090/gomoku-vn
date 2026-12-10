@@ -23,6 +23,8 @@ SHA=$(git rev-parse HEAD)
 [ "$(tr -d '[:space:]' < client-v2/dist/BUILD_COMMIT)" = "$SHA" ] || fail "stamp mismatch after the build"
 
 echo "== upload $SHA -> $HOST:$APP/client-v2/dist.incoming/"
+# rsync creates only the last path level: a VPS checkout older than client-v2/ has no parent for dist.incoming.
+$SSH "$HOST" "mkdir -p $APP/client-v2" || fail "mkdir $APP/client-v2 on the VPS"
 # Files first, without the stamp (--delete-excluded also drops an old one), then the stamp: an interrupted upload never
 # carries a valid stamp, and update-gomoku.sh refuses a dist.incoming without one.
 rsync -a --delete --delete-excluded --exclude BUILD_COMMIT -e "$SSH" client-v2/dist/ "$HOST:$APP/client-v2/dist.incoming/" \

@@ -16,6 +16,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.engine_ply': 'Nước phân tích', 'v2.engine_eval': 'Đánh giá',
     'v2.engine_line': 'Biến chính', 'v2.diagnostics': 'Chẩn đoán mạng',
     'v2.puzzle_unsaved_leave': 'Bạn có thay đổi chưa lưu. Rời trang này và bỏ các thay đổi?',
+    'v2.page_load_failed': 'Không tải được trang này', 'v2.reload': 'Tải lại trang',
   },
   en: {
     'v2.create': 'Create room', 'v2.create_rated': 'Create rated room', 'v2.join': 'Join room', 'v2.room_code': 'Room code', 'v2.lab': 'Device check', 'v2.sit': 'Sit here',
@@ -31,5 +32,6 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.engine_ply': 'Analysed ply', 'v2.engine_eval': 'Eval',
     'v2.engine_line': 'Line', 'v2.diagnostics': 'Diagnostics',
     'v2.puzzle_unsaved_leave': 'You have unsaved changes. Leave this page and discard them?',
+    'v2.page_load_failed': 'This page could not be loaded', 'v2.reload': 'Reload the page',
   },
 };
