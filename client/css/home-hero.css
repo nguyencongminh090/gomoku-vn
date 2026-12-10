@@ -71,7 +71,8 @@
   /* the hero is a stacking context (isolation), so the #qm-pick sheet's z-index stays inside it; lift the hero above the fixed tab bar while the sheet is open */
   body.zen-lobby #screen-home > .hq-main:has(> .hq-menu:not([hidden])) { z-index: 70; }
   body.zen-lobby #screen-home > .hq-main::before { content: ""; position: absolute; inset: -8px; z-index: -2; filter: blur(2px) brightness(.9);
-    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x, url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x) 30% 20% / cover no-repeat; }
+    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x, url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x) 30% 20% / cover no-repeat;
+    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.avif?v=00aed8df") 1x type("image/avif"), url("../assets/photos/home-hero-1280.avif?v=7fba08b8") 2x type("image/avif"), url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x type("image/webp"), url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x type("image/webp")) 30% 20% / cover no-repeat; }
   body.zen-lobby #screen-home > .hq-main::after { content: ""; position: absolute; inset: 0; z-index: -1;
     background: linear-gradient(180deg, rgba(var(--hh-scrim), .6) 0%, rgba(var(--hh-scrim), .45) 25%, rgba(var(--hh-scrim), .62) 45%, rgba(var(--hh-scrim), .82) 70%, var(--hh-night) 100%); }
   .hh-title { display: block; margin: 0; text-align: center; font-family: var(--font-display, inherit); font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: -.02em; color: var(--hh-on-photo); text-shadow: 0 2px 18px var(--hh-shadow-title); }
@@ -202,7 +203,8 @@ body.zen-lobby .pland__title { font-weight: 800; text-wrap: balance; }
   .pland { max-width: none; padding: 0 0 calc(88px + env(safe-area-inset-bottom, 0px)); }
   body.zen-lobby .pland__hero { position: relative; isolation: isolate; overflow: hidden; margin: 0 0 14px; padding: 112px 20px 30px; text-align: center; color: var(--hh-on-photo); }
   .pland__hero::before { content: ""; position: absolute; inset: -8px; z-index: -2; filter: blur(2px) brightness(.9);
-    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x, url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x) 30% 20% / cover no-repeat; }
+    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x, url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x) 30% 20% / cover no-repeat;
+    background: var(--hh-night) image-set(url("../assets/photos/home-hero-720.avif?v=00aed8df") 1x type("image/avif"), url("../assets/photos/home-hero-1280.avif?v=7fba08b8") 2x type("image/avif"), url("../assets/photos/home-hero-720.webp?v=7782d80c") 1x type("image/webp"), url("../assets/photos/home-hero-1280.webp?v=ce4cbf18") 2x type("image/webp")) 30% 20% / cover no-repeat; }
   .pland__hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
     background: linear-gradient(180deg, rgba(var(--hh-scrim), .6) 0%, rgba(var(--hh-scrim), .5) 30%, rgba(var(--hh-scrim), .72) 60%, var(--hh-night) 100%); }
   body.zen-lobby .pland__eyebrow { display: block; margin-bottom: 10px; color: var(--hh-amber-1); text-shadow: 0 1px 10px var(--hh-shadow-sub); }

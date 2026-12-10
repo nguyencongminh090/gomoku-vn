@@ -57,6 +57,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(dist, 'shell.json'), JSON.stringify(MANIFEST));
   fs.writeFileSync(path.join(dist, 'BUILD_COMMIT'), `${SHA}\n`);
   fs.writeFileSync(path.join(dist, 'assets', 'a-1.js'), 'x');
+  fs.writeFileSync(path.join(dist, 'assets', 'hero-1.avif'), 'x');
 
   // The server's order: enPrefix → /v2 → root pages → v1 (here a 418 stub) → catch-all with the SPA's 404.
   const a = express();
@@ -213,6 +214,7 @@ describe('/v2 in root mode', () => {
     expect(a.status).toBe(200);
     expect(a.headers.get('cross-origin-embedder-policy')).toBe(ENGINE_COEP);
     expect(a.headers.get('x-robots-tag')).toBeNull();
+    expect((await get(v2, '/v2/assets/hero-1.avif')).headers.get('content-type')).toMatch(/^image\/avif\b/);
     expect((await get(v2, '/v2/direct-route')).status).toBe(204);
   });
 });
@@ -258,19 +260,44 @@ test('signed out, the tournament list shell is the landing, as the client render
   expect(inn).not.toContain('pland');
 });
 
-test('the signed-out landing preloads the phone hero photo as the CSS fetches it (#606)', () => {
-  const hero = { x1: '/v2/assets/home-hero-720-aaa.webp?v=1', x2: '/v2/assets/home-hero-1280-bbb.webp?v=2' };
-  const manifest = { routes: { home: { js: [], css: [] }, tournament: { js: [], css: [] } }, i18n: {}, text: { vi: {}, en: {} }, hero };
-  const link = `<link rel="preload" as="image" href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`;
+test('the signed-out landing preloads the phone hero photo first and deprioritises JS (#606)', () => {
+  const hero = { x1: '/v2/assets/home-hero-720-aaa.avif?v=1', x2: '/v2/assets/home-hero-1280-bbb.avif?v=2', type: 'image/avif' };
+  const manifest = {
+    routes: {
+      home: { js: ['assets/home-1.js'], css: ['assets/home-1.css'] },
+      rankings: { js: ['assets/rankings-1.js'], css: [] },
+      tournament: { js: ['assets/tournament-1.js'], css: [] },
+    },
+    i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
+    text: { vi: {}, en: {} },
+    hero,
+  };
+  const link = `<link rel="preload" as="image" type="image/avif" href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`;
   // No crossorigin: a CSS background is a no-cors request, a CORS preload would download the photo twice.
-  for (const lang of ['vi', 'en']) expect(renderShell(INDEX, manifest, 'home', lang, { app: '' })).toContain(link);
+  for (const lang of ['vi', 'en']) {
+    const html = renderShell(INDEX, manifest, 'home', lang, { app: '' });
+    expect(html).toContain(link);
+    expect(html.indexOf(link)).toBeLessThan(html.indexOf('<script type="module"'));
+    expect(html).toContain('<script type="module" fetchpriority="low" src="/v2/assets/index-1.js"></script>');
+    expect(html).not.toContain('rel="modulepreload"');
+    expect(html).toContain('<link rel="stylesheet" crossorigin href="/v2/assets/home-1.css">');
+  }
+  // Backward-compat: an older manifest without hero.type still renders a valid preload without type="".
+  const legacy = renderShell(INDEX, { ...manifest, hero: { x1: hero.x1, x2: hero.x2 } }, 'home', 'vi', { app: '' });
+  expect(legacy).toContain(`<link rel="preload" as="image" href="${hero.x2}"`);
+  expect(legacy).not.toContain('type="undefined"');
+
   const others = [
     renderShell(INDEX, manifest, 'home', 'vi', { signedIn: true }),
     renderShell(INDEX, manifest, 'rankings', 'vi'),
     renderShell(INDEX, manifest, 'tournament', 'vi', { list: true }),
-    renderShell(INDEX, { ...manifest, hero: undefined }, 'home', 'vi'), // a build from before #606
   ];
-  for (const html of others) expect(html).not.toContain('as="image"');
+  for (const html of others) {
+    expect(html).not.toContain('as="image"');
+    expect(html).not.toContain('fetchpriority="low"');
+    expect(html).toContain('rel="modulepreload"');
+  }
+  expect(renderShell(INDEX, { ...manifest, hero: undefined }, 'home', 'vi')).not.toContain('as="image"'); // pre-#606 build
 });
 
 describe('rollback: V2_ROOT off', () => {

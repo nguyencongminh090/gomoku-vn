@@ -1,6 +1,6 @@
 # F606 — Phone landing: hero photo (LCP element) starts loading late
-**Status:** OPEN — preload kept and merged to `dev` 2026-12-11, no measured gain; LCP target not met, not on prod
-**Area:** `server/v2/shell.js` (page head), `client/css/home-hero.css` (read only), tests for the shell
+**Status:** ✅ DONE 2026-12-11 — AVIF hero + signed-out head JS deprioritisation; local LCP ~1.2 s (not yet on prod)
+**Area:** `server/v2/shell.js`, `server/v2/serve.js`, `server/config/staticCache.js`, `client-v2/vite.config.ts`, `client/css/home-hero.css`, `client/assets/photos/home-hero-*.avif`
 **From:** prod performance measurement, 2026-12-10   **Depends:** —
 
 ## Problem
@@ -32,6 +32,7 @@ Knowledge: `docs/knowledge/perf-http-caching-cdn.md`.
 - Cold LCP p50 and max of 5 runs below 2.5 s, recorded here with before/after.
 
 ## Result (2026-12-11, details in fix-log)
-dev.play3cr.win (h2), 10 loads each: p50 `/` 2436 → 2433, `/en/` 2358 → 2339 ms; max still > 2.5 s. Hero starts ~900 ms
-earlier but ends at the same time; home CSS ends ~120 ms later. Nunito preload: no effect.
-If still wanted: cut bytes before LCP (hero 123 kB, JS + CSS ~170 kB) rather than reorder them.
+Round 1 (preload only, `9e4907a7`): dev.play3cr.win (h2), 10 loads each: p50 `/` 2436 → 2433, `/en/` 2358 → 2339 ms; max > 2.5 s.
+Round 2 (AVIF 720/1280 23/47 kB + WebP fallback + signed-out head JS deprioritisation, user-approved deviation from "no photo change"):
+local Chromium Pixel 7 (1.6 Mbps / 150 ms / CPU 4x), 5 cold loads: `/` LCP p50 2300 → 1233 ms (max 1278), `/en/` 2210 → 1183 (max 1185).
+DPR 1/1.5/2/3, desktop, Firefox & WebKit verified (1 AVIF fetch on phone, 0 on desktop). Not yet re-measured on prod/Cloudflare h2.
