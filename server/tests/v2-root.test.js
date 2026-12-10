@@ -31,7 +31,10 @@ const INDEX = '<!DOCTYPE html>\n<html lang="vi">\n<head>\n  <meta charset="UTF-8
 const MANIFEST = {
   routes: { rankings: { js: ['assets/rankings-1.js'], css: [] } },
   i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
-  text: { vi: { 'shell.lobby': 'Sảnh', 'lobby.rankings': 'Xếp hạng' }, en: { 'shell.lobby': 'Lobby', 'lobby.rankings': 'Rankings' } },
+  text: {
+    vi: { 'shell.lobby': 'Sảnh', 'lobby.rankings': 'Xếp hạng', 'landing.title': 'Chơi cờ caro online với người thật' },
+    en: { 'shell.lobby': 'Lobby', 'lobby.rankings': 'Rankings', 'landing.title': 'Play gomoku online against real people' },
+  },
 };
 
 const listen = async (app) => {
@@ -138,6 +141,34 @@ describe('SEO head = v1 for the same URL', () => {
   });
 });
 
+describe('#602: the landing is in the HTML of / for visitors without a session', () => {
+  const cookie = `${require('../config').SESSION_COOKIE_NAME}=abc`;
+  test.each([['/', 'Chơi cờ caro online với người thật'], ['/en/', 'Play gomoku online against real people']])('%s', async (p, title) => {
+    const html = await (await get(v2, p)).text();
+    expect(html).toContain(`<h1 class="v2-land__title">${title}</h1>`);
+    expect(html).toContain('data-testid="public-landing"');
+    expect(html).not.toContain('<h1>Play3CR v2</h1>');
+  });
+  test.each([['root', () => v2, '/'], ['/index.html', () => v2, '/index.html']])('a session cookie gets no landing (%s)', async (_n, s, p) => {
+    const res = await get(s(), p, { cookie });
+    expect(res.headers.get('vary')).toContain('Cookie');
+    const html = await res.text();
+    expect(html).not.toContain('public-landing');
+    expect(html).toContain('<h1>Play3CR</h1>');
+  });
+  test('prototype mode: the page cache keeps the two variants apart', async () => {
+    const a = express();
+    a.use('/v2', createV2Router({ distDir: dist }));
+    const s = await listen(a);
+    try {
+      const body = async (headers) => (await get(s, '/v2/', headers)).text();
+      expect(await body()).toContain('public-landing');
+      expect(await body({ cookie })).not.toContain('public-landing');
+      expect(await body()).toContain('public-landing');
+    } finally { s.server.close(); }
+  });
+});
+
 describe('only SPA routes are taken', () => {
   test.each(['/api/x', '/og/x.png', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/sw.js', '/robots.txt', '/sitemap.xml',
     '/history.html?id=1', '/puzzles/review', '/engine/x', '/vendor/socket.io/x.js', '/healthz', '/club.html', '/css/style.css', '/x/y'])(
@@ -187,6 +218,13 @@ describe('/v2 in root mode', () => {
 });
 
 // B603: names reach the head and the shell; `$&`, `$'` … in them are text, not String.replace patterns.
+test('#602: the v2 document links the manifest and touch icon with absolute paths (installable from /u/x too)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'client-v2', 'index.html'), 'utf8');
+  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" vite-ignore />');
+  expect(html).toContain('<link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png" vite-ignore />');
+  expect(html).toContain('<meta name="theme-color" content="#161512" />');
+});
+
 test('renderShell keeps `$` sequences literal', () => {
   const nasty = "a $& b $` c $' d $$ e";
   const manifest = { routes: { rankings: { js: [nasty], css: [] } }, i18n: {}, text: { vi: { 'rankings.h1': nasty } } };

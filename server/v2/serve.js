@@ -81,6 +81,9 @@ function distReader(distDir) {
   };
 }
 
+/** A session cookie is present (not validated: it only picks the static home shell, #602). */
+const signedIn = (req) => !!readSessionIdFromHeader(req.headers.cookie);
+
 /** Sends the page for route `name`. Without opts.seo the build's own head (title + noindex) stays. */
 function sendPage(res, b, status, name, lang, opts) {
   res.setHeader('Cache-Control', 'no-cache'); // never edge-cached: the language may come from a cookie
@@ -89,7 +92,7 @@ function sendPage(res, b, status, name, lang, opts) {
   res.status(status).type('html');
   if (!b.manifest) return res.send(b.index);
   if (opts.seo) return res.send(renderShell(b.index, b.manifest, name, lang, opts));
-  const key = `${opts.app}:${name}:${lang}`;
+  const key = `${opts.app}:${name}:${lang}:${!!opts.signedIn}`;
   if (!b.pages.has(key)) b.pages.set(key, renderShell(b.index, b.manifest, name, lang, opts));
   return res.send(b.pages.get(key));
 }
@@ -151,7 +154,7 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
       return res.status(503).type('text/plain').send('v2 is not built: npm --prefix client-v2 run build');
     }
     const name = routeFor(p) || 'missing';
-    return sendPage(res, dist.load(), routeFor(p) ? 200 : 404, name, shellLang(req), { app: '/v2' });
+    return sendPage(res, dist.load(), routeFor(p) ? 200 : 404, name, shellLang(req), { app: '/v2', signedIn: signedIn(req) });
   });
 
   return router;
@@ -181,7 +184,7 @@ function createV2RootPages({ distDir = DIST, clientDir } = {}) {
     let seo;
     try { seo = v1SeoTags(name, routeQuery(p, searchOf(req)), req.lang === 'en' ? 'en' : 'vi', clientDir); } catch (err) { return next(err); }
     isolate(res);
-    return sendPage(res, dist.load(), 200, name, shellLang(req), { app: '', seo });
+    return sendPage(res, dist.load(), 200, name, shellLang(req), { app: '', seo, signedIn: signedIn(req) });
   });
 
   /** Sends the SPA's not-found page; false when there is no build (the caller serves v1's). */

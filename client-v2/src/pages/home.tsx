@@ -938,13 +938,13 @@ export function Home() {
   const newsItems = (homeData?.news ?? []).filter((n) => n?.body);
   const liveGames = (homeData?.live ?? []).filter((g) => g?.black && g?.white);
 
-  // ── Signed-out public landing ─────────────────────────────────────────────
+  // ── Signed-out public landing (server/v2/shell.js landingHtml mirrors it) ─────────────────────────────────────────────
   if (!user) {
     return (
       <main class="papp v2-home">
-        <h1>Play3CR v2</h1>
         <section class="v2-land" data-testid="public-landing">
           <span class="v2-land__eyebrow">{t('landing.eyebrow')}</span>
+          <h1 class="v2-land__title">{t('landing.title')}</h1>
           <p class="v2-land__pitch">{t('landing.pitch')}</p>
           <div class="v2-row">
             <button type="button" class="pbtn pbtn--primary" data-testid="landing-guest" disabled={guestBusy} onClick={() => void guestLogin()}>
@@ -968,7 +968,7 @@ export function Home() {
   return (
     <main class="papp v2-home">
       <div class="v2-home__head">
-        <h1>Play3CR v2</h1>
+        <h1>Play3CR</h1>
         <div class="v2-home__stats" data-testid="home-stats">
           <span class="v2-home__stat"><i class="v2-dot" aria-hidden="true" /><b>{displayOnline}</b> {t('rooms.online')}</span>
           <span class="v2-home__stat"><b>{displaySearching}</b> {t('home.s_search')}</span>
