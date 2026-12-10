@@ -8,7 +8,7 @@ import '@v1/css/puzzles.css';
 import './admin.css';
 import { useEffect, useState } from 'preact/hooks';
 import { lang, registerDictLoader, t, type Lang } from '../i18n';
-import { Link } from '../ui';
+import { } from '../ui';
 import { PuzzlesTab } from '../admin/puzzles-tab';
 import { UsersTab } from '../admin/users-tab';
 import { IntegrityTab } from '../admin/integrity-tab';
@@ -29,7 +29,7 @@ const TABS: TabDef[] = [
   { id: 'cheat', perm: 'cheat.review', labelKey: 'admin.tab_cheat', countUrl: '/api/admin/cheat-reports?page=1' },
   { id: 'integrity', perm: 'rating.integrity', labelKey: 'admin.tab_integrity' },
   { id: 'users', perm: 'user.manage', labelKey: 'admin.tab_users' },
-  { id: 'clubs', perm: 'club.manage', labelKey: 'shell.clubs_short' },
+  { id: 'clubs', perm: 'club.manage', labelKey: 'lobby.clubs' },
   { id: 'news', perm: 'news.manage', labelKey: 'admin.tab_news' },
 ];
 
@@ -134,21 +134,8 @@ export default function AdminPage({ role, permissions }: AdminPageProps) {
   return (
     <main class="papp adm" role="main" data-testid="admin-console">
       <div class="pintro">
-        <div class="adm-head__title">
-          <h1>{t('admin.h1')}</h1>
-          <p id="adm-role" class="muted small">{t(`admin.role_${role}`)}</p>
-        </div>
-        <div class="adm-tools">
-          <a class="pbtn pbtn--ghost pbtn--sm" href="/diagnostic.html" target="_blank" rel="noopener" data-testid="adm-link-diag">
-            {t('v2.diagnostics')}
-          </a>
-          <Link to="/tournaments" class="pbtn pbtn--ghost pbtn--sm" data-testid="adm-link-tournaments">
-            {t('shell.tournaments_short')}
-          </Link>
-          <Link to="/clubs" class="pbtn pbtn--ghost pbtn--sm" data-testid="adm-link-clubs">
-            {t('shell.clubs_short')}
-          </Link>
-        </div>
+        <h1>{t('admin.h1')}</h1>
+        <p id="adm-role" class="muted small">{t(`admin.role_${role}`)}</p>
       </div>
 
       <div id="adm-tabs" class="ptabs ui-tabs--folder" role="tablist">

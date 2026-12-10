@@ -12,27 +12,38 @@ export interface MovesView { update(history: Move[], boardSize: number): void }
 export const moveLabel = (m: Cell, n: number): string => String.fromCharCode(65 + m.x) + (n - m.y);
 
 /**
- * Move list, one row per black/white pair, newest highlighted (= GameUI.renderMoves). One more move appends; anything
- * else (undo, resync, a new game) rebuilds.
+ * Move list (= GameUI.renderMoves): black/white pairs, and on phones (room page) one cell per move in `grid`. One more
+ * move appends; anything else (undo, resync, a new game) rebuilds.
  */
-export function movesView(list: HTMLElement, pane: HTMLElement, empty: () => string): MovesView {
+export function movesView(list: HTMLElement, pane: HTMLElement, empty: () => string, grid?: HTMLElement): MovesView {
   let count = -1;
   let size = 0;
   let last = '';
   let scrolling = false;
   const key = (m: Move) => `${m.x},${m.y},${m.color}`;
-  const cell = (m: Move | undefined, n: number): HTMLSpanElement => {
-    const s = document.createElement('span');
-    if (m) { s.innerHTML = pieceSvg(m.color === 'BLACK' ? 1 : 2, 'v2-moves__pc'); s.append(moveLabel(m, n)); }
-    return s;
+  const el = (tag: string, text = '', cls = ''): HTMLElement => {
+    const n = document.createElement(tag);
+    n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
   };
   const row = (i: number, a: Move, b: Move | undefined, n: number) => {
-    const li = document.createElement('li');
-    const no = document.createElement('span');
-    no.className = 'v2-moves__n';
-    no.textContent = String(i / 2 + 1);
-    li.append(no, cell(a, n), cell(b, n));
+    const li = el('li');
+    li.append(el('span', String(i / 2 + 1), 'moves__n'), el('span', moveLabel(a, n)), el('span', b ? moveLabel(b, n) : ''));
     return li;
+  };
+  const gridRow = (m: Move, i: number, n: number) => {
+    const li = el('li');
+    li.innerHTML = pieceSvg(m.color === 'BLACK' ? 1 : 2, 'moves-grid__pc'); // board.js's own markup
+    li.prepend(el('em', `${i + 1}.`));
+    li.append(el('b', moveLabel(m, n)));
+    return li;
+  };
+  const mark = (k: number) => {
+    list.querySelector('.moves__cur')?.classList.remove('moves__cur');
+    list.lastElementChild!.children[(k - 1) % 2 ? 2 : 1]!.classList.add('moves__cur');
+    grid?.querySelector('.moves-grid__cur')?.classList.remove('moves-grid__cur');
+    grid?.lastElementChild!.classList.add('moves-grid__cur');
   };
   const toEnd = () => {
     if (scrolling) return;
@@ -45,24 +56,21 @@ export function movesView(list: HTMLElement, pane: HTMLElement, empty: () => str
       const grows = count > 0 && size === n && !!history[count - 1] && key(history[count - 1]!) === last;
       if (grows && k === count) return;
       if (!k) {
-        const li = document.createElement('li');
-        li.className = 'v2-muted';
-        li.textContent = empty();
-        list.replaceChildren(li);
+        list.replaceChildren(el('li', empty(), 'moves__empty'));
+        grid?.replaceChildren(el('li', empty(), 'moves__empty'));
       } else {
         if (grows && k === count + 1) {
-          list.querySelector('.is-cur')?.classList.remove('is-cur');
           const i = k - 1;
-          if (i % 2) {
-            const white = cell(history[i], n);
-            list.lastElementChild!.children[2]!.replaceWith(white);
-          } else list.appendChild(row(i, history[i]!, undefined, n));
+          if (i % 2) list.lastElementChild!.children[2]!.textContent = moveLabel(history[i]!, n);
+          else list.appendChild(row(i, history[i]!, undefined, n));
+          grid?.appendChild(gridRow(history[i]!, i, n));
         } else {
           const rows: HTMLElement[] = [];
           for (let i = 0; i < k; i += 2) rows.push(row(i, history[i]!, history[i + 1], n));
           list.replaceChildren(...rows);
+          grid?.replaceChildren(...history.map((m, i) => gridRow(m, i, n)));
         }
-        list.lastElementChild!.children[(k - 1) % 2 ? 2 : 1]!.classList.add('is-cur');
+        mark(k);
         toEnd();
       }
       count = k; size = n; last = k ? key(history[k - 1]!) : '';
@@ -79,7 +87,7 @@ export function burst(box: HTMLElement, kind: string): void {
   if (!REACTIONS[kind]) return;
   BURST.forEach(([k, delay], i) => {
     const el = document.createElement('span');
-    el.className = 'v2-react';
+    el.className = 'react';
     el.textContent = REACTIONS[k || kind]!;
     el.style.animationDelay = `${delay}ms`;
     el.style.left = `${[0, 20, 8, 28, 4][i % 5]! + Math.round(Math.random() * 6)}px`;

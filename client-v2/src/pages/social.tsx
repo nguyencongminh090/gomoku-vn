@@ -31,26 +31,33 @@ interface Challenges { incoming: Challenge[]; outgoing: Challenge[] }
 const RANK: Record<string, number> = { play: 0, tour: 0, online: 1, search: 1, watch: 2, away: 3, reconnecting: 3, offline: 4 };
 const presence = (p: Person) => PV.describe(p.st ?? null);
 
-function Dot({ d }: { d: { key: string; tone: string; glyph: string } }) {
-  return <span class={`pres-dot pres-dot--${d.tone} pres-dot--${d.glyph}`} role="img" aria-label={t(d.key)} title={t(d.key)} />;
+/** v1 social.js av(): the picture, plus the presence badge of a friend who is not offline. */
+function Av({ url, name, d }: { url: string | null; name: string; d: ReturnType<typeof presence> | null }) {
+  const on = d && d.state !== 'offline' ? d : null;
+  return (
+    <span class="sc-av" data-st={on?.state}>
+      <Avatar url={url} name={name} />
+      {on && <span class={`pres-dot pres-dot--${on.tone} pres-dot--${on.glyph} sc-av__pd`} data-st={on.state} aria-hidden="true" />}
+    </span>
+  );
 }
 
-function PersonRow({ p, sub, cls, children }: { p: Person; sub?: string; cls?: string; children?: preact.ComponentChildren }) {
-  const d = presence(p);
+function PersonRow({ p, friend, sub, cls, children }: { p: Person; friend?: Person; sub?: string; cls?: string; children?: preact.ComponentChildren }) {
   return (
     <div class={`sc-ci${cls ? ` ${cls}` : ''}`} data-user={p.username}>
-      <span class="sc-av" data-state={d.state}><Avatar url={p.avatarUrl} name={p.displayName} /><Dot d={d} /></span>
+      <Av url={p.avatarUrl} name={p.displayName} d={friend ? presence(friend) : null} />
       <div class="sc-nmbox">
-        <Link to={profilePath(p.username)} class="sc-ci__t">{p.displayName}</Link>
-        {sub && <span class="sc-ci__m">{sub}</span>}
+        <Link to={profilePath(p.username)} class="sc-nm sc-ci__t" title={p.displayName}>{p.displayName}</Link>
+        {sub && <span class="sc-nm sc-ci__m" title={sub}>{sub}</span>}
       </div>
       {children}
     </div>
   );
 }
 
-function IconBtn({ icon, label, pri, onClick, disabled }: { icon: string; label: string; pri?: boolean; onClick: () => void; disabled?: boolean }) {
-  return <button type="button" class={`sc-ibtn${pri ? ' sc-ibtn--pri' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ic(icon)}</button>;
+/** Row buttons are small; the header and back buttons (`lg`) are not. */
+function IconBtn({ icon, label, pri, lg, onClick, disabled }: { icon: string; label: string; pri?: boolean; lg?: boolean; onClick: () => void; disabled?: boolean }) {
+  return <button type="button" class={`sc-ibtn${lg ? '' : ' sc-ibtn--sm'}${pri ? ' sc-ibtn--pri' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ic(icon)}</button>;
 }
 
 function describeChallenge(c: Challenge): string {
@@ -175,6 +182,7 @@ export function Social() {
   }
 
   const friends = [...data.friends].sort((a, b) => (RANK[presence(a).state] ?? 4) - (RANK[presence(b).state] ?? 4));
+  const friendOf = new Map(data.friends.map((f) => [f.username, f]));
   const known = new Set([...data.friends, ...data.incoming, ...data.outgoing].map((p) => p.username));
   const people = suggest.filter((p) => !known.has(p.username) && p.username !== undefined).slice(0, 6);
   // Friend rows carry no user id on purpose (friends-route.test: "no user ids"); the DM history route resolves it.
@@ -188,8 +196,7 @@ export function Social() {
           <div class="sc-top">
             <div class="sc-top__row">
               <h2 id="sc-title" class="sc-title">{t('social.chat_title')}</h2>
-              <IconBtn icon="boxing-glove" label={t('challenge.pick_title')} onClick={() => setDialog(true)} disabled={!member} />
-              <IconBtn icon="bell" label={t('social.notifs_all')} onClick={() => setView((v) => (v === 'notifs' ? 'chat' : 'notifs'))} />
+              <IconBtn icon="sword" label={t('challenge.pick_title')} lg onClick={() => setDialog(true)} disabled={!member} />
             </div>
             <form class="sc-search" role="search" autocomplete="off" onSubmit={(e) => e.preventDefault()}>
               <input type="search" maxLength={40} aria-label={t('social.add')} placeholder={t('social.search_ph')} value={q} disabled={!member}
@@ -203,7 +210,7 @@ export function Social() {
                   const path = `/api/friends/${encodeURIComponent(p.username)}`;
                   const refresh = () => setQ((v) => `${v}`);
                   return (
-                    <PersonRow key={p.username} p={p} sub={`@${p.username}`}>
+                    <PersonRow key={p.username} p={p} friend={friendOf.get(p.username)} sub={`@${p.username}`}>
                       <div class="sc-ci__side">
                         {p.status === 'friends' ? t('social.add_friends')
                           : p.status === 'outgoing' ? t('social.add_sent')
@@ -219,15 +226,15 @@ export function Social() {
           </div>
 
           <div class="sc-story" aria-label={t('social.friends')}>
-            <button type="button" class="sc-story__i sc-story__add" onClick={() => (document.querySelector('.sc-search input') as HTMLInputElement | null)?.focus()}>
+            {member && <button type="button" class="sc-story__i sc-story__add" onClick={() => (document.querySelector('.sc-search input') as HTMLInputElement | null)?.focus()}>
               <span class="sc-av"><span class="pav" aria-hidden="true">+</span></span><span class="sc-nm">{t('social.story_add')}</span>
-            </button>
+            </button>}
             {friends.map((f) => {
               const d = presence(f);
               return (
                 <button key={f.username} type="button" class={`sc-story__i${d.state === 'offline' ? ' is-off' : ''}`} data-user={f.username}
                   title={`${f.displayName} — ${t(d.key)}`} onClick={() => openChat(f)}>
-                  <span class="sc-av" data-state={d.state}><Avatar url={f.avatarUrl} name={f.displayName} /><Dot d={d} /></span><span class="sc-nm">{f.displayName}</span>
+                  <Av url={f.avatarUrl} name={f.displayName} d={d} /><span class="sc-nm">{f.displayName}</span>
                 </button>
               );
             })}
@@ -236,7 +243,7 @@ export function Social() {
           <div class="sc-list">
             <div class="sc-group">
               {ch.incoming.map((c) => (
-                <PersonRow key={c.id} p={c.from} sub={`${t('social.ch_in')} — ${describeChallenge(c)}`}>
+                <PersonRow key={c.id} p={c.from} friend={friendOf.get(c.from.username)} sub={`${t('social.ch_in')} — ${describeChallenge(c)}`}>
                   <div class="sc-ci__acts" data-challenge={c.id}>
                     <IconBtn icon="check" label={t('challenge.accept')} pri onClick={() => void challengeAct(c, '/accept', 'POST')} />
                     <IconBtn icon="x" label={t('friends.decline')} onClick={() => void challengeAct(c, '', 'DELETE')} />
@@ -244,7 +251,7 @@ export function Social() {
                 </PersonRow>
               ))}
               {ch.outgoing.map((c) => (
-                <PersonRow key={c.id} p={c.to} sub={`${t('social.ch_out')} — ${describeChallenge(c)}`}>
+                <PersonRow key={c.id} p={c.to} friend={friendOf.get(c.to.username)} sub={`${t('social.ch_out')} — ${describeChallenge(c)}`}>
                   <div class="sc-ci__acts" data-challenge={c.id}><IconBtn icon="x" label={t('friends.cancel')} onClick={() => void challengeAct(c, '', 'DELETE')} /></div>
                 </PersonRow>
               ))}
@@ -262,7 +269,7 @@ export function Social() {
             <div class="sc-group" data-testid="sc-convs">
               {threads.map((th) => (
                 <button key={th.userId} type="button" class={`sc-ci sc-conv${th.unread ? ' sc-ci--u' : ''}`} data-user={th.username} onClick={() => void openDm(th.userId)}>
-                  <span class="sc-av"><Avatar url={th.avatarUrl ?? null} name={th.displayName} /></span>
+                  <Av url={th.avatarUrl ?? null} name={th.displayName} d={friendOf.has(th.username ?? '') ? presence(friendOf.get(th.username ?? '')!) : null} />
                   <div class="sc-nmbox"><span class="sc-ci__t">{th.displayName}</span><span class="sc-ci__m">{th.lastPreview}</span></div>
                   {th.unread > 0 && <div class="sc-ci__side"><span class="sc-badge">{th.unread}</span></div>}
                 </button>
@@ -272,7 +279,7 @@ export function Social() {
               <div class="sc-group">
                 <p class="sc-h3">{t('social.online_suggest')}</p>
                 {people.map((p) => (
-                  <PersonRow key={p.username} p={p}>
+                  <PersonRow key={p.username} p={p} sub={`@${p.username}`}>
                     <IconBtn icon="user-plus" label={t('social.add_btn')} pri onClick={() => void friendAct('POST', `/api/friends/${encodeURIComponent(p.username)}`)} />
                   </PersonRow>
                 ))}
@@ -318,7 +325,7 @@ function Notifs({ onBack }: { onBack: () => void }) {
   return (
     <div class="sc-notifs">
       <header class="sc-th__head">
-        <IconBtn icon="arrow-left" label={t('social.back')} onClick={onBack} />
+        <IconBtn icon="arrow-left" label={t('social.back')} lg onClick={onBack} />
         <h2 class="sc-th__name">{t('notif.title')}</h2>
         {items.some((n) => !n.read) && <button type="button" class="pbtn pbtn--sm pbtn--ghost" onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</button>}
       </header>

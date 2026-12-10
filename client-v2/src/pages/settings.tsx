@@ -5,10 +5,11 @@
  * is the same change there. Language also updates the play3cr_lang cookie and the URL prefix without a reload.
  */
 import '@v1/css/settings-panel.css';
+import { myChip } from '../nav';
 import '@v1/js/ui-mode.js';
 import '@v1/js/settings-board.js';
 import '@v1/js/avatar-crop.js';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
 import { navigate, profilePath, route, switchPrefix } from '../router';
 import { logout, me } from '../socket';
@@ -237,12 +238,16 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
     if (res.ok) {
       const d = await res.json() as { avatarUrl: string | null };
       setP((cur) => (cur ? { ...cur, avatarUrl: d.avatarUrl } : cur));
+      myChip.value = { ...myChip.value, avatarUrl: d.avatarUrl };
     }
     else setSaved(t('profile.avatar_error'));
   }
   async function removeAvatar() {
     const res = await fetch('/api/profile/avatar', { method: 'DELETE', credentials: 'same-origin' });
-    if (res.ok) setP((cur) => (cur ? { ...cur, avatarUrl: null } : cur));
+    if (res.ok) {
+      setP((cur) => (cur ? { ...cur, avatarUrl: null } : cur));
+      myChip.value = { ...myChip.value, avatarUrl: null };
+    }
   }
   if (!p) return null;
   const opts = countryOptions(lang.value);
@@ -314,6 +319,8 @@ function BackToRoom() {
 export function Settings() {
   const user = me.value ?? GvnSession.getUser();
   const guest = !user || user.isGuest;
+  // v1 sends a visitor without a session to the login page (#604 E2).
+  useLayoutEffect(() => { if (!me.value && !GvnSession.hasBelievedSession()) navigate('/login', { replace: true }); }, []);
   const visible = TABS.filter((id) => !(guest && id === 'profile'));
   const fromHash = (location.hash || '').slice(1) as Tab;
   const [tab, setTab] = useState<Tab>(visible.includes(fromHash) ? fromHash : visible[0]!);

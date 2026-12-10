@@ -117,7 +117,7 @@ export function Clubs() {
           <p class="cl-lead">{t('clubs.dir_lead')}</p>
           {create && canCreate && <CreateForm onDone={(slug) => navigate(clubPath(slug))} />}
           {tab === 'discover' && (
-            <label class="psearch"><Icon name="ph-regular-magnifying-glass" />
+            <label class="psearch"><Icon name="ph-regular-magnifying-glass" class="psearch__icon" />
               <input type="search" id="cl-q" maxLength={30} placeholder={t('clubs.search_ph')} aria-label={t('clubs.search_ph')} onInput={(e) => { setQ(e.currentTarget.value.trim()); setPage(1); }} /></label>
           )}
           <div class="cl-dir__bar">

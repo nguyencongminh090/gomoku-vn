@@ -45,7 +45,7 @@ test.each([
 ] as const)('%s (%s, %s): nav, links and heading are the same nodes after render', async (name, path, l) => {
   document.body.innerHTML = `<div id="app">${shellHtml(name, l, text(l))}</div>`;
   const app = document.getElementById('app')!;
-  const before = { nav: app.querySelector('nav'), links: [...app.querySelectorAll('.pnav__links a')], h1: app.querySelector('h1'), banner: app.firstElementChild };
+  const before = { nav: app.querySelector('header'), tabbar: app.querySelector('.ptabbar'), links: [...app.querySelectorAll('.pnav__links a, .ptabbar a')], h1: app.querySelector('h1'), banner: app.firstElementChild };
   const h1Text = before.h1?.textContent;
   navigate(path, { replace: true });
   await Promise.all([setLang(l), preloadPage(name)]);
@@ -53,8 +53,9 @@ test.each([
   render(<App />, app);
 
   expect(app.firstElementChild).toBe(before.banner);
-  expect(app.querySelector('nav')).toBe(before.nav);
-  expect([...app.querySelectorAll('.pnav__links a')]).toEqual(before.links);
+  expect(app.querySelector('header')).toBe(before.nav);
+  expect(app.querySelector('.ptabbar')).toBe(before.tabbar);
+  expect([...app.querySelectorAll('.pnav__links a, .ptabbar a')]).toEqual(before.links);
   expect(app.querySelector('h1')).toBe(before.h1);
   expect(app.querySelector('h1')!.textContent).toBe(h1Text);
   expect(app.querySelector('[aria-busy]')).toBeNull(); // no Suspense fallback
@@ -65,7 +66,7 @@ test.each([['/v2', '/v2/rankings'], ['', '/rankings']] as const)('#599: shell li
   history.replaceState(null, '', at);
   document.body.innerHTML = `<div id="app">${(shellHtml as any)('rankings', 'vi', text('vi'), base)}</div>`;
   const app = document.getElementById('app')!;
-  const hrefs = () => [...app.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+  const hrefs = () => [...app.querySelectorAll('.pnav__links a')].map((a) => a.getAttribute('href'));
   const before = hrefs();
   expect(before).toContain(`${base}/rankings`);
   await Promise.all([setLang('vi'), preloadPage('rankings')]);
@@ -97,17 +98,16 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
   expect(app.querySelector('main')!.textContent).toBe(words);
 });
 
-test('#602: signed-in home shell has no landing, and App keeps its heading', async () => {
+test('#602: signed-in home shell has no landing, and App keeps its frame', async () => {
   session.user = me.value = { userId: 'u1', displayName: 'Ana', isGuest: false };
   try {
     const app = homeShell('vi', true);
     expect(app.querySelector('[data-testid=public-landing]')).toBeNull();
-    const h1 = app.querySelector('h1')!;
-    expect(h1.textContent).toBe('Play3CR');
+    const main = app.querySelector('main.lobby')!;
+    expect(main).not.toBeNull();
     navigate('/', { replace: true });
     await Promise.all([setLang('vi'), preloadPage('home')]);
     render(<App />, app);
-    expect(app.querySelector('h1')).toBe(h1);
-    expect(h1.textContent).toBe('Play3CR');
+    expect(app.querySelector('main.lobby')).toBe(main);
   } finally { session.user = me.value = null; }
 });

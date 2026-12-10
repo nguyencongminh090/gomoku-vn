@@ -256,8 +256,8 @@ test('Club: 404 shows not-found; an event is created at Vietnam wall time (UTC+7
 
 test('static shell: club routes get the nav only (their page appears whole), with the Clubs link active', async () => {
   const { shellHtml } = await import('../../server/v2/shell.js');
-  const html = shellHtml('clubs', 'vi', { 'shell.clubs_short': 'Nhóm', 'shell.lobby': 'Sảnh' });
-  expect(html).toContain('class="is-active" aria-current="page" href="/v2/clubs">Nhóm');
+  const html = shellHtml('clubs', 'vi', { 'lobby.clubs': 'Hội nhóm', 'shell.lobby': 'Sảnh' });
+  expect(html).toContain('class="is-active" aria-current="page" href="/v2/clubs">Hội nhóm');
   expect(html).not.toContain('<main');
 });
 

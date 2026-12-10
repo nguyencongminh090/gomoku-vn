@@ -263,7 +263,6 @@ describe('Tournament Detail page (/tournament?id=...)', () => {
 
     navigate(tournamentPath('T-private'));
     render(<TournamentPage />, host);
-    await flush();
-    expect(route.value.name).toBe('login');
+    await flush();    expect(route.value.name).toBe('login');
   });
 });

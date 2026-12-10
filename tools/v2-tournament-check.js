@@ -106,8 +106,8 @@ async function main() {
 
     // 5. Route leave / rejoin & #568 pause enforcement
     const matchUrl = white.page.url();
-    await white.page.click('a[href="/v2/tournaments"]');
-    await white.page.waitForSelector('[data-testid="tournament-list-page"]');
+    await white.page.click('.rnav__brand'); // the match has its own bar, no site nav (#604)
+    await white.page.waitForSelector('#screen-home');
     check('route leave shows return banner for leaver', await poll(() => white.page.locator('[data-testid="tmatch-return"]').isVisible(), true));
     check('route leave triggers opponent away notice (#566)', await poll(() => black.page.locator('[data-testid="tmatch-away-notice"]').isVisible(), true));
     check('opponent board locked while paused (#568)', await poll(() => gb(black.page, 'b.interactive'), false));
@@ -124,7 +124,7 @@ async function main() {
     await C.page.click('#live-games button');
     await C.page.waitForSelector('#match-canvas');
     check('spectator sees no player action buttons', (await C.page.locator('[data-testid="tmatch-actions"]').count()) === 0);
-    check('spectator appears in presence tab', await poll(() => black.page.$eval('[data-testid="tmatch-tab-spectators"]', (e) => e.textContent.includes('(1)')), true));
+    check('spectator appears in presence tab', await poll(() => black.page.$eval('[data-testid="tmatch-spectators"]', (e) => e.children.length === 1), true));
 
     // Spectator sends chat -> spectator sees it, players MUST NOT receive it (F570)
     await C.page.fill('[data-testid="tmatch-chat-input"]', 'audience-only-secret-570');

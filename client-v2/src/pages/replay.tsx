@@ -1,16 +1,14 @@
 /**
- * replay.tsx — /replay/<gameId>: replay viewer + variation tree + post-game engine analysis (F594).
+ * replay.tsx — /replay/<gameId>: replay viewer + variation tree (F594). Same controls as v1 (#604 E4): no export, no engine.
  *
  * Keeps v1's imperative BoardRenderer mount (no Preact stone loops), MoveTree variations,
  * ReplayCore time/share helpers, keyboard shortcuts, deep-link ?move=N, cheat report,
- * and wires EngineManager via EnginePanel for on-demand position analysis.
  */
 import '@v1/css/replay.css';
 import './replay.css';
 import ReplayCoreMod from '@v1/js/replay-core.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { EnginePanel } from '../engine-panel';
 import { lang, t } from '../i18n';
 import { MoveNode, MoveTree, type MoveColor, type PortalPair, type WallCell } from '../move-tree';
 import { navigate, profilePath, route, tournamentPath } from '../router';
@@ -414,43 +412,6 @@ export default function Replay() {
     }
   };
 
-  const exportGame = async () => {
-    const tree = treeRef.current;
-    const g = gameRef.current;
-    if (!tree || !g) return;
-    const payload = JSON.stringify({
-      id: g.id,
-      source: source ?? 'casual',
-      winningRule: g.winning_rule ?? null,
-      black: g.black_player_name ?? null,
-      white: g.white_player_name ?? null,
-      winner: g.winner ?? null,
-      reason: g.reason ?? null,
-      startedAt: g.started_at ?? null,
-      endedAt: g.ended_at ?? null,
-      ...tree.toJSON(),
-    }, null, 2);
-    try {
-      if (typeof URL.createObjectURL === 'function') {
-        const blob = new Blob([payload], { type: 'application/json' });
-        const hrefUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = hrefUrl;
-        a.download = `play3cr-replay-${g.id}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(hrefUrl);
-        showToast(t('v2.exported'));
-        return;
-      }
-    } catch { /* fall through to clipboard */ }
-    try {
-      await navigator.clipboard.writeText(payload);
-      showToast(t('v2.exported'));
-    } catch { /* ignore */ }
-  };
-
   const submitReport = async (e: Event) => {
     e.preventDefault();
     if (!gameId || reportBusy) return;
@@ -640,7 +601,6 @@ export default function Replay() {
   const dur = game ? ReplayCore.durationMs(game) : null;
   const leaf = mainLine.length ? mainLine[mainLine.length - 1]! : tree?.root ?? null;
   const canReport = !!game && !!user && !user.isGuest && source !== 'tournament';
-  const showEngine = !!game && source !== 'tournament';
   const blackLabel = game?.black_player_name || t('history.player_generic');
   const whiteLabel = game?.white_player_name || t('history.player_generic');
 
@@ -762,10 +722,6 @@ export default function Replay() {
             {ic('link')}
             <span>{t('replay.share')}</span>
           </button>
-          <button id="rp-export" type="button" class="mtbtn" data-testid="rp-export" onClick={() => void exportGame()}>
-            {ic('download-simple')}
-            <span>{t('v2.export')}</span>
-          </button>
         </div>
 
         <div class="rp-listhead">
@@ -829,19 +785,6 @@ export default function Replay() {
             </>
           )}
         </div>
-
-        {showEngine && (
-          <div class="rp-engine" data-testid="rp-engine">
-            {user
-              ? <EnginePanel gameId={gameId} boardSize={game.board_size} ply={ply} />
-              : (
-                <p class="rp-engine__login" data-testid="rp-engine-login">
-                  <span>{t('v2.engine_login')}</span>
-                  <Link to="/login" class="pbtn">{t('login.btn_login')}</Link>
-                </p>
-              )}
-          </div>
-        )}
 
         <div class="rp-foot">
           <button

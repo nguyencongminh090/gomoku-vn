@@ -740,7 +740,7 @@ test('chat: messages, system codes, rating and series lines; send with ack retry
   h.fire('rating:update', { category: 'freestyle', players: [{ userId: 'me', before: 1500, after: 1512, delta: 12 }] });
   h.fire('series:update', { total: 3, score: { me: 1, opp: 0 } });
   await flush();
-  const items = [...q('chat')!.querySelectorAll('li')].map((li) => li.textContent);
+  const items = [...q('chat')!.children].map((li) => (li.querySelector('.chat-msg__bubble') ?? li).textContent);
   expect(items[0]).toBe('opproom.player_tag<b>hi');
   expect(q('chat')!.querySelector('b b')).toBeNull(); // not parsed as markup
   expect(items[1]).toBe('sys.some_event');
@@ -765,7 +765,7 @@ test('scores and spectators: game:ended carries the score table; host kicks a wa
   h.fire('room:updated', { state: 'waiting', users: { upserts: [{ ...user('spec', 1), slot: null }, { ...user('away', 1), slot: null, presence: 'away' }] } });
   await flush();
   await click('tab-people');
-  expect([...q('score')!.querySelectorAll('tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
+  expect([...q('score')!.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
   expect(q('score-history')!.textContent).toContain('2–1');
   expect(q('spectators')!.textContent).toBe('specroom.kick'); // the away viewer is not listed (#373)
   await click('kick-spec');
@@ -851,8 +851,8 @@ test('a guest host gets no invite button', async () => {
 
 // ── #600: rail extras ───────────────────────────────────────────────────────
 
-const rows = () => [...document.querySelectorAll('[data-testid=moves] li')].map((li) => li.textContent);
-const cur = () => document.querySelector('[data-testid=moves] .is-cur')?.textContent;
+const rows = () => [...document.querySelectorAll('#moves-list li')].map((li) => li.textContent);
+const cur = () => document.querySelector('#moves-list .moves__cur')?.textContent;
 
 test('moves tab: appends per move without rendering, undo and a new game rebuild', async () => {
   moved(0, 0, 1);
@@ -923,8 +923,8 @@ test('chat on the stage: a player’s line by their seat, a spectator’s passes
   h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'gg &lt;3' });
   h.fire('chat:message', { from: 'Zed', fromId: 'zed', text: 'hay' });
   await flush();
-  expect(document.querySelector('[data-testid=seat-2] [data-testid=bubble]')!.textContent).toBe('gg <3');
-  expect(document.querySelector('[data-testid=passing]')!.textContent).toBe('Zed hay');
+  expect(document.querySelector('[data-testid=bubble][data-user=opp]')!.textContent).toBe('gg <3');
+  expect(document.querySelector('[data-testid=passing] .fly__text')!.textContent).toBe('Zed hay');
   await vi.advanceTimersByTimeAsync(9000);
   expect(document.querySelector('[data-testid=bubble]')).toBeNull();
   expect(document.querySelector('[data-testid=passing]')!.children).toHaveLength(0);
@@ -938,8 +938,8 @@ test('score hero: head-to-head of the seats, dots, crosstable of everyone', asyn
     gameLog: [{ winnerId: 'me', players: [{ userId: 'me' }, { userId: 'opp' }] }, { winnerId: 'opp', players: [{ userId: 'me' }, { userId: 'opp' }] }],
   });
   await flush();
-  expect(document.querySelector('.v2-hero__num')!.textContent).toBe('1–2'); // opponent first, as the cards
-  expect([...document.querySelectorAll('.v2-dot')].map((d) => d.className.slice(-1))).toEqual(['r', 'l']);
+  expect(document.querySelector('.score-hero__num')!.textContent).toBe('1–2'); // opponent first, as the cards
+  expect([...document.querySelectorAll('.score-dot')].map((d) => d.className.slice(-1))).toEqual(['r', 'l']);
   expect([...document.querySelectorAll('[data-testid=crosstable] tbody tr')].map((tr) => tr.textContent)).toEqual(['1me—2–11–03', '2opp1–2—1', '3Zed0–1—0']);
 });
 
@@ -951,4 +951,21 @@ test('a pushed room (quick match) is joined, or the server refuses every game ac
   expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#QM1' });
   h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true })); // its answer
   expect(h.client.enter).toHaveBeenCalledTimes(1);
+});
+
+test('phone: a swipe up on the stage opens the sheet, a swipe down or a tap does not (= room-stage.js, #604)', async () => {
+  const { isPhone } = await import('../src/room-extras');
+  isPhone.value = true;
+  await flush();
+  const stage = document.getElementById('stage')!;
+  const drag = async (from: number, to: number) => {
+    stage.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: from }));
+    stage.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientY: to }));
+    await flush();
+    return document.getElementById('rsheet')!.dataset.open;
+  };
+  expect(await drag(500, 480)).toBe('false');
+  expect(await drag(500, 600)).toBe('false');
+  expect(await drag(600, 500)).toBe('true');
+  isPhone.value = false;
 });

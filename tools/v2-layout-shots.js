@@ -8,7 +8,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { arg, boot, launch, member, startGame, clickCell, poll } = require('./v2-harness');
+const { arg, boot, launch, member, startGame, clickCell, poll, createRoom } = require('./v2-harness');
 
 const OUT = path.resolve(arg('--out', 'layout-shots'));
 const ONLY = arg('--only', null)?.split(',');
@@ -93,7 +93,7 @@ figure{margin:0;flex:1}img{width:100%;border:1px solid #666}</style>${rows.join(
 /** Every page whose URL needs no live game; `q` holds the seeded ids. */
 const pages = (q) => [
   ['index', '/index.html', '/v2/'],
-  ['index-rooms', '/index.html#rooms', '/v2/'], // v1's room list view, the other half of v2's home
+  ['index-rooms', '/index.html#rooms', '/v2/#rooms'],
   ['login', '/login.html', '/v2/login'],
   ['rankings', '/rankings.html', '/v2/rankings'],
   ['social', '/social.html', '/v2/social'],
@@ -117,8 +117,7 @@ async function roomShots(browser, srv, watch) {
   const A = await member(browser, srv.url, watch, 'Carol');
   const B = await member(browser, srv.url, watch, 'Dave');
   const a = A.page; const b = B.page;
-  await a.click('[data-testid=create]');
-  await a.waitForSelector('[data-testid=sit-1]');
+  await createRoom(a);
   const room = new URL(a.url()).search;
   await a.click('[data-testid=sit-1]');
   await shoot(a, srv.url, 'in', 'room-waiting', `/room.html${room}`, `/v2/room${room}`);
@@ -156,7 +155,7 @@ async function main() {
     await poll(() => db.prepare('SELECT COUNT(*) AS n FROM games').get().n > 0, true);
     const game = db.prepare('SELECT id FROM games ORDER BY rowid DESC LIMIT 1').get()?.id;
     // Out of the room again: v1 pages send a player who still holds a seat back to it.
-    for (const p of [a, b]) { await p.click('[data-testid=leave]'); await p.waitForSelector('[data-testid=create]'); }
+    for (const p of [a, b]) { await p.click('[data-testid=leave]'); await p.waitForSelector('[data-testid=rooms-section]'); }
 
     const club = require('../server/managers/ClubService').createClub(userId, { name: 'Layout Club', description: 'Seed' });
     const puzzles = require('../server/managers/PuzzleService');
