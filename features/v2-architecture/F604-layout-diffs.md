@@ -129,4 +129,4 @@ The "Next session" list above. Committed e834cf41; `feature/v2-spa` merged into 
 - Unverified: a real iPhone/Android (swipe, keyboard). #604 sign-off: not given.
 - Layout re-shot: `../gomoku-vn-wt-580/test-results/f604-layout-s4/` (`index.html`, `pixel-diff.txt`): 0 page errors, no row
   moved more than 0.2 pt from session 3, so the pages over 1% are the session 3 list.
-- Next: owner sign-off (close #604).
+- 2026-12-10 owner approved closing #604.
