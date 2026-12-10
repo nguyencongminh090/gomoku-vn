@@ -483,3 +483,4 @@
 | 2026-12-10 01:45 | #597 review: v2 tournament-match back control locked only by CSS (keyboard could leave live pairing); resign/draw hidden during grace pause though server allows them | [detail](fix-log/2026-12-10-f597-review-leave-lock-pause-actions.md) |
 | 2026-12-10 03:10 | #599 v2 build stamp + VPS deploy guard + V2_ROOT switch with v1 SEO head and rollback aliases; PC dry run (code on feature/v2-spa) | [detail](fix-log/2026-12-10-f599-v2-root-deploy.md) |
 | 2026-12-10 07:56 | #600 v2: server-pushed rooms (quick match, challenge) were never joined, so game actions were refused | [detail](fix-log/2026-12-10-f600-v2-pushed-room-not-joined.md) |
+| 2026-12-10 08:13 | #603 v2 router: open redirect under V2_ROOT, `$` patterns expanded in the page head (code cb7a6ade on feature/v2-spa) | [detail](fix-log/2026-12-10-b603-v2-redirect-and-shell-replace.md) |

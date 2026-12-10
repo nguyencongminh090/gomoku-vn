@@ -1,5 +1,5 @@
 # B603 — v2 router: open redirect (V2_ROOT) and `$` expansion in renderShell
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-10 (feature/v2-spa); details in docs/fix-log
 **Area:** `server/v2/serve.js`, `server/v2/shell.js` (branch `feature/v2-spa`)
 **From:** automated commit security review of #599 code, 2026-12-10   **Depends:** — (blocks #602 flip)
 

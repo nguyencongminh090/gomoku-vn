@@ -1,3 +1,4 @@
+- ✅ **#603.** v2 router: open redirect under V2_ROOT, `$` expansion in the SEO head (blocks #602) `[Model: Sonnet]` — [detail](B603-v2-redirect-and-shell-replace.md)
 - ✅ **#598.** v2 SPA: Admin page `[Model: Sonnet]` — [detail](F598-v2-spa-admin.md)
 - ✅ **#596.** v2 SPA: Clubs pages (directory & club detail) `[Model: Sonnet]` — [detail](F596-v2-spa-clubs.md)
 - ✅ **#597.** v2 SPA: Tournament & Tournament Match pages `[Model: Opus]` — [detail](F597-v2-spa-tournament-and-match.md)
