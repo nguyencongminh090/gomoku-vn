@@ -3,7 +3,7 @@
 /**
  * Real-browser pass for the v2 room parity (F591, dev only): the real server on a throwaway DB, two guests.
  * Swap2 opening, chat, undo / draw / resign requests, score table, Renju forbidden cells, a Taraguchi-10 first step,
- * sounds from the controlling tab only. Build first:
+ * sounds from the controlling tab only; #600: move list, 👏, QR, rules of the table, the phone layout. Build first:
  *
  *   npm --prefix client-v2 run build
  *   node tools/v2-room-check.js [--browser chromium] [--port 3105] [--shots <dir>]
@@ -127,6 +127,18 @@ async function main() {
     await black.page.click('[data-testid=offer-undo] .pbtn--primary');
     check('undo applied on both boards', await poll(async () => (await gb(black.page, 'b.board[12][12]')) === 0 && (await gb(white.page, 'b.board[12][12]')) === 0, true));
 
+    // ── #600: move list follows undo; 👏 once on each side ──
+    await white.page.click('[data-testid=tab-moves]');
+    const moveCells = () => white.page.$$eval('[data-testid=moves] li > span:not(.v2-moves__n)', (e) => e.map((x) => x.textContent).filter(Boolean));
+    const history = () => gb(white.page, 'b.moveHistory.length');
+    check('move list matches the board', await poll(async () => (await moveCells()).length === (await history()), true), await moveCells());
+    check('newest move highlighted', (await white.page.$eval('[data-testid=moves] .is-cur', (e) => e.textContent)) === (await moveCells()).at(-1));
+    await shot(white.page, 'moves');
+    await white.page.click('[data-testid=tab-chat]');
+    await white.page.click('[data-testid=react]');
+    check('clap plays at once for the sender', (await white.page.$$eval('[data-testid=reacts] > *', (e) => e.length)) === 5);
+    check('clap floats for the other player', await poll(() => black.page.$$eval('[data-testid=reacts] > *', (e) => e.length), 5));
+
     // ── Draw: two taps, declined ──
     await clickCell(white.page, 12, 11);
     await white.page.click('[data-testid=act-draw]');
@@ -166,7 +178,46 @@ async function main() {
     check('win / lose sounds', (await sounds(black.page)).win === 1 && (await sounds(white.page)).lose === 1, [await sounds(black.page), await sounds(white.page)]);
     await A.page.click('[data-testid=tab-people]');
     check('score table after a result', await poll(() => A.page.$$eval('[data-testid=score] tr', (r) => r.length), 2));
+    check('score hero and crosstable', await poll(async () => !!(await A.page.$('[data-testid=score-hero] [data-testid=crosstable]')), true));
     await shot(A.page, 'score');
+
+    // ── #600: QR and the rules of this table, in both languages' keys ──
+    await A.page.click('[data-testid=qr-open]');
+    check('QR code drawn', await poll(async () => !!(await A.page.$('[data-testid=qr] .v2-qr__img svg path')), true));
+    await shot(A.page, 'qr');
+    await A.page.keyboard.press('Escape');
+    await A.page.click('[data-testid=rules-open]');
+    const rulesText = await A.page.$eval('[data-testid=rules]', (e) => e.textContent);
+    check('rules dialog is translated', !/\b(rules|rule|room)\.[a-z]/.test(rulesText), rulesText);
+    await shot(A.page, 'rules');
+    await A.page.keyboard.press('Escape');
+
+    // ── #600: phone layout 390×844 ──
+    await A.page.setViewportSize({ width: 390, height: 844 });
+    await A.page.waitForSelector('[data-testid=sheet-open]');
+    const wide = () => A.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('phone: no horizontal overflow', (await wide()) <= 0, await wide());
+    const tops = await A.page.$$eval('.v2-seats > *', (e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+    check('phone: both seats on one row', tops.length === 2 && tops[0] === tops[1], tops);
+    check('phone: closed sheet is hidden', await poll(() => A.page.isVisible('[data-testid=sheet]'), false));
+    // The clock must stay whole next to the stand button, and the shell bar must take one row.
+    const clipped = await A.page.$$eval('.v2-seat__clock, .v2-seats .pbtn', (e) => e.filter((x) => { const c = x.closest('.v2-seat').getBoundingClientRect(); const r = x.getBoundingClientRect(); return x.scrollWidth > x.clientWidth + 1 || r.right > c.right + 1; }).length);
+    check('phone: nothing clipped in the seat cards', clipped === 0, clipped);
+    check('phone: site links back after the game', await A.page.isVisible('.v2-nav .pnav__links'));
+    await shot(A.page, 'phone');
+    await B.page.click('[data-testid=tab-chat]');
+    await B.page.fill('[data-testid=chat-input]', 'hello phone');
+    await B.page.click('[data-testid=chat-send]');
+    check('phone: unread badge', await poll(() => A.page.$eval('[data-testid=unread]', (e) => e.textContent), '1'));
+    check('phone: bubble at the seat', await poll(async () => !!(await A.page.$('[data-testid=bubble]')), true));
+    await shot(A.page, 'phone-bubble');
+    await A.page.click('[data-testid=sheet-open]');
+    check('phone: sheet opens on the chat, badge cleared', await poll(async () => (await A.page.isVisible('[data-testid=chat]')) && !(await A.page.$('[data-testid=unread]')), true));
+    await A.page.waitForTimeout(300);
+    await shot(A.page, 'phone-sheet');
+    await A.page.keyboard.press('Escape');
+    check('phone: Escape closes the sheet', await poll(() => A.page.isVisible('[data-testid=sheet]'), false));
+    await A.page.setViewportSize({ width: 1280, height: 720 });
 
     // ── Renju 15×15: Black sees the double-three it may not play ──
     await setSetting(A.page, 'set-board', '15');
@@ -183,6 +234,12 @@ async function main() {
       await clickCell(rw.page, ...whiteMoves[i]);
       await poll(() => gb(rb.page, `b.board[${whiteMoves[i][1]}][${whiteMoves[i][0]}]`), 2);
     }
+    await rb.page.setViewportSize({ width: 390, height: 844 });
+    const nav = await rb.page.$eval('.v2-nav', (e) => e.getBoundingClientRect().height);
+    check('phone: mid-game the shell bar is one row without site links', nav <= 64 && !(await rb.page.isVisible('.v2-nav .pnav__links')), nav);
+    check('phone: sheet stays closed after a resize', await poll(() => rb.page.isVisible('[data-testid=sheet]'), false));
+    await shot(rb.page, 'phone-live');
+    await rb.page.setViewportSize({ width: 1280, height: 720 });
     check('renju forbidden cell shown to black', await poll(() => gb(rb.page, 'b.forbidden.some((c) => c.x === 7 && c.y === 7)'), true));
     check('white sees no forbidden cells', (await gb(rw.page, 'b.forbidden.length')) === 0);
     await shot(rb.page, 'renju-forbidden');
@@ -197,6 +254,20 @@ async function main() {
     await clickCell(tp.page, 7, 7);
     check('taraguchi centre stone placed', await poll(() => gb(to.page, 'b.board[7][7]'), 1));
     await shot(tp.page, 'taraguchi');
+
+    // ── #600: quick match readies itself, then offers the next game or home (#365) ──
+    const C = await guest(browser, srv.url, watch, 'C');
+    const D = await guest(browser, srv.url, watch, 'D');
+    await C.page.click('[data-testid=qm-play]');
+    await D.page.click('[data-testid=qm-play]');
+    for (const p of [C.page, D.page]) await p.waitForSelector('.v2-room[data-status=ongoing]', { timeout: 30000 });
+    check('quick match starts without a start button', true);
+    await C.page.click('[data-testid=act-resign]'); await C.page.click('[data-testid=act-resign]');
+    await C.page.waitForSelector('[data-testid=match-end]');
+    check('match end offers home', !!(await C.page.$('[data-testid=match-home]')));
+    await shot(C.page, 'match-end');
+    await C.page.click('[data-testid=match-home]');
+    check('home button leaves the match', await poll(async () => !!(await C.page.$('[data-testid=create]')), true));
   } catch (e) {
     report.error = e.stack || String(e);
   } finally {
