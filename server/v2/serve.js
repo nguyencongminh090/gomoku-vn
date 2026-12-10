@@ -141,7 +141,8 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
     // Root mode: the pages moved to `/`. 302, not 301: turning V2_ROOT off must not leave browsers on a cached hop.
     if (root) {
       res.setHeader('Cache-Control', 'no-cache');
-      return res.redirect(302, `${lang}${p}${searchOf(req)}`);
+      // B603: `//host` or `/\host` would leave the site, so the path starts with exactly one `/`.
+      return res.redirect(302, `${lang}${p.replace(/^[/\\]+/, '/')}${searchOf(req)}`);
     }
     // A v1 page v2 does not have (club.html …): the v1 page opens.
     if (!routeFor(p) && /^\/[a-z-]+\.html$/.test(p)) return res.redirect(302, lang + p + searchOf(req));

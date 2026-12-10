@@ -103,11 +103,12 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
     ...[...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`),
   ].join('\n  ');
-  const html = seo ? indexHtml.replace(OWN_HEAD, '').replace('</head>', `  ${seo.join('\n  ')}\n</head>`) : indexHtml;
+  // B603: replacer functions only. A string replacement would expand `$&`, `$'` … found in names and titles.
+  const html = seo ? indexHtml.replace(OWN_HEAD, '').replace('</head>', () => `  ${seo.join('\n  ')}\n</head>`) : indexHtml;
   return html
-    .replace(/<html lang="[a-z]+"/, `<html lang="${lang}"`)
-    .replace('</head>', `  ${head}\n</head>`)
-    .replace('<div id="app"></div>', `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {}, app)}</div>`);
+    .replace(/<html lang="[a-z]+"/, () => `<html lang="${lang}"`)
+    .replace('</head>', () => `  ${head}\n</head>`)
+    .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {}, app)}</div>`);
 }
 
 module.exports = { SHELL_KEYS, ROUTES, routeFor, shellLang, shellHtml, renderShell };
