@@ -1,5 +1,5 @@
 # F599 — v2 SPA: PC build artifact, VPS deploy/rollback & full cutover
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-10 — prod cutover: `V2_ROOT=true`, build a72264dc
 **Area:** `ops/vps/update-gomoku.sh`, `server/v2/**`, `server/index.js`, `package.json`, `e2e/**`, `docs/knowledge/vps-production-topology.md` (branch `feature/v2-spa`)
 **From:** F571 step 4 (owner sign-off 2026-12-09)   **Depends:** F591–F598
 
@@ -20,6 +20,7 @@ Production VPS (2 GB RAM) runs `npm ci --omit=dev` (no Vite) and must never ship
 - COEP is fixed per document load: every v2 HTML response (incl. 404 and `/en/...` SPA routes) must send COOP/COEP or multi-thread engine breaks after SPA nav.
 - Cloudflare Web Analytics beacon: verify report POST on `dev.play3cr.win` or disable beacon on v2 per Owner Decision 2.
 - 2026-12-10 firefox + webkit run on v1 and v2 (branch `fix/599-e2e-webkit`, spec races only): 186 passed / 6 skipped per UI, 3 browsers. Beacon trap: verified in F602. Merged to dev f4452e0f and pushed. Left: prod flip = owner's call.
+- 2026-12-10 CUTOVER (owner go): `push-v2-dist.sh` + `V2_ROOT=true` + `update-gomoku.sh`, one restart, 0ea23707 → a72264dc, drain restored 1/1 game. Public: v2 + COOP/COEP on pages and 404, guest + socket OK, evil origin refused, 3 headless engines isolated, no console errors, RUM 204; purged `/` and `/index.html`. Rollback `~/v2-switch.sh off`. Not verified on prod: a played game, Google sign-in, installed PWA, real phone. `main` not updated.
 
 ## Why this way
 Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1. Refs: `docs/knowledge/vps-production-topology.md`, `features/v2-architecture/planning.md`.

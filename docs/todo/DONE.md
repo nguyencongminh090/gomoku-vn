@@ -1,3 +1,4 @@
+- ✅ **#599.** v2 SPA: PC build artifact, VPS deploy/rollback & full cutover `[Model: Opus]` — [detail](F599-v2-spa-build-deploy-cutover.md)
 - ✅ **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](F600-v2-spa-room-rail-extras.md)
 - ✅ **#540.** Stray `}` in tournament.css fails `npx vite build` `[Model: Haiku]` — [detail](B540-tournament-css-stray-brace-breaks-vite-build.md)
 - ✅ **#605.** Offline page retry button blocked by CSP (inline onclick) `[Model: Sonnet]` — [detail](B605-offline-retry-blocked-by-csp.md)
