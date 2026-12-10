@@ -21,17 +21,19 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
 1. Owner decides per point: fix in v2 / accept. Then implement the accepted fixes (landing h1 + static landing in the
    shell for signed-out `/`, manifest + SW registration).
 2. Real-browser pass on `dev.play3cr.win` with `V2_ROOT=true` (beacon POST, Google login, PWA install, phone).
-
 ## Don't
 - Do not turn V2_ROOT on in production before this item closes.
-
 ## Done when
 - Each point fixed or accepted by the owner in writing here; dev.play3cr.win pass recorded.
 
 ## Progress
 - 2026-12-10, points 1 and 2: owner chose "fix in v2"; done on feature/v2-spa (1778a25d), local Chromium pass OK.
-  Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works).
-- Seen in that pass (v1 bug too): offline page retry button blocked by CSP → #605.
+  Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works). Offline retry blocked by CSP → #605.
 - Point 5 matters more now: the `/` home shell varies by session cookie (CF ignores `Vary`). Confirm no edge cache
   stores `/`; a cached signed-in shell would hide the landing from crawlers.
-- Open: points 3–6, dev.play3cr.win pass (Scope 2).
+- Open: points 3–6; PWA install, phone and a real Google sign-in not done.
+- 2026-12-10, 3+4 on `dev.play3cr.win` (build 1778a25d, headless 3 engines); no code change, owner decision pending.
+  - **3:** beacon works under COEP: `/cdn-cgi/rum` 204, RUM lists `/`, `/rankings`, `/login` for all 3 engines.
+    WebKit only: speculation-rules fetch failed. `csp.js` "COEP blocks the beacon" comment is outdated.
+  - **4:** full-page redirect, so COOP is not involved; return hop (guest session stood in) and `oauth_failed` OK.
+    No real sign-in: dev callback URI unregistered; Google accepts the prod one.
