@@ -983,3 +983,11 @@ test('bare /room (no ?id=) goes back to the lobby instead of keeping the entry o
   await flush();
   expect(route.value.name).toBe('home');
 });
+
+test('a kicked tab opens no socket until Login has read the notice (the dead cookie would reload it away)', async () => {
+  expect(await logout()).toBe(true);
+  sessionStorage.setItem('gvn_kicked_notice', '1');
+  expect(connect()).toBeNull();
+  sessionStorage.removeItem('gvn_kicked_notice');
+  expect(connect()).not.toBeNull();
+});
