@@ -1,3 +1,5 @@
+- ✅ **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](F600-v2-spa-room-rail-extras.md)
+- ✅ **#540.** Stray `}` in tournament.css fails `npx vite build` `[Model: Haiku]` — [detail](B540-tournament-css-stray-brace-breaks-vite-build.md)
 - ✅ **#605.** Offline page retry button blocked by CSP (inline onclick) `[Model: Sonnet]` — [detail](B605-offline-retry-blocked-by-csp.md)
 - ✅ **#604.** v2 SPA: UI layout the same as v1 (blocks the V2_ROOT flip) `[Model: Sonnet]` — [detail](F604-v2-spa-layout-parity-v1.md)
 - ✅ **#602.** v2 at `/`: blockers before V2_ROOT on in production (landing h1, PWA, beacon, Google popup) `[Model: Opus]` — [detail](F602-v2-root-flip-blockers.md)

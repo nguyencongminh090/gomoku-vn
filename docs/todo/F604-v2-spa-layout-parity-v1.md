@@ -1,5 +1,5 @@
 # F604 — v2 SPA: UI layout the same as v1
-**Status:** ✅ CLOSED 2026-12-10 — owner approved closing; remaining pixel differences and the v2 Google link, ⚙ tab and DM drawer accepted. Not tried on a real phone. `dev` 516cb826, not pushed.
+**Status:** ✅ CLOSED 2026-12-10 — owner approved closing; remaining pixel differences and the v2 Google link, ⚙ tab and DM drawer accepted. Not tried on a real phone. `dev` 516cb826, pushed to origin/dev (not main).
 **Area:** `client-v2/src/pages/**`, `client-v2/src/*.css|tsx`, `server/v2/shell.js`, `tools/v2-*-check.js` (branch `feature/v2-spa`)
 **From:** user request 2026-12-10: "tôi muốn yêu cầu giống layout UI như v1. Vì giao diện này đã thiết kế tốt."   **Depends:** F600 (room) — blocks the V2_ROOT flip (#602, #599)
 
