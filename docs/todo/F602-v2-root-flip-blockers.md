@@ -1,6 +1,5 @@
 # F602 — v2 at `/`: blockers before turning V2_ROOT on in production
-**Status:** OPEN
-**Area:** `client-v2/src/pages/home.tsx`, `server/v2/shell.js`, `client-v2/index.html` (branch `feature/v2-spa`)
+**Status:** OPEN — **Area:** `client-v2/src/pages/home.tsx`, `server/v2/shell.js`, `client-v2/index.html` (branch `feature/v2-spa`)
 **From:** F599 real-browser pass + review (2026-12-10)   **Depends:** F599
 
 ## Problem
@@ -27,8 +26,8 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
 ## Progress
 - 2026-12-10, points 1 and 2: owner chose "fix in v2"; done on feature/v2-spa (1778a25d), local Chromium pass OK.
   Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works). Offline retry blocked by CSP → #605.
-- Left before close: owner accept/fix 3–6; dev pass for 6; PWA install; phone; a real Google sign-in.
-- 2026-12-10, 3+4 on `dev.play3cr.win` (build 1778a25d, headless 3 engines); no code change, owner decision pending.
+- 2026-12-10, owner: "accept 3, 4, 5, run 6 on dev". Left before close (Scope 2): PWA install; phone.
+- 2026-12-10, 3+4 on `dev.play3cr.win` (build 1778a25d, headless 3 engines); no code change (3, 4 accepted).
   - **3:** beacon works under COEP: `/cdn-cgi/rum` 204, RUM lists `/`, `/rankings`, `/login` for all 3 engines.
     WebKit only: speculation-rules fetch failed. `csp.js` "COEP blocks the beacon" comment is outdated.
   - **4:** full-page redirect, so COOP is not involved; return hop (guest session stood in) and `oauth_failed` OK.
@@ -37,4 +36,5 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
   `DYNAMIC`, so v1's 30 s edge cache is not in effect: no edge-cache cost. #410 Early Hints on `/` IS lost. Left: prod's 103 lists v1 preloads;
   after the flip, `curl -D - https://play3cr.win/` and purge `/` if they persist (CF documents no expiry).
   **6:** pass, local server, Chromium/Firefox/WebKit (1778a25d): v1 `sw.js` controlling → flag on → reload serves
-  v2, `crossOriginIsolated` true (`/`, `/index.html`, `/rankings`, signed in); rollback OK. dev.play3cr.win was 502: dev pass owed.
+  v2, `crossOriginIsolated` true (`/`, `/index.html`, `/rankings`, signed in); rollback OK.
+  **6 on dev.play3cr.win:** same pass, 3 engines, PC app + throwaway DB; v1's 103 still sent right after the flip.
