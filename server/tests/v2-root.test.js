@@ -21,6 +21,7 @@ const { enPrefix } = require('../seo/lang');
 const { seoPage, staticSeoPage } = require('../seo/page-meta');
 const { seoTags } = require('../v2/seo-head');
 const { createV2Router, createV2RootPages, v1AliasRouter, STAMP_HEADER } = require('../v2/serve');
+const { renderShell } = require('../v2/shell');
 const { ENGINE_COEP } = require('../config/csp');
 
 const CLIENT = path.join(__dirname, '..', '..', 'client');
@@ -167,6 +168,15 @@ describe('/v2 in root mode', () => {
       const r = await get(v2, p);
       expect([r.status, r.headers.get('location')]).toEqual([302, to]);
     });
+  // B603: a path starting // or /\\ is another origin to a browser. Raw http: fetch would turn \\ into /.
+  test.each([['/v2///evil.example', '/evil.example'], ['/v2//evil.example?x=1', '/evil.example?x=1'],
+    ['/v2/\\evil.example', '/evil.example'], ['/v2/\\/\\evil.example', '/evil.example'], ['/en/v2///evil.example', '/en/evil.example']])(
+    '%s stays on this origin', async (p, to) => {
+      const r = await new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port: v2.server.address().port, path: p }, (res) => { res.resume(); resolve(res); }).on('error', reject);
+      });
+      expect([r.statusCode, r.headers.location]).toEqual([302, to]);
+    });
   test('built files and the route cookie stay under /v2, isolated and indexable', async () => {
     const a = await get(v2, '/v2/assets/a-1.js');
     expect(a.status).toBe(200);
@@ -174,6 +184,16 @@ describe('/v2 in root mode', () => {
     expect(a.headers.get('x-robots-tag')).toBeNull();
     expect((await get(v2, '/v2/direct-route')).status).toBe(204);
   });
+});
+
+// B603: names reach the head and the shell; `$&`, `$'` … in them are text, not String.replace patterns.
+test('renderShell keeps `$` sequences literal', () => {
+  const nasty = "a $& b $` c $' d $$ e";
+  const manifest = { routes: { rankings: { js: [nasty], css: [] } }, i18n: {}, text: { vi: { 'rankings.h1': nasty } } };
+  const html = renderShell(INDEX, manifest, 'rankings', 'vi', { seo: [`<title>${nasty}</title>`] });
+  expect(html).toContain(`<title>${nasty}</title>`);
+  expect(html).toContain(`href="/v2/${nasty}"`);
+  expect(html).toContain('<h1 id="rk-h1">a $&#38; b $` c $&#39; d $$ e</h1>');
 });
 
 describe('rollback: V2_ROOT off', () => {
