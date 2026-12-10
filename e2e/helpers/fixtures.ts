@@ -43,6 +43,19 @@ export async function dropConnection(ctx: BrowserContext) {
   await ctx.close();
 }
 
+/** `E2E_UI=v2`: the same specs run against the v2 SPA (server with V2_ROOT=true, #599). Unset: v1. */
+export const UI_V2 = process.env.E2E_UI === 'v2';
+
+/** v2 has no window.RoomClient or its onclick shims; they map onto the SocketClient the two UIs share. */
+async function addV2Handles(ctx: BrowserContext) {
+  await ctx.addInitScript(() => {
+    const w = window as any;
+    Object.defineProperty(w, 'RoomClient', { configurable: true, get: () => w.__gvnSharedClient ?? undefined });
+    w.standUp = () => w.__gvnSharedClient.emit('room:stand');
+    w.swap2Choose = (choice: string) => w.__gvnSharedClient.emit('game:swap2_choice', { choice });
+  });
+}
+
 export const test = base.extend<{ _leaveRoomsOnClose: void }>({
   _leaveRoomsOnClose: [async ({ browser }, use) => {
     const original = browser.newContext.bind(browser);
@@ -50,6 +63,7 @@ export const test = base.extend<{ _leaveRoomsOnClose: void }>({
     (browser as any).newContext = async (...args: any[]) => {
       const ctx: BrowserContext = await (original as any)(...args);
       opened.add(ctx);
+      if (UI_V2) await addV2Handles(ctx);
       const close = ctx.close.bind(ctx);
       let leaving = false;
       (ctx as any).close = async (...a: any[]) => {
@@ -71,6 +85,11 @@ export const test = base.extend<{ _leaveRoomsOnClose: void }>({
       }
     }
   }, { auto: true }],
+
+  context: async ({ context }, use) => {
+    if (UI_V2) await addV2Handles(context);
+    await use(context);
+  },
 });
 
 export { expect, devices } from '@playwright/test';

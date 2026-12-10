@@ -1,6 +1,7 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember } from './helpers/auth';
 import { ROOM_URL_WITH_ID, joinRoom, sit } from './helpers/room';
+import { UI_V2 } from './helpers/fixtures';
 
 /**
  * F572 — a player is present in a game only through a socket that shows that room. Casual (guests): the game
@@ -24,11 +25,22 @@ for (const ranked of [false, true]) {
     const A = await signIn('attacha');
     const B = await signIn('attachb');
 
-    await A.page.goto('/login.html');
-    await A.page.evaluate((r) => sessionStorage.setItem('gvn_room_intent', JSON.stringify({
-      action: 'create', settings: { ranked: r, ruleWall: false, rulePortal: false, timerMode: 'per_game', timerSeconds: 600 },
-    })), ranked);
-    await A.page.goto('/room.html');
+    const settings = { ranked, ruleWall: false, rulePortal: false, timerMode: 'per_game', timerSeconds: 600 };
+    if (UI_V2) {
+      // v2 has no room intent: its lobby emits room:create on the shared socket.
+      await A.page.goto('/index.html#rooms');
+      await A.page.waitForFunction(() => (window as any).RoomClient?.socket?.connected);
+      const id = await A.page.evaluate((st) => new Promise<string>((resolve) => {
+        const c = (window as any).RoomClient;
+        c.socket.once('room:joined', (d: any) => resolve(d.roomId));
+        c.emit('room:create', { settings: st });
+      }), settings);
+      await A.page.goto(`/room?id=${encodeURIComponent(id)}`);
+    } else {
+      await A.page.goto('/login.html');
+      await A.page.evaluate((st) => sessionStorage.setItem('gvn_room_intent', JSON.stringify({ action: 'create', settings: st })), settings);
+      await A.page.goto('/room.html');
+    }
     await A.page.waitForURL(ROOM_URL_WITH_ID);
     await joinRoom(B.page, A.page.url());
     await sit(A.page, 1);
@@ -74,7 +86,7 @@ for (const ranked of [false, true]) {
     await second.goto('/index.html');
     await second.waitForTimeout(800);
     expect(await seen(absentEvent)).toBe(2);
-    expect(A.page.url()).toContain('room.html');
+    expect(A.page.url()).toMatch(ROOM_URL_WITH_ID);
 
     await A.page.close();
     await expect.poll(() => seen(absentEvent), { timeout: 15_000 }).toBe(3);

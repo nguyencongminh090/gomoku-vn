@@ -38,3 +38,11 @@ Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1.
 ## VPS dry run 2026-12-10 (owner go: deploy + on/off rehearsal)
 Prod 0ac5d245 → 0ea23707 (V2_ROOT off), then `v2-switch.sh on` (COOP/COEP + X-V2-Build on /, /rankings, /en/rankings, 404; ws OK) and `off` (v1 back, aliases 302): all OK, 0 games dropped.
 Found: update-gomoku.sh SIGPIPE stop (fix-log 2026-12-10-f599-update-script-sigpipe; fix uncommitted, live copy already on VPS). Left: Playwright port; prod flip = owner's call.
+
+## Playwright port 2026-12-10 (branch `feature/v2-e2e-port` off dev, worktree wt-580, WIP commit; stopped for PC shutdown)
+- How: same specs, `E2E_UI=v2` + server `V2_ROOT=true` (shims in `e2e/helpers/fixtures.ts`; v2 gained `window.RoomState`/`setLanguage`, v1 `data-action`, prompt-area ids, `data-clock`). Run: temp `GOMOKU_DB_PATH`, PORT 3102, `AUTH_LIMITER_MAX=5000`, `PLAIN_HTTP_TEST=1`, matching `JWT_SECRET`/`CORS_ORIGIN`.
+- v2 chromium: 60 pass, 3 skip (`test.fixme`), 1 fail `kick-blocked-interrupted` (passed in an earlier run: flaky or last edit, not checked).
+- v1 chromium: stopped at ~25/64; one failure (`leave-then-create-room`, our URL regex) fixed, NOT rerun.
+- client-v2 vitest 294/294 and `npm test` 7067/7067 at commit time.
+- (fixed since) Fixme: `room-no-id-fallback` = real v2 gap (`/room` without id stays on entry overlay). `session-eviction` x2 = probably a TEST artifact (`seedSession` re-seeds `gvn_user` every load while v2 connects on /login): seed once on v2, un-fixme, rerun before calling it a bug.
+- Later 2026-12-10: 3 v2 bugs fixed (fix-log f599-v2-bare-room, -kicked-notice, -clock-blank-frame), no fixme left; chromium v2 64/64 and v1 64/64, vitest 298/298, `npm test` 7067/7067. Next: firefox/webkit on both UIs; TEST-MATRIX note.

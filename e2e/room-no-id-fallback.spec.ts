@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
+import { ROOM_URL_WITH_ID, HOME_URL } from './helpers/room';
 
 /**
  * Regression test for TODO.md #40 / instruction.md §40: pasting/typing a bare
@@ -24,8 +25,8 @@ test.describe('room.html with no ?id= and no room intent', () => {
     // Bare room.html, no query string, no sessionStorage intent (fresh page).
     await page.goto('/room.html');
 
-    await page.waitForURL(/index\.html$/, { timeout: 5000 });
-    await expect(page).toHaveURL(/index\.html$/);
+    await page.waitForURL(HOME_URL, { timeout: 5000 });
+    await expect(page).toHaveURL(HOME_URL);
   });
 
   test('still enters the room normally when ?id= is present (fix does not break the existing join path)', async ({ browser }) => {
@@ -45,7 +46,7 @@ test.describe('room.html with no ?id= and no room intent', () => {
       }
     });
     await hostPage.click('#modal-confirm');
-    await hostPage.waitForURL(/room\.html/, { timeout: 15000 });
+    await hostPage.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
     await expect(hostPage.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const roomId = new URL(hostPage.url()).searchParams.get('id')!;
     expect(roomId).toBeTruthy();
@@ -57,7 +58,7 @@ test.describe('room.html with no ?id= and no room intent', () => {
     await guestPage.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
     await expect(guestPage.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     // Never bounced to the lobby.
-    await expect(guestPage).toHaveURL(/room\.html/);
+    await expect(guestPage).toHaveURL(ROOM_URL_WITH_ID);
 
     await hostCtx.close();
     await guestCtx.close();

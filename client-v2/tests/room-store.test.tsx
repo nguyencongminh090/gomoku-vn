@@ -969,3 +969,25 @@ test('phone: a swipe up on the stage opens the sheet, a swipe down or a tap does
   expect(await drag(600, 500)).toBe('true');
   isPhone.value = false;
 });
+
+test('seat clocks carry their time in the commit that creates them (v1 fills them in the same render)', () => {
+  const host = document.getElementById('app')!;
+  render(null, host);
+  render(<Room />, host); // no flush: nothing deferred to an effect has run yet
+  expect(document.querySelector('[data-testid=clock-black]')!.textContent).toBe('10:00');
+  expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe('10:00');
+});
+
+test('bare /room (no ?id=) goes back to the lobby instead of keeping the entry overlay (#40)', async () => {
+  navigate('/room');
+  await flush();
+  expect(route.value.name).toBe('home');
+});
+
+test('a kicked tab opens no socket until Login has read the notice (the dead cookie would reload it away)', async () => {
+  expect(await logout()).toBe(true);
+  sessionStorage.setItem('gvn_kicked_notice', '1');
+  expect(connect()).toBeNull();
+  sessionStorage.removeItem('gvn_kicked_notice');
+  expect(connect()).not.toBeNull();
+});

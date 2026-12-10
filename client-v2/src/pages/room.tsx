@@ -5,6 +5,7 @@ import '@v1/css/game.css';
 import '@v1/css/settings-panel.css';
 import '@v1/css/room-arena.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { EnginePanel } from '../engine-panel';
 import { t } from '../i18n';
 import type { Armed } from '../room-extras';
@@ -39,7 +40,8 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
   const isMe = user?.userId === myId();
   const self = r.users.find((u) => u.userId === myId());
   // The clock writes into these two elements by itself; this component never renders for a tick or a move.
-  useEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
+  // Layout effect: v1 fills the clock in the render that creates it; a deferred effect leaves it blank for a frame.
+  useLayoutEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
   const cls = `seatcard seatcard--${top ? 'top' : 'bottom'}`;
   if (!user) {
     // #365: a quick-match pair is fixed; F453: a club room says whether this viewer may sit.
@@ -56,7 +58,7 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
   const state = user.presence === 'disconnected' ? 'disconnected' : user.presence === 'away' ? 'away' : r.state === 'playing' ? 'playing' : 'waiting';
   const [key, tone, glyph, mod] = PRESENCE[state]!;
   return (
-    <div key={user.userId} ref={card} class={cls} id={`seatcard-${top ? 'top' : 'bottom'}`} data-slot={slot} data-testid={`seat-${slot}`} data-presence={user.presence}>
+    <div key={user.userId} ref={card} data-clock={side ?? undefined} class={cls} id={`seatcard-${top ? 'top' : 'bottom'}`} data-slot={slot} data-testid={`seat-${slot}`} data-presence={user.presence}>
       <div class={`seatcard__av${isMe ? ' seatcard__av--me' : ''}`} aria-hidden="true">
         <Face user={user} />
         {color && <span class="v2-contents" dangerouslySetInnerHTML={{ __html: pieceSvg(color === 'BLACK' ? 1 : 2, 'seatcard__piece') }} />}
@@ -113,50 +115,60 @@ function StartModal({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefin
 
 // ── Requests as toasts (= game-ui.js gtoast) ────────────────────────────────
 
+const V1_KIND = { draw: 'Draw', time: 'Time', undo: 'Undo' } as const; // data-action names, see V1_ACTION
+
 function Toasts({ armed, offersOn, canAnswer, viewOnly }: { armed: Armed; offersOn: boolean; canAnswer: boolean; viewOnly: boolean }) {
   const all = store.offers.value;
   const left = armed ? Math.max(0, armed.until - Date.now()) : 0;
-  const answer = (cls: string, icon: string, key: string, on: () => void) => (
-    <button type="button" class={cls} title={t(key)} aria-label={t(key)} onClick={on}><Icon name={`ph-regular-${icon}`} /><span class="rsr">{t(key)}</span></button>
+  const answer = (cls: string, icon: string, key: string, action: string, on: () => void) => (
+    <button type="button" class={cls} data-action={action} title={t(key)} aria-label={t(key)} onClick={on}><Icon name={`ph-regular-${icon}`} /><span class="rsr">{t(key)}</span></button>
   );
   return (
     <div class="gtoasts" id="game-toasts" aria-live="assertive">
-      {viewOnly && (
-        <div class="gtoast" role="alert"><Icon name="ph-regular-eye" /><span class="gtoast__t">{t('room.view_only_tab')}</span>
-          <button type="button" class="gtoast__btn gtoast__btn--ok gtoast__btn--text" data-testid="take-control" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
-      )}
-      {offersOn && (['draw', 'time', 'undo'] as const).map((kind) => {
-        const o = all[kind];
-        if (!o) return null;
+      <div id="control-prompt-area">
+        {viewOnly && (
+          <div class="gtoast" role="alert"><Icon name="ph-regular-eye" /><span class="gtoast__t">{t('room.view_only_tab')}</span>
+            <button type="button" class="gtoast__btn gtoast__btn--ok gtoast__btn--text" data-testid="take-control" data-action="takeControl" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
+        )}
+      </div>
+      {(['draw', 'time', 'undo'] as const).map((kind) => {
+        const o = offersOn ? all[kind] : undefined;
+        const area = (toast: ComponentChildren) => <div key={kind} id={`${kind}-prompt-area`}>{toast}</div>;
+        if (!o) return area(null);
         const icon = <Icon name={`ph-regular-${kind === 'draw' ? 'handshake' : kind === 'time' ? 'hourglass' : 'arrow-counter-clockwise'}`} />;
-        if (o.from === myId()) return <div key={kind} class="gtoast" role="alert" data-testid={`waiting-${kind}`}>{icon}<span class="gtoast__t">{t(`game.${kind}_waiting`)}</span></div>;
-        return (
-          <div key={kind} class="gtoast" role="alert" data-testid={`offer-${kind}`}>
+        if (o.from === myId()) return area(<div class="gtoast" role="alert" data-testid={`waiting-${kind}`}>{icon}<span class="gtoast__t">{t(`game.${kind}_waiting`)}</span></div>);
+        return area(
+          <div class="gtoast" role="alert" data-testid={`offer-${kind}`}>
             {icon}<span class="gtoast__t">{t(`game.${kind}_offer`, { name: o.fromName ?? t('game.opponent_generic'), bonus: o.bonus ?? 10 })}</span>
             {canAnswer && <>
-              {answer('gtoast__btn gtoast__btn--ok', 'check', 'game.btn_accept', () => store.answer(kind, true))}
-              {answer('gtoast__btn', 'x', 'game.btn_decline', () => store.answer(kind, false))}
+              {answer('gtoast__btn gtoast__btn--ok', 'check', 'game.btn_accept', `do${V1_KIND[kind]}Accept`, () => store.answer(kind, true))}
+              {answer('gtoast__btn', 'x', 'game.btn_decline', `do${V1_KIND[kind]}Decline`, () => store.answer(kind, false))}
             </>}
           </div>
         );
       })}
-      {armed && (
-        <div class={`gtoast${armed.what === 'resign' ? ' gtoast--danger' : ''}`} role="alert" data-testid="confirm-prompt">
-          <Icon name={`ph-regular-${armed.what === 'resign' ? 'flag' : 'handshake'}`} />
-          <span class="gtoast__t">{t(armed.what === 'resign' ? 'room.confirm_resign' : 'room.confirm_draw')}</span>
-          <b class="gtoast__n">{Math.ceil(left / 1000)}s</b>
-          <i class="gtoast__bar" style={{ width: `${((left / CONFIRM_MS) * 100).toFixed(1)}%` }} />
-        </div>
-      )}
+      <div id="confirm-prompt-area">
+        {armed && (
+          <div class={`gtoast${armed.what === 'resign' ? ' gtoast--danger' : ''}`} role="alert" data-testid="confirm-prompt">
+            <Icon name={`ph-regular-${armed.what === 'resign' ? 'flag' : 'handshake'}`} />
+            <span class="gtoast__t">{t(armed.what === 'resign' ? 'room.confirm_resign' : 'room.confirm_draw')}</span>
+            <b class="gtoast__n">{Math.ceil(left / 1000)}s</b>
+            <i class="gtoast__bar" style={{ width: `${((left / CONFIRM_MS) * 100).toFixed(1)}%` }} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 // ── Action tiles: undo / time / draw / resign (= game-ui.js renderGameControls) ─
 
+// data-action: v1's tile names (game-ui.js), what the e2e specs click on both UIs (#599).
+const V1_ACTION: Record<string, string> = { undo: 'doUndoRequest', time: 'doRequestTime', draw: 'doDrawOffer', resign: 'doResign' };
+
 function Tile({ id, icon, label, disabled, armed, onClick }: { id: string; icon: string; label: string; disabled?: boolean; armed?: boolean; onClick: () => void }) {
   return (
-    <button type="button" class={`act${armed ? ' act--confirm' : ''}`} data-testid={`act-${id}`} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`act${armed ? ' act--confirm' : ''}`} data-testid={`act-${id}`} data-action={V1_ACTION[id]} disabled={disabled} onClick={onClick}>
       <Icon name={`ph-regular-${icon}`} /><span>{armed ? t('room.btn_confirm') : label}</span>
     </button>
   );
