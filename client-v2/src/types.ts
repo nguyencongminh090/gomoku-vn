@@ -32,12 +32,12 @@ export interface RoomSettings {
   boardSize: number; winningRule?: string; ruleWall?: boolean; rulePortal?: boolean; ruleSwap2?: boolean; openingRule?: string | null;
   ranked?: boolean; timerMode?: string; timerSeconds?: number; timerIncrementSeconds?: number;
 }
-export interface ScoreEntry { name?: string; win?: number; loss?: number; draw?: number }
+export interface ScoreEntry { userId?: string; name?: string; win?: number; loss?: number; draw?: number }
 export interface ScorePair { players: Array<ScoreEntry | undefined> }
 export interface ChatMsg { from?: string; fromId?: string; text?: string; isSystem?: boolean; code?: string; vars?: Record<string, any> }
 export interface RoomData {
   roomId: string; roomName: string; hostId: string; users: RoomUser[]; state: string;
-  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean;
+  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean; matchGames?: number; matchMax?: number; gameLog?: Array<{ winnerId: string; players: Array<{ userId: string }> }>;
   scoreTable?: Record<string, ScoreEntry>; scoreHistory?: ScorePair[];
   gameState?: GameState; timer?: { black: number; white: number }; timerSync?: TimerSync; controlling?: boolean;
 }

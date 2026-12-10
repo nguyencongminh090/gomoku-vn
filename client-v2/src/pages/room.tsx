@@ -1,7 +1,10 @@
 import './room.css';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { EnginePanel } from '../engine-panel';
 import { t } from '../i18n';
+import { burst } from '../room-dom';
+import { Bubble, MatchEnd, Moves, Passing, QrDialog, RulesLine, ScoreHero, isPhone, isRated, onChatLine } from '../room-extras';
 import * as store from '../room-store';
 import { href, roomPath } from '../router';
 import { me } from '../socket';
@@ -38,6 +41,7 @@ function Seat({ slot, user }: { slot: 1 | 2; user: RoomUser | undefined }) {
   }
   return (
     <div ref={card} class="v2-seat" data-testid={`seat-${slot}`} data-presence={user.presence}>
+      <Bubble userId={user.userId} decode={decodeChatText} />
       <Avatar url={user.avatarUrl} name={user.displayName} />
       <div class="v2-seat__id">
         <b>{user.displayName}</b>
@@ -45,27 +49,29 @@ function Seat({ slot, user }: { slot: 1 | 2; user: RoomUser | undefined }) {
       </div>
       {color && <span class="v2-seat__piece" dangerouslySetInnerHTML={{ __html: pieceSvg(color === 'BLACK' ? 1 : 2, '') }} />}
       {side && <span ref={text} class="v2-seat__clock" data-testid={`clock-${side}`} />}
-      {isMe && r.state !== 'playing' && !r.matchmade && <button type="button" class="pbtn" data-testid="stand" onClick={store.stand}>{t('room.stand_up')}</button>}
+      {isMe && r.state !== 'playing' && !r.matchmade && <button type="button" class="pbtn" data-testid="stand" title={t('room.stand_up')} aria-label={t('room.stand_up')} onClick={store.stand}><Icon name="ph-regular-sign-out" /><span class="v2-seat__stand">{t('room.stand_up')}</span></button>}
     </div>
   );
 }
 
-function StartBox({ seats }: { seats: Array<RoomUser | undefined> }) {
+function StartBox({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefined> }) {
   const left = useRef<HTMLElement>(null);
-  const deadline = store.room.value!.readyDeadline;
+  const deadline = r.readyDeadline;
   useEffect(() => {
     if (!deadline) return undefined;
     const tick = () => { if (left.current) left.current.textContent = `${Math.max(0, Math.ceil((deadline - store.clock.serverNow()) / 1000))}s`; };
     tick();
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
-  }, [deadline]);
+  });
+  const countdown = deadline ? <b ref={left} /> : null;
+  if (r.matchmade) return <MatchEnd r={r} countdown={countdown} />;
   const mine = seats.find((u) => u?.userId === myId());
   if (!mine || !seats[0] || !seats[1]) return null;
   return (
     <div class="v2-box">
       {mine.ready ? <p>{t('start_modal.waiting')}</p> : <button type="button" class="pbtn pbtn--primary" data-testid="ready" onClick={store.ready}>{t('start_modal.btn_start')}</button>}
-      {deadline && <p>{t('start_modal.countdown_label')} <b ref={left} /></p>}
+      {deadline && <p>{t('start_modal.countdown_label')} {countdown}</p>}
     </div>
   );
 }
@@ -185,14 +191,25 @@ function Opening() {
 
 // ── Chat ────────────────────────────────────────────────────────────────────
 
-function Chat() {
-  const list = useRef<HTMLUListElement>(null);
+function ChatForm() {
   const [text, setText] = useState('');
+  const send = (e: Event) => { e.preventDefault(); if (store.sendChat(text)) setText(''); };
+  return (
+    <form class="v2-row v2-chatform" onSubmit={send}>
+      <input class="v2-chat__input" data-testid="chat-input" type="text" maxLength={300} value={text} placeholder={t(isPhone.value ? 'room.ph_comment' : 'room.ph_chat')} aria-label={t('room.tab_chat')}
+        onFocus={store.warmChat} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+      {(!isPhone.value || !!text) && <button type="submit" class="pbtn pbtn--primary" data-testid="chat-send">{t('room.btn_send')}</button>}
+      <button type="button" class="pbtn v2-reactbtn" data-testid="react" title={t('room.react')} aria-label={t('room.react')} onClick={store.react}><span aria-hidden="true">👏</span></button>
+    </form>
+  );
+}
+
+function Chat({ visible }: { visible: boolean }) {
+  const list = useRef<HTMLUListElement>(null);
   const lines = store.chat.value;
   const users = store.room.value!.users;
   const myName = me.value?.displayName;
-  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [lines]);
-  const send = (e: Event) => { e.preventDefault(); if (store.sendChat(text)) setText(''); };
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [lines, visible]);
   return (
     <section class="v2-chat">
       <ul ref={list} class="v2-chat__list" aria-live="polite" data-testid="chat">
@@ -209,18 +226,14 @@ function Chat() {
           );
         })}
       </ul>
-      <form class="v2-row" onSubmit={send}>
-        <input class="v2-chat__input" data-testid="chat-input" type="text" maxLength={300} value={text} placeholder={t('room.ph_chat')} aria-label={t('room.tab_chat')}
-          onFocus={store.warmChat} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-        <button type="submit" class="pbtn pbtn--primary" data-testid="chat-send">{t('room.btn_send')}</button>
-      </form>
+      {!isPhone.value && <ChatForm />}
     </section>
   );
 }
 
 // ── Spectators and scores ───────────────────────────────────────────────────
 
-function People({ r }: { r: RoomData }) {
+function People({ r, hero }: { r: RoomData; hero: ComponentChildren }) {
   // #373: only viewers on the room page right now.
   const watching = r.users.filter((u) => !u.slot && (u.presence || 'active') === 'active');
   const host = r.hostId === myId() && r.state !== 'playing' && store.controlling.value;
@@ -228,6 +241,7 @@ function People({ r }: { r: RoomData }) {
   const history = r.scoreHistory ?? [];
   return (
     <section class="v2-people">
+      {hero}
       {rows.length > 0 && (
         <table class="v2-score" data-testid="score">
           <caption>{t('room.score_title')}</caption>
@@ -425,43 +439,79 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
   );
 }
 
-type Tab = 'chat' | 'people' | 'settings';
+type Tab = 'moves' | 'chat' | 'people' | 'settings';
 
 export default function Room() {
   const host = useRef<HTMLDivElement>(null);
+  const reacts = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>('chat');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [inviting, setInviting] = useState(false);
+  const [qr, setQr] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => store.mountBoard(host.current!), []);
+  useEffect(() => store.bindReactions((kind) => burst(reacts.current!, kind)), []);
+  const phone = isPhone.value;
+  const open = phone && sheetOpen;
+  const chatVisible = tab === 'chat' && (!phone || open);
+  const seen = useRef(chatVisible);
+  seen.current = chatVisible;
+  useEffect(() => onChatLine((l) => { if (!l.sys && !seen.current) setUnread((n) => n + 1); }), []);
+  useEffect(() => { if (chatVisible) setUnread(0); }, [chatVisible]);
+  // A closed phone sheet is off screen: keep it out of the tab order too.
+  useEffect(() => { sheet.current?.toggleAttribute('inert', phone && !open); });
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open]);
   const r = store.room.value;
   const g = store.game.value;
   const player = !!g?.players.some((p) => p.userId === myId());
   const live = !!g && g.status !== 'finished';
   const control = store.controlling.value;
   const seats = ([1, 2] as const).map((s) => r?.users.find((u) => u.slot === s));
+  // = room-ui.js renderPlayerCards: the opponent first, you second (a spectator: seat #2, then #1).
+  const mySlot = r?.users.find((u) => u.userId === myId())?.slot;
+  const order: Array<1 | 2> = mySlot === 2 ? [1, 2] : [2, 1];
+  const hero = r && <ScoreHero r={r} left={seats[order[0]! - 1]} right={seats[order[1]! - 1]} />;
+  // = room-ui.js: the site links leave the room, so a seated player loses them mid-game (#191).
+  const locked = g?.status === 'ongoing' && !!mySlot;
   const winner = g?.result && g.players.find((p) => p.userId === g.result!.winner);
   const canInvite = !!r && r.hostId === myId() && !me.value?.isGuest;
+  const url = r ? location.origin + href(roomPath(r.roomId)) : '';
   const copy = async () => {
-    try { await navigator.clipboard.writeText(location.origin + href(roomPath(r!.roomId))); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* no clipboard */ }
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* no clipboard */ }
   };
   const tabBtn = (id: Tab, key: string) => (
     <button type="button" role="tab" aria-selected={tab === id} class={`v2-tab${tab === id ? ' is-on' : ''}`} data-testid={`tab-${id}`} onClick={() => setTab(id)}>{t(key)}</button>
   );
   return (
-    <main class="v2-room" data-status={g?.status ?? 'none'} data-controlling={String(control)}>
-      <div ref={host} class="v2-board" />
+    <main class="v2-room" data-status={g?.status ?? 'none'} data-controlling={String(control)} data-locked={String(locked)}>
+      <div class="v2-stage">
+        <div ref={host} class="v2-board" />
+        <div ref={reacts} class="v2-reacts" aria-hidden="true" data-testid="reacts" />
+        {r && <Passing chatHidden={!chatVisible} decode={decodeChatText} />}
+      </div>
       <aside class="v2-rail">
         {!r && <p role="status">{t('room.entering')}</p>}
         {r && <>
           <header class="v2-row"><b data-testid="room-id" title={r.roomName}>{r.roomId}</b>
             <span class="v2-row">
+              <button type="button" class="pbtn" data-testid="qr-open" title={t('room.qr_title')} aria-label={t('room.qr_title')} onClick={() => setQr(true)}><Icon name="ph-regular-qr-code" /></button>
               <button type="button" class="pbtn" data-testid="copy-link" onClick={copy}>{t(copied ? 'room.invite_copied' : 'room.invite_copy')}</button>
               {canInvite && <button type="button" class="pbtn" data-testid="invite-open" onClick={() => setInviting(true)}>{t('room.invite_player')}</button>}
               <button type="button" class="pbtn" data-testid="leave" onClick={() => { if (!(live && player && control) || confirm(t('room.confirm_leave'))) store.leaveRoom(); }}>{t('nav.leave')}</button>
             </span>
           </header>
-          <Seat slot={1} user={seats[0]} />
-          <Seat slot={2} user={seats[1]} />
+          <RulesLine r={r} rated={isRated(r, g && g.status !== 'finished' ? g.rated : undefined)} />
+          <div class="v2-seats">
+            {order.map((n) => <Seat key={n} slot={n} user={seats[n - 1]} />)}
+          </div>
+          {!phone && hero}
           {live && player && !control && (
             <div class="v2-box" role="alert"><p>{t('room.view_only_tab')}</p>
               <button type="button" class="pbtn pbtn--primary" data-testid="take-control" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
@@ -470,13 +520,26 @@ export default function Room() {
           {g?.status === 'ongoing' && player && <Offers canAnswer={control} />}
           {g?.status === 'ongoing' && !g.opening && player && control && <Actions />}
           {g?.status === 'finished' && <p class="v2-box" data-testid="result">{winner ? t('v2.win', { name: winner.displayName }) : t('v2.draw')}</p>}
-          {!live && <StartBox seats={seats} />}
+          {!live && <StartBox r={r} seats={seats} />}
           {g?.status === 'finished' && <EnginePanel gameId={g.gameId} boardSize={store.currentGame()?.boardSize ?? 17} />}
-          <nav class="v2-tabs" role="tablist">{tabBtn('chat', 'room.tab_chat')}{tabBtn('people', 'room.tab_spectators')}{tabBtn('settings', 'room.tab_settings')}</nav>
-          {tab === 'chat' && <Chat />}
-          {tab === 'people' && <People r={r} />}
-          {tab === 'settings' && <Settings r={r} />}
+          {open && <div class="v2-scrim" data-testid="sheet-scrim" onClick={() => setSheetOpen(false)} />}
+          <div ref={sheet} class={`v2-sheet${open ? ' is-open' : ''}`} data-testid="sheet">
+            <nav class="v2-tabs" role="tablist">{tabBtn('moves', 'room.tab_moves')}{tabBtn('chat', 'room.tab_chat')}{tabBtn('people', phone ? 'room.tab_scores' : 'room.tab_spectators')}{tabBtn('settings', 'room.tab_settings')}</nav>
+            {tab === 'moves' && <Moves />}
+            {tab === 'chat' && <Chat visible={chatVisible} />}
+            {tab === 'people' && <People r={r} hero={phone ? hero : null} />}
+            {tab === 'settings' && <Settings r={r} />}
+          </div>
+          {phone && (
+            <div class="v2-dock">
+              <ChatForm />
+              <button type="button" class="pbtn v2-sheetbtn" data-testid="sheet-open" aria-expanded={open} title={t('room.sheet_open')} aria-label={t('room.sheet_open')} onClick={() => { if (!open && unread > 0) setTab('chat'); setSheetOpen(!open); }}>
+                <Icon name="ph-regular-chat-circle" />{unread > 0 && <span class="v2-badge" data-testid="unread">{unread > 9 ? '9+' : unread}</span>}
+              </button>
+            </div>
+          )}
           {inviting && <InviteDialog roomId={r.roomId} onClose={() => setInviting(false)} />}
+          {qr && <QrDialog code={r.roomId} url={url} onClose={() => setQr(false)} />}
         </>}
       </aside>
     </main>
