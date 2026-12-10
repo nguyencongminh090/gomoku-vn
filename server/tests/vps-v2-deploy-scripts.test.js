@@ -101,6 +101,36 @@ fs.writeFileSync('client-v2/dist/assets/a-1.js','1');fs.writeFileSync('client-v2
   });
 });
 
+(ok ? describe : describe.skip)('update-gomoku.sh with many new commits (#599 prod dry run)', () => {
+  // `git log | head -20` under pipefail: git got SIGPIPE (141) once head quit, and set -e ended the deploy silently
+  // right after the fast-forward (code pulled, no npm ci, no restart). Seen on prod with 150 new commits.
+  test('deploys 3000 new commits to the end', () => {
+    const app = fixture();
+    const up = path.join(dir, 'up');
+    git(dir, 'clone', '-q', '-b', 'dev', path.join(dir, 'origin.git'), 'up');
+    // 3000 commits (fast-import): ~270 KB of git log, past the 64 KB pipe buffer, so git is still writing when head quits.
+    const base = git(up, 'rev-parse', 'HEAD');
+    let stream = '';
+    for (let i = 1; i <= 3000; i++) {
+      const msg = `c${i} ${'x'.repeat(80)}\n`;
+      stream += `commit refs/heads/dev\ncommitter t <t@t> ${1700000000 + i} +0000\ndata ${Buffer.byteLength(msg)}\n${msg}${i === 1 ? `from ${base}\n` : ''}\n`;
+    }
+    execFileSync('git', ['fast-import', '--quiet', '--force'], { cwd: up, env, input: stream });
+    git(up, 'reset', '-q', '--hard', 'dev');
+    git(up, 'push', '-q', 'origin', 'dev');
+    const target = git(up, 'rev-parse', 'HEAD');
+    write(path.join(app, 'client-v2/dist.incoming/assets/a.js'), 'a');
+    write(path.join(app, 'client-v2/dist.incoming/index.html'), '<!doctype html>');
+    write(path.join(app, 'client-v2/dist.incoming/BUILD_COMMIT'), `${target}\n`);
+
+    const r = run(path.join(OPS, 'update-gomoku.sh'), ['-y'], { APP: app, BACKUP: '/bin/true' });
+    expect([r.status, r.stderr]).toEqual([0, '']);
+    expect(r.stdout).toMatch(/^OK: /m);
+    expect(git(app, 'rev-parse', 'HEAD')).toBe(target);
+    expect(fs.readFileSync(path.join(app, 'client-v2/dist/BUILD_COMMIT'), 'utf8').trim()).toBe(target);
+  });
+});
+
 (ok ? describe : describe.skip)('update-gomoku.sh v2 swap carry-over (#599 review 3)', () => {
   const now = () => Math.floor(Date.now() / 1000);
   const age = (f, days) => { const t = now() - days * DAY; fs.utimesSync(f, t, t); };
