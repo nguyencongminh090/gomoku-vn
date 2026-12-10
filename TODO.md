@@ -18,3 +18,4 @@ in the detail file / fix-log).
 - **#599.** v2 SPA: PC build artifact, VPS deploy/rollback & full cutover `[Model: Opus]` — [detail](docs/todo/F599-v2-spa-build-deploy-cutover.md)
 - **#602.** v2 at `/`: blockers before V2_ROOT on in production (landing h1, PWA, beacon, Google popup) `[Model: Opus]` — [detail](docs/todo/F602-v2-root-flip-blockers.md)
 - **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](docs/todo/F600-v2-spa-room-rail-extras.md)
+- **#605.** Offline page retry button blocked by CSP (inline onclick) `[Model: Sonnet]` — [detail](docs/todo/B605-offline-retry-blocked-by-csp.md)

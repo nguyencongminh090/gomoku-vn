@@ -484,3 +484,4 @@
 | 2026-12-10 03:10 | #599 v2 build stamp + VPS deploy guard + V2_ROOT switch with v1 SEO head and rollback aliases; PC dry run (code on feature/v2-spa) | [detail](fix-log/2026-12-10-f599-v2-root-deploy.md) |
 | 2026-12-10 07:56 | #600 v2: server-pushed rooms (quick match, challenge) were never joined, so game actions were refused | [detail](fix-log/2026-12-10-f600-v2-pushed-room-not-joined.md) |
 | 2026-12-10 08:13 | #603 v2 router: open redirect under V2_ROOT, `$` patterns expanded in the page head (code cb7a6ade on feature/v2-spa) | [detail](fix-log/2026-12-10-b603-v2-redirect-and-shell-replace.md) |
+| 2026-12-10 08:30 | #602 points 1+2: v2 landing h1 + body in the `/` shell for signed-out visitors, manifest + sw.js registration (code 1778a25d on feature/v2-spa) | [detail](fix-log/2026-12-10-f602-v2-landing-pwa.md) |

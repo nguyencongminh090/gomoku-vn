@@ -27,3 +27,11 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
 
 ## Done when
 - Each point fixed or accepted by the owner in writing here; dev.play3cr.win pass recorded.
+
+## Progress
+- 2026-12-10, points 1 and 2: owner chose "fix in v2"; done on feature/v2-spa (1778a25d), local Chromium pass OK.
+  Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works).
+- Seen in that pass (v1 bug too): offline page retry button blocked by CSP → #605.
+- Point 5 matters more now: the `/` home shell varies by session cookie (CF ignores `Vary`). Confirm no edge cache
+  stores `/`; a cached signed-in shell would hide the landing from crawlers.
+- Open: points 3–6, dev.play3cr.win pass (Scope 2).
