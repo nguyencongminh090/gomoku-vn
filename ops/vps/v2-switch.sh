@@ -20,8 +20,16 @@ fi
 echo "!! V2_ROOT=$VAL: pm2 restart. Rooms in RAM close unless GRACEFUL_DRAIN=1."
 if [ "${2:-}" != "-y" ]; then read -r -p "Continue? [y/N] " a; [ "$a" = y ] || { echo "Cancelled."; exit 0; }; fi
 
-cp -p .env .env.bak-v2-switch
-if grep -qE '^V2_ROOT=' .env; then sed -i "s/^V2_ROOT=.*/V2_ROOT=$VAL/" .env; else echo "V2_ROOT=$VAL" >> .env; fi
+# A rerun with V2_ROOT already at $VAL changes nothing, so it keeps the backup of the .env before the switch.
+if ! grep -qx "V2_ROOT=$VAL" .env; then
+  cp -p .env .env.bak-v2-switch
+  if grep -qE '^V2_ROOT=' .env; then sed -i "s/^V2_ROOT=.*/V2_ROOT=$VAL/" .env
+  else
+    # Without a final newline the append would glue V2_ROOT onto the last variable (GRACEFUL_DRAIN=1V2_ROOT=true).
+    if [ -s .env ] && [ -n "$(tail -c1 .env)" ]; then echo >> .env; fi
+    echo "V2_ROOT=$VAL" >> .env
+  fi
+fi
 pm2 restart "$NAME" --update-env >/dev/null
 for i in $(seq 1 20); do
   hdr=$(curl -s -o /dev/null -D - --max-time 3 "$URL" || true)
