@@ -977,3 +977,9 @@ test('seat clocks carry their time in the commit that creates them (v1 fills the
   expect(document.querySelector('[data-testid=clock-black]')!.textContent).toBe('10:00');
   expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe('10:00');
 });
+
+test('bare /room (no ?id=) goes back to the lobby instead of keeping the entry overlay (#40)', async () => {
+  navigate('/room');
+  await flush();
+  expect(route.value.name).toBe('home');
+});

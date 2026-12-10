@@ -802,7 +802,13 @@ export function startRoomStore(): void {
   started = true;
   effect(() => {
     const id = routeRoomId();
-    untracked(() => { creating = false; follow(id); });
+    const bare = !id && route.value.name === 'room';
+    untracked(() => {
+      creating = false;
+      follow(id);
+      // #40: a bare /room has nothing to join, so nothing would ever end the entry overlay. Signed out, Login shows.
+      if (bare && getClient()) navigate('/', { replace: true });
+    });
   });
   document.addEventListener('visibilitychange', onReturn);
   window.addEventListener('focus', onReturn);
