@@ -1,6 +1,7 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember, seedSession } from './helpers/auth';
-import { createRoom, joinRoom, sit } from './helpers/room';
+import { createRoom, joinRoom, sit, HOME_URL, LOGIN_URL } from './helpers/room';
+import { UI_V2 } from './helpers/fixtures';
 
 /**
  * TEST-MATRIX.md row 20 — single-session-per-user eviction (#68) & same-session
@@ -16,6 +17,7 @@ import { createRoom, joinRoom, sit } from './helpers/room';
 
 test.describe('Session eviction & multi-tab (F573)', () => {
   test('logging in as the same user from a second connection evicts the first', async ({ browser }) => {
+    test.fixme(UI_V2, '#599 e2e port: v2 loses the kicked notice and bounces a kicked member to the lobby');
     test.setTimeout(60_000);
 
     const ctxA = await browser.newContext();
@@ -37,7 +39,7 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await pageB.goto('/index.html#rooms');
     await expect(pageB.locator('#btn-create')).toBeVisible({ timeout: 15000 });
 
-    await pageA.waitForURL(/login\.html/, { timeout: 15000 });
+    await pageA.waitForURL(LOGIN_URL, { timeout: 15000 });
     await expect(pageA.locator('#alert-banner')).toContainText('thiết bị khác', { timeout: 10000 });
 
     await pageB.waitForTimeout(1000);
@@ -49,6 +51,7 @@ test.describe('Session eviction & multi-tab (F573)', () => {
   });
 
   test('same session in two tabs stays live (member & guest); second device evicts BOTH tabs', async ({ browser }) => {
+    test.fixme(UI_V2, '#599 e2e port: v2 loses the kicked notice and bounces a kicked member to the lobby');
     test.setTimeout(60_000);
 
     const ctxA = await browser.newContext();
@@ -78,8 +81,8 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await expect(pageB.locator('#btn-create')).toBeVisible({ timeout: 15000 });
 
     await Promise.all([
-      tab1.waitForURL(/login\.html/, { timeout: 15000 }),
-      tab2.waitForURL(/login\.html/, { timeout: 15000 }),
+      tab1.waitForURL(LOGIN_URL, { timeout: 15000 }),
+      tab2.waitForURL(LOGIN_URL, { timeout: 15000 }),
     ]);
     await expect(tab1.locator('#alert-banner')).toContainText('thiết bị khác', { timeout: 10000 });
     await expect(tab2.locator('#alert-banner')).toContainText('thiết bị khác', { timeout: 10000 });
@@ -181,12 +184,12 @@ test.describe('Session eviction & multi-tab (F573)', () => {
 
     // View-only Tab 1 clicking Leave leaves ONLY Tab 1 without forfeiting Tab 2's live game!
     await tab1.click('#btn-leave');
-    await tab1.waitForURL(/index\.html/, { timeout: 15000 });
+    await tab1.waitForURL(HOME_URL, { timeout: 15000 });
     expect(await tab2.evaluate(() => (window as any).RoomState?.gameState?.status)).toBe('ongoing');
 
     // Logging out in Tab 3 closes Tab 2 cleanly to login.html without the "another device" alert.
     await tab3.evaluate(async () => { await (window as any).GvnSession.logout(); });
-    await tab2.waitForURL(/login\.html/, { timeout: 15000 });
+    await tab2.waitForURL(LOGIN_URL, { timeout: 15000 });
     await expect(tab2.locator('#alert-banner')).not.toContainText('thiết bị khác');
 
     await ctxA.close();

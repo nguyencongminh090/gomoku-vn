@@ -4,7 +4,11 @@ import { Page, expect } from '@playwright/test';
  * Matches room.html once `?id=` (or `&id=` after `?from=rooms`, #365) has landed.
  * Use this instead of `/room\.html\?id=/` in every spec.
  */
-export const ROOM_URL_WITH_ID = /room\.html\?(?:[^#]*&)?id=[^&#]+/;
+export const ROOM_URL_WITH_ID = /\/room(?:\.html)?\?(?:[^#]*&)?id=[^&#]+/; // v2: /room?id=
+
+/** The lobby and login pages under either UI: v1 `index.html` / `login.html`, v2 `/` / `/login`. */
+export const HOME_URL = /(\/index\.html|:\d+\/(en\/)?)(\?[^#]*)?(#.*)?$/;
+export const LOGIN_URL = /\/login(\.html)?([?#]|$)/;
 
 /**
  * Create a room through the lobby UI ("Tạo phòng" → confirm "Tạo phòng" in the modal) and wait for
@@ -23,6 +27,8 @@ export async function createRoom(page: Page, opts: { wall?: boolean } = {}): Pro
   }
   await page.click('#modal-confirm');
   await page.waitForURL(ROOM_URL_WITH_ID, { timeout: 20000 });
+  // v2 changes the URL before the lazy room page has rendered.
+  await expect(page.locator('#room-id-nav')).not.toHaveText('', { timeout: 20000 });
   return page.url();
 }
 

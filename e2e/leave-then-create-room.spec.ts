@@ -1,6 +1,8 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
 import { waitForEmptyLobby } from './helpers/lobby';
+import { ROOM_URL_WITH_ID, HOME_URL } from './helpers/room';
+import { UI_V2 } from './helpers/fixtures';
 
 /**
  * Repro + regression test for a reported bug: "Start -> play -> Leave ->
@@ -67,7 +69,7 @@ test.describe('leave then create room — per-IP room quota', () => {
         }
       });
       await host.page.click('#modal-confirm');
-      await host.page.waitForURL(/room\.html/, { timeout: 15000 });
+      await host.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
       await expect(host.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
       const roomId = new URL(host.page.url()).searchParams.get('id');
       expect(roomId).toBeTruthy();
@@ -92,7 +94,7 @@ test.describe('leave then create room — per-IP room quota', () => {
 
       // Host leaves. Not seated, so no confirm() dialog and no force-resign.
       await host.page.click('#btn-leave');
-      await host.page.waitForURL(/index\.html/, { timeout: 10000 });
+      await host.page.waitForURL(HOME_URL, { timeout: 10000 });
 
       console.log(`[cycle ${i}] host created ${roomId}, ${guest.actor} stayed behind, host left`);
     }
@@ -108,18 +110,21 @@ test.describe('leave then create room — per-IP room quota', () => {
     await host.page.click('#btn-create');
     await host.page.click('#modal-confirm');
 
-    // Still navigates to room.html optimistically (the ack-before-navigate
-    // rewrite was reverted — see the file header comment for why). What's
-    // fixed: #room-entry-overlay (room.html) is visible by default, so the
-    // empty/uninitialized room chrome underneath is never shown — this is
-    // the actual fix for the "flash" complaint.
-    await host.page.waitForURL(/room\.html/, { timeout: 8000 });
-    await expect(host.page.locator('#room-entry-overlay'), 'the entry overlay should cover the room UI immediately on arrival, before room:joined/room:error has had a chance to resolve').toHaveClass(/visible/);
+    // v2 stays on the lobby until the server answers, so there is no room page to flash.
+    if (!UI_V2) {
+      // Still navigates to room.html optimistically (the ack-before-navigate
+      // rewrite was reverted — see the file header comment for why). What's
+      // fixed: #room-entry-overlay (room.html) is visible by default, so the
+      // empty/uninitialized room chrome underneath is never shown — this is
+      // the actual fix for the "flash" complaint.
+      await host.page.waitForURL(/\/room(\.html)?([?#]|$)/, { timeout: 8000 }); // the refused room has no ?id=
+      await expect(host.page.locator('#room-entry-overlay'), 'the entry overlay should cover the room UI immediately on arrival, before room:joined/room:error has had a chance to resolve').toHaveClass(/visible/);
+    }
 
     // A clear error toast should appear (over the overlay, z-index 1200 vs
     // 1100 — see main.css .toast-stack) rather than the rejection being
     // silent or only visible as a bare URL bounce.
-    const errorToast = host.page.locator('.toast--error');
+    const errorToast = UI_V2 ? host.page.getByRole('status').filter({ hasText: 'quá nhiều phòng' }) : host.page.locator('.toast--error');
     await expect(errorToast).toBeVisible({ timeout: 5000 });
     const toastText = await errorToast.textContent();
     console.log(`[cycle 4] rejection toast: ${toastText}`);
@@ -128,7 +133,7 @@ test.describe('leave then create room — per-IP room quota', () => {
     // Then bounces back to the lobby, same ~1.5s pattern as room:kicked /
     // room:destroyed elsewhere in room-socket.js.
     const bounced = await host.page
-      .waitForURL(/index\.html/, { timeout: 5000 })
+      .waitForURL(HOME_URL, { timeout: 5000 })
       .then(() => true)
       .catch(() => false);
     expect(bounced, '4th room:create from the same IP should be rejected by MAX_ROOMS_PER_IP and bounce back to the lobby').toBe(true);

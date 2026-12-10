@@ -16,7 +16,7 @@ test.describe('homepage', () => {
     await expect(page).toHaveTitle('Chơi Cờ Caro Online miễn phí — Play3CR');
     await expect(page.locator('#public-landing')).toBeVisible();
     await expect(page.locator('#pland-guest')).toBeVisible();
-    await expect(page.locator('#public-landing a[href="login.html"]')).toBeVisible();
+    await expect(page.locator('#public-landing a.pland__signin')).toBeVisible();
   });
 
   test('login page renders its form without console errors', async ({ page }) => {
