@@ -1,5 +1,5 @@
 # F604 — v2 SPA: UI layout the same as v1
-**Status:** OPEN
+**Status:** ✅ CLOSED 2026-12-10 — owner approved closing; remaining pixel differences and the v2 Google link, ⚙ tab and DM drawer accepted. Not tried on a real phone. `dev` 516cb826, not pushed.
 **Area:** `client-v2/src/pages/**`, `client-v2/src/*.css|tsx`, `server/v2/shell.js`, `tools/v2-*-check.js` (branch `feature/v2-spa`)
 **From:** user request 2026-12-10: "tôi muốn yêu cầu giống layout UI như v1. Vì giao diện này đã thiết kế tốt."   **Depends:** F600 (room) — blocks the V2_ROOT flip (#602, #599)
 
@@ -38,4 +38,4 @@ Detail of each session: [diff note](../../features/v2-architecture/F604-layout-d
 - 2026-12-10 [session 2](../../features/v2-architecture/F604-layout-diffs.md#session-2-2026-12-10): in-app-nav CSS, tmatch ⚙, create + challenge modals.
 - 2026-12-10 [session 3](../../features/v2-architecture/F604-layout-diffs.md#session-3-2026-12-10): user card, tab swipe, stage swipe-up, iOS lift.
 - 2026-12-10 [session 4](../../features/v2-architecture/F604-layout-diffs.md#session-4-2026-12-10): phone stage swipe-up, club keyboard fold; owner kept the v2 Google link, in-room ⚙ tab, DM drawer.
-- 2026-12-10 committed e834cf41, merged into `dev` 516cb826 (not pushed). Next: owner sign-off.
+- 2026-12-10 committed e834cf41, merged into `dev` 516cb826 (not pushed). Closed.

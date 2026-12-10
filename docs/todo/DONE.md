@@ -1,3 +1,4 @@
+- ✅ **#604.** v2 SPA: UI layout the same as v1 (blocks the V2_ROOT flip) `[Model: Sonnet]` — [detail](F604-v2-spa-layout-parity-v1.md)
 - ✅ **#602.** v2 at `/`: blockers before V2_ROOT on in production (landing h1, PWA, beacon, Google popup) `[Model: Opus]` — [detail](F602-v2-root-flip-blockers.md)
 - ✅ **#603.** v2 router: open redirect under V2_ROOT, `$` expansion in the SEO head (blocks #602) `[Model: Sonnet]` — [detail](B603-v2-redirect-and-shell-replace.md)
 - ✅ **#598.** v2 SPA: Admin page `[Model: Sonnet]` — [detail](F598-v2-spa-admin.md)
