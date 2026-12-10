@@ -258,6 +258,21 @@ test('signed out, the tournament list shell is the landing, as the client render
   expect(inn).not.toContain('pland');
 });
 
+test('the signed-out landing preloads the phone hero photo as the CSS fetches it (#606)', () => {
+  const hero = { x1: '/v2/assets/home-hero-720-aaa.webp?v=1', x2: '/v2/assets/home-hero-1280-bbb.webp?v=2' };
+  const manifest = { routes: { home: { js: [], css: [] }, tournament: { js: [], css: [] } }, i18n: {}, text: { vi: {}, en: {} }, hero };
+  const link = `<link rel="preload" as="image" href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`;
+  // No crossorigin: a CSS background is a no-cors request, a CORS preload would download the photo twice.
+  for (const lang of ['vi', 'en']) expect(renderShell(INDEX, manifest, 'home', lang, { app: '' })).toContain(link);
+  const others = [
+    renderShell(INDEX, manifest, 'home', 'vi', { signedIn: true }),
+    renderShell(INDEX, manifest, 'rankings', 'vi'),
+    renderShell(INDEX, manifest, 'tournament', 'vi', { list: true }),
+    renderShell(INDEX, { ...manifest, hero: undefined }, 'home', 'vi'), // a build from before #606
+  ];
+  for (const html of others) expect(html).not.toContain('as="image"');
+});
+
 describe('rollback: V2_ROOT off', () => {
   let s;
   beforeAll(async () => {

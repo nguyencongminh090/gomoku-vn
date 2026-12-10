@@ -10,7 +10,7 @@
  * depends on localStorage, so it is left out: it appears whole, nothing that is already on screen moves.
  *
  * `manifest` is dist/shell.json, written by client-v2/vite.config.ts: { routes: {name: {js, css}}, i18n: {vi, en},
- * text: {vi: {key: text}, en: {…}} }.
+ * text: {vi: {key: text}, en: {…}}, hero: {x1, x2} } (hero: the landing photo's URLs as the built CSS writes them, #606).
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
@@ -141,7 +141,12 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   // F598: admin is gated behind /api/admin/me — never preload its chunks in the public static shell.
   const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
+  // #606: the phone landing's LCP element is a CSS background, found only once home.css has arrived. Same candidates as
+  // its image-set; no crossorigin (a CSS image is a no-cors request); desktop never downloads the photo.
+  const { hero } = manifest;
   const head = [
+    ...(name === 'home' && !signedIn && hero
+      ? [`<link rel="preload" as="image" href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`] : []),
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
     ...[...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`),
     // #604: every route's CSS files, so the SPA can switch off the sheets of pages no longer shown (client-v2/src/route-css.ts).
