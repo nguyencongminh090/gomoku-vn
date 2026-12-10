@@ -2,6 +2,7 @@ import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
 import { cellPosition } from './helpers/board';
 import { act } from './helpers/actions';
+import { ROOM_URL_WITH_ID } from './helpers/room';
 
 /**
  * TODO.md #128 — Undo request/accept/decline (GameEngine.requestUndo/
@@ -29,7 +30,7 @@ async function startGame(browser: any, opts: { swap2?: boolean } = {}) {
     await A.page.selectOption('#or-select', 'swap2');
   }
   await A.page.click('#modal-confirm');
-  await A.page.waitForURL(/room\.html/, { timeout: 15000 });
+  await A.page.waitForURL(ROOM_URL_WITH_ID, { timeout: 15000 });
   // room.html is reached first (session intent stored, server assigns the
   // room after arrival); the `?id=` param is only attached later, via
   // history.replaceState once room:joined arrives. Wait for that instead of
