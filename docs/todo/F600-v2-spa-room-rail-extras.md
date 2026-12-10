@@ -1,5 +1,5 @@
 # F600 — v2 SPA: room rail extras left out of F591 (moves list, reactions, rules guide, QR, match end, phone dock)
-**Status:** OPEN — Scope 1-4 committed 2026-12-10 on feature/v2-spa (062d2a75 fix, 98b54cbd feature); Firefox pass and "Left out" remain
+**Status:** ✅ CLOSED 2026-12-10 — owner approved closing without a Firefox pass or a real-phone test; code 062d2a75, 98b54cbd, 7057be40 on `dev` (516cb826)
 **Area:** `client-v2/src/pages/room.tsx`, `client-v2/src/pages/room.css`, `client-v2/src/room-store.ts` (branch `feature/v2-spa`)
 **From:** F591 result 2026-12-09 (items of `client/room.html` outside F591 Scope)   **Depends:** F591
 
@@ -33,3 +33,8 @@ invite modal, the quick-match/series end screen ("Về trang chủ", `match_end.
 
 ## Left out
 - Chat faces in the sheet; desktop bubble sits under the seat card (v1 puts it beside), covering a tile for 4 s.
+
+## Check 2026-12-10 (tracking review)
+- Both "Left out" points were done by #604 (7057be40): chat faces (`chat-msg__av`, the same `Chat` in the sheet) and
+  the desktop bubble beside the seat card. Code read only, not re-run.
+- Not verified, accepted by the owner: Firefox pass (the old code also stops at the two-tab step), real phone.
