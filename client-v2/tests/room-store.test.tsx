@@ -969,3 +969,11 @@ test('phone: a swipe up on the stage opens the sheet, a swipe down or a tap does
   expect(await drag(600, 500)).toBe('true');
   isPhone.value = false;
 });
+
+test('seat clocks carry their time in the commit that creates them (v1 fills them in the same render)', () => {
+  const host = document.getElementById('app')!;
+  render(null, host);
+  render(<Room />, host); // no flush: nothing deferred to an effect has run yet
+  expect(document.querySelector('[data-testid=clock-black]')!.textContent).toBe('10:00');
+  expect(document.querySelector('[data-testid=clock-white]')!.textContent).toBe('10:00');
+});

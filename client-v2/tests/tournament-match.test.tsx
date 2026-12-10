@@ -528,3 +528,13 @@ describe('F573 multi-tab control, draw/resign, chat, spectators, #561 assignment
     expect(route.value.query.get('id')).toBe('T1');
   });
 });
+
+test('tmatch seat clocks carry their time in the commit that creates them', async () => {
+  navigate(tournamentMatchPath('T1', 'P1'));
+  render(<TournamentMatchPage />, host);
+  h.fire('tmatch:init', makeInit());
+  await flush();
+  render(null, host);
+  render(<TournamentMatchPage />, host); // no flush: nothing deferred to an effect has run yet
+  expect(host.querySelector('[data-testid="tmatch-clock-white"]')!.textContent).toMatch(/^\d+:\d\d$/);
+});

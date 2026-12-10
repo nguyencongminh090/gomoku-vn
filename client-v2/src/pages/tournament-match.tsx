@@ -32,7 +32,8 @@ function Seat({ player, slot }: { player: TMatchPlayer | undefined; slot: 'top' 
   const card = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const side = (player && store.matchMeta.value?.sides[player.userId]) || null;
-  useEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
+  // Layout effect: v1 fills the clock in the render that creates it; a deferred effect leaves it blank for a frame.
+  useLayoutEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
   const cls = `seatcard seatcard--${slot}`;
   if (!player) return <div key="empty" class={`${cls} seatcard--empty`} id={`seatcard-${slot}`} data-testid={`tmatch-seat-${slot}`} />;
   return (
