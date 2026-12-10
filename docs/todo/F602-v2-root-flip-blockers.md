@@ -1,5 +1,5 @@
 # F602 — v2 at `/`: blockers before turning V2_ROOT on in production
-**Status:** OPEN — **Area:** `client-v2/src/pages/home.tsx`, `server/v2/shell.js`, `client-v2/index.html` (branch `feature/v2-spa`)
+**Status:** ✅ CLOSED 2026-12-10 — **Area:** `client-v2/src/pages/home.tsx`, `server/v2/shell.js`, `client-v2/index.html` (branch `feature/v2-spa`)
 **From:** F599 real-browser pass + review (2026-12-10)   **Depends:** F599
 
 ## Problem
@@ -26,7 +26,7 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
 ## Progress
 - 2026-12-10, points 1 and 2: owner chose "fix in v2"; done on feature/v2-spa (1778a25d), local Chromium pass OK.
   Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works). Offline retry blocked by CSP → #605.
-- 2026-12-10, owner: "accept 3, 4, 5, run 6 on dev". Left before close (Scope 2): PWA install; phone.
+- 2026-12-10, owner: "accept 3, 4, 5, run 6 on dev". Later: "pwa works on pc and phone, close #602" (dev, v2).
 - 2026-12-10, 3+4 on `dev.play3cr.win` (build 1778a25d, headless 3 engines); no code change (3, 4 accepted).
   - **3:** beacon works under COEP: `/cdn-cgi/rum` 204, RUM lists `/`, `/rankings`, `/login` for all 3 engines.
     WebKit only: speculation-rules fetch failed. `csp.js` "COEP blocks the beacon" comment is outdated.
