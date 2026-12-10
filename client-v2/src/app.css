@@ -4,6 +4,9 @@
 .v2-home { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
 .page-split { visibility: hidden; } /* until pages/login.tsx has v1's login.css on the page */
 .v2-error { color: var(--c-error); }
+/* #604: v1 gap. Without touch-action the browser takes the pan on the phone stage (pointercancel) and swipe-up never
+   opens the sheet. No scrolling is lost: the stage only has height when .room has nothing to scroll. */
+@media (max-width: 768px) { body.arena-room .rail > .stage { touch-action: pinch-zoom; } }
 .v2-notice, .v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
 .v2-notice:empty { display: none; }
 /* On the home screen v1's nav floats over the top of the page: a banner or notice sits below it, or it is covered. */

@@ -60,6 +60,17 @@ export function Club() {
   const cat = useRef(category);
   cat.current = category;
 
+  // = v1 syncKeyboard: an open on-screen keyboard (not pinch-zoom) folds the club chrome so stream, popup and input fit.
+  const [kb, setKb] = useState({ height: 0, open: false });
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const sync = () => setKb({ height: vv.height, open: vv.height * (vv.scale || 1) < 0.75 * window.innerHeight });
+    vv.addEventListener('resize', sync);
+    return () => vv.removeEventListener('resize', sync);
+  }, []);
+  const hq = kb.open ? 'cl-hq is-kbd' : 'cl-hq';
+
   const role = club?.myRole ?? null;
   const member = !!club && P.isMember(role);
   const staff = !!club && P.isStaff(role);
@@ -121,7 +132,7 @@ export function Club() {
 
   if (!club) {
     return (
-      <main class="cl-hq" id="cb-app" role="main">
+      <main class={hq} id="cb-app" role="main">
         <Rail mine={mine} active={slug} />
         <p id="cb-status" class="pnote cl-status" role="status">{status}</p>
       </main>
@@ -137,7 +148,7 @@ export function Club() {
   const meRow = club.leaderboard.find((m) => m.mine);
 
   return (
-    <main class="cl-hq" id="cb-app" role="main" data-ch={channel} style={{ '--cc': `var(--club-${colorKey(club.color)})` }}>
+    <main class={hq} id="cb-app" role="main" data-ch={channel} style={{ '--cc': `var(--club-${colorKey(club.color)})` }}>
       <Rail mine={mine} active={club.slug} current={club} />
       <p id="cb-status" class="pnote cl-status" role="status">{status}</p>
       <div id="cb-content" class="cl-content">
@@ -174,7 +185,7 @@ export function Club() {
             <button type="button" class="cl-ib" id="cb-copy" aria-label={t('clubs.copy_link')} title={t('clubs.copy_link')} onClick={copyLink}>{ic('copy')}</button>
           </header>
           <p id="cb-msg" class="cl-msg" role="status">{msg}</p>
-          {channel === 'chat' && (member ? <Chat club={club} slug={slug} base={base} act={act} load={load} setMsg={setMsg} onEvents={() => show('events')} onNewest={(id) => setLatestOther((n) => Math.max(n, id))} /> : <Gate club={club} act={actLoad} />)}
+          {channel === 'chat' && (member ? <Chat vvHeight={kb.height} club={club} slug={slug} base={base} act={act} load={load} setMsg={setMsg} onEvents={() => show('events')} onNewest={(id) => setLatestOther((n) => Math.max(n, id))} /> : <Gate club={club} act={actLoad} />)}
           {channel === 'events' && <Events club={club} base={base} member={member} staff={staff} act={act} load={load} />}
           {channel === 'tournaments' && (
             <section class="cl-panel cl-page" id="cb-panel-tournaments">

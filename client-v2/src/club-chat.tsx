@@ -2,7 +2,7 @@
  * club-chat.tsx — the club chat channel (client/js/club.js chat part). REST polling only (a second socket would evict the
  * lobby's). Own messages can be edited (PATCH), others' reported; "@" and "/" open hint lists; poll cards show named voters.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ClubData, Msg, Person, Poll } from './club-util';
 import { P, dayKey, dayLabel, decode, fmtWhen, ic } from './club-util';
@@ -173,7 +173,19 @@ function Marked({ name, range }: { name: string; range: [number, number] | null 
 
 const REASONS = ['spam', 'abuse', 'nsfw', 'other'];
 
-export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest }: { club: ClubData; slug: string; base: string; act: Act; load: () => Promise<void>; setMsg: (s: string) => void; onEvents: () => void; onNewest?: (id: number) => void }) {
+/** = v1 fitHints: the list never grows past the room between the channel header and the input, minus 96px of messages. */
+function fitHints() {
+  const box = document.getElementById('cb-chat-hints');
+  const composer = box?.parentElement?.querySelector('.cl-compose__box');
+  const head = document.getElementById('cb-head-title')?.closest('.cl-head');
+  if (!box || !composer || !head) return;
+  const above = document.getElementById('cb-editbar')?.offsetHeight || 0;
+  const free = composer.getBoundingClientRect().top - head.getBoundingClientRect().bottom - above - 96;
+  const phone = window.matchMedia?.('(max-width: 860px)').matches;
+  box.style.setProperty('--cl-hint-max', `${Math.max(120, Math.min(free, phone ? 4 * 52 + 34 : 340))}px`);
+}
+
+export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, vvHeight }: { vvHeight: number; club: ClubData; slug: string; base: string; act: Act; load: () => Promise<void>; setMsg: (s: string) => void; onEvents: () => void; onNewest?: (id: number) => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [older, setOlder] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -253,6 +265,13 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest }
     return () => clearInterval(id);
   }, [slug]);
   useEffect(() => { const el = scroller.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs]);
+
+  // A layout effect: it measures after the page has folded for the keyboard (vvHeight changes on every viewport resize).
+  useLayoutEffect(() => {
+    if (!hints.length) return;
+    fitHints();
+    document.getElementById(`cb-hint-${hint}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [hints, hint, editing, vvHeight]);
 
   const endEdit = () => { setEditing(null); setText(''); setHints([]); };
   const startEdit = (m: Msg) => {

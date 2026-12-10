@@ -204,6 +204,29 @@ async function main() {
     check('phone: nothing clipped in the seat cards', clipped === 0, clipped);
     check('phone: site links back after the game', await A.page.isVisible('.rnav__brand'));
     await shot(A.page, 'phone');
+    // #604: swipe up on the stage opens the sheet. A real touch: without touch-action the browser takes the pan.
+    const room = () => A.page.evaluate(() => { const r = document.querySelector('.room'); const b = document.getElementById('stage').getBoundingClientRect(); return { overflow: r.scrollHeight - r.clientHeight, x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2), h: Math.round(b.height) }; });
+    for (const [width, height] of [[375, 667], [390, 844]]) {
+      await A.page.setViewportSize({ width, height });
+      const m = await room();
+      check(`phone ${width}x${height}: stage swipe loses no scrolling (overflow ${m.overflow}px, stage ${m.h}px)`, m.overflow <= 0 || m.h <= 40, m);
+    }
+    const touchAction = await A.page.$eval('#stage', (e) => getComputedStyle(e).touchAction);
+    check('phone: the stage keeps the pan from the browser', touchAction === 'pinch-zoom', touchAction);
+    if (kind === 'chromium') { // a real touch needs CDP
+      const cdp = await A.page.context().newCDPSession(A.page);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      const { x, y } = await room();
+      const touch = (type, py) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: py === undefined ? [] : [{ x, y: py }] });
+      await touch('touchStart', y);
+      for (let i = 1; i <= 8; i++) await touch('touchMove', y - i * 10);
+      await touch('touchEnd');
+      check('phone: swipe up on the stage opens the sheet', await poll(() => A.page.isVisible('[data-testid=sheet]'), true));
+      await A.page.keyboard.press('Escape');
+      await poll(() => A.page.isVisible('[data-testid=sheet]'), false);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await cdp.detach();
+    }
     await B.page.click('[data-testid=tab-chat]');
     await B.page.fill('[data-testid=chat-input]', 'hello phone');
     await B.page.click('[data-testid=chat-send]');
@@ -239,6 +262,8 @@ async function main() {
     const nav = await rb.page.$eval('.rnav', (e) => e.getBoundingClientRect().height);
     check('phone: mid-game the shell bar is one row without site links', nav <= 64 && !(await rb.page.isVisible('.ptabbar')), nav);
     check('phone: sheet stays closed after a resize', await poll(() => rb.page.isVisible('[data-testid=sheet]'), false));
+    const live = await rb.page.evaluate(() => { const r = document.querySelector('.room'); return { overflow: r.scrollHeight - r.clientHeight, stage: Math.round(document.getElementById('stage').getBoundingClientRect().height) }; });
+    check(`phone mid-game: stage swipe loses no scrolling (overflow ${live.overflow}px, stage ${live.stage}px)`, live.overflow <= 0 || live.stage <= 40, live);
     await shot(rb.page, 'phone-live');
     await rb.page.setViewportSize({ width: 1280, height: 720 });
     check('renju forbidden cell shown to black', await poll(() => gb(rb.page, 'b.forbidden.some((c) => c.x === 7 && c.y === 7)'), true));
