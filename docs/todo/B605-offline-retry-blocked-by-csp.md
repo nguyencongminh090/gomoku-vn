@@ -1,5 +1,5 @@
 # B605 — offline page: the retry button does nothing (CSP blocks its inline onclick)
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-10 (see fix-log 2026-12-10-b605-offline-retry-csp)
 **Area:** `client/offline.html`
 **From:** #602 browser pass (2026-12-10)   **Depends:** —
 
