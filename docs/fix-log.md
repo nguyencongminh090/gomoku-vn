@@ -491,3 +491,4 @@
 | 2026-12-10 17:34 | #599 push-v2-dist.sh: rsync exit 11 when the VPS checkout predates client-v2/ (mkdir -p first) | [detail](fix-log/2026-12-10-f599-push-v2-dist-mkdir.md) |
 | 2026-12-10 17:34 | #599 update-gomoku.sh: v2 chunk carry-over counted 7 days from build time, so an old live build carried nothing | [detail](fix-log/2026-12-10-f599-v2-chunk-carry-over.md) |
 | 2026-12-10 17:34 | #599 v2: failed page import unmounted the app and was cached for good; now a reload panel, retried when the page is opened again | [detail](fix-log/2026-12-10-f599-v2-lazy-page-failure.md) |
+| 2026-12-10 17:34 | #599 V2_ROOT off: /Room?id=1 redirected to undefined?id=1 (case-insensitive route, case-sensitive lookup) | [detail](fix-log/2026-12-10-f599-v1-alias-case.md) |
