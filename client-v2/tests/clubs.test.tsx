@@ -254,6 +254,52 @@ test('Club: 404 shows not-found; an event is created at Vietnam wall time (UTC+7
   expect(JSON.parse(String(post.init!.body))).toEqual({ title: 'Giao hữu', startsAt: '2026-12-25T13:00:00.000Z' });
 });
 
+// #604: = v1 club.js syncKeyboard / fitHints.
+test('Club: an open keyboard folds the chrome on any channel, and the fold ends with the keyboard or the page', async () => {
+  const vv = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+  vi.stubGlobal('visualViewport', vv);
+  vi.stubGlobal('innerHeight', 800);
+  const resize = async (height: number, scale = 1) => { Object.assign(vv, { height, scale }); vv.dispatchEvent(new Event('resize')); await flush(); };
+  openClub((url) => (url.startsWith('/api/clubs/alpha?category=') ? json(clubBody()) : null), '#ch=members');
+  render(<Club />, app());
+  await flush();
+  const folded = () => app().querySelector('#cb-app')!.classList.contains('is-kbd');
+  await resize(400);
+  expect(folded()).toBe(true);
+  await resize(800);
+  expect(folded()).toBe(false);
+  await resize(400, 2); // pinch zoom, not a keyboard
+  expect(folded()).toBe(false);
+  const off = vi.spyOn(vv, 'removeEventListener');
+  render(null, app());
+  await flush();
+  expect(off).toHaveBeenCalledWith('resize', expect.any(Function));
+});
+
+test('Club: the hint list is capped to the room above the input, again when the keyboard opens', async () => {
+  const vv = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+  vi.stubGlobal('visualViewport', vv);
+  vi.stubGlobal('innerHeight', 800);
+  let composerTop = 700;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { top: this.classList.contains('cl-compose__box') ? composerTop : 0, bottom: this.classList.contains('cl-head') ? 100 : 0 } as DOMRect;
+  });
+  openClub((url) => (url.startsWith('/api/clubs/alpha?category=') ? json(clubBody({ chat: { cmdPoll: true } })) : (url.includes('/messages') ? json({ messages: [] }) : null)));
+  render(<Club />, app());
+  await flush();
+  const input = app().querySelector('#cb-chat-input') as HTMLInputElement;
+  input.value = '/';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  const cap = () => (app().querySelector('#cb-chat-hints') as HTMLElement).style.getPropertyValue('--cl-hint-max');
+  expect(cap()).toBe('340px');
+  composerTop = 360; // keyboard up: 360 - 100 - 96
+  vv.height = 400;
+  vv.dispatchEvent(new Event('resize'));
+  await flush();
+  expect(cap()).toBe('164px');
+});
+
 test('static shell: club routes get the nav only (their page appears whole), with the Clubs link active', async () => {
   const { shellHtml } = await import('../../server/v2/shell.js');
   const html = shellHtml('clubs', 'vi', { 'lobby.clubs': 'Hội nhóm', 'shell.lobby': 'Sảnh' });
