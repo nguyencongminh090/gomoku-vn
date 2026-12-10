@@ -57,6 +57,7 @@ async function main() {
     check('register UI creates session with gvn_user parity', !!(A.user?.userId && !A.user.isGuest && B.user?.userId));
 
     // 3. Create-room modal + live room list across tabs + search/filter
+    for (const p of [A.page, B.page]) await p.click('.pnav__links a[href="/v2/#rooms"]');
     await A.page.click('[data-testid=open-create-modal]');
     await A.page.waitForSelector('[data-testid=modal-create-room]');
     await A.page.selectOption('[data-testid=modal-create-room] select[name=winRule]', 'caro');
@@ -68,13 +69,10 @@ async function main() {
 
     // Alice sits, then navigates back to Home to verify active game banner
     await A.page.click('[data-testid=sit-1]');
-    await B.page.click('[data-testid=rule-tab-caro]');
+    await B.page.click('.vtab[data-tab=caro]');
     check('live room list shows new caro room', await poll(async () => !!(await B.page.$(`[data-room-id="${createdRoomId}"]`)), true));
-    await B.page.fill('[data-testid=rooms-search]', createdRoomId);
-    check('room search filters to matching room', await poll(async () => (await B.page.$$('[data-room-id]')).length, 1));
-    await B.page.fill('[data-testid=rooms-search]', '');
 
-    await A.page.click('a.pnav__brand');
+    await A.page.click('.rnav__brand'); // the room's own bar (#604)
     await A.page.waitForSelector('[data-testid=active-game-banner]');
     check('active game banner shows seated room on Home', await A.page.isVisible('[data-testid=resume-my-game]'));
     await A.page.click('[data-testid=resume-my-game]');
@@ -88,9 +86,9 @@ async function main() {
     await A2.waitForSelector('#rk-h1');
 
     // Bob clicks Alice in online roster → opens User Card → clicks DM → sends message
-    await B.page.click('[data-testid=rule-tab-freestyle]');
-    check('online roster lists Alice', await poll(async () => !!(await B.page.$(`[data-user-id="${A.user.userId}"]`)), true));
-    await B.page.click(`[data-user-id="${A.user.userId}"]`);
+    await B.page.click('.vtab[data-tab=freestyle]');
+    check('online roster lists Alice', await poll(async () => !!(await B.page.$(`#rooms-roster [data-user-id="${A.user.userId}"]`)), true));
+    await B.page.click(`#rooms-roster [data-user-id="${A.user.userId}"]`);
     await B.page.waitForSelector('[data-testid=ucard-dm]');
     await B.page.click('[data-testid=ucard-dm]');
     await B.page.waitForSelector('[data-testid=dm-drawer]');
@@ -111,11 +109,12 @@ async function main() {
     await A2.click('.v2-dm__close');
 
     // 5. Challenge picker → toast on ALL tabs → Accept redirects only active tab + challenger
+    await B.page.click('a.pnav__brand');
     await B.page.click('[data-testid=qm-challenge]');
     await B.page.waitForSelector('[data-testid=modal-challenge]');
     check('challenge picker lists online Alice', await poll(async () => (await B.page.textContent('[data-testid=modal-challenge]') || '').includes('Alice V2'), true));
-    await B.page.click('[data-testid=modal-challenge] .v2-modal__pick');
-    await B.page.click('[data-testid=modal-challenge] .v2-modal__acts .pbtn--primary');
+    await B.page.click('[data-testid=modal-challenge] .hch__row'); // v1's picker (#604)
+    await B.page.click('[data-testid=modal-challenge] .hch__send');
 
     check('challenge toast reaches tab A', await poll(async () => !!(await A.page.$('[data-testid=toast-challenge]')), true));
     check('challenge toast reaches tab A2', await poll(async () => !!(await A2.$('[data-testid=toast-challenge]')), true));

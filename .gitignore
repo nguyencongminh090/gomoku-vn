@@ -59,6 +59,8 @@ server/data/diag-results/
 *.sqlite-shm
 *.sqlite-wal
 dist/
+client-v2/dist.incoming/
+client-v2/dist.prev/
 *.png
 # Link-preview image (#545): must ship; rebuild with tools/build-og-image.js.
 !client/assets/brand/og-default.png

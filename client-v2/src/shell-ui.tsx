@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n';
-import { navigate } from './router';
+import { href, navigate } from './router';
 import {
   actionState, answerChallenge, answerRoomInvite, dismissToast, dmActivePeer, dmError, dmOpen, dmThreads, dmUnread,
   markNotifRead, notifOpen, notifTarget, notifText, notifUnread, notifications, openDm, sendDm, toggleDmDrawer,
@@ -64,7 +64,7 @@ function NotifRow({ n }: { n: NotifItem }) {
   const target = notifTarget(n);
   const inApp = target.startsWith('/room?');
   return (
-    <a class={`pbell__item${n.read ? '' : ' is-unread'}`} href={inApp ? `/v2${target}` : target} onClick={(e) => {
+    <a class={`pbell__item${n.read ? '' : ' is-unread'}`} href={inApp ? href(target) : target} onClick={(e) => {
       if (!n.read) void markNotifRead(n.id);
       if (inApp) { e.preventDefault(); notifOpen.value = false; navigate(target); }
     }}>{notifText(n)}</a>
@@ -98,7 +98,7 @@ export function ShellNavActions() {
 
   return (
     <>
-      <button type="button" class="pnav__mode pbell__btn" data-testid="dm-toggle" aria-expanded={dmOpen.value}
+      <button type="button" class="pnav__mode pbell__btn pchat__btn" data-testid="dm-toggle" aria-expanded={dmOpen.value}
         aria-label={t('v2.dm_title') + (dUnread ? ` (${dUnread})` : '')} onClick={() => toggleDmDrawer()}>
         <Icon name="ph-regular-chat-circle" />
         {dUnread > 0 && <span class="pbell__badge" data-testid="dm-badge">{dUnread > 99 ? '99+' : dUnread}</span>}

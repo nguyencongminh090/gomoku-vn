@@ -305,7 +305,7 @@ test('Login exposes Google OAuth link, handles ?error=oauth_failed, and validate
   expect(google).not.toBeNull();
   expect(google.getAttribute('href')).toBe('/api/auth/google');
   // OAuth error banner rendered
-  expect(document.querySelector('.v2-error')).not.toBeNull();
+  expect(document.querySelector('#alert-banner.visible')).not.toBeNull();
 
   // Switch to Register tab and test client-side validation
   (document.querySelector('[data-testid=tab-register]') as HTMLButtonElement).click();
@@ -314,7 +314,7 @@ test('Login exposes Google OAuth link, handles ?error=oauth_failed, and validate
   expect(form).not.toBeNull();
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   await flush();
-  expect(document.querySelectorAll('.v2-login__ferr').length).toBeGreaterThanOrEqual(3);
+  expect(document.querySelectorAll('#form-register .field-error.visible').length).toBeGreaterThanOrEqual(3);
 
   // Fill valid registration and verify POST /api/auth/register + /v2/direct-route
   const calls: string[] = [];

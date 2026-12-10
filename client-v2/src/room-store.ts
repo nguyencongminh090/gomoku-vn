@@ -14,6 +14,7 @@ import { RoomClock } from './clock';
 import { engine, stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
 import { markReady, moveAckMs, movePaintMs } from './metrics';
+import type { MovesView } from './room-dom';
 import { navigate, roomPath, route } from './router';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, MovedCodec } from './v1';
@@ -118,7 +119,11 @@ function clockSide(g: GameState, userId: string): Side | null {
 export function mountBoard(host: HTMLElement): () => void {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'game-canvas';
-  host.appendChild(svg);
+  const wrap = document.createElement('div');
+  wrap.className = 'board-canvas-wrap';
+  wrap.id = 'board-wrap';
+  wrap.appendChild(svg);
+  host.appendChild(wrap);
   let clickMode = 'double';
   try { if (localStorage.getItem('gomoku_click_mode') === 'single') clickMode = 'single'; } catch { /* storage blocked */ }
   const b = new BoardRenderer(svg, { boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode, onCellClick: cellClick });
@@ -131,6 +136,31 @@ export function mountBoard(host: HTMLElement): () => void {
     host.replaceChildren();
     if (board === b) board = null;
   };
+}
+
+// ── Move list and reactions (#600): imperative views the room page binds ─────
+
+let moves: MovesView | null = null;
+const drawMoves = () => moves?.update(gs?.moveHistory ?? [], gs?.boardSize ?? 17);
+export function bindMoves(view: MovesView): () => void {
+  moves = view;
+  drawMoves();
+  return () => { if (moves === view) moves = null; };
+}
+
+let float: ((kind: string) => void) | null = null;
+export function bindReactions(show: (kind: string) => void): () => void {
+  float = show;
+  return () => { if (float === show) float = null; };
+}
+let reactedAt = 0;
+/** 👏 (#368): played here at once, the server broadcasts to everyone else. */
+export function react(): void {
+  const now = Date.now();
+  if (!room.value || now - reactedAt < 250) return; // = room-stage.js: the server allows 8 per 3 s
+  reactedAt = now;
+  float?.('clap');
+  emit('room:react', { kind: 'clap' });
 }
 
 /** Full board state. BoardRenderer itself patches a single new stone instead of redrawing (#378). */
@@ -184,6 +214,7 @@ const inOpening = (g: GameState) => !!g.swap2?.enabled && g.swap2.openingPhase !
 function applied(): void {
   clock.live = gs?.status === 'ongoing';
   drawBoard();
+  drawMoves();
   clock.paint();
   armTurnWatchdog();
 }
@@ -323,6 +354,7 @@ function reset(): void {
   nextColor = null;
   lastStone = null;
   clock.reset();
+  drawMoves();
   batch(() => { room.value = null; game.value = null; offers.value = {}; chat.value = []; controlling.value = true; });
 }
 
@@ -399,6 +431,19 @@ export function kick(userId: string): void {
 }
 export function saveSettings(settings: RoomSettings): void {
   if (amHost() && room.value!.state !== 'playing') emit('room:settings', { settings });
+}
+
+// ── Quick match (#365 = room-ui.js renderStartModal): the first game readies itself ─
+
+let autoReadyAt = 0;
+function autoReady(): void {
+  const r = room.value;
+  if (!r?.matchmade || r.state === 'playing' || gs || (r.matchGames ?? 0) > 0) return;
+  const seated = r.users.filter((u) => u.slot);
+  const self = seated.find((u) => u.userId === myId());
+  if (seated.length < 2 || !self || self.ready || Date.now() - autoReadyAt < 3000) return;
+  autoReadyAt = Date.now();
+  ready();
 }
 
 // ── Chat (= room.js sendChatReliably, chat-ui.js systemText) ───────────────
@@ -494,6 +539,9 @@ function onReturn(): void {
 
 function onJoined(d: RoomData): void {
   const expected = !!expectedRoom && expectedRoom.id === d.roomId && Date.now() <= expectedRoom.until;
+  // A room the server pushed (quick match, accepted challenge): this socket has not joined it, so every game action
+  // would be refused. v1 joins by loading room.html; here the join is sent below.
+  const pushed = d.roomId !== current && !creating;
   if (d.roomId !== current) {
     if (!creating && !expected) {
       // Pushed on connect because I am still in a room no tab shows. v1 sends the page there; here the player may be
@@ -510,6 +558,7 @@ function onJoined(d: RoomData): void {
   expectedRoom = null;
   const c = getClient();
   if (c?.socket) c.socket.auth = { ...(c.socket.auth as object), roomPage: true, roomId: d.roomId }; // reconnect = enter here again
+  if (pushed) c?.enter({ roomId: d.roomId });
   clearPending();
   clock.serverTime(d.serverTime);
   const { gameState, timer, timerSync, ...data } = d;
@@ -536,6 +585,7 @@ function onJoined(d: RoomData): void {
   if (board && gs) markReady('board');
   if (route.value.name !== 'room' || route.value.query.get('id') !== d.roomId) navigate(roomPath(d.roomId));
   reportPresence(true);
+  autoReady();
 }
 
 function onUpdated(p: RoomPatch): void {
@@ -551,6 +601,7 @@ function onUpdated(p: RoomPatch): void {
     list = [...byId.values()];
   }
   room.value = { ...r, ...rest, users: list };
+  autoReady();
 }
 
 function onInit(g: GameState): void {
@@ -611,6 +662,7 @@ onClient((c) => {
     else warn(serverMessage(d));
   });
 
+  c.on('room:react', (d: { kind?: string }) => { if (room.value && d?.kind) float?.(d.kind); });
   c.on('chat:message', (m: ChatMsg) => {
     if (!room.value || !m) return;
     // User text stays as the server sent it (`<`/`>` escaped); the page decodes it into a text node.

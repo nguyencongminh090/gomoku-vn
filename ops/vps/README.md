@@ -8,7 +8,9 @@ they live in agent memory (`reference-vps-ssh`) or with the user.
 |---|---|---|
 | `provision.sh` | run once as root on a fresh Ubuntu 24.04 | idempotent; Node 22, pm2 7.1.2, cloudflared (not started), ufw, swap, TZ, unattended-upgrades, clone + `npm ci`, scripts + cron. `ENABLE_DIRECT=1 ZONE=… ORIGIN_HOST=…` adds the #415 Caddy route |
 | `migrate.sh` | run on the PC | cutover OLD → NEW, see below |
-| `update-gomoku.sh` | `~deploy/update-gomoku.sh` | = live copy, paths as env overrides |
+| `update-gomoku.sh` | `~deploy/update-gomoku.sh` | = live copy, paths as env overrides; #599 v2 stamp guard + `dist.incoming` swap |
+| `push-v2-dist.sh` | run on the PC | #599: builds the v2 SPA at the VPS upstream tip (`scripts/build-v2.js`, clean tree) and uploads `client-v2/dist.incoming` |
+| `v2-switch.sh on\|off` | `~deploy/v2-switch.sh` | #599: `V2_ROOT` in `.env` + restart + proves `/` serves v2 build = HEAD (on) or v1 (off) |
 | `backup-gomoku.sh` | `~deploy/backup-gomoku.sh` | = live copy; avatars + club-images archives (#531) |
 | `crontab.deploy` | deploy crontab | backup 03:30 + 15:30 local (TZ Asia/Ho_Chi_Minh), keep 14 = 7 days (#537) |
 | `ecosystem.config.cjs` | `pm2 start ops/vps/ecosystem.config.cjs` | fork, 1 instance (rooms in RAM), 700M restart |

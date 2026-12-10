@@ -23,6 +23,15 @@ if (AudioCtor && typeof AudioCtor.MOVE_SAMPLE_URL === 'string' && !AudioCtor.MOV
   AudioCtor.MOVE_SAMPLE_URL = '/' + AudioCtor.MOVE_SAMPLE_URL;
 }
 
+/** client/js/qrcode-generator.js (UMD): fetched when the QR dialog is first opened. */
+export async function qrSvg(text: string): Promise<string> {
+  const m: any = await import('@v1/js/qrcode-generator.js');
+  const qr = (m.default ?? w.qrcode)(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true });
+}
+
 /** client/js/profanity-filter.js (39 KB): fetched the first time the chat box gets focus, as v1 does. */
 let filter: Promise<{ filterMessage(s: string): string } | null> | null = null;
 export function loadProfanityFilter(): Promise<{ filterMessage(s: string): string } | null> {

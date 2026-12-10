@@ -55,7 +55,7 @@ async function signedIn(browser, url, watch, who, endpoint, data, opts) {
   const page = await ctx.newPage();
   watch(page, who);
   await page.goto(`${url}/v2/`);
-  await page.waitForSelector('[data-testid=create]');
+  await page.waitForSelector('[data-testid=rooms-section]');
   return { ctx, page, user };
 }
 const guest = (b, url, watch, who, opts) => signedIn(b, url, watch, who, 'guest', {}, opts);
@@ -74,11 +74,28 @@ async function poll(fn, want, timeout = 8000) {
   }
 }
 
+/**
+ * Opens a room the way a player does (#604): Phòng → "Mở bàn" → the modal, without walls so any cell is free.
+ * The link is clicked from script: on a phone viewport the header links are hidden behind the tab bar.
+ */
+async function createRoom(page, { rated = false } = {}) {
+  await page.waitForSelector('.pnav__links a[href$="/#rooms"]', { state: 'attached' });
+  await page.$eval('.pnav__links a[href$="/#rooms"]', (a) => a.click());
+  await page.click('[data-testid=open-create-modal]');
+  const m = '[data-testid=modal-create-room]';
+  const mode = `${m} select[name=roomMode]`;
+  if (await page.isEnabled(mode)) await page.selectOption(mode, rated ? 'rated' : 'friendly');
+  // v1's toggle switch (#604): the checkbox is hidden, the user clicks the slider.
+  if (await page.locator(`${m} input[type=checkbox]`).first().isChecked()) await page.locator(`${m} .toggle-slider`).first().click();
+  await page.selectOption(`${m} select[name=timerMode]`, 'per_game');
+  await page.fill(`${m} input[type=number] >> nth=0`, '600');
+  await page.click('[data-testid=modal-create-submit]');
+  await page.waitForSelector('[data-testid=sit-1]');
+}
+
 /** A creates a room in v2 and sits on 1, B joins by link and sits on 2, both press start. */
 async function startGame(a, b, url, { rated = false } = {}) {
-  if (!/\/v2\/$/.test(new URL(a.url()).pathname)) await a.click('a.pnav__brand');
-  await a.click(rated ? '[data-testid=create-rated]' : '[data-testid=create]');
-  await a.waitForSelector('[data-testid=sit-1]');
+  await createRoom(a, { rated });
   const u = new URL(a.url());
   await a.click('[data-testid=sit-1]');
   await b.goto(url + u.pathname + u.search);
@@ -99,4 +116,4 @@ async function clickCell(page, x, y) {
   await page.mouse.click(pos.x, pos.y);
 }
 
-module.exports = { arg, boot, launch, guest, member, startGame, clickCell, poll };
+module.exports = { arg, boot, launch, guest, member, startGame, clickCell, poll, createRoom };

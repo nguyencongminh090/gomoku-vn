@@ -167,7 +167,7 @@ async function moves(srv, pages, userId) {
     await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', NET); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const spa = [];
     for (let i = 0; i < RUNS; i++) {
-      await t.click('a.pnav__brand'); await t.waitForSelector('[data-testid=create]');
+      await t.click('a.pnav__brand'); await t.waitForSelector('[data-testid=rooms-section]');
       spa.push(await t.evaluate(() => new Promise((r) => {
         const at = performance.now();
         new MutationObserver((_, o) => { if (document.querySelector('.ptbl tbody tr a')) { o.disconnect(); r(performance.now() - at); } }).observe(document.body, { subtree: true, childList: true });

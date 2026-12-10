@@ -28,9 +28,12 @@ describe('createV2Router', () => {
 
   test.each([
     ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
-    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200], ['/v2/replay/a/b', 404],
+    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200],
+    ['/v2/tournaments', 200], ['/v2/tournament?id=5', 200], ['/v2/tournament.html?id=5', 200], ['/v2/tournament-match?tournamentId=5&pairingId=p1', 200], ['/v2/tournament-match.html?tournamentId=5&pairingId=p1', 200],
+    ['/v2/admin', 200], ['/v2/admin.html', 200],
+    ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
     ['/v2/puzzles', 200], ['/v2/puzzles/mine', 200], ['/v2/puzzles/new', 200], ['/v2/puzzle/42', 200], ['/v2/puzzle/a/b', 404],
-    ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
+
   ])('%s → %i, isolated and not indexed', async (p, status) => {
     const r = await get(p);
     expect(r.status).toBe(status);
@@ -44,8 +47,8 @@ describe('createV2Router', () => {
     expect(await (await get('/v2/assets/gone.js')).text()).toBe('Not found');
   });
   test('a v1 page it does not have opens in v1 with its query', async () => {
-    const r = await get('/v2/tournament.html?id=5');
-    expect([r.status, r.headers.get('location')]).toEqual([302, '/tournament.html?id=5']);
+    const r = await get('/v2/club.html?slug=x');
+    expect([r.status, r.headers.get('location')]).toEqual([302, '/club.html?slug=x']);
   });
   test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
     expect((await get(p)).status).toBe(418);
@@ -97,7 +100,11 @@ describe('#589 static shell', () => {
   let dir; let server; let base;
   const INDEX = '<!DOCTYPE html>\n<html lang="vi">\n<head>\n  <script type="module" src="/v2/assets/index-1.js"></script>\n</head>\n<body class="pl">\n  <div id="app"></div>\n</body>\n</html>';
   const manifest = (h1) => ({
-    routes: { rankings: { js: ['assets/rankings-1.js'], css: ['assets/rankings-1.css'] }, room: { js: ['assets/room-1.js'], css: [] } },
+    routes: {
+      rankings: { js: ['assets/rankings-1.js'], css: ['assets/rankings-1.css'] },
+      room: { js: ['assets/room-1.js'], css: [] },
+      admin: { js: ['assets/admin-1.js'], css: ['assets/admin-1.css'] },
+    },
     i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
     text: {
       vi: { 'shell.lobby': 'Trang chủ', 'lobby.rankings': 'Xếp hạng', 'shell.learn': 'Học', 'v2.lab': 'Đo máy', 'rankings.h1': h1, 'login.btn_login': 'Đăng nhập' },
@@ -140,13 +147,24 @@ describe('#589 static shell', () => {
     expect(html).toMatch(`/v2/assets/${l}-1.js`);
     if (l === 'en') expect(html).toMatch('<a class="is-active" aria-current="page" href="/en/v2/rankings">Rankings</a>');
   });
-  test('room: nav only (needs the session); unknown route: 404 with the nav', async () => {
+  test('room: no site nav (v1 own bar); unknown route: 404 with the nav', async () => {
     const room = await page('/v2/room?id=X');
     expect(room.html).toMatch('/v2/assets/room-1.js');
-    expect(room.html).not.toMatch('<h1');
+    expect(room.html).toMatch('class="page-split"'); // signed out: the login shell
+    expect(room.html).not.toMatch('class="pnav');
+    const signed = await page('/v2/room?id=X', { cookie: `${require('../config').SESSION_COOKIE_NAME}=abc` });
+    expect(signed.html).not.toMatch('<h1');
+    expect(signed.html).not.toMatch('class="pnav');
     const missing = await page('/v2/nope');
     expect(missing.r.status).toBe(404);
-    expect(missing.html).toMatch('class="pnav v2-nav"');
+    expect(missing.html).toMatch('class="pnav"');
+  });
+  test('F598 admin: static shell never preloads admin JS/CSS chunks', async () => {
+    const adm = await page('/v2/admin');
+    expect(adm.r.status).toBe(200);
+    expect(adm.html).not.toMatch('admin-1.js');
+    expect(adm.html).not.toMatch('admin-1.css');
+    expect(adm.html).toMatch('/v2/assets/vi-1.js');
   });
   test('a new build is picked up; a build without shell.json is served as is', async () => {
     fs.writeFileSync(path.join(dir, 'shell.json'), JSON.stringify(manifest('Mới')));

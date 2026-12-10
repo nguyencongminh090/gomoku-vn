@@ -9,7 +9,7 @@ export interface TimerSync { black: number; white: number; activeColor: Side; de
 export interface Player { userId: string; displayName: string; color: Color | null }
 export interface Cell { x: number; y: number }
 export interface Offer { from: string; fromName?: string; bonus?: number }
-export interface GameResult { winner: string; winLine?: Cell[]; reason?: string }
+export interface GameResult { winner: string; winLine?: Cell[]; reason?: string; forbidden?: string }
 export interface GameState {
   gameId: string; roomId: string; boardSize: number; board: number[][]; players: Player[];
   walls: Cell[]; portals: unknown[]; firstMoveZones: Cell[];
@@ -32,12 +32,12 @@ export interface RoomSettings {
   boardSize: number; winningRule?: string; ruleWall?: boolean; rulePortal?: boolean; ruleSwap2?: boolean; openingRule?: string | null;
   ranked?: boolean; timerMode?: string; timerSeconds?: number; timerIncrementSeconds?: number;
 }
-export interface ScoreEntry { name?: string; win?: number; loss?: number; draw?: number }
+export interface ScoreEntry { userId?: string; name?: string; win?: number; loss?: number; draw?: number }
 export interface ScorePair { players: Array<ScoreEntry | undefined> }
 export interface ChatMsg { from?: string; fromId?: string; text?: string; isSystem?: boolean; code?: string; vars?: Record<string, any> }
 export interface RoomData {
   roomId: string; roomName: string; hostId: string; users: RoomUser[]; state: string;
-  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean;
+  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean; matchGames?: number; matchMax?: number; gameLog?: Array<{ winnerId: string; players: Array<{ userId: string }> }>;
   scoreTable?: Record<string, ScoreEntry>; scoreHistory?: ScorePair[];
   gameState?: GameState; timer?: { black: number; white: number }; timerSync?: TimerSync; controlling?: boolean;
 }
@@ -52,9 +52,10 @@ export interface SessionApi { getUser(): User | null; setUser(u: User): void; cl
 export interface SocketClientApi {
   socket: Socket | null;
   on(ev: string, cb: (...a: any[]) => void): SocketClientApi;
+  onReconnect?(cb: () => void): void;
   emit(ev: string, data?: unknown): void;
   emitAck(ev: string, data: unknown, timeoutMs: number, cb: (err: Error | null, res?: any) => void): void;
-  enter(place: { roomId: string }): void;
+  enter(place: { roomId?: string; tournamentId?: string; pairingId?: string }): void;
   detach(): void;
   destroy(): void;
   bindStatusBanner(el: HTMLElement): void;

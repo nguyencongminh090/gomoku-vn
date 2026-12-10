@@ -9,12 +9,16 @@ describe('router', () => {
   test.each([
     ['/v2', 'home'], ['/v2/', 'home'], ['/en/v2/rankings', 'rankings'], ['/v2/rankings/', 'rankings'],
     ['/v2/login.html', 'login'], ['/v2/room?id=x', 'room'], ['/v2/replay/g1', 'replay'], ['/en/v2/replay/g1?move=3', 'replay'],
-    ['/v2/replay?id=g2', 'replay'], ['/v2/replay/a/b', 'missing'],
+    ['/v2/replay?id=g2', 'replay'], ['/v2/admin', 'admin'], ['/v2/admin.html', 'admin'], ['/en/v2/admin', 'admin'],
+    ['/v2/replay/a/b', 'missing'],
     ['/v2/puzzles', 'puzzles'], ['/v2/puzzles.html', 'puzzles'],
     ['/v2/puzzles/mine', 'puzzles_mine'], ['/v2/puzzles-mine.html', 'puzzles_mine'],
     ['/v2/puzzles/new', 'puzzles_editor'], ['/v2/puzzle-editor.html', 'puzzles_editor'],
     ['/v2/puzzle/42', 'puzzles_play'], ['/en/v2/puzzle/pz-1', 'puzzles_play'], ['/v2/puzzle.html?id=7', 'puzzles_play'],
     ['/v2/puzzle/a/b', 'missing'], ['/v2/x', 'missing'], ['/v2x', 'missing'],
+    // #599 V2_ROOT: the same build at `/`.
+    ['/', 'home'], ['/en', 'home'], ['/en/', 'home'], ['/rankings', 'rankings'], ['/en/u/bob', 'profile'], ['/c/club-a', 'club'],
+    ['/room.html?id=x', 'room'], ['/profile.html', 'profile'], ['/puzzle/7', 'puzzles_play'], ['/english', 'missing'], ['/x', 'missing'],
   ])(
     '%s → %s', (u, name) => expect(parse(url(u)).name).toBe(name));
   test('replay path decodes id and keeps source/move query', () => {
@@ -43,6 +47,12 @@ describe('router', () => {
   test('links keep the language prefix', () => {
     history.replaceState(null, '', '/en/v2/'); expect(href('/lab')).toBe('/en/v2/lab');
     history.replaceState(null, '', '/v2/'); expect(href('/lab')).toBe('/v2/lab');
+  });
+  test('#599: at the root (V2_ROOT) links stay at the root', () => {
+    history.replaceState(null, '', '/rankings'); expect(href('/room?id=1')).toBe('/room?id=1');
+    history.replaceState(null, '', '/en/u/bob'); expect(href('/lab')).toBe('/en/lab');
+    history.replaceState(null, '', '/en'); expect(href('/')).toBe('/en/');
+    history.replaceState(null, '', '/v2x'); expect(href('/lab')).toBe('/lab');
   });
 });
 
