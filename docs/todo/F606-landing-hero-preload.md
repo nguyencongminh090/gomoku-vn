@@ -1,5 +1,5 @@
 # F606 — Phone landing: hero photo (LCP element) starts loading late
-**Status:** OPEN
+**Status:** OPEN — preload kept and merged to `dev` 2026-12-11, no measured gain; LCP target not met, not on prod
 **Area:** `server/v2/shell.js` (page head), `client/css/home-hero.css` (read only), tests for the shell
 **From:** prod performance measurement, 2026-12-10   **Depends:** —
 
@@ -30,3 +30,8 @@ Knowledge: `docs/knowledge/perf-http-caching-cdn.md`.
 - Shell jsdom/server test: link present on `/` and `/en/`, absent elsewhere.
 - Real browser, phone profile: hero requested once, before the CSS finishes; no unused-preload warning.
 - Cold LCP p50 and max of 5 runs below 2.5 s, recorded here with before/after.
+
+## Result (2026-12-11, details in fix-log)
+dev.play3cr.win (h2), 10 loads each: p50 `/` 2436 → 2433, `/en/` 2358 → 2339 ms; max still > 2.5 s. Hero starts ~900 ms
+earlier but ends at the same time; home CSS ends ~120 ms later. Nunito preload: no effect.
+If still wanted: cut bytes before LCP (hero 123 kB, JS + CSS ~170 kB) rather than reorder them.

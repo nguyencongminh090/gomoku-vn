@@ -60,7 +60,7 @@ function v1I18n(): Plugin {
 
 /**
  * dist/shell.json for server/v2/shell.js (#589): per lazy page its chunk, the chunks it imports and its CSS; the
- * dictionary chunk per language; the shell's texts per language. Hashed names are only known here.
+ * dictionary chunk per language; the shell's texts per language; the landing hero's URLs. Hashed names are only known here.
  */
 function staticShell(): Plugin {
   const { SHELL_KEYS } = createRequire(import.meta.url)('../server/v2/shell.js') as { SHELL_KEYS: string[] };
@@ -100,7 +100,15 @@ function staticShell(): Plugin {
         }));
       }
       if (!routes.rankings) this.error('no chunk for src/pages/rankings.tsx');
-      this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ routes, i18n, text }, null, 1) });
+      // #606: the shell preloads the landing photo, so it needs the URLs exactly as the home sheet requests them.
+      const homeCss = (routes.home?.css ?? []).map((f) => String((bundle[f] as { source?: unknown } | undefined)?.source ?? '')).join('');
+      const heroUrl = (width: number) => {
+        const urls = new Set([...homeCss.matchAll(new RegExp(`url\\(["']?([^"')]*home-hero-${width}-[^"')]*)["']?\\)`, 'g'))].map((m) => m[1]));
+        if (urls.size !== 1) this.error(`home CSS: expected one URL for home-hero-${width}, found ${urls.size}`);
+        return [...urls][0];
+      };
+      const hero = { x1: heroUrl(720), x2: heroUrl(1280) };
+      this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ routes, i18n, text, hero }, null, 1) });
     },
   };
 }
