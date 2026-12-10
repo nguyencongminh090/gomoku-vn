@@ -1,7 +1,6 @@
 import { test, expect } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
 import { ROOM_URL_WITH_ID, HOME_URL } from './helpers/room';
-import { UI_V2 } from './helpers/fixtures';
 
 /**
  * Regression test for TODO.md #40 / instruction.md §40: pasting/typing a bare
@@ -18,7 +17,6 @@ import { UI_V2 } from './helpers/fixtures';
  */
 test.describe('room.html with no ?id= and no room intent', () => {
   test('redirects back to the lobby instead of freezing on the entry overlay', async ({ browser }) => {
-    test.fixme(UI_V2, '#599 e2e port: v2 /room without ?id= stays on the entry overlay');
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
 
