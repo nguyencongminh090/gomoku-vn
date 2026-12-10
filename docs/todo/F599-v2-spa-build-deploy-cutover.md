@@ -31,3 +31,6 @@ Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1.
 - Deviation: one artifact (Vite base stays `/v2/`, assets under /v2/assets in both modes) instead of a `/`-based build: the switch needs no rebuild.
 - First VPS deploy order: copy `ops/vps/update-gomoku.sh` + `v2-switch.sh` to `~deploy/` (live copies, not pulled), then `push-v2-dist.sh`, then update.
 - Done also: v1 E2E 64/64 (flag off), capacity PASS (flag on). Open for "Done when": VPS dry run + rollback rehearsal on the VPS (owner go), porting v1 Playwright specs to v2 pages. F602 and F604 are closed (2026-12-10), so they no longer block the prod flip.
+
+## Review 2026-12-10
+5 findings (v2-switch .env newline, push-v2-dist mkdir, update-gomoku chunk carry-over, lazyPage failure, `/Room` alias case) fixed 2026-12-10 on `fix/599-deploy-review` (uncommitted); fix-log 2026-12-10-f599-*. Nothing run on the VPS: re-copy `update-gomoku.sh` + `v2-switch.sh` to `~deploy/` after merge.
