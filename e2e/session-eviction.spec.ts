@@ -1,6 +1,6 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember, seedSession } from './helpers/auth';
-import { createRoom, joinRoom, sit, HOME_URL, LOGIN_URL } from './helpers/room';
+import { createRoom, joinRoom, HOME_URL, LOGIN_URL, sitBoth } from './helpers/room';
 
 /**
  * TEST-MATRIX.md row 20 — single-session-per-user eviction (#68) & same-session
@@ -126,8 +126,7 @@ test.describe('Session eviction & multi-tab (F573)', () => {
 
     const roomUrl = await createRoom(tab1, { wall: false });
     await joinRoom(pageB, roomUrl);
-    await sit(tab1, 1);
-    await sit(pageB, 2);
+    await sitBoth(tab1, pageB);
 
     await expect(tab1.locator('#start-modal-btn')).toBeVisible({ timeout: 15000 });
     await expect(pageB.locator('#start-modal-btn')).toBeVisible({ timeout: 15000 });

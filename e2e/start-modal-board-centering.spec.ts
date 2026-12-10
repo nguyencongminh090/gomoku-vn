@@ -1,6 +1,6 @@
 import { test, expect, Page, Browser } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
-import { createRoom, joinRoom, sit } from './helpers/room';
+import { createRoom, joinRoom, sitBoth } from './helpers/room';
 
 /**
  * TODO.md #137 — `#start-modal` is anchored to `.board-area-shell`
@@ -35,8 +35,7 @@ async function roomWithStartModal(browser: Browser, viewport: { width: number; h
   const roomUrl = await createRoom(A.page, { wall: false });
   const B = await guest(browser, viewport);
   await joinRoom(B.page, roomUrl);
-  await sit(A.page, 1);
-  await sit(B.page, 2);
+  await sitBoth(A.page, B.page);
   await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 20000 });
   return { A, B };
 }

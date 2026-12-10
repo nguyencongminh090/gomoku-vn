@@ -19,6 +19,7 @@ Production VPS (2 GB RAM) runs `npm ci --omit=dev` (no Vite) and must never ship
 ## Traps
 - COEP is fixed per document load: every v2 HTML response (incl. 404 and `/en/...` SPA routes) must send COOP/COEP or multi-thread engine breaks after SPA nav.
 - Cloudflare Web Analytics beacon: verify report POST on `dev.play3cr.win` or disable beacon on v2 per Owner Decision 2.
+- 2026-12-10 firefox + webkit run on v1 and v2 (branch `fix/599-e2e-webkit`, spec races only): 186 passed / 6 skipped per UI, 3 browsers. Beacon trap: verified in F602. Left: merge, push; prod flip = owner's call.
 
 ## Why this way
 Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1. Refs: `docs/knowledge/vps-production-topology.md`, `features/v2-architecture/planning.md`.

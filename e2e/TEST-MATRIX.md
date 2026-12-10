@@ -8,6 +8,8 @@ Server-side unit coverage (Jest, `server/tests/`) is tracked separately and is
 already extensive (280+ passing as of the last fix-log entry) — this table is
 specifically about end-to-end, real-browser, real-UI coverage.
 
+The same specs cover both UIs (`E2E_UI=v2`, #599) on chromium, firefox and webkit; counts in `e2e/README.md`.
+
 | # | Area | Scenario | Category | Priority | Status | Test file | Notes |
 |---|------|----------|----------|----------|--------|-----------|-------|
 | 1 | Core gameplay | Full 2-player game via UI: create→join→sit→ready→play to 5-in-a-row win, chat, mid-game reconnect | Functional | High | Passing | `e2e/real-player-gameplay.spec.ts` | Also captures move-latency + console/network error diagnostics |

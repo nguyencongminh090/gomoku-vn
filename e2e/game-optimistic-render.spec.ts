@@ -1,6 +1,6 @@
 import { test, expect, Page, BrowserContext } from './helpers/fixtures';
 import { cellPosition } from './helpers/board';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TODO.md #153 — optimistic render for the mover's own stone.
@@ -128,8 +128,7 @@ async function setUpGame(browser: any, guestFactory: typeof makeGuest): Promise<
   await B.page.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
   await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-  await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-  await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+  await sitBoth(A.page, B.page);
   await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
   await expect(B.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
   await A.page.click('#start-modal-btn');
@@ -270,8 +269,7 @@ test.describe('optimistic render for the mover\'s own stone (TODO.md #153)', () 
     const D = await makeGuest(browser, 'PlayerD');
     await D.page.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
     await expect(D.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
-    await C.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await D.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(C.page, D.page);
     await expect(C.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await C.page.click('#start-modal-btn');
     await D.page.click('#start-modal-btn');

@@ -1,5 +1,5 @@
 import { test, expect, Page, BrowserContext } from './helpers/fixtures';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TODO.md #326 — the room board is playable with the keyboard alone.
@@ -72,8 +72,7 @@ async function setUpGame(browser: any, guestFactory: typeof makeGuest): Promise<
   await B.page.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
   await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-  await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-  await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+  await sitBoth(A.page, B.page);
   await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
   await expect(B.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
   await A.page.click('#start-modal-btn');

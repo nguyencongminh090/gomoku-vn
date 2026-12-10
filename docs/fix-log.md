@@ -497,3 +497,4 @@
 | 2026-12-10 20:56 | #599 v2: seat clocks were blank for a frame when first shown (room + tournament match) | [detail](fix-log/2026-12-10-f599-v2-clock-blank-frame.md) |
 | 2026-12-10 20:56 | #599 v2: bare /room (no ?id=) stayed on the entry overlay for good | [detail](fix-log/2026-12-10-f599-v2-bare-room.md) |
 | 2026-12-10 20:56 | #599 v2: a kicked member lost the "other device" notice and landed in the lobby | [detail](fix-log/2026-12-10-f599-v2-kicked-notice.md) |
+| 2026-12-10 23:00 | #599 e2e on Firefox/WebKit: three specs raced the page (aborted fetch, seat-card redraw during a click); test-only | [detail](fix-log/2026-12-10-f599-e2e-firefox-webkit.md) |

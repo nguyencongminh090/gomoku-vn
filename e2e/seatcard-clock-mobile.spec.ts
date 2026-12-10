@@ -1,6 +1,6 @@
 import { test, expect, devices, Page, BrowserContext } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
-import { createRoom, joinRoom } from './helpers/room';
+import { createRoom, joinRoom, sitBoth } from './helpers/room';
 
 /**
  * Was strip-clock-mobile (ui/strip-clock-mobile): `.players-strip` replaced
@@ -48,8 +48,7 @@ test.describe('mobile player cards carry the clocks', () => {
       'no clock is rendered before the game — that keeps the card height stable pre-game').toBe(0);
 
     // ── Start the game ──
-    await A.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A, B);
     await expect(A.locator('#start-modal')).toHaveClass(/visible/, { timeout: 20000 });
     await expect(B.locator('#start-modal')).toHaveClass(/visible/, { timeout: 20000 });
     await A.click('#start-modal-btn');
