@@ -482,3 +482,4 @@
 | 2026-12-10 02:10 | #601 v2 SPA: club page extras (month calendar, edit/report, mentions/hints, poll voters, crop, unread dot) | [detail](fix-log/2026-12-10-f601-v2-club-extras.md) |
 | 2026-12-10 01:45 | #597 review: v2 tournament-match back control locked only by CSS (keyboard could leave live pairing); resign/draw hidden during grace pause though server allows them | [detail](fix-log/2026-12-10-f597-review-leave-lock-pause-actions.md) |
 | 2026-12-10 03:10 | #599 v2 build stamp + VPS deploy guard + V2_ROOT switch with v1 SEO head and rollback aliases; PC dry run (code on feature/v2-spa) | [detail](fix-log/2026-12-10-f599-v2-root-deploy.md) |
+| 2026-12-10 07:56 | #600 v2: server-pushed rooms (quick match, challenge) were never joined, so game actions were refused | [detail](fix-log/2026-12-10-f600-v2-pushed-room-not-joined.md) |
