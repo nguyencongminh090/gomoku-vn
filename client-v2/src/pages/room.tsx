@@ -1,21 +1,36 @@
-import './room.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import '@v1/css/lobby.css';
+import '@v1/css/room.css';
+import '@v1/css/shell.css';
+import '@v1/css/game.css';
+import '@v1/css/settings-panel.css';
+import '@v1/css/room-arena.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { EnginePanel } from '../engine-panel';
 import { t } from '../i18n';
+import type { Armed } from '../room-extras';
+import { burst } from '../room-dom';
+import { Bubble, CONFIRM_MS, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
+import { bindRoomKeyboard } from '../room-keyboard';
 import * as store from '../room-store';
-import { href, roomPath } from '../router';
+import { href, navigate, roomPath } from '../router';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { Avatar, Icon } from '../ui';
+import { Icon, Link } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
-const PRESENCE: Record<string, string> = { active: 'v2.presence_active', away: 'v2.presence_away', disconnected: 'v2.presence_disconnected' };
 const myId = () => me.value?.userId ?? '';
 
-function Seat({ slot, user }: { slot: 1 | 2; user: RoomUser | undefined }) {
+// ── Player cards (= room-ui.js renderCard) ──────────────────────────────────
+
+const PRESENCE: Record<string, [string, string, string, string]> = {
+  disconnected: ['room.status_disconnected', 'bad', 'gap', '--disconnected'], away: ['room.status_away', 'warn', 'half', '--away'],
+  playing: ['room.status_active', 'ok', 'fill', '--active'], waiting: ['room.status_waiting', 'idle', 'fill', ''],
+};
+
+function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; top: boolean }) {
   const card = useRef<HTMLDivElement>(null);
-  const text = useRef<HTMLSpanElement>(null);
+  const text = useRef<HTMLDivElement>(null);
   const r = store.room.value!;
   const g = store.game.value;
   const color = user && g?.players.find((p) => p.userId === user.userId)?.color;
@@ -24,84 +39,124 @@ function Seat({ slot, user }: { slot: 1 | 2; user: RoomUser | undefined }) {
   const isMe = user?.userId === myId();
   const self = r.users.find((u) => u.userId === myId());
   // The clock writes into these two elements by itself; this component never renders for a tick or a move.
-  useEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current! }) : undefined), [side]);
+  useEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
+  const cls = `seatcard seatcard--${top ? 'top' : 'bottom'}`;
   if (!user) {
     // #365: a quick-match pair is fixed; F453: a club room says whether this viewer may sit.
     const canSit = !self?.slot && r.state !== 'playing' && !r.matchmade;
     return (
-      <div class="v2-seat v2-seat--empty">
-        {canSit && self?.canSit === false && <button type="button" class="pbtn" disabled title={t('err.seat_club_only')}><Icon name="ph-regular-lock" /> {t('room.seat_club_only')}</button>}
-        {canSit && self?.canSit !== false && <button type="button" class="pbtn" data-testid={`sit-${slot}`} onClick={() => store.sit(slot)}>{t('room.sit')} #{slot}</button>}
-        {!canSit && <small>#{slot} {t('room.slot_empty')}</small>}
+      <div key="empty" class={`${cls} seatcard--empty`} id={`seatcard-${top ? 'top' : 'bottom'}`} data-slot={slot}>
+        {canSit && self?.canSit === false && <button type="button" class="seatcard__sit seatcard__sit--locked" disabled title={t('err.seat_club_only')}><Icon name="ph-regular-lock" /><span>{t('room.seat_club_only')}</span><span class="seatcard__no" aria-hidden="true">#{slot}</span></button>}
+        {canSit && self?.canSit !== false && <button type="button" class="seatcard__sit" data-testid={`sit-${slot}`} aria-label={`${t('room.sit')} #${slot}`} onClick={() => store.sit(slot)}><span>{t('room.sit')}</span><span class="seatcard__no" aria-hidden="true">#{slot}</span></button>}
+        {!canSit && <><span class="seatcard__seat">#{slot}</span><span class="seatcard__empty">{t('room.slot_empty')}</span></>}
       </div>
     );
   }
+  // #491 precedence: gone > away > playing > waiting.
+  const state = user.presence === 'disconnected' ? 'disconnected' : user.presence === 'away' ? 'away' : r.state === 'playing' ? 'playing' : 'waiting';
+  const [key, tone, glyph, mod] = PRESENCE[state]!;
   return (
-    <div ref={card} class="v2-seat" data-testid={`seat-${slot}`} data-presence={user.presence}>
-      <Avatar url={user.avatarUrl} name={user.displayName} />
-      <div class="v2-seat__id">
-        <b>{user.displayName}</b>
-        <small>{t(PRESENCE[user.presence] ?? 'v2.presence_active')}</small>
+    <div key={user.userId} ref={card} class={cls} id={`seatcard-${top ? 'top' : 'bottom'}`} data-slot={slot} data-testid={`seat-${slot}`} data-presence={user.presence}>
+      <div class={`seatcard__av${isMe ? ' seatcard__av--me' : ''}`} aria-hidden="true">
+        <Face user={user} />
+        {color && <span class="v2-contents" dangerouslySetInnerHTML={{ __html: pieceSvg(color === 'BLACK' ? 1 : 2, 'seatcard__piece') }} />}
       </div>
-      {color && <span class="v2-seat__piece" dangerouslySetInnerHTML={{ __html: pieceSvg(color === 'BLACK' ? 1 : 2, '') }} />}
-      {side && <span ref={text} class="v2-seat__clock" data-testid={`clock-${side}`} />}
-      {isMe && r.state !== 'playing' && !r.matchmade && <button type="button" class="pbtn" data-testid="stand" onClick={store.stand}>{t('room.stand_up')}</button>}
+      <div class="seatcard__id">
+        <div class="seatcard__name" title={user.displayName}>{user.displayName}</div>
+        <div class="seatcard__meta"><span class={`ready-dot ready-dot${mod} pres-dot pres-dot--${tone} pres-dot--${glyph}`} role="img" aria-label={t(key)} title={t(key)} /></div>
+      </div>
+      {isMe && r.state !== 'playing' && !r.matchmade && <button type="button" class="seatcard__stand" data-testid="stand" title={t('room.stand_up')} aria-label={t('room.stand_up')} onClick={store.stand}><Icon name="ph-regular-x" /></button>}
+      {side && <div ref={text} class="seatcard__clock" data-testid={`clock-${side}`} />}
     </div>
   );
 }
 
-function StartBox({ seats }: { seats: Array<RoomUser | undefined> }) {
-  const left = useRef<HTMLElement>(null);
-  const deadline = store.room.value!.readyDeadline;
+// ── Start window and quick-match end (= room-ui.js renderStartModal) ────────
+
+function StartModal({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefined> }) {
+  const left = useRef<HTMLSpanElement>(null);
+  const deadline = r.readyDeadline;
   useEffect(() => {
     if (!deadline) return undefined;
-    const tick = () => { if (left.current) left.current.textContent = `${Math.max(0, Math.ceil((deadline - store.clock.serverNow()) / 1000))}s`; };
+    const tick = () => { if (left.current) left.current.textContent = String(Math.max(0, Math.ceil((deadline - store.clock.serverNow()) / 1000))); };
     tick();
-    const id = setInterval(tick, 500);
+    const id = setInterval(tick, 250);
     return () => clearInterval(id);
-  }, [deadline]);
-  const mine = seats.find((u) => u?.userId === myId());
-  if (!mine || !seats[0] || !seats[1]) return null;
+  });
+  const self = r.users.find((u) => u.userId === myId());
+  const played = r.matchGames ?? 0;
+  // Quick match (#365): the first game readies itself (room-store autoReady); after each game the window turns into
+  // "play again" + "home".
+  // The room's own state can trail game:init: a running game closes the window by itself.
+  const g = store.game.value;
+  const idle = r.state !== 'playing' && (!g || g.status === 'finished');
+  const matchEnd = !!r.matchmade && !!self?.slot && idle && (played > 0 || g?.status === 'finished');
+  const visible = r.matchmade ? matchEnd : !!self?.slot && !!seats[0] && !!seats[1] && idle;
+  const max = r.matchMax || 1;
+  const done = matchEnd && played >= max;
   return (
-    <div class="v2-box">
-      {mine.ready ? <p>{t('start_modal.waiting')}</p> : <button type="button" class="pbtn pbtn--primary" data-testid="ready" onClick={store.ready}>{t('start_modal.btn_start')}</button>}
-      {deadline && <p>{t('start_modal.countdown_label')} <b ref={left} /></p>}
+    <div class={`start-modal${visible ? ' visible' : ''}`} id="start-modal">
+      {visible && (
+        <div class="start-modal__card" data-testid={matchEnd ? 'match-end' : undefined}>
+          <div class="start-modal__icon"><Icon name="ph-bold-play-circle" /></div>
+          <div class="start-modal__title" id="start-modal-title">{matchEnd ? (done ? t('match_end.done_title', { max }) : t('match_end.title', { n: played, max })) : t('start_modal.title')}</div>
+          {deadline && <div class="start-modal__countdown"><span>{t(matchEnd ? 'match_end.countdown_label' : 'start_modal.countdown_label')}</span> <span ref={left} />s</div>}
+          <div class="start-modal__divider" />
+          {!done && !self!.ready && <button type="button" class="btn-primary" id="start-modal-btn" data-testid="ready" onClick={store.ready}>{matchEnd ? t('match_end.again', { n: played + 1, max }) : t('start_modal.btn_start')}</button>}
+          {!done && self!.ready && <div class="start-modal__waiting">{t(matchEnd ? 'match_end.waiting' : 'start_modal.waiting')}</div>}
+          {matchEnd && <button type="button" class="btn-secondary start-modal__home" data-testid="match-home" onClick={store.leaveRoom}>{t('match_end.home')}</button>}
+        </div>
+      )}
     </div>
   );
 }
 
-function Offers({ canAnswer }: { canAnswer: boolean }) {
+// ── Requests as toasts (= game-ui.js gtoast) ────────────────────────────────
+
+function Toasts({ armed, offersOn, canAnswer, viewOnly }: { armed: Armed; offersOn: boolean; canAnswer: boolean; viewOnly: boolean }) {
   const all = store.offers.value;
+  const left = armed ? Math.max(0, armed.until - Date.now()) : 0;
+  const answer = (cls: string, icon: string, key: string, on: () => void) => (
+    <button type="button" class={cls} title={t(key)} aria-label={t(key)} onClick={on}><Icon name={`ph-regular-${icon}`} /><span class="rsr">{t(key)}</span></button>
+  );
   return (
-    <>
-      {(['draw', 'time', 'undo'] as const).map((kind) => {
+    <div class="gtoasts" id="game-toasts" aria-live="assertive">
+      {viewOnly && (
+        <div class="gtoast" role="alert"><Icon name="ph-regular-eye" /><span class="gtoast__t">{t('room.view_only_tab')}</span>
+          <button type="button" class="gtoast__btn gtoast__btn--ok gtoast__btn--text" data-testid="take-control" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
+      )}
+      {offersOn && (['draw', 'time', 'undo'] as const).map((kind) => {
         const o = all[kind];
         if (!o) return null;
-        if (o.from === myId()) return <p key={kind} class="v2-box" data-testid={`waiting-${kind}`}>{t(`game.${kind}_waiting`)}</p>;
+        const icon = <Icon name={`ph-regular-${kind === 'draw' ? 'handshake' : kind === 'time' ? 'hourglass' : 'arrow-counter-clockwise'}`} />;
+        if (o.from === myId()) return <div key={kind} class="gtoast" role="alert" data-testid={`waiting-${kind}`}>{icon}<span class="gtoast__t">{t(`game.${kind}_waiting`)}</span></div>;
         return (
-          <div key={kind} class="v2-box" role="alert" data-testid={`offer-${kind}`}>
-            <p>{t(`game.${kind}_offer`, { name: o.fromName ?? t('game.opponent_generic'), bonus: o.bonus ?? 10 })}</p>
-            {canAnswer && (
-              <div class="v2-row">
-                <button type="button" class="pbtn pbtn--primary" onClick={() => store.answer(kind, true)}>{t('game.btn_accept')}</button>
-                <button type="button" class="pbtn" onClick={() => store.answer(kind, false)}>{t('game.btn_decline')}</button>
-              </div>
-            )}
+          <div key={kind} class="gtoast" role="alert" data-testid={`offer-${kind}`}>
+            {icon}<span class="gtoast__t">{t(`game.${kind}_offer`, { name: o.fromName ?? t('game.opponent_generic'), bonus: o.bonus ?? 10 })}</span>
+            {canAnswer && <>
+              {answer('gtoast__btn gtoast__btn--ok', 'check', 'game.btn_accept', () => store.answer(kind, true))}
+              {answer('gtoast__btn', 'x', 'game.btn_decline', () => store.answer(kind, false))}
+            </>}
           </div>
         );
       })}
-    </>
+      {armed && (
+        <div class={`gtoast${armed.what === 'resign' ? ' gtoast--danger' : ''}`} role="alert" data-testid="confirm-prompt">
+          <Icon name={`ph-regular-${armed.what === 'resign' ? 'flag' : 'handshake'}`} />
+          <span class="gtoast__t">{t(armed.what === 'resign' ? 'room.confirm_resign' : 'room.confirm_draw')}</span>
+          <b class="gtoast__n">{Math.ceil(left / 1000)}s</b>
+          <i class="gtoast__bar" style={{ width: `${((left / CONFIRM_MS) * 100).toFixed(1)}%` }} />
+        </div>
+      )}
+    </div>
   );
 }
 
-// ── Actions: undo / time / draw / resign, two taps for draw and resign (#216) ─
-
-const CONFIRM_MS = 3000;
-type Armable = 'draw' | 'resign';
+// ── Action tiles: undo / time / draw / resign (= game-ui.js renderGameControls) ─
 
 function Tile({ id, icon, label, disabled, armed, onClick }: { id: string; icon: string; label: string; disabled?: boolean; armed?: boolean; onClick: () => void }) {
   return (
-    <button type="button" class={`v2-act${armed ? ' v2-act--confirm' : ''}`} data-testid={`act-${id}`} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`act${armed ? ' act--confirm' : ''}`} data-testid={`act-${id}`} disabled={disabled} onClick={onClick}>
       <Icon name={`ph-regular-${icon}`} /><span>{armed ? t('room.btn_confirm') : label}</span>
     </button>
   );
@@ -111,34 +166,15 @@ function UndoTile() {
   return <Tile id="undo" icon="arrow-counter-clockwise" label={t('room.act_undo')} disabled={!!store.offers.value.undo} onClick={() => store.request('undo')} />;
 }
 
-function Actions() {
+function Actions({ armed, tap }: ReturnType<typeof useArmed>) {
   const g = store.game.value!;
-  const [armed, setArmed] = useState<{ what: Armable; until: number } | null>(null);
-  const [, setNow] = useState(0);
-  useEffect(() => {
-    if (!armed) return undefined;
-    const id = setInterval(() => { if (Date.now() >= armed.until) setArmed(null); else setNow(Date.now()); }, 250);
-    return () => clearInterval(id);
-  }, [armed]);
-  const tap = (what: Armable, send: () => void) => {
-    if (armed?.what === what && Date.now() < armed.until) { setArmed(null); send(); }
-    else setArmed({ what, until: Date.now() + CONFIRM_MS });
-  };
   const offers = store.offers.value;
-  const left = armed ? Math.max(0, armed.until - Date.now()) : 0;
   return (
     <>
-      <div class="v2-acts">
-        {!g.rated && <UndoTile />}
-        {!g.rated && <Tile id="time" icon="hourglass" label={t('room.act_time')} disabled={!!offers.time} onClick={() => store.request('time')} />}
-        <Tile id="draw" icon="handshake" label={t('room.act_draw')} disabled={!!offers.draw} armed={armed?.what === 'draw'} onClick={() => tap('draw', () => store.request('draw'))} />
-        <Tile id="resign" icon="flag" label={t('room.act_resign')} armed={armed?.what === 'resign'} onClick={() => tap('resign', store.resign)} />
-      </div>
-      {armed && (
-        <p class={`v2-box${armed.what === 'resign' ? ' v2-box--danger' : ''}`} role="alert" data-testid="confirm-prompt">
-          {t(armed.what === 'resign' ? 'room.confirm_resign' : 'room.confirm_draw')} <b>{Math.ceil(left / 1000)}s</b>
-        </p>
-      )}
+      {!g.rated && <UndoTile />}
+      {!g.rated && <Tile id="time" icon="hourglass" label={t('room.act_time')} disabled={!!offers.time} onClick={() => store.request('time')} />}
+      <Tile id="draw" icon="handshake" label={t('room.act_draw')} disabled={!!offers.draw} armed={armed?.what === 'draw'} onClick={() => tap('draw', () => store.request('draw'))} />
+      <Tile id="resign" icon="flag" label={t('room.act_resign')} armed={armed?.what === 'resign'} onClick={() => tap('resign', store.resign)} />
     </>
   );
 }
@@ -154,104 +190,149 @@ function RenjuControls({ html }: { html: string }) {
     if (b.dataset.action === 'swap2Choose' && b.dataset.arg) store.openingChoice(b.dataset.arg);
     if (b.dataset.action === 'rxDeclare') store.declareOffers(parseInt(box.current.querySelector<HTMLSelectElement>('.rx-declare-n')?.value ?? '', 10));
   };
-  return <div ref={box} class="v2-opening" data-testid="opening" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={box} class="v2-contents" data-testid="opening" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Opening() {
   const g = store.game.value!;
   const sw = g.swap2!;
   const mine = g.openingTurn === myId();
-  const choice = (arg: string, key: string) => <button key={arg} type="button" class="pbtn" data-testid={`choice-${arg}`} onClick={() => store.openingChoice(arg)}>{t(key)}</button>;
+  const choice = (arg: string, key: string) => <button key={arg} type="button" class="btn-game" data-testid={`choice-${arg}`} onClick={() => store.openingChoice(arg)}>{t(key)}</button>;
   let body;
   if (RenjuOpeningUI.active(sw)) body = <RenjuControls html={RenjuOpeningUI.controlsHtml(sw, { mine, userId: myId(), t })} />;
   else {
     const placing = sw.openingPhase === 'place3' || sw.openingPhase === 'place2';
-    const hint = (key: string) => <p class="v2-box" data-testid="opening">{t(key)}</p>;
+    const hint = (key: string) => <div class="swap2-hint" data-testid="opening">{t(key)}</div>;
     if (placing) body = hint(mine ? 'game.swap2_place_title' : 'game.swap2_opponent_placing');
     else if (sw.openingPhase === 'p2choice') {
       body = sw.secondPlayerId === myId()
-        ? <div class="v2-row" data-testid="opening">{choice('white', 'game.swap2_go_white')}{choice('black', 'game.swap2_go_black')}{choice('place', 'game.swap2_place_two_more')}</div>
+        ? <div class="swap2-choice" data-testid="opening">{choice('white', 'game.swap2_go_white')}{choice('black', 'game.swap2_go_black')}{choice('place', 'game.swap2_place_two_more')}</div>
         : hint('game.swap2_opponent_choosing');
     } else if (sw.openingPhase === 'p1choice') {
       body = sw.firstPlayerId === myId()
-        ? <div class="v2-row" data-testid="opening">{choice('black', 'game.swap2_choose_black')}{choice('white', 'game.swap2_choose_white')}</div>
+        ? <div class="swap2-choice" data-testid="opening">{choice('black', 'game.swap2_choose_black')}{choice('white', 'game.swap2_choose_white')}</div>
         : hint('game.swap2_opponent_choosing_color');
     }
   }
   const player = g.players.some((p) => p.userId === myId());
   // Undo stays open to either player through the whole opening (#128).
-  return <>{body}{player && !g.rated && <div class="v2-acts"><UndoTile /></div>}</>;
+  return <>{body}{player && !g.rated && <div class="swap2-undo-row"><UndoTile /></div>}</>;
 }
 
-// ── Chat ────────────────────────────────────────────────────────────────────
+// ── Chat (= chat-ui.js appendChatMessage) ───────────────────────────────────
 
-function Chat() {
-  const list = useRef<HTMLUListElement>(null);
+function ChatInput() {
   const [text, setText] = useState('');
-  const lines = store.chat.value;
-  const users = store.room.value!.users;
-  const myName = me.value?.displayName;
-  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [lines]);
   const send = (e: Event) => { e.preventDefault(); if (store.sendChat(text)) setText(''); };
   return (
-    <section class="v2-chat">
-      <ul ref={list} class="v2-chat__list" aria-live="polite" data-testid="chat">
-        {lines.map((l, i) => {
-          if (l.sys) return <li key={i} class="v2-chat__sys">{l.text}</li>;
-          // The server puts the display name in `from` (ChatHandler.js); own lines are matched on it, as v1 does.
-          const self = l.from === myName;
-          const seated = !!users.find((u) => u.userId === l.fromId)?.slot;
-          return (
-            <li key={i} class={self ? 'v2-chat__self' : ''}>
-              {!self && <b>{l.from}{seated && <span class="v2-chat__tag">{t('room.player_tag')}</span>}</b>}
-              <span>{decodeChatText(l.text)}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <form class="v2-row" onSubmit={send}>
-        <input class="v2-chat__input" data-testid="chat-input" type="text" maxLength={300} value={text} placeholder={t('room.ph_chat')} aria-label={t('room.tab_chat')}
-          onFocus={store.warmChat} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-        <button type="submit" class="pbtn pbtn--primary" data-testid="chat-send">{t('room.btn_send')}</button>
-      </form>
-    </section>
+    <form class="chat-input" id="chat-input-wrapper" onSubmit={send}>
+      <input type="text" id="chat-input" data-testid="chat-input" maxLength={500} autocomplete="off" value={text} placeholder={t('room.ph_comment')} aria-label={t('room.tab_chat')}
+        onFocus={store.warmChat} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+      <button type="submit" id="btn-send" data-testid="chat-send" title={t('room.btn_send')} aria-label={t('room.btn_send')}><Icon name="ph-bold-paper-plane-tilt" /></button>
+    </form>
   );
 }
 
-// ── Spectators and scores ───────────────────────────────────────────────────
+function Chat({ visible }: { visible: boolean }) {
+  const list = useRef<HTMLDivElement>(null);
+  const lines = store.chat.value;
+  const users = store.room.value!.users;
+  const myName = me.value?.displayName;
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [lines, visible]);
+  return (
+    <div class="chat-panel">
+      <div ref={list} class="chat-messages" id="chat-messages" aria-live="polite" data-testid="chat">
+        {lines.map((l, i) => {
+          if (l.sys) return <div key={i} class="chat-msg chat-msg--system">{l.text}</div>;
+          // The server puts the display name in `from` (ChatHandler.js); own lines are matched on it, as v1 does.
+          const self = l.from === myName;
+          const sender = users.find((u) => u.userId === l.fromId);
+          const seated = !!sender?.slot;
+          return (
+            <div key={i} class={`chat-msg chat-msg--${self ? 'self' : 'other'}${seated ? ' chat-msg--player' : ''}`}>
+              {!self && <span class="chat-msg__av" aria-hidden="true"><Face user={sender ?? { displayName: l.from }} /></span>}
+              <div class="chat-msg__bubble">
+                {!self && <div class="chat-msg__name">{l.from}{seated && <span class="chat-msg__tag">{t('room.player_tag')}</span>}</div>}
+                <div class="chat-msg__text">{decodeChatText(l.text)}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-function People({ r }: { r: RoomData }) {
-  // #373: only viewers on the room page right now.
-  const watching = r.users.filter((u) => !u.slot && (u.presence || 'active') === 'active');
-  const host = r.hostId === myId() && r.state !== 'playing' && store.controlling.value;
+// ── Scores, spectators (= room-ui.js renderScoreTable / renderUsersList) ────
+
+const watchers = (r: RoomData) => r.users.filter((u) => !u.slot && (u.presence || 'active') === 'active'); // #373
+const canKick = (r: RoomData) => r.hostId === myId() && r.state !== 'playing' && store.controlling.value;
+
+function Scores({ r }: { r: RoomData }) {
   const rows = store.scoreRows(r);
   const history = r.scoreHistory ?? [];
+  const watching = watchers(r);
   return (
-    <section class="v2-people">
-      {rows.length > 0 && (
-        <table class="v2-score" data-testid="score">
-          <caption>{t('room.score_title')}</caption>
-          <tbody>{rows.map((e, i) => <tr key={i}><td>{e.name || '—'}</td><td>{e.win ?? 0}</td><td>{e.loss ?? 0}</td><td>{e.draw ?? 0}</td></tr>)}</tbody>
+    <>
+      <div class="score-panel" id="score-panel" hidden={!rows.length && !history.length}>
+        <div class="score-panel__title">{t('room.score_title')}</div>
+        <table class="score-table" data-testid="score">
+          <thead><tr><th>{t('room.th_name')}</th><th>{t('room.th_win')}</th><th>{t('room.th_loss')}</th><th>{t('room.th_draw')}</th></tr></thead>
+          <tbody id="score-body">{rows.map((e, i) => <tr key={i}><td>{e.name || '—'}</td><td>{e.win ?? 0}</td><td>{e.loss ?? 0}</td><td>{e.draw ?? 0}</td></tr>)}</tbody>
         </table>
-      )}
-      {history.length > 0 && (
-        <div data-testid="score-history"><b>{t('room.score_history')}</b>
-          <ul class="v2-list">{history.slice().reverse().map(({ players: [a, b] }, i) => (
-            <li key={i}><span>{a?.name || '—'}</span> <b>{a?.win ?? 0}–{b?.win ?? 0}{a?.draw ? ` (${a.draw}=)` : ''}</b> <span>{b?.name || '—'}</span></li>
-          ))}</ul>
-        </div>
-      )}
-      {rows.length === 0 && history.length === 0 && <p class="v2-muted">{t('room.score_empty')}</p>}
-      <b>{t('room.tab_spectators')} ({watching.length})</b>
-      <ul class="v2-list" data-testid="spectators">
-        {watching.map((u) => (
-          <li key={u.userId}>
-            <span>{u.displayName}</span>
-            {host && u.userId !== myId() && <button type="button" class="pbtn" data-testid={`kick-${u.userId}`} onClick={() => store.kick(u.userId)}>{t('room.kick')}</button>}
-          </li>
-        ))}
-      </ul>
-    </section>
+        {history.length > 0 && (
+          <div class="score-history" id="score-history" data-testid="score-history">
+            <div class="score-panel__title">{t('room.score_history')}</div>
+            <ul class="score-history__list">{history.slice().reverse().map(({ players: [a, b] }, i) => (
+              <li key={i}><span>{a?.name || '—'}</span><b>{a?.win ?? 0}–{b?.win ?? 0}{a?.draw ? ` (${a.draw}=)` : ''}</b><span>{b?.name || '—'}</span></li>
+            ))}</ul>
+          </div>
+        )}
+      </div>
+      <p class="score-empty">{t('room.score_empty')}</p>
+      <div id="users-panel" class="users-panel" hidden={!watching.length}>
+        <ul id="users-list" class="users-list" data-testid="spectators">
+          {watching.map((u) => (
+            <li key={u.userId}>
+              <span class="user-name-group"><span class="user-name">{u.displayName}</span></span>
+              {canKick(r) && u.userId !== myId() && <button type="button" class="btn-kick" data-testid={`kick-${u.userId}`} onClick={() => store.kick(u.userId)}>{t('room.kick')}</button>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** #368/#369: spectators as an avatar stack in the dock; tap for names. */
+function Audience({ r }: { r: RoomData }) {
+  const [open, setOpen] = useState(false);
+  const list = watchers(r);
+  useEffect(() => {
+    if (!open) return undefined;
+    const out = (e: Event) => { if (!(e.target as Element).closest('#aud-pop, #aud-stack')) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', out);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', key); };
+  }, [open]);
+  const label = t('room.audience_count', { n: list.length });
+  return (
+    <>
+      <button class="aud" id="aud-stack" type="button" aria-expanded={open} aria-controls="aud-pop" aria-label={label} title={label} hidden={!list.length} onClick={() => setOpen(!open)}>
+        <span class="aud__live" aria-hidden="true" />
+        {list.slice(0, 3).map((u) => <span key={u.userId} class="aud__av"><Face user={u} /></span>)}
+        {list.length > 3 && <span class="aud__more">+{list.length - 3}</span>}
+        <span class="aud__label" aria-hidden="true">{label}</span>
+      </button>
+      <div class="aud-pop" id="aud-pop" hidden={!open || !list.length}>
+        <div class="aud-pop__title"><Icon name="ph-regular-eye" />{label}</div>
+        <ul class="aud-pop__list">{list.map((u) => (
+          <li key={u.userId}><span class="aud__av"><Face user={u} /></span><span class="aud-pop__name">{u.displayName}</span>
+            {canKick(r) && u.userId !== myId() && <button type="button" class="btn-kick" onClick={() => store.kick(u.userId)}>{t('room.kick')}</button>}</li>
+        ))}</ul>
+      </div>
+    </>
   );
 }
 
@@ -273,6 +354,18 @@ function summary(s: RoomSettings): string {
 /** A save not yet echoed by the server; a second change made before the echo builds on it, not on the old set. */
 const PENDING_MS = 3000;
 const sameSettings = (a: RoomSettings, b: RoomSettings) => (Object.keys(a) as Array<keyof RoomSettings>).every((k) => (a[k] ?? null) === (b[k] ?? null));
+
+function Switch({ label, checked, disabled, onChange, children }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void; children?: preact.ComponentChildren }) {
+  return (
+    <div class="toggle-row" style={disabled ? 'opacity:0.45' : undefined}>
+      <span class="toggle-name">{label}{children}</span>
+      <label class="toggle-switch">
+        <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+        <span class="toggle-slider" />
+      </label>
+    </div>
+  );
+}
 
 function RoomForm({ r }: { r: RoomData }) {
   const pending = useRef<{ settings: RoomSettings; at: number } | null>(null);
@@ -300,39 +393,48 @@ function RoomForm({ r }: { r: RoomData }) {
     store.saveSettings(out);
   };
   const val = (e: Event) => (e.target as HTMLInputElement).value;
-  const on = (e: Event) => (e.target as HTMLInputElement).checked;
+  const select = (label: string, value: string, testid: string | undefined, onChange: (v: string) => void, options: preact.ComponentChildren, hint?: string) => (
+    <div class="setting-row">
+      <label class="setting-label">{label}</label>
+      <select class="setting-select" aria-label={label} value={value} data-testid={testid} onChange={(e) => onChange(val(e))}>{options}</select>
+      {hint && <small class="setting-hint">{hint}</small>}
+    </div>
+  );
+  const number = (label: string, value: number, min: number, max: number, step: number, testid: string | undefined, onChange: (n: number) => void, disabled = false) => (
+    <div class="setting-row" style={disabled ? 'opacity:0.45' : undefined}>
+      <span class="setting-label">{label}</span>
+      <div class="timer-input">
+        <input type="number" aria-label={label} min={min} max={max} step={step} value={value} disabled={disabled} data-testid={testid} onChange={(e) => onChange(parseInt(val(e), 10))} />
+        <span class="unit">{t('modal.time_unit')}</span>
+      </div>
+    </div>
+  );
   return (
-    <div class="v2-form" data-testid="settings-form">
-      <label>{t('modal.board_size')}
-        <select value={String(s.boardSize)} data-testid="set-board" onChange={(e) => save({ boardSize: parseInt(val(e), 10) })}>
-          {[15, 17, 19, 20].map((n) => <option key={n} value={n}>{n}×{n}</option>)}
-        </select></label>
-      <label>{t('modal.win_rule')}
-        <select value={s.winningRule || 'freestyle'} data-testid="set-rule" onChange={(e) => save({ winningRule: val(e) })}>
-          {RULES.map((k) => <option key={k} value={k}>{t(`rule.${k}`)}</option>)}
-        </select></label>
-      <label class="v2-check"><input type="checkbox" checked={!!s.ruleWall} disabled={opening} onChange={(e) => save({ ruleWall: on(e) })} />{t('modal.rule_wall')}</label>
-      <label class="v2-check"><input type="checkbox" checked={!!s.rulePortal} disabled={opening} onChange={(e) => save({ rulePortal: on(e) })} />{t('modal.rule_portal')}</label>
-      <label>{t('modal.opening')}
-        <select value={openingOf(s)} data-testid="set-opening" onChange={(e) => save({ opening: val(e) })}>
-          <option value="none">{t('rule.none')}</option>
-          <option value="swap2">Swap2</option>
-          <option value="taraguchi10" disabled={!renju15}>{t('rule.opening_taraguchi10')}</option>
-          <option value="yamaguchi" disabled={!renju15}>{t('rule.opening_yamaguchi')}</option>
-        </select></label>
-      {s.winningRule === 'renju' && !renju15 && <small class="v2-muted">{t('modal.opening_renju_hint')}</small>}
-      <label class="v2-check"><input type="checkbox" checked={s.ranked !== false} disabled={rankedBlocked} onChange={(e) => save({ ranked: on(e) })} />
-        {t('room.ranked')}{rankedBlocked && <small> ({t('room.ranked_guest_hint')})</small>}</label>
-      <label>{t('modal.timer_mode')}
-        <select value={s.timerMode} onChange={(e) => save({ timerMode: val(e) })}>
-          <option value="per_move">{t('modal.per_move')}</option>
-          <option value="per_game">{t('modal.per_game')}</option>
-          <option value="blitz">{t('modal.blitz')}</option>
-        </select></label>
-      <label>{t('modal.time_label')}
-        <input type="number" min={5} max={3600} step={5} value={s.timerSeconds} data-testid="set-timer" onChange={(e) => save({ timerSeconds: parseInt(val(e), 10) })} /> {t('modal.time_unit')}</label>
-      <label>{t('modal.time_plus')}
-        <input type="number" min={0} max={600} step={1} value={s.timerIncrementSeconds ?? 0} disabled={s.timerMode !== 'blitz'} onChange={(e) => save({ timerIncrementSeconds: parseInt(val(e), 10) })} /> {t('modal.time_unit')}</label>
+    <div class="v2-contents" data-testid="settings-form">
+      {select(t('modal.board_size'), String(s.boardSize), 'set-board', (v) => save({ boardSize: parseInt(v, 10) }), [15, 17, 19, 20].map((n) => <option key={n} value={n}>{n}×{n}</option>))}
+      {select(t('modal.win_rule'), s.winningRule || 'freestyle', 'set-rule', (v) => save({ winningRule: v }), RULES.map((k) => <option key={k} value={k}>{t(`rule.${k}`)}</option>))}
+      <div class="setting-row">
+        <Switch label={t('modal.rule_wall')} checked={!!s.ruleWall} disabled={opening} onChange={(on) => save({ ruleWall: on })} />
+        <Switch label={t('modal.rule_portal')} checked={!!s.rulePortal} disabled={opening} onChange={(on) => save({ rulePortal: on })} />
+      </div>
+      {select(t('modal.opening'), openingOf(s), 'set-opening', (v) => save({ opening: v }), <>
+        <option value="none">{t('rule.none')}</option>
+        <option value="swap2">Swap2</option>
+        <option value="taraguchi10" disabled={!renju15}>{t('rule.opening_taraguchi10')}</option>
+        <option value="yamaguchi" disabled={!renju15}>{t('rule.opening_yamaguchi')}</option>
+      </>, s.winningRule === 'renju' && !renju15 ? t('modal.opening_renju_hint') : undefined)}
+      <div class="setting-row">
+        <Switch label={t('room.ranked')} checked={s.ranked !== false} disabled={rankedBlocked} onChange={(on) => save({ ranked: on })}>
+          {rankedBlocked && <small> ({t('room.ranked_guest_hint')})</small>}
+        </Switch>
+      </div>
+      {select(t('modal.timer_mode'), s.timerMode ?? 'per_move', undefined, (v) => save({ timerMode: v as RoomSettings['timerMode'] }), <>
+        <option value="per_move">{t('modal.per_move')}</option>
+        <option value="per_game">{t('modal.per_game')}</option>
+        <option value="blitz">{t('modal.blitz')}</option>
+      </>)}
+      {number(t('modal.time_label'), s.timerSeconds ?? 60, 5, 3600, 5, 'set-timer', (n) => save({ timerSeconds: n }))}
+      {number(t('modal.time_plus'), s.timerIncrementSeconds ?? 0, 0, 600, 1, undefined, (n) => save({ timerIncrementSeconds: n }), s.timerMode !== 'blitz')}
     </div>
   );
 }
@@ -348,11 +450,15 @@ function Volumes() {
       {VOLUMES.map(([ch, key]) => {
         const pct = Math.round(a.getChannelVolume(ch) * 100);
         return (
-          <label key={ch}>{t(key)}
-            <input type="range" min={0} max={100} step={5} value={pct} data-testid={`vol-${ch}`}
-              onInput={(e) => { a.setChannelVolume(ch, Number((e.target as HTMLInputElement).value) / 100); bump((n) => n + 1); }}
-              onChange={() => a.preview(ch)} /> <output>{pct}%</output>
-          </label>
+          <div key={ch} class="setting-row setting-row--volume">
+            <label class="setting-label">{t(key)}</label>
+            <span class="gset-range-wrap">
+              <input type="range" class="gset-range" aria-label={t(key)} min={0} max={100} step={5} value={pct} data-testid={`vol-${ch}`}
+                onInput={(e) => { a.setChannelVolume(ch, Number((e.target as HTMLInputElement).value) / 100); bump((n) => n + 1); }}
+                onChange={() => a.preview(ch)} />
+              <output class="gset-range__val">{pct}%</output>
+            </span>
+          </div>
         );
       })}
     </>
@@ -361,13 +467,26 @@ function Volumes() {
 
 function Settings({ r }: { r: RoomData }) {
   const host = r.hostId === myId() && r.state !== 'playing';
-  return (
-    <section class="v2-settings">
-      <h4>{t('settings.group_room')} <small class="v2-muted">{t(host ? 'settings.group_room_hint_host' : 'settings.group_room_hint_guest')}</small></h4>
-      {host ? <RoomForm r={r} /> : <p data-testid="settings-summary">{summary(r.settings)}</p>}
-      <h4>{t('settings.group_personal')} <small class="v2-muted">{t('settings.group_personal_hint')}</small></h4>
-      <div class="v2-form"><Volumes /></div>
+  const group = (title: string, hint: string, body: preact.ComponentChildren) => (
+    <section class="settings-group">
+      <header class="settings-group__head"><h4 class="settings-group__title">{t(title)}</h4><span class="settings-group__hint">{t(hint)}</span></header>
+      <div class="settings-group__body">{body}</div>
     </section>
+  );
+  return (
+    <div id="settings-panel" class="settings-panel">
+      <div class="settings-panel__body open" id="settings-body">
+        {group('settings.group_room', host ? 'settings.group_room_hint_host' : 'settings.group_room_hint_guest',
+          host ? <RoomForm r={r} /> : <p class="settings-summary" data-testid="settings-summary">{summary(r.settings)}</p>)}
+        {group('settings.group_personal', 'settings.group_personal_hint', <>
+          <Link class="board-look-link" to="/settings#look">
+            <span class="board-look-link__t"><b>{t('room.board_look')}</b><small>{t('room.board_look_hint')}</small></span>
+            <Icon name="ph-regular-caret-right" />
+          </Link>
+          <Volumes />
+        </>)}
+      </div>
+    </div>
   );
 }
 
@@ -408,77 +527,264 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
   const shown = (players ?? []).filter((p) => `${p.displayName} ${p.username}`.toLowerCase().includes(needle));
   const line = !players ? status : !players.length ? t('room.invite_none') : !shown.length ? t('room.invite_no_match') : '';
   return (
-    <div class="v2-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="v2-dialog" role="dialog" aria-modal="true" aria-label={t('room.invite_title')} data-testid="invite">
-        <header class="v2-row"><h2>{t('room.invite_title')}</h2><button type="button" class="pbtn" aria-label={t('common.close_x')} onClick={onClose}>×</button></header>
-        <input type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        {line && <p role="status">{line}</p>}
-        {err && <p role="alert" class="v2-err">{err}</p>}
-        <ul class="v2-list">{shown.map((p) => (
-          <li key={p.username}><span>{p.displayName} <small class="v2-muted">@{p.username}</small></span>
-            <button type="button" class="pbtn pbtn--primary" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
+    <div class="modal-overlay visible" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div class="modal rinv" role="dialog" aria-modal="true" aria-label={t('room.invite_title')} data-testid="invite">
+        <div class="rinv__head"><h2 class="rinv__title">{t('room.invite_title')}</h2><button type="button" class="rinv__x" aria-label={t('common.close_x')} onClick={onClose}>×</button></div>
+        <input class="rinv__search" type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        {line && <p class="rinv__status" role="status">{line}</p>}
+        {err && <p class="rinv__err" role="alert">{err}</p>}
+        <ul class="rinv__list">{shown.map((p) => (
+          <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
+            <button type="button" class="btn-primary rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
               {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</button></li>
         ))}</ul>
-        <p class="v2-muted">{t('room.invite_hint')}</p>
+        <p class="rinv__hint">{t('room.invite_hint')}</p>
       </div>
     </div>
   );
 }
 
-type Tab = 'chat' | 'people' | 'settings';
+// ── The ticket in the top bar and its menu (= room.html .rnav, room-ui.js #376) ─
+
+const SITE: Array<[string, string, string]> = [
+  ['/', 'play', 'shell.lobby'], ['/#rooms', 'grid-four', 'shell.rooms'], ['/tournaments', 'trophy', 'tabs.tournaments'],
+  ['/rankings', 'ranking', 'lobby.rankings'], ['/clubs', 'users-three', 'lobby.clubs'], ['/puzzles', 'target', 'shell.learn'],
+];
+
+function TopBar({ r, rated, locked, canInvite, url, onLeave, onInvite, onSettings, onQr }: {
+  r: RoomData | null; rated: boolean; locked: boolean; canInvite: boolean; url: string;
+  onLeave: () => void; onInvite: () => void; onSettings: () => void; onQr: () => void;
+}) {
+  const [pop, setPop] = useState<'menu' | 'rules' | null>(null);
+  const [copied, setCopied] = useState<'' | 'code' | 'link'>('');
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!pop) return undefined;
+    const out = (e: Event) => { if (!(e.target as Element).closest('#room-menu, #rules-pop, #btn-room-menu, #btn-room-rules, #btn-menu-rules')) setPop(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setPop(null); };
+    document.addEventListener('click', out);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('click', out); document.removeEventListener('keydown', key); };
+  }, [pop]);
+  const copy = async (what: 'code' | 'link', value: string) => {
+    try { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1800); } catch { /* no clipboard */ }
+  };
+  const list = r ? activeRules(r.settings) : [];
+  const mode = t(rated ? 'room.mode_rated' : 'room.mode_friendly');
+  const toggle = (what: 'menu' | 'rules') => {
+    // The desktop popover starts under the rules line; the phone sheet ignores this.
+    if (what === 'rules') nav.current?.querySelector<HTMLElement>('#rules-pop')?.style.setProperty('--rules-x', `${Math.max(8, (nav.current.querySelector<HTMLElement>('#btn-room-rules')?.offsetLeft ?? 0) - 8)}px`);
+    setPop(pop === what ? null : what);
+  };
+  const item = (id: string, testid: string, icon: string, label: string, on: () => void) => (
+    <button id={id} class="rmenu__item" type="button" data-testid={testid} onClick={on}><Icon name={`ph-regular-${icon}`} /><span>{label}</span></button>
+  );
+  return (
+    <>
+      <nav ref={nav} class="topnav rnav" role="navigation">
+        <Link to="/" class="topnav__brand rnav__brand" aria-label="Play3CR"><span class="topnav__title">Play<b>3CR</b></span></Link>
+        <span class="rnav__spacer" />
+        <div class="rnav__ticket">
+          {r && (
+            <span id="room-id-nav" class="rnav__code" role="button" tabIndex={0} title={`${r.roomName ?? r.roomId} — ${t('room.link_copy')}`} onClick={() => copy('code', r.roomId)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void copy('code', r.roomId); } }}>
+              <span class="rnav__code-text" data-testid="room-id">{r.roomId}</span><Icon name={copied === 'code' ? 'ph-regular-check' : 'ph-regular-copy'} class="rnav__copy" />
+            </span>
+          )}
+          <button id="btn-room-rules" class="rnav__meta" type="button" data-testid="rules-open" aria-haspopup="dialog" aria-expanded={pop === 'rules'} aria-controls="rules-pop" title={t('room.rules_open')} onClick={() => toggle('rules')}>
+            {r && <span id="room-mode-badge" class={`mode-badge mode-badge--${rated ? 'rated' : 'friendly'}`} title={mode} data-testid="mode"><Icon name={`ph-regular-${rated ? 'trophy' : 'handshake'}`} /><span>{mode}</span></span>}
+            <span id="room-rules-text" class="rnav__rules">
+              {r && <><span class="rnav__rules-full"><Pills names={list.map((x) => x.name)} /></span>
+                <span class="rnav__rules-short" aria-hidden="true">{list[0]!.name}{list.length > 1 ? ` +${list.length - 1}` : ''}</span></>}
+            </span>
+            <Icon name="ph-regular-info" class="rnav__info" />
+          </button>
+        </div>
+        <span class="rnav__spacer" />
+        <button id="btn-leave" class="topnav__btn rnav__leave" type="button" data-testid="leave" title={t('nav.leave')} aria-label={t('nav.leave')} onClick={onLeave}>
+          <Icon name="ph-regular-sign-out" /><span class="rnav__leave-text">{t('nav.leave')}</span>
+        </button>
+        <button id="btn-room-menu" class="topnav__btn rnav__menu" type="button" data-testid="room-menu" aria-haspopup="true" aria-expanded={pop === 'menu'} aria-controls="room-menu" title={t('room.menu')} aria-label={t('room.menu')} onClick={() => toggle('menu')}>
+          <Icon name="ph-regular-list" class="rnav__menu-open" /><Icon name="ph-regular-x" class="rnav__menu-close" />
+        </button>
+
+        <div id="room-menu" class="rmenu" hidden={pop !== 'menu'}>
+          <div id="room-menu-title" class="rmenu__title">
+            {r && <><span class="rmenu__code">{t('room.table_label', { code: r.roomId })}</span><span class="rsr">, </span><span class={`rpill rpill--${rated ? 'rated' : 'friendly'}`}>{mode}</span></>}
+          </div>
+          <button id="btn-menu-rules" class="rmenu__item rmenu__item--rules" type="button" onClick={() => toggle('rules')}>
+            <Icon name="ph-regular-info" /><span>{t('rules.title')}</span>
+            <span id="room-menu-rules" class="rmenu__sub">{r && <Pills names={list.length > 1 ? [list[0]!.name, `+${list.length - 1}`] : [list[0]!.name]} />}</span>
+          </button>
+          {r && item('btn-room-qr', 'qr-open', 'qr-code', t('room.qr_title'), () => { setPop(null); onQr(); })}
+          {r && item('btn-room-invite', 'copy-link', 'copy', t(copied === 'link' ? 'room.invite_copied' : 'room.invite_copy'), () => void copy('link', url))}
+          {canInvite && item('btn-room-invite-player', 'invite-open', 'user-plus', t('room.invite_player'), () => { setPop(null); onInvite(); })}
+          {item('btn-room-settings', 'room-settings', 'gear-six', t('gset.title'), () => { setPop(null); onSettings(); })}
+          {!locked && (
+            <nav id="room-site-links" class="rmenu__go" aria-label={t('shell.nav')}>
+              <div class="rmenu__head">{t('room.go_to')}</div>
+              <div class="rmenu__grid">{SITE.map(([to, icon, key]) => (
+                <a key={to} href={href(to)} onClick={(e) => { e.preventDefault(); navigate(to); }}><Icon name={`ph-regular-${icon}`} /><span>{t(key)}</span></a>
+              ))}</div>
+            </nav>
+          )}
+        </div>
+
+        <div id="rules-pop" class="rules-pop" role="dialog" aria-labelledby="rules-pop-title" hidden={pop !== 'rules'} data-testid={pop === 'rules' ? 'rules' : undefined}>
+          <h2 id="rules-pop-title" class="rules-pop__title">{t('rules.title')}</h2>
+          {r && pop === 'rules' && <RulesBody settings={r.settings} />}
+        </div>
+      </nav>
+      <div id="rnav-scrim" class="rnav-scrim" hidden={!pop} onClick={() => setPop(null)} />
+    </>
+  );
+}
+
+// ── Page (= room.html) ──────────────────────────────────────────────────────
+
+type Tab = 'moves' | 'chat' | 'people' | 'settings';
 
 export default function Room() {
   const host = useRef<HTMLDivElement>(null);
+  const reacts = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>('chat');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [inviting, setInviting] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState(false);
+  const arm = useArmed();
+  // room-arena.css is written against this body class, and the room has its own bar instead of the site's (app.tsx).
+  useLayoutEffect(() => {
+    const body = document.body.classList;
+    body.add('arena-room');
+    body.remove('pl', 'pshell', 'zen-lobby', 'is-home');
+    return () => { body.remove('arena-room', 'stage-sheet-open'); body.add('pl', 'pshell'); };
+  }, []);
   useEffect(() => store.mountBoard(host.current!), []);
+  useEffect(bindRoomKeyboard, []);
+  useEffect(() => store.bindReactions((kind) => burst(reacts.current!, kind)), []);
+  const phone = isPhone.value;
+  const open = phone && sheetOpen;
+  const chatVisible = tab === 'chat' && (!phone || open);
+  const seen = useRef(chatVisible);
+  seen.current = chatVisible;
+  useEffect(() => onChatLine((l) => { if (!l.sys && !seen.current) setUnread((n) => n + 1); }), []);
+  useEffect(() => { if (chatVisible) setUnread(0); }, [chatVisible]);
+  // A closed phone sheet is off screen: keep it out of the tab order too.
+  useEffect(() => { sheet.current?.toggleAttribute('inert', phone && !open); document.body.classList.toggle('stage-sheet-open', open); });
+  useEffect(() => {
+    if (!open) return undefined;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetOpen(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open]);
   const r = store.room.value;
   const g = store.game.value;
   const player = !!g?.players.some((p) => p.userId === myId());
   const live = !!g && g.status !== 'finished';
   const control = store.controlling.value;
   const seats = ([1, 2] as const).map((s) => r?.users.find((u) => u.slot === s));
+  // = room-ui.js renderPlayerCards: the opponent on top, you at the bottom (a spectator: seat #2, then #1).
+  const mySlot = r?.users.find((u) => u.userId === myId())?.slot;
+  const order: Array<1 | 2> = mySlot === 2 ? [1, 2] : [2, 1];
+  const hero = r && <ScoreHero r={r} left={seats[order[0]! - 1]} right={seats[order[1]! - 1]} />;
+  // = room-ui.js: the site links leave the room, so a seated player loses them mid-game (#191).
+  const locked = g?.status === 'ongoing' && !!mySlot;
   const winner = g?.result && g.players.find((p) => p.userId === g.result!.winner);
-  const canInvite = !!r && r.hostId === myId() && !me.value?.isGuest;
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(location.origin + href(roomPath(r!.roomId))); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* no clipboard */ }
-  };
-  const tabBtn = (id: Tab, key: string) => (
-    <button type="button" role="tab" aria-selected={tab === id} class={`v2-tab${tab === id ? ' is-on' : ''}`} data-testid={`tab-${id}`} onClick={() => setTab(id)}>{t(key)}</button>
+  const url = r ? location.origin + href(roomPath(r.roomId)) : '';
+  const ongoing = g?.status === 'ongoing';
+  const tabBtn = (id: Tab, icon: string, label: preact.ComponentChildren, hidden = false) => (
+    <button type="button" role="tab" aria-selected={tab === id} class={`tab-btn${tab === id ? ' tab-btn--active' : ''}`} data-tab={`tab-${id === 'people' ? 'users' : id}`} data-testid={`tab-${id}`} hidden={hidden} onClick={() => setTab(id)}>
+      <Icon name={`ph-regular-${icon}`} />{label}
+    </button>
   );
+  const pane = (id: Tab, body: preact.ComponentChildren) => (
+    <div class={`tab-content${tab === id ? ' tab-content--active' : ''}`} id={`tab-${id === 'people' ? 'users' : id}`}>{tab === id && body}</div>
+  );
+  // = room-stage.js: unread lines open the sheet on Chat; a swipe up on the stage under the board opens it too.
+  const openSheet = () => { if (unread > 0) setTab('chat'); setSheetOpen(true); };
+  const sheetButton = () => { if (open) setSheetOpen(false); else openSheet(); };
+  const swipeY = useRef<number | null>(null);
   return (
-    <main class="v2-room" data-status={g?.status ?? 'none'} data-controlling={String(control)}>
-      <div ref={host} class="v2-board" />
-      <aside class="v2-rail">
-        {!r && <p role="status">{t('room.entering')}</p>}
-        {r && <>
-          <header class="v2-row"><b data-testid="room-id" title={r.roomName}>{r.roomId}</b>
-            <span class="v2-row">
-              <button type="button" class="pbtn" data-testid="copy-link" onClick={copy}>{t(copied ? 'room.invite_copied' : 'room.invite_copy')}</button>
-              {canInvite && <button type="button" class="pbtn" data-testid="invite-open" onClick={() => setInviting(true)}>{t('room.invite_player')}</button>}
-              <button type="button" class="pbtn" data-testid="leave" onClick={() => { if (!(live && player && control) || confirm(t('room.confirm_leave'))) store.leaveRoom(); }}>{t('nav.leave')}</button>
-            </span>
-          </header>
-          <Seat slot={1} user={seats[0]} />
-          <Seat slot={2} user={seats[1]} />
-          {live && player && !control && (
-            <div class="v2-box" role="alert"><p>{t('room.view_only_tab')}</p>
-              <button type="button" class="pbtn pbtn--primary" data-testid="take-control" onClick={store.takeControl}>{t('room.btn_play_here')}</button></div>
+    <>
+      {!r && (
+        <div class="game-overlay visible" id="room-entry-overlay">
+          <div class="game-overlay__card"><div class="game-overlay__icon"><Icon name="ph-regular-hourglass" /></div><div class="game-overlay__result" role="status">{t('room.entering')}</div></div>
+        </div>
+      )}
+      <TopBar r={r} rated={!!r && isRated(r, live ? g!.rated : undefined)} locked={locked} canInvite={!!r && r.hostId === myId() && !me.value?.isGuest} url={url}
+        onLeave={() => { if (!(live && player && control) || confirm(t('room.confirm_leave'))) store.leaveRoom(); }}
+        onInvite={() => setInviting(true)} onQr={() => setQr(true)} onSettings={() => { setTab('settings'); if (phone) setSheetOpen(true); }} />
+      <main class="room v2-room" role="main" data-status={g?.status ?? 'none'} data-controlling={String(control)} data-locked={String(locked)}>
+        <section class="board-area-shell" id="board-area-shell">
+          <div ref={host} class="board-area" id="board-area" />
+          {r && <StartModal r={r} seats={seats} />}
+        </section>
+
+        <aside class="rail" id="rail" aria-label={t('room.tab_moves')}>
+          {r && <Seat key="top" slot={order[0]!} user={seats[order[0]! - 1]} top />}
+          <div class="scorecard" id="scorecard">
+            <div class="scorecard__title">{t('room.tab_scores')}</div>
+            {!phone && hero}
+            <p class="scorecard__empty">{t('room.score_empty')}</p>
+          </div>
+
+          <div class="rpanel">
+            <Toasts armed={arm.armed} offersOn={ongoing && player} canAnswer={control} viewOnly={live && player && !control} />
+            <div ref={sheet} class="rsheet" id="rsheet" data-testid="sheet" data-open={String(open)}>
+              <button class="rsheet__grab" id="rsheet-grab" type="button" aria-label={t('room.sheet_close')} onClick={() => setSheetOpen(false)}><span aria-hidden="true" /></button>
+              <div class="sidebar-tabs ui-tabs--folder" role="tablist">
+                {tabBtn('moves', 'list-numbers', <span class="tab-btn__label">{t('room.tab_moves')}</span>)}
+                {tabBtn('chat', 'chat-circle', <span class="tab-btn__label">{t('room.tab_chat')}</span>)}
+                {tabBtn('people', phone ? 'trophy' : 'eye', <span class="tab-btn__label">{t(phone ? 'room.tab_scores' : 'room.tab_spectators')}</span>,
+                  !phone && !!r && !watchers(r).length && !store.scoreRows(r).length)}
+                {tabBtn('settings', 'gear-six', <span class="tab-btn__label">{t('room.tab_settings')}</span>)}
+              </div>
+              {pane('moves', <Moves />)}
+              {pane('chat', r && <Chat visible={chatVisible} />)}
+              {pane('people', r && <>{phone && hero}<Scores r={r} /></>)}
+              {pane('settings', r && <Settings r={r} />)}
+            </div>
+          </div>
+
+          <div class="game-controls" id="game-controls">
+            {g?.opening && ongoing && control && <Opening />}
+            {ongoing && !g!.opening && player && control && <Actions {...arm} />}
+            {g?.status === 'finished' && <p class="swap2-hint" data-testid="result">{winner ? t('v2.win', { name: winner.displayName }) : t('v2.draw')}</p>}
+            {g?.status === 'finished' && <EnginePanel gameId={g.gameId} boardSize={store.currentGame()?.boardSize ?? 17} />}
+          </div>
+
+          {r && <Seat key="bottom" slot={order[1]!} user={seats[order[1]! - 1]} top={false} />}
+
+          <div class="stage" id="stage" aria-hidden="true" onPointerDown={(e) => { swipeY.current = e.clientY; }} onPointerCancel={() => { swipeY.current = null; }}
+            onPointerUp={(e) => { if (swipeY.current !== null && swipeY.current - e.clientY > 30 && phone) openSheet(); swipeY.current = null; }}>
+            <button class="stage__handle" id="stage-handle" type="button" tabIndex={-1} onClick={openSheet}><span /></button>
+            {r && <Passing chatHidden={!chatVisible} decode={decodeChatText} />}
+            <div ref={reacts} class="stage__reacts" id="stage-reacts" data-testid="reacts" />
+          </div>
+          {r && (
+            <div class="rdock" id="rdock">
+              <Audience r={r} />
+              <ChatInput />
+              <button class="rdock__btn rdock__btn--react" id="btn-react" type="button" data-testid="react" title={t('room.react')} aria-label={t('room.react')} onClick={store.react}><span aria-hidden="true">👏</span></button>
+              <button class="rdock__btn" id="btn-sheet" type="button" data-testid="sheet-open" aria-expanded={open} aria-controls="rsheet" title={t('room.sheet_open')} aria-label={t('room.sheet_open')} onClick={sheetButton}>
+                <Icon name="ph-regular-chat-circle" />{unread > 0 && phone && <span class="rdock__badge" id="sheet-badge" data-testid="unread">{unread > 9 ? '9+' : unread}</span>}
+              </button>
+            </div>
           )}
-          {g?.opening && g.status === 'ongoing' && control && <Opening />}
-          {g?.status === 'ongoing' && player && <Offers canAnswer={control} />}
-          {g?.status === 'ongoing' && !g.opening && player && control && <Actions />}
-          {g?.status === 'finished' && <p class="v2-box" data-testid="result">{winner ? t('v2.win', { name: winner.displayName }) : t('v2.draw')}</p>}
-          {!live && <StartBox seats={seats} />}
-          {g?.status === 'finished' && <EnginePanel gameId={g.gameId} boardSize={store.currentGame()?.boardSize ?? 17} />}
-          <nav class="v2-tabs" role="tablist">{tabBtn('chat', 'room.tab_chat')}{tabBtn('people', 'room.tab_spectators')}{tabBtn('settings', 'room.tab_settings')}</nav>
-          {tab === 'chat' && <Chat />}
-          {tab === 'people' && <People r={r} />}
-          {tab === 'settings' && <Settings r={r} />}
-          {inviting && <InviteDialog roomId={r.roomId} onClose={() => setInviting(false)} />}
-        </>}
-      </aside>
-    </main>
+        </aside>
+        {open && <div class="rsheet-scrim" id="rsheet-scrim" data-testid="sheet-scrim" onClick={() => setSheetOpen(false)} />}
+      </main>
+      {r && (
+        <div class="speech-layer" id="speech-layer" aria-hidden="true">
+          <Bubble userId={seats[order[0]! - 1]?.userId ?? ''} top decode={decodeChatText} />
+          <Bubble userId={seats[order[1]! - 1]?.userId ?? ''} top={false} decode={decodeChatText} />
+        </div>
+      )}
+      {inviting && r && <InviteDialog roomId={r.roomId} onClose={() => setInviting(false)} />}
+      {qr && r && <QrDialog code={r.roomId} url={url} onClose={() => setQr(false)} />}
+    </>
   );
 }
+

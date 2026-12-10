@@ -195,9 +195,12 @@ app.use('/engine', createEngineFilesRouter({
 // navigations through Cloudflare get the route cookie (ticket) for eligible countries.
 if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sessionManager));
 
-// v2 SPA prototype (F580), off unless V2_ENABLED. After the route cookie (v2 pages open the socket too), before
-// express.static and the catch-all.
-if (config.V2_ENABLED) app.use('/v2', require('./v2/serve').createV2Router({ directCfg, sessionManager }));
+// v2 SPA (F580), off unless V2_ENABLED. After the route cookie (v2 pages open the socket too), before
+// express.static and the catch-all. V2_ROOT (#599): its pages at `/`; v1's routes below serve whatever it doesn't.
+const v2 = require('./v2/serve');
+if (config.V2_ENABLED) app.use('/v2', v2.createV2Router({ directCfg, sessionManager, root: config.V2_ROOT }));
+const v2Root = config.V2_ROOT ? v2.createV2RootPages() : null;
+if (v2Root) app.use(v2Root.router);
 
 // Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
 app.use(indexLinkHints(clientPath));
@@ -274,6 +277,9 @@ app.get('/history.html', (req, res) => {
 app.get('/u/:username', seoPage(path.join(clientPath, 'profile.html'), 'profile', (req) => ({ username: req.params.username }), setHtmlHeaders));
 app.use('/api', tournamentGamesRouter);
 
+// #599: v2's clean page URLs (room invites /room?id=…) still open the v1 page while V2_ROOT is off (rollback).
+app.use(v2.v1AliasRouter());
+
 // Catch-all: serve login page for unknown routes (SPA-style fallback)
 app.get('*', (req, res) => {
   // If not an API request, redirect to login
@@ -284,6 +290,7 @@ app.get('*', (req, res) => {
     return;
   }
   if (!req.path.startsWith('/api')) {
+    if (v2Root && v2Root.missing(req, res)) return;
     // Same policy as express.static gives HTML — this path bypasses its
     // setHeaders hook, so set it explicitly (TODO.md #106). Browser policy only: this answers
     // every unknown URL, so letting the edge cache it would fill the cache with junk keys.

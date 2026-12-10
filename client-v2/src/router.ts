@@ -1,24 +1,39 @@
-/** router.ts — routes on the History API. `/v2/x` and `/en/v2/x` are the same route in two languages. */
+/**
+ * router.ts — routes on the History API. `/x` and `/en/x` are the same route in two languages. The SPA lives at `/v2`
+ * (prototype) or at `/` (V2_ROOT, #599): the same build serves both, so the base is read from the URL the page opened on.
+ */
 import { signal } from '@preact/signals';
 
 export type RouteName =
   | 'home' | 'login' | 'rankings' | 'room' | 'lab' | 'social' | 'settings' | 'profile' | 'replay'
+  | 'clubs' | 'club' | 'tournament' | 'tournament-match' | 'admin'
   | 'puzzles' | 'puzzles_play' | 'puzzles_mine' | 'puzzles_editor' | 'missing';
-export interface Route { name: RouteName; query: URLSearchParams }
+/** `hash` picks a view inside a page, as in v1 (`/#rooms`). */
+export interface Route { name: RouteName; query: URLSearchParams; hash: string }
 
 // .html names: where the shared v1 SocketClient sends a signed-out or kicked tab (relative URLs).
 const PATHS: Record<string, RouteName> = {
-  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/room': 'room', '/lab': 'lab',
-  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile',
-  '/replay': 'replay', '/replay.html': 'replay',
+  '/': 'home', '/index.html': 'home', '/login': 'login', '/login.html': 'login', '/rankings': 'rankings', '/rankings.html': 'rankings', '/room': 'room', '/room.html': 'room', '/lab': 'lab',
+  '/social': 'social', '/social.html': 'social', '/settings': 'settings', '/settings.html': 'settings', '/profile': 'profile', '/profile.html': 'profile',
+  '/replay': 'replay', '/replay.html': 'replay', '/clubs': 'clubs', '/clubs.html': 'clubs',
+  '/tournaments': 'tournament', '/tournaments.html': 'tournament', '/tournament': 'tournament', '/tournament.html': 'tournament',
+  '/tournament-match': 'tournament-match', '/tournament-match.html': 'tournament-match',
+  '/admin': 'admin', '/admin.html': 'admin',
   '/puzzles': 'puzzles', '/puzzles.html': 'puzzles',
   '/puzzles/mine': 'puzzles_mine', '/puzzles-mine.html': 'puzzles_mine',
   '/puzzles/new': 'puzzles_editor', '/puzzle-editor.html': 'puzzles_editor',
   '/puzzle': 'puzzles_play', '/puzzle.html': 'puzzles_play',
 };
-const PREFIX = /^(?:\/en)?\/v2(?=\/|$)/;
+const PREFIX = /^(?:\/en(?=\/|$))?(?:\/v2(?=\/|$))?/;
 
-export function parse(url: { pathname: string; search: string }): Route {
+/** '/v2' when the page was opened under the prototype prefix, '' at the root. */
+export const appBase = (): string => (/^(?:\/en)?\/v2(?=\/|$)/.test(location.pathname) ? '/v2' : '');
+
+export function parse(url: { pathname: string; search: string; hash?: string }): Route {
+  return { ...match(url), hash: url.hash ?? '' };
+}
+
+function match(url: { pathname: string; search: string }): Omit<Route, 'hash'> {
   const p = url.pathname.replace(PREFIX, '').replace(/(.)\/+$/, '$1') || '/';
   const query = new URLSearchParams(url.search);
   // /u/<username> (v1's public profile URL) → the profile route with the name in `u`; bare /profile is the viewer's own.
@@ -26,6 +41,11 @@ export function parse(url: { pathname: string; search: string }): Route {
   if (u) {
     try { query.set('u', decodeURIComponent(u[1]!)); } catch { return { name: 'missing', query }; }
     return { name: 'profile', query };
+  }
+  const c = /^\/c\/([^/]+)$/.exec(p);
+  if (c) {
+    try { query.set('slug', decodeURIComponent(c[1]!)); } catch { return { name: 'missing', query }; }
+    return { name: 'club', query };
   }
   const rp = /^\/replay\/([^/]+)$/.exec(p);
   if (rp) {
@@ -61,7 +81,7 @@ function allowNavigate(to: string): boolean {
 
 /** App path ('/rankings?x=1') → real URL, keeping the language prefix of the current one. */
 export function href(to: string): string {
-  return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + '/v2' + to;
+  return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + appBase() + to;
 }
 
 export function navigate(to: string, opts: { replace?: boolean; force?: boolean } = {}): boolean {
@@ -92,11 +112,13 @@ export function startRouter(): void {
 
 /** Same route under the other language's prefix (#548: the URL language wins on reload). */
 export function switchPrefix(l: 'vi' | 'en'): void {
-  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search);
+  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search + location.hash);
   lastUrl = location.pathname + location.search + location.hash;
 }
 
 export const roomPath = (id: string): string => `/room?id=${encodeURIComponent(id)}`;
+
+export const clubPath = (slug: string, channel?: string): string => `/c/${encodeURIComponent(slug)}${channel ? `#ch=${channel}` : ''}`;
 
 export const profilePath = (username: string): string => `/u/${encodeURIComponent(username)}`;
 
@@ -110,4 +132,17 @@ export function replayPath(id: string, opts: { source?: 'tournament'; move?: num
   if (typeof opts.move === 'number' && Number.isInteger(opts.move) && opts.move > 0) q.set('move', String(opts.move));
   const qs = q.toString();
   return `/replay/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`;
+}
+
+export function tournamentPath(id?: string, opts: { ready?: string; report?: string; pairing?: string } = {}): string {
+  if (!id) return '/tournaments';
+  const q = new URLSearchParams({ id });
+  if (opts.ready) q.set('ready', opts.ready);
+  if (opts.report) q.set('report', opts.report);
+  if (opts.pairing) q.set('pairing', opts.pairing);
+  return `/tournament?${q.toString()}`;
+}
+
+export function tournamentMatchPath(tournamentId: string, pairingId: string): string {
+  return `/tournament-match?${new URLSearchParams({ tournamentId, pairingId }).toString()}`;
 }

@@ -140,7 +140,7 @@ describe('v2 Puzzles browse (F595)', () => {
     expect(root.querySelector('#pz-actions')).not.toBeNull();
     expect(root.querySelectorAll('#pz-shelves .pz-shelf')).toHaveLength(2);
     expect(root.querySelectorAll('[role="progressbar"]')).toHaveLength(2);
-    expect(root.querySelector('#pz-continue')?.getAttribute('href')).toBe('/v2/puzzle/p2');
+    expect(root.querySelector('#pz-continue')?.getAttribute('href')).toBe('/puzzle/p2');
     expect(root.querySelector('#pz-continue')?.textContent).toContain('Open Four');
     // XSS escaped: raw text, no injected <img> element.
     expect(root.querySelector('.pz-card__title')?.textContent).toBe('Fork <img src=x onerror=1>');
@@ -375,7 +375,7 @@ describe('v2 PuzzlesPlay (F595)', () => {
     const board = h.boards[0]!;
     expect(board.states.at(-1)?.interactive).toBe(false);
     expect(root.querySelector('#pz-title')?.textContent).toBe('Win in 1 #12');
-    expect(root.querySelector('#pz-solvers-list a')?.getAttribute('href')).toBe('/v2/u/bob');
+    expect(root.querySelector('#pz-solvers-list a')?.getAttribute('href')).toBe('/u/bob');
 
     // Clicking board while locked does nothing.
     board.opts.onCellClick(5, 5);
@@ -408,7 +408,7 @@ describe('v2 PuzzlesPlay (F595)', () => {
     await flush();
     expect(board.states.at(-1)?.interactive).toBe(true);
     expect((root.querySelector('#pz-next') as HTMLElement).hidden).toBe(false);
-    expect(root.querySelector('#pz-next-link')?.getAttribute('href')).toBe('/v2/puzzle/pz-2');
+    expect(root.querySelector('#pz-next-link')?.getAttribute('href')).toBe('/puzzle/pz-2');
 
     // Free study click places alternating stone; Reset clears study stones.
     board.opts.onCellClick(3, 3);

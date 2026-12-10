@@ -1,0 +1,4 @@
+/* admin.css — small layout additions for the v2 admin console (bundled only in the lazy admin chunk). */
+.adm .adm-panel[hidden] {
+  display: none;
+}

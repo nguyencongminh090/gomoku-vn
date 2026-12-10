@@ -8,7 +8,7 @@ import type { Side, TimerSync } from './types';
 
 const TIME_GRANTED_MARGIN_MS = 2000; // = room-socket.js
 
-export interface ClockView { text: HTMLElement; card: HTMLElement }
+export interface ClockView { text: HTMLElement; card: HTMLElement; turnClass?: string; lowClass?: string }
 
 export function formatClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec)); // = RoomUI.formatClock
@@ -118,8 +118,8 @@ export class RoomClock {
         : side === p.to ? Math.max(0, p.snapshot[side] - (Date.now() - p.at) / 1000) : p.snapshot[side];
       const text = formatClock(sec);
       if (v.text.textContent !== text) v.text.textContent = text;
-      v.card.classList.toggle('is-turn', turn === side);
-      v.card.classList.toggle('is-low', this.live && sec <= 10);
+      v.card.classList.toggle(v.turnClass ?? 'is-turn', turn === side);
+      v.card.classList.toggle(v.lowClass ?? 'is-low', this.live && sec <= 10);
     }
   }
 }

@@ -143,6 +143,7 @@ const { navigate } = await import('../src/router');
 const { connect, disconnect, me } = await import('../src/socket');
 const { engine } = await import('../src/engine');
 const { default: Replay } = await import('../src/pages/replay');
+const { EnginePanel } = await import('../src/engine-panel');
 
 const T0 = Date.parse('2026-11-20T20:00:00Z');
 const XS = [3, 3, 4, 4, 5, 5, 6, 6, 7];
@@ -246,7 +247,7 @@ describe('v2 Replay page (F594)', () => {
     const black = document.getElementById('replay-black')!;
     expect(black.querySelector('.rp-name')!.textContent).toBe('Lan <b>Anh</b>');
     expect(black.querySelector('b')).toBeNull();
-    expect(black.querySelector('a.rp-name')!.getAttribute('href')).toBe('/v2/u/lan_anh');
+    expect(black.querySelector('a.rp-name')!.getAttribute('href')).toBe('/u/lan_anh');
     expect(black.querySelector('.pav--rp img')!.getAttribute('src')).toBe('/api/profile/avatar/u1.webp?v=3');
     expect(black.querySelector('.rp-rating')!.textContent).toBe('1535');
     expect(black.querySelector('.rp-win')).not.toBeNull();
@@ -340,7 +341,7 @@ describe('v2 Replay page (F594)', () => {
     expect(delBtn.disabled).toBe(true);
   });
 
-  test('speed persistence, autoplay, share link, and export JSON', async () => {
+  test('speed persistence, autoplay and share link', async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     await mountReplay('/replay/g1?move=2');
@@ -355,13 +356,6 @@ describe('v2 Replay page (F594)', () => {
     await flush(2);
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/replay/g1?move=2`);
     expect(document.getElementById('rp-toast')!.hidden).toBe(false);
-
-    // Export JSON downloads blob and shows toast
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    document.getElementById('rp-export')!.click();
-    await flush(2);
-    expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(document.getElementById('rp-toast')!.textContent).toContain('JSON');
 
     // Autoplay advances with fake timers
     vi.useFakeTimers();
@@ -400,13 +394,14 @@ describe('v2 Replay page (F594)', () => {
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(document.getElementById('rr-msg')!.hidden).toBe(false);
 
-    // Tournament replay hides cheat report and engine panel
+    // Tournament replay hides the cheat report; no replay has an engine panel or export (v1 has neither)
     render(null, document.getElementById('app')!);
     await mountReplay('/replay/tg1?source=tournament', {
       '/api/tournament-games/tg1': { body: { game: makeGame({ id: 'tg1', tournament_id: 42 }) } },
     });
     expect(document.getElementById('replay-report')!.hidden).toBe(true);
-    expect(document.querySelector('[data-testid=rp-engine]')).toBeNull();
+    expect(document.querySelector('[data-testid=engine]')).toBeNull();
+    expect(document.getElementById('rp-export')).toBeNull();
   });
 
   test('load error shows alert and hides board controls', async () => {
@@ -417,16 +412,18 @@ describe('v2 Replay page (F594)', () => {
     expect(document.getElementById('rp-error')!.hidden).toBe(false);
   });
 
-  test('engine panel sends current ply, handles ENGINE_IN_LIVE_GAME denial, and disposes on route leave and game switch', async () => {
+  test('engine panel (room, lab) sends the ply and handles denial; engine.ts disposes it on game switch and route leave', async () => {
     const user: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
     h.setStoredUser(user);
     me.value = user;
     connect();
 
-    await mountReplay('/replay/g1?move=5', {
-      '/api/games/g1': { body: { game: makeGame({ id: 'g1' }) } },
-      '/api/games/g2': { body: { game: makeGame({ id: 'g2', black_player_name: 'Bob' }) } },
-    });
+    const panel = async (gameId: string) => {
+      render(<EnginePanel gameId={gameId} boardSize={15} ply={5} />, document.getElementById('app')!);
+      await flush(3);
+    };
+    navigate('/replay/g1?move=5');
+    await panel('g1');
 
     // Run engine at ply 5
     (document.querySelector('[data-testid=engine-run]') as HTMLButtonElement).click();
@@ -439,8 +436,8 @@ describe('v2 Replay page (F594)', () => {
     expect(resEl.textContent).toContain('H8');
     expect(resEl.textContent).toContain('68%');
 
-    // Stepping to another move on the same game does NOT dispose the engine (URL sync uses replaceState).
-    document.getElementById('btn-next')!.click();
+    // Another move of the same game does NOT dispose the engine.
+    navigate('/replay/g1?move=6', { replace: true });
     await flush(3);
     expect(engine.state.value).toBe('ready');
     expect(h.hosts[0]!.disposed).toBe(0);
@@ -453,7 +450,7 @@ describe('v2 Replay page (F594)', () => {
     expect(engine.state.value).toBe('searching');
 
     navigate('/replay/g2');
-    await flush(6);
+    await panel('g2');
     expect(h.hosts[0]!.disposed).toBe(1);
     expect(engine.result.value).toBeNull();
     expect(document.querySelector('[data-testid=engine-result]')).toBeNull();

@@ -740,7 +740,7 @@ test('chat: messages, system codes, rating and series lines; send with ack retry
   h.fire('rating:update', { category: 'freestyle', players: [{ userId: 'me', before: 1500, after: 1512, delta: 12 }] });
   h.fire('series:update', { total: 3, score: { me: 1, opp: 0 } });
   await flush();
-  const items = [...q('chat')!.querySelectorAll('li')].map((li) => li.textContent);
+  const items = [...q('chat')!.children].map((li) => (li.querySelector('.chat-msg__bubble') ?? li).textContent);
   expect(items[0]).toBe('opproom.player_tag<b>hi');
   expect(q('chat')!.querySelector('b b')).toBeNull(); // not parsed as markup
   expect(items[1]).toBe('sys.some_event');
@@ -765,7 +765,7 @@ test('scores and spectators: game:ended carries the score table; host kicks a wa
   h.fire('room:updated', { state: 'waiting', users: { upserts: [{ ...user('spec', 1), slot: null }, { ...user('away', 1), slot: null, presence: 'away' }] } });
   await flush();
   await click('tab-people');
-  expect([...q('score')!.querySelectorAll('tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
+  expect([...q('score')!.querySelectorAll('tbody tr')].map((tr) => tr.textContent)).toEqual(['me100', 'opp010']);
   expect(q('score-history')!.textContent).toContain('2–1');
   expect(q('spectators')!.textContent).toBe('specroom.kick'); // the away viewer is not listed (#373)
   await click('kick-spec');
@@ -847,4 +847,125 @@ test('invite: the host lists online players and invites one; a refusal shows the
 
 test('a guest host gets no invite button', async () => {
   expect(q('invite-open')).toBeNull();
+});
+
+// ── #600: rail extras ───────────────────────────────────────────────────────
+
+const rows = () => [...document.querySelectorAll('#moves-list li')].map((li) => li.textContent);
+const cur = () => document.querySelector('#moves-list .moves__cur')?.textContent;
+
+test('moves tab: appends per move without rendering, undo and a new game rebuild', async () => {
+  moved(0, 0, 1);
+  await click('tab-moves');
+  expect(rows()).toEqual(['1A15']); // bound after the move: drawn in full
+  let renders = 0;
+  const o = options as any; const old = o.__r;
+  o.__r = (v: unknown) => { renders++; old?.(v); };
+  moved(1, 1, 2); moved(2, 2, 3);
+  expect(renders).toBe(0);
+  o.__r = old;
+  expect(rows()).toEqual(['1A15B14', '2C13']);
+  expect(cur()).toBe('C13');
+  h.fire('game:undo_applied', { cleared: [{ x: 2, y: 2 }, { x: 1, y: 1 }], currentTurn: 'opp', moveCount: 1 });
+  expect([rows(), cur()]).toEqual([['1A15'], 'A15']);
+  h.fire('game:init', gameState({ gameId: 'g2' }));
+  await flush();
+  expect(rows()).toEqual(['room.moves_empty']);
+});
+
+test('👏: played here once and sent, throttled; others’ reactions float; neither renders', async () => {
+  const box = () => document.querySelector('[data-testid=reacts]')!;
+  let renders = 0;
+  const o = options as any; const old = o.__r;
+  o.__r = (v: unknown) => { renders++; old?.(v); };
+  store.react();
+  store.react();
+  expect([sent('room:react'), box().children.length]).toEqual([1, 5]);
+  h.fire('room:react', { kind: 'heart', fromId: 'opp' });
+  h.fire('room:react', { kind: 'nope', fromId: 'opp' });
+  expect([box().children.length, box().children[5]!.textContent, renders]).toEqual([10, '❤️', 0]);
+  o.__r = old;
+});
+
+test('quick match: the first game readies itself, no start button', async () => {
+  const waiting = joined({ gameState: null, state: 'waiting', matchmade: true, matchGames: 0, matchMax: 3 });
+  h.fire('room:joined', waiting);
+  await flush();
+  expect(sent('room:ready')).toBe(1);
+  expect(document.querySelector('[data-testid=ready]')).toBeNull();
+  expect(document.querySelector('[data-testid=match-end]')).toBeNull();
+});
+
+test('quick match: after a game offers the next one or home; at the cap only home', async () => {
+  h.fire('room:joined', joined({ gameState: gameState({ status: 'finished' }), state: 'waiting', matchmade: true, matchGames: 1, matchMax: 3, readyDeadline: Date.now() + 15000 }));
+  await flush();
+  const end = () => document.querySelector('[data-testid=match-end]')!;
+  expect(end().textContent).toContain('15s');
+  expect(sent('room:ready')).toBe(0); // the next game is asked for, never assumed
+  await click('ready');
+  expect(sent('room:ready')).toBe(1);
+  h.fire('room:updated', { matchGames: 3 });
+  await flush();
+  expect(end().querySelector('[data-testid=ready]')).toBeNull();
+  await click('match-home');
+  expect(sent('room:leave')).toBe(1);
+});
+
+test('rules of the table and the rated badge', async () => {
+  h.fire('room:joined', joined({ settings: { boardSize: 15, winningRule: 'caro', ruleWall: true }, gameState: gameState(), timerSync: sync('black') }));
+  await flush();
+  expect(document.querySelector('[data-testid=mode]')!.textContent).toBe('room.mode_friendly'); // gs.rated=false wins
+  await click('rules-open');
+  expect([...document.querySelectorAll('[data-testid=rules] [data-rule]')].map((s) => s.getAttribute('data-rule'))).toEqual(['caro', 'wall']);
+});
+
+test('chat on the stage: a player’s line by their seat, a spectator’s passes over the board', async () => {
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'gg &lt;3' });
+  h.fire('chat:message', { from: 'Zed', fromId: 'zed', text: 'hay' });
+  await flush();
+  expect(document.querySelector('[data-testid=bubble][data-user=opp]')!.textContent).toBe('gg <3');
+  expect(document.querySelector('[data-testid=passing] .fly__text')!.textContent).toBe('Zed hay');
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(document.querySelector('[data-testid=bubble]')).toBeNull();
+  expect(document.querySelector('[data-testid=passing]')!.children).toHaveLength(0);
+});
+
+test('score hero: head-to-head of the seats, dots, crosstable of everyone', async () => {
+  const entry = (userId: string, name: string, win: number, loss: number) => ({ userId, name, win, loss, draw: 0 });
+  h.fire('room:updated', {
+    scoreTable: { me: entry('me', 'me', 2, 1), opp: entry('opp', 'opp', 1, 2) },
+    scoreHistory: [{ players: [entry('me', 'me', 1, 0), entry('zed', 'Zed', 0, 1)] }],
+    gameLog: [{ winnerId: 'me', players: [{ userId: 'me' }, { userId: 'opp' }] }, { winnerId: 'opp', players: [{ userId: 'me' }, { userId: 'opp' }] }],
+  });
+  await flush();
+  expect(document.querySelector('.score-hero__num')!.textContent).toBe('1–2'); // opponent first, as the cards
+  expect([...document.querySelectorAll('.score-dot')].map((d) => d.className.slice(-1))).toEqual(['r', 'l']);
+  expect([...document.querySelectorAll('[data-testid=crosstable] tbody tr')].map((tr) => tr.textContent)).toEqual(['1me—2–11–03', '2opp1–2—1', '3Zed0–1—0']);
+});
+
+test('a pushed room (quick match) is joined, or the server refuses every game action', () => {
+  navigate('/');
+  vi.clearAllMocks();
+  h.fire('match:found', { roomId: '#QM1' });
+  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true }));
+  expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#QM1' });
+  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true })); // its answer
+  expect(h.client.enter).toHaveBeenCalledTimes(1);
+});
+
+test('phone: a swipe up on the stage opens the sheet, a swipe down or a tap does not (= room-stage.js, #604)', async () => {
+  const { isPhone } = await import('../src/room-extras');
+  isPhone.value = true;
+  await flush();
+  const stage = document.getElementById('stage')!;
+  const drag = async (from: number, to: number) => {
+    stage.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: from }));
+    stage.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientY: to }));
+    await flush();
+    return document.getElementById('rsheet')!.dataset.open;
+  };
+  expect(await drag(500, 480)).toBe('false');
+  expect(await drag(500, 600)).toBe('false');
+  expect(await drag(600, 500)).toBe('true');
+  isPhone.value = false;
 });

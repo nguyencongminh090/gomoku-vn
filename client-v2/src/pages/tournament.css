@@ -1,0 +1,36 @@
+@import '@v1/css/tournament.css';
+@import '@v1/css/tournaments-m4.css';
+
+.v2-tourn-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--c-ink);
+  color: var(--c-paper);
+  box-shadow: var(--shadow-lg);
+}
+
+.v2-tourn-toast button {
+  background: none;
+  border: 0;
+  color: var(--c-accent);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+:is(#panel-tournaments, .tm4-detail) .modal-overlay {
+  z-index: 70;
+}
+
+:is(#panel-tournaments, .tm4-detail) .modal-overlay .modal {
+  max-height: 88vh;
+  overflow-y: auto;
+}

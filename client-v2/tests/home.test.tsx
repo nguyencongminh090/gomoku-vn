@@ -1,4 +1,4 @@
-/** F592: Home/Lobby parity — public landing, active game banner, rooms list (paged/search/filter), online roster, create modal, quick-match. */
+/** F592: Home/Lobby parity — public landing, active game banner, rooms screen (paged), online roster, create modal, quick-match. */
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
@@ -102,7 +102,7 @@ test('signed-out Home shows public landing with guest CTA and login link', async
   expect(document.querySelector('[data-testid=rooms-section]')).toBeNull();
 });
 
-test('Home renders active game banner, room list (filter/search/paging), and online roster + DM handoff', async () => {
+test('Trang chủ shows the running game, news and live games from /api/home (#604: v1 DOM)', async () => {
   h.setStoredUser(MEMBER);
   me.value = MEMBER;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
@@ -138,12 +138,36 @@ test('Home renders active game banner, room list (filter/search/paging), and onl
   render(<Home />, document.getElementById('app')!);
   await flush();
 
-  // Active game banner + news + live featured card
-  expect(document.querySelector('[data-testid=active-game-banner]')?.textContent).toContain('Bob');
+  expect(document.querySelector('#screen-home [data-testid=active-game-banner]')?.textContent).toContain('Bob');
   expect(document.querySelector('[data-testid=home-news]')?.textContent).toContain('Season 2 live');
-  expect(document.querySelector('[data-testid=home-live-list] svg.v2-live-mini')).not.toBeNull();
+  expect(document.querySelector('[data-testid=home-live-list] .hh-game svg.hh-mini')).not.toBeNull();
+  expect(document.body.classList.contains('is-home')).toBe(true);
+  expect(document.querySelector('#panel-tables')).toBeNull();
+});
 
-  // Snapshot arrives with 2 rooms; stats says 5 total → pagination button appears
+test('Phòng (#rooms) is v1\'s room screen: cards, paging, patches, roster → user card → DM', async () => {
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    const s = String(url);
+    if (s === '/api/profile/card/u2') {
+      return {
+        ok: true,
+        json: async () => ({
+          userId: 'u2', username: 'bob', displayName: 'Bob', friendship: 'none', can: { friend: true, dm: true },
+          ratings: [{ category: 'freestyle', rating: 1520, rank: 2 }], stats: { games: 10, wins: 7 },
+        }),
+      } as any;
+    }
+    return { ok: true, json: async () => ({ items: [], unread: 0, messages: [] }) } as any;
+  });
+  navigate('/#rooms');
+  connect();
+  startRoomStore();
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  expect(document.body.classList.contains('is-home')).toBe(false);
+
   h.fire('lobby:update', {
     rooms: [
       sampleRoom('#R01'),
@@ -152,34 +176,17 @@ test('Home renders active game banner, room list (filter/search/paging), and onl
     stats: { rooms: 5, playing: 1, byRule: { freestyle: { total: 5 }, caro: { total: 0 }, standard: { total: 0 }, renju: { total: 0 } } },
   });
   await flush();
-  expect(document.querySelectorAll('[data-room-id]')).toHaveLength(2);
-  expect(document.querySelector('[data-testid=rooms-more]')).not.toBeNull();
+  expect(document.querySelectorAll('#room-list [data-room-id]')).toHaveLength(2);
 
-  // Filter: live only
-  (document.querySelector('[data-testid=filter-live]') as HTMLButtonElement).click();
-  await flush();
-  expect([...document.querySelectorAll('[data-room-id]')].map((n) => n.getAttribute('data-room-id'))).toEqual(['#R02']);
-
-  // Reset filter + search by player name
-  (document.querySelector('[data-testid=filter-all]') as HTMLButtonElement).click();
-  const search = document.querySelector('[data-testid=rooms-search]') as HTMLInputElement;
-  search.value = 'bob';
-  search.dispatchEvent(new Event('input', { bubbles: true }));
-  await flush();
-  expect([...document.querySelectorAll('[data-room-id]')].map((n) => n.getAttribute('data-room-id'))).toEqual(['#R01']);
-
-  // Reset search + paginate (rooms-more)
-  search.value = '';
-  search.dispatchEvent(new Event('input', { bubbles: true }));
-  await flush();
-  (document.querySelector('[data-testid=rooms-more]') as HTMLButtonElement).click();
+  const more = document.querySelector('#rooms-more') as HTMLButtonElement;
+  expect(more.hidden).toBe(false);
+  more.click();
   const moreReq = h.client.acks.find((a) => a.ev === 'lobby:rooms_query' && a.data.offset === 2);
   expect(moreReq).toBeDefined();
   moreReq!.cb(null, { rooms: [sampleRoom('#R03')], stats: { rooms: 3, playing: 1 } });
   await flush();
-  expect(document.querySelectorAll('[data-room-id]')).toHaveLength(3);
+  expect(document.querySelectorAll('#room-list [data-room-id]')).toHaveLength(3);
 
-  // Incremental patch removes #R01
   h.fire('lobby:patch', { removed: ['#R01'], upserts: [] });
   await flush();
   expect(document.querySelector('[data-room-id="#R01"]')).toBeNull();
@@ -195,13 +202,35 @@ test('Home renders active game banner, room list (filter/search/paging), and onl
     total: 2, matched: 2,
   });
   await flush();
-  (document.querySelector('[data-user-id=u2]') as HTMLButtonElement).click();
+  (document.querySelector('#rooms-roster [data-user-id=u2]') as HTMLElement).click();
   await flush();
-  expect(document.querySelector('[data-testid=modal-user-card]')?.textContent).toContain('@bob');
+  // The card fills in once the profile request resolves.
+  await vi.waitFor(() => expect(document.querySelector('[data-testid=modal-user-card]')?.textContent).toContain('@bob'));
   (document.querySelector('[data-testid=ucard-dm]') as HTMLButtonElement).click();
   await flush();
   expect(shell.dmOpen.value).toBe(true);
   expect(shell.dmActivePeer.value).toBe('u2');
+});
+
+test('leaving a Home opened fresh gives the body back v1\'s platform class `pl` (#604: the next page was unstyled)', async () => {
+  me.value = null;
+  h.setStoredUser(null);
+  document.body.className = 'zen-lobby pshell is-home'; // server/v2/shell.js's home body: no `pl` to remember
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  render(null, document.getElementById('app')!);
+  expect(document.body.classList.contains('pl')).toBe(true);
+  expect(document.body.classList.contains('zen-lobby')).toBe(false);
+});
+
+test('signed out, /#rooms is the landing, as in v1 (#604)', async () => {
+  me.value = null;
+  h.setStoredUser(null);
+  navigate('/#rooms');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  expect(document.querySelector('[data-testid=public-landing]')).not.toBeNull();
+  expect(document.body.classList.contains('is-home')).toBe(true);
 });
 
 test('Create room modal enforces Renju/opening/blitz interlocks and submits room:create', async () => {
@@ -210,12 +239,15 @@ test('Create room modal enforces Renju/opening/blitz interlocks and submits room
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ hasClubs: false, roomDefaults: null }) } as any);
   connect();
   startRoomStore();
+  navigate('/#rooms');
   render(<Home />, document.getElementById('app')!);
   await flush();
 
   (document.querySelector('[data-testid=open-create-modal]') as HTMLButtonElement).click();
   await flush();
 
+  // v1's #modal-create markup (#604 mimic (b)).
+  expect(document.querySelector('#modal-create.modal-overlay.visible > form.modal .modal__body .setting-row select.setting-select')).not.toBeNull();
   const winRule = document.querySelector('[data-testid=modal-create-room] select[name=winRule]') as HTMLSelectElement;
   const boardSize = document.querySelector('[data-testid=modal-create-room] select[name=boardSize]') as HTMLSelectElement;
   const openRule = document.querySelector('[data-testid=modal-create-room] select[name=openRule]') as HTMLSelectElement;
@@ -249,6 +281,78 @@ test('Create room modal enforces Renju/opening/blitz interlocks and submits room
   expect(createCall![1].settings).toMatchObject({
     boardSize: 15, winningRule: 'renju', openingRule: 'taraguchi10', ruleWall: false, rulePortal: false, timerMode: 'blitz',
   });
+});
+
+test('Thách đấu is v1\'s picker in .hq-go: friends + online merged, one game with the quick-match settings (#604)', async () => {
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  const posts: any[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((async (url: string, init?: RequestInit) => {
+    if (url === '/api/friends') return { ok: true, json: async () => ({ friends: [{ username: 'bob', displayName: 'Bob', st: { c: 'on' } }, { username: 'cy', displayName: 'Cy' }] }) };
+    if (url === '/api/challenges/online') return { ok: true, json: async () => ({ players: [{ username: 'dee', displayName: 'Dee' }, { username: 'bob', displayName: 'Bob' }] }) };
+    if (url === '/api/challenges') { posts.push(JSON.parse(String(init!.body))); return { ok: true, json: async () => ({ id: 'c1' }) }; }
+    return { ok: true, json: async () => ({}) };
+  }) as any);
+  connect();
+  startRoomStore();
+  navigate('/');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=qm-challenge]') as HTMLButtonElement).click();
+  await flush();
+  await vi.waitFor(() => expect(document.querySelectorAll('.hch__dn').length).toBe(3)); // /api/friends + /api/challenges/online
+  const panel = document.querySelector('.hq-go > #home-ch.hch[role=dialog]')!;
+  expect(panel).not.toBeNull();
+  expect(document.querySelector('[data-testid=qm-challenge]')!.getAttribute('aria-expanded')).toBe('true');
+  expect([...panel.querySelectorAll('.hch__dn')].map((n) => n.textContent)).toEqual(['Bob', 'Cy', 'Dee']); // friends first, then online
+  expect(panel.querySelectorAll('.hch__rules .rtag').length).toBe(3);
+  const send = panel.querySelector('.hch__send') as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  (panel.querySelector('.hch__row[data-u=dee]') as HTMLButtonElement).click();
+  await flush();
+  send.click();
+  await flush();
+  expect(posts[0]).toMatchObject({ to: 'dee', games: 1, stake: 'none', settings: { boardSize: 17 } });
+  expect(document.querySelector('#home-ch')).toBeNull();
+});
+
+test('"Tuỳ chọn khác" opens v1\'s full challenge modal for the picked player: series, opening, stake (#604)', async () => {
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  const posts: any[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((async (url: string, init?: RequestInit) => {
+    if (url === '/api/friends') return { ok: true, json: async () => ({ friends: [{ username: 'bob', displayName: 'Bob' }] }) };
+    if (url === '/api/challenges/online') return { ok: true, json: async () => ({ players: [] }) };
+    if (url === '/api/challenges') { posts.push(JSON.parse(String(init!.body))); return { ok: true, json: async () => ({ id: 'c2' }) }; }
+    return { ok: true, json: async () => ({}) };
+  }) as any);
+  connect();
+  startRoomStore();
+  navigate('/');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=qm-challenge]') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(document.querySelector('.hch__row[data-u=bob]')).not.toBeNull());
+  (document.querySelector('.hch__row[data-u=bob]') as HTMLButtonElement).click();
+  await flush();
+  (document.querySelector('.hch__more') as HTMLButtonElement).click();
+  await flush();
+  // On <body> like v1 (inside the page, profile.css `.pf-acts .pnote` restyled it).
+  const dlg = document.querySelector('body > .pcrop.pchal > .pcrop__dlg.pchal__dlg[role=dialog]')!;
+  expect(dlg.querySelector('#pchal-title')!.textContent).toContain('Bob');
+  const radio = (label: string) => [...dlg.querySelectorAll('.pchal__seg label')].find((l) => l.textContent === label)!.querySelector('input') as HTMLInputElement;
+  radio('Swap2').click();
+  await flush();
+  expect((dlg.querySelectorAll('.pchal__check input')[0] as HTMLInputElement).disabled).toBe(true);
+  [...dlg.querySelectorAll<HTMLInputElement>('input[type=radio]')].find((i) => i.value === 'custom')!.click();
+  await flush();
+  [...dlg.querySelectorAll<HTMLInputElement>('input[type=radio]')].find((i) => i.value === 'swap')!.click();
+  await flush();
+  (dlg.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  expect(posts[0]).toMatchObject({ to: 'bob', games: 7, stake: 'swap', settings: { ruleSwap2: true, ruleWall: false, ranked: true } });
+  expect(document.querySelector('.pchal')).toBeNull();
+  expect(document.body.textContent).toContain('Bob');
 });
 
 test('Quick match emits match:join, shows searching + cancel, and auto-navigates on match:found + room:joined', async () => {

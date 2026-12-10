@@ -224,45 +224,45 @@ export default function Rankings() {
 
   return (
     <div class="rk-page">
-      <main class="papp">
+        {movers.length > 0 && (
+          <div id="rk-tick" class="rk-tick" aria-hidden="true" data-testid="rk-ticker">
+            <div class="rk-tick__in">
+              {[0, 1].map((dup) => movers.map((p) => (
+                <span key={`${dup}-${p.userId}`} class={`rk-tk ${p.delta7 > 0 ? 'up' : 'dn'}`}>
+                  <span class="rk-tk__tag">{t(p.delta7 > 0 ? 'rankings.tick_up' : 'rankings.tick_down')}</span>
+                  <b class="rk-tk__nm">{p.displayName}</b>
+                  <span class="rk-tk__d">{delta(p.delta7)}</span>
+                </span>
+              )))}
+            </div>
+          </div>
+        )}
+      <main class="papp" role="main">
         <div class="pintro">
           <h1 id="rk-h1">{t('rankings.h1')}</h1>
-          <p class="muted small">{pages && t('rankings.total', { n: pages.total })}</p>
-          {introActive && (
-            <button type="button" id="rk-skip" class="rk-skip" onClick={finishIntro}>{t('rankings.skip')}</button>
-          )}
+          <p id="rk-total" class="muted small">{pages && t('rankings.total', { n: pages.total })}</p>
+          <button type="button" id="rk-skip" class="rk-skip" hidden={!introActive} onClick={finishIntro}>{t('rankings.skip')}</button>
         </div>
         <div class="rk-filters">
-          <div class="pchips" role="tablist">
+          <div id="rk-tabs" class="pchips" role="tablist">
             {CATEGORIES.map((c) => <button key={c} type="button" role="tab" class="pchip" aria-selected={c === effectiveQuery.category} onClick={() => go({ category: c })}>{t(`rankings.cat_${c}`)}</button>)}
           </div>
           <div class="pbar">
-            <div class="ptabs" role="tablist">
+            <div id="rk-scope" class="ptabs" role="tablist">
               {scopes.map((s) => <button key={s} type="button" role="tab" class="ptab" aria-selected={s === effectiveQuery.scope} onClick={() => go({ scope: s })}>{t(`rankings.scope_${s}`)}</button>)}
             </div>
-            <label class="psearch"><input type="search" maxLength={30} value={qInput} placeholder={t('rankings.search_ph')} aria-label={t('rankings.search_ph')}
+            <label class="psearch">
+              <svg class="icon psearch__icon" width="16" height="16" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#ph-regular-magnifying-glass" /></svg>
+              <input type="search" id="rk-q" maxLength={30} value={qInput} placeholder={t('rankings.search_ph')} aria-label={t('rankings.search_ph')}
               onInput={(e) => setQInput(e.currentTarget.value.slice(0, 30))} /></label>
           </div>
         </div>
         {failed && <p class="pnote" role="alert">{t('rankings.error')}</p>}
         {players.length > 0 && (
-          <section class="rk-arena" aria-labelledby="rk-h1">
-            {movers.length > 0 && (
-              <div id="rk-tick" class="rk-tick" aria-hidden="true" data-testid="rk-ticker">
-                <div class="rk-tick__in">
-                  {[0, 1].map((dup) => movers.map((p) => (
-                    <span key={`${dup}-${p.userId}`} class={`rk-tk ${p.delta7 > 0 ? 'up' : 'dn'}`}>
-                      <span class="rk-tk__tag">{t(p.delta7 > 0 ? 'rankings.tick_up' : 'rankings.tick_down')}</span>
-                      <b class="rk-tk__nm">{p.displayName}</b>
-                      <span class="rk-tk__d">{delta(p.delta7)}</span>
-                    </span>
-                  )))}
-                </div>
-              </div>
-            )}
+          <section id="rk-arena" class="rk-arena" aria-labelledby="rk-h1">
             <div class="rk-spot" aria-hidden="true" />
             {podium.length > 0 && (
-              <ol class="rk-pod" aria-label="Top 3">
+              <ol id="rk-pod" class="rk-pod" aria-label="Top 3">
                 {podium.map((p) => (
                   <li key={p.userId} class={`rk-c rk-c--${p.rank}${p.userId === mine?.userId ? ' is-me' : ''}`}>
                     <div class="rk-who">
@@ -305,23 +305,27 @@ export default function Rankings() {
             )}
           </section>
         )}
-        {data && !players.length && <p class="pnote">{emptyText(effectiveQuery, data.minGames)}</p>}
-        {my && (
-          <div class="rk-dock" role="status"><div class="rk-dock__in">
-            {my.rank
-              ? <><span class="rk-dock__st"><small class="rk-dock__lbl">{t('rankings.you')}</small> <b>#{my.rank}</b> <span class="rk-dock__of">/ {my.total}</span></span>{' '}
-                  <span class="rk-dock__st rk-dock__st--r"><small class="rk-dock__lbl">{t('rankings.col_rating')}</small> <b>{my.rating}</b></span></>
-              : <span class="rk-dock__m">{t('rankings.not_ranked', { games: my.games, min: mine!.minGames })}</span>}
-          </div></div>
-        )}
-        {data && <p class="pnote">{t('rankings.footnote', { min: data.minGames })}</p>}
-        {pages && pages.totalPages > 1 && (
-          <div class="ppager">
-            <button type="button" class="pbtn" disabled={pages.page <= 1} onClick={() => go({ page: pages.page - 1 })}>{t('rankings.prev')}</button>
-            <span>{pages.page} / {pages.totalPages}</span>
-            <button type="button" class="pbtn" disabled={pages.page >= pages.totalPages} onClick={() => go({ page: pages.page + 1 })}>{t('rankings.next')}</button>
-          </div>
-        )}
+        {data && !players.length && <p id="rk-empty" class="pnote">{emptyText(effectiveQuery, data.minGames)}</p>}
+        <div id="rk-mine" class="rk-dock" role="status">
+          {my && (
+            <div class="rk-dock__in">
+              {my.rank
+                ? <><span class="rk-dock__st"><small class="rk-dock__lbl">{t('rankings.you')}</small> <b>#{my.rank}</b> <span class="rk-dock__of">/ {my.total}</span></span>{' '}
+                    <span class="rk-dock__st rk-dock__st--r"><small class="rk-dock__lbl">{t('rankings.col_rating')}</small> <b>{my.rating}</b></span></>
+                : <span class="rk-dock__m">{t('rankings.not_ranked', { games: my.games, min: mine!.minGames })}</span>}
+            </div>
+          )}
+        </div>
+        <p class="pnote" id="rk-footnote">{data && t('rankings.footnote', { min: data.minGames })}</p>
+        <div id="rk-pager" class="ppager">
+          {pages && pages.totalPages > 1 && (
+            <>
+              <button type="button" class="pbtn" disabled={pages.page <= 1} onClick={() => go({ page: pages.page - 1 })}>{t('rankings.prev')}</button>
+              <span>{pages.page} / {pages.totalPages}</span>
+              <button type="button" class="pbtn" disabled={pages.page >= pages.totalPages} onClick={() => go({ page: pages.page + 1 })}>{t('rankings.next')}</button>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );

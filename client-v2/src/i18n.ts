@@ -7,8 +7,17 @@ const KEY = 'play3cr_lang';
 
 export const lang = signal<Lang>('vi');
 const dict = signal<Record<string, string>>({});
+const extraDicts = signal<Record<string, string>>({});
+const extraLoaders = new Set<(l: Lang) => Promise<Record<string, string>>>();
 
 const load = async (l: Lang): Promise<Record<string, string>> => (l === 'en' ? await import('virtual:i18n/en') : await import('virtual:i18n/vi')).default;
+
+/** Register a lazy page-scoped dictionary (e.g. admin.* keys) so language switches reload it automatically. */
+export async function registerDictLoader(loader: (l: Lang) => Promise<Record<string, string>>): Promise<void> {
+  extraLoaders.add(loader);
+  const d = await loader(lang.value);
+  extraDicts.value = { ...extraDicts.value, ...d };
+}
 
 /** URL first (/en/v2/…, #548), then the language saved by v1. */
 export function initialLang(pathname = location.pathname): Lang {
@@ -17,8 +26,9 @@ export function initialLang(pathname = location.pathname): Lang {
 }
 
 export async function setLang(l: Lang): Promise<void> {
-  const d = await load(l);
+  const [d, ...extras] = await Promise.all([load(l), ...[...extraLoaders].map((fn) => fn(l))]);
   dict.value = d;
+  if (extras.length) extraDicts.value = Object.assign({}, ...extras);
   lang.value = l;
   document.documentElement.lang = l;
   try { localStorage.setItem(KEY, l); } catch { /* private mode */ }
@@ -28,7 +38,7 @@ export async function setLang(l: Lang): Promise<void> {
 }
 
 export function t(key: string, vars?: Record<string, string | number>): string {
-  let s = OWN[lang.value][key] ?? dict.value[key] ?? key;
+  let s = OWN[lang.value][key] ?? extraDicts.value[key] ?? dict.value[key] ?? key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
