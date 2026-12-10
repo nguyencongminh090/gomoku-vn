@@ -57,3 +57,60 @@ Large "out" counts for settings and tournament are E2-type redirects (different 
 ## Not compared
 Light theme, EN, Zen/Bento styles, menus/popovers/modals, game-over overlay, pages with many rows,
 CSS carry-over beyond home → page navigation (that path showed no pixel difference over 1%).
+
+## Session 2 (2026-12-10)
+Committed in 7057be40 (wt-580). Final shots: `../gomoku-vn-wt-580/test-results/f604-layout-2026-12-10/index.html` + `pixel-diff.txt`.
+- In-app nav was 3–14% off on most pages. Root cause: Home opened fresh has no body `pl`, so leaving it never restored `pl`
+  (`home.tsx`/`tournament.tsx` cleanup now always adds it). Plus Trap fix: `route-css.ts` + `#v2-route-css` map from `shell.js`
+  switches off other routes' sheets (admin entry lists only its shared puzzle-board sheet, F598). Now v2nav = fresh load.
+- Landing phone eyebrow hidden: Vite put lobby+shell.css in a chunk after home-hero.css; `home.css` now @imports v1's order.
+- Signed out `/#rooms` and `/tournaments` = landing with Trang chủ lit (v1); the static shell of `/tournaments` (no ?id) is the
+  landing too (`serve.js` `list`), checked: no jump when JS runs. Tournament draft path keeps empty `.tm4-path__sum`.
+- Mimic (a) done: tmatch ⚙ `#btn-settings` opens v1 `settings-panel.js` (`gset.ts`); real browser: board → stone, sound off
+  (shared `window.audioManager`), language → EN (`/en/v2/…`), match stays open. (b) Create room modal = v1 `#modal-create` (screenshots equal).
+- Result: every page ≤ 1% except below (profile 1.5–4.3%: an 8 px height offset, layout same). Tests: Vitest 263 (+5),
+  `npm test` 7057 (+2) green, tsc, 7 `v2-*-check` green
+  (harness clicks v1's toggle slider), `v2-measure --db exports/vncaro-sim.db`: v2 room cold 1.53 s vs v1 2.53 s, moves faster.
+- (b) challenge, same day: `pages/home-challenge.tsx` = v1 `home-challenge.js` (.hch popover in .hq-go / sheet, friends+online,
+  "Tuỳ chọn khác"); `challenge-dialog.tsx` = v1 `challenge-modal.js` (.pcrop.pchal, picker → settings with opening, wall/portal,
+  custom games, stake), portaled to <body> as v1 (inside .pf-acts profile.css moved its units). v1 vs v2 shots: 5 pairs 0%.
+  Vitest 265, `npm test` 7057, tsc, lobby + social checks green. Vitest has 25 ms fixed waits: 2 tests failed once while jest ran in parallel, 3/3 green alone.
+- Left: (b) home user card (`UserCardModal`, still `.v2-modal`); (c) swipe #421; (d) iOS lift #485; owner sign-off.
+- Owner 2026-12-10: "giữ landing thống nhất": v2 keeps one landing; v1's darker desktop `/#rooms` + `?tab=tournaments` (8%) accepted.
+  Also noted:
+  `/profile` signed out: v1 shot used `/u/<me>` (tool artifact, v2 public profile matches); clubs empty `.ppager` (no pixel diff).
+
+## Session 3 (2026-12-10)
+Committed in 7057be40 (wt-580). The three items left over from session 2.
+- (b) Home user card = v1 `renderCard` (`pages/home-user-card.tsx`; `modal.css` deleted, no user left). It stays inside
+  `.lobby-layout`, not on <body>: v2 never sets `html.gvn-session`, so `home-hero.css` would hide a body-level overlay.
+  v1 vs v2 shots: same box on desktop (360x324) and phone (390x305).
+- (c) #421 tab swipe = `tab-swipe.ts`. Real CDP touch 390x844: next/prev, commit past 30 %, short drag springs back,
+  rubber band on the first tab, no swipe on /clubs, arrival slide on rooms/rankings/tournaments.
+  Also v1's stage swipe-up → sheet (`room-stage.js`), and the handle now opens on Chat when lines are unread.
+- (d) #485/#218 = `room-keyboard.ts` (room only; v1 has none on the match page). Fake visualViewport: v1 and v2 give the
+  same numbers (dock bottom 844 → 799 on the first event → 500 = keyboard top on the next).
+- Tests: Vitest 288 (+23), tsc, 7 `v2-*-check`, `npm test` 7057. One `npm test` run had 3 failures in one suite
+  (names not captured); the reruns were green. Removed the dead `.v2-home__stat` / `.v2-roster__name` rules.
+- Layout re-shot: `../gomoku-vn-wt-580/test-results/f604-layout-s3/index.html` + `pixel-diff.txt`. 0 page errors; no
+  page moved more than 0.5 pt from the session 2 set. Over 1%: profile 1.5–4.3% (8 px height); signed-out desktop
+  `/#rooms` + tournaments 8.4% (accepted); signed-out `/profile` ~98% (v1 shot used `/u/<me>`); signed-out login and the
+  pages that land on it 1.1–2.9% (session 2 left these out: card 1–3 px lower, v1 underlines the Google link, v2 not).
+- Unverified: a real iPhone/Android (keyboard lift, swipe feel, OS back gesture).
+- Found, not changed (owner decides):
+  1. v1 stage swipe-up never opens the sheet in Chromium touch emulation: the browser takes the pan (`pointercancel`,
+     no `touch-action` on `.stage`). v2 behaves the same.
+  2. v1 `club.js` folds the club chrome while the keyboard is open (`#cb-app.is-kbd`); v2 `club-chat.tsx` does not.
+     Not on the approved list.
+
+## Next session (owner 2026-12-10: "continue fix", in a new session)
+Not started. Work in wt-580 on top of 7057be40; do not edit `client/`.
+1. Phone room: swipe up on the stage must open the sheet. Cause: no `touch-action` on `.rail > .stage`, so the browser
+   takes the pan (`pointercancel`). Fix in v2 CSS only. `.room` is the phone scroller: check what scrolling is lost.
+2. Club chat keyboard fold: v1 `client/js/club.js` `syncKeyboard` toggles `#cb-app.is-kbd` (and `fitHints`);
+   port to `client-v2/src/club-chat.tsx` / `pages/club.tsx`, with teardown on leave.
+3. Login Google link: v1 underlined, v2 not. Ask the owner before changing it.
+- Not answered, ask: room menu "Cài đặt" → in-room tab; DM icon → v2 drawer. #604 sign-off: not given.
+- Gates: Vitest (`cd client-v2`), tsc, `npm test`, 7 `v2-*-check` (`ENGINE_FILES_DIR` = main checkout), then
+  `tools/v2-layout-shots.js --out <dir>` (> 10 min, run in background) and
+  `node test-results/f604-pixdiff.js <dir> $PWD` from wt-580 (gitignored copy of the pixel-diff script).

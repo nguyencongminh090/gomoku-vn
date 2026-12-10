@@ -31,8 +31,10 @@ Owner: v1's design is good. Copying its DOM + CSS beats re-styling `v2-*` rules 
 ## Done when
 - Side-by-side screenshots of every page (desktop + phone) show the same layout, or the owner accepted the difference here.
 - Vitest, `npm test` and the `tools/v2-*-check.js` passes stay green.
-
 ## Progress
-- 2026-12-10, step 1 done: [difference list](../../features/v2-architecture/F604-layout-diffs.md) (tool `tools/v2-layout-shots.js`, uncommitted in wt-580).
-- 2026-12-10, owner: "Approve (but I will do it in new session)": A–D approved; E1–E4 = match v1.
-- Next: code in `../gomoku-vn-wt-580` (`feature/v2-spa`), docs on `dev`. Start with A (shell), then B1 home. Re-shoot with the tool after each.
+Detail of each session: [diff note](../../features/v2-architecture/F604-layout-diffs.md). Code in `../gomoku-vn-wt-580` (`feature/v2-spa`), committed 7057be40 (not pushed).
+- 2026-12-10 step 1: difference list; owner approved A–D, E1–E4 = match v1. Then code through B4 (+ B2, C2–C6, E1–E4). Owner accepted removing replay "Xuất JSON" + engine panel,
+  nav "Đo máy", rooms search/state filters, instant create; asked to mimic v1 for ⚙ settings, modals, swipe, iOS lift.
+- 2026-12-10 [session 2](../../features/v2-architecture/F604-layout-diffs.md#session-2-2026-12-10): in-app-nav CSS, tmatch ⚙, create + challenge modals.
+- 2026-12-10 [session 3](../../features/v2-architecture/F604-layout-diffs.md#session-3-2026-12-10): user card, tab swipe, stage swipe-up, iOS lift.
+- Next (new session): [fixes](../../features/v2-architecture/F604-layout-diffs.md#next-session-owner-2026-12-10-continue-fix-in-a-new-session), then owner sign-off.
