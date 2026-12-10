@@ -40,7 +40,8 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
   const isMe = user?.userId === myId();
   const self = r.users.find((u) => u.userId === myId());
   // The clock writes into these two elements by itself; this component never renders for a tick or a move.
-  useEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
+  // Layout effect: v1 fills the clock in the render that creates it; a deferred effect leaves it blank for a frame.
+  useLayoutEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
   const cls = `seatcard seatcard--${top ? 'top' : 'bottom'}`;
   if (!user) {
     // #365: a quick-match pair is fixed; F453: a club room says whether this viewer may sit.

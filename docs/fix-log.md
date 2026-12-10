@@ -494,3 +494,4 @@
 | 2026-12-10 17:34 | #599 V2_ROOT off: /Room?id=1 redirected to undefined?id=1 (case-insensitive route, case-sensitive lookup) | [detail](fix-log/2026-12-10-f599-v1-alias-case.md) |
 | 2026-12-10 18:06 | #599 update-gomoku.sh: git log \| head -20 under pipefail died of SIGPIPE, deploy stopped after the fast-forward (prod, 150 commits) | [detail](fix-log/2026-12-10-f599-update-script-sigpipe.md) |
 | 2026-12-10 18:15 | Correction: 2026-12-10-f599-update-script-sigpipe wrongly said the bug was on main; update-gomoku.sh is dev-only (a6aaed31), no main PR | [detail](fix-log/2026-12-10-f599-sigpipe-entry-correction.md) |
+| 2026-12-10 20:56 | #599 v2: seat clocks were blank for a frame when first shown (room + tournament match) | [detail](fix-log/2026-12-10-f599-v2-clock-blank-frame.md) |
