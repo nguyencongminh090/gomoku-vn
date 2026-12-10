@@ -1,7 +1,7 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
 import { confirmAct } from './helpers/actions';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TEST-MATRIX.md row 8 — Resign via the in-game "Đầu hàng" button
@@ -36,8 +36,7 @@ test.describe('Resign', () => {
     await B.page.goto(`/room.html?id=${encodeURIComponent(roomId!)}`);
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await A.page.click('#start-modal-btn');
     await B.page.click('#start-modal-btn');

@@ -24,7 +24,9 @@ Read the `playwright-e2e-safety` skill first. The server has **no DB path overri
    with the one taken before step 2.
 
 ## v2 SPA (#599)
-Known state 2026-12-10, chromium: v1 64/64, v2 64/64.
+Known state 2026-12-10: chromium + firefox + webkit, both UIs: v1 186 passed / 6 skipped / 0 failed, v2 the same (skips are
+Chromium-only mechanisms). One-off seen once on v2 firefox: `board-keyboard` guest login exceeded 30 s (not reproduced).
+Seat both players with `sitBoth` (`helpers/room.ts`), not two bare seat clicks.
 The same specs run against v2: build `client-v2` (`npm run build` there), start the server with `V2_ENABLED=true V2_ROOT=true`,
 run Playwright with `E2E_UI=v2` (shims in `helpers/fixtures.ts`).
 

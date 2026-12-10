@@ -1,6 +1,6 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TODO.md #36 / instruction.md §B36 — the whole point of shrinking Start
@@ -36,8 +36,7 @@ test.describe('Start Modal does not block the board/seats/chat underneath', () =
     await B.page.goto(`/room.html?id=${encodeURIComponent(roomId!)}`);
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await expect(B.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
 
@@ -68,8 +67,7 @@ test.describe('Start Modal does not block the board/seats/chat underneath', () =
     await B.page.goto(`/room.html?id=${encodeURIComponent(roomId!)}`);
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
 
     // The seat's own stand-up button (client/js/room-ui.js

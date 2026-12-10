@@ -1,6 +1,6 @@
 import { test, expect, Page, UI_V2 } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
-import { ROOM_URL_WITH_ID, HOME_URL } from './helpers/room';
+import { ROOM_URL_WITH_ID, HOME_URL, sitBoth } from './helpers/room';
 
 /**
  * TEST-MATRIX.md rows 16 & 17 — room lifecycle around seating and host
@@ -58,8 +58,7 @@ test.describe('Room lifecycle — ready-window cancel and host transfer', () => 
     await B.page.goto(`/room.html?id=${encodeURIComponent(roomId)}`);
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
 
-    await A.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await B.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(A.page, B.page);
 
     // Both slots seated → Start Modal is visible, but nobody has clicked
     // Start yet, so there's no countdown running (instruction.md §B36).
