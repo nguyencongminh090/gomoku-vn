@@ -6,7 +6,6 @@ import '@v1/css/settings-panel.css';
 import '@v1/css/room-arena.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { EnginePanel } from '../engine-panel';
 import { t } from '../i18n';
 import type { Armed } from '../room-extras';
 import { burst } from '../room-dom';
@@ -764,7 +763,6 @@ export default function Room() {
             {g?.opening && ongoing && control && <Opening />}
             {ongoing && !g!.opening && player && control && <Actions {...arm} />}
             {g?.status === 'finished' && <p class="swap2-hint" data-testid="result">{winner ? t('v2.win', { name: winner.displayName }) : t('v2.draw')}</p>}
-            {g?.status === 'finished' && <EnginePanel gameId={g.gameId} boardSize={store.currentGame()?.boardSize ?? 17} />}
           </div>
 
           {r && <Seat key="bottom" slot={order[1]!} user={seats[order[1]! - 1]} top={false} />}
