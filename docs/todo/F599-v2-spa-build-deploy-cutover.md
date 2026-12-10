@@ -34,3 +34,7 @@ Eliminates VPS OOM/stale-dist risk and guarantees zero-data-loss rollback to v1.
 
 ## Review 2026-12-10
 5 findings (v2-switch .env newline, push-v2-dist mkdir, update-gomoku chunk carry-over, lazyPage failure, `/Room` alias case) fixed 2026-12-10 on `fix/599-deploy-review` (uncommitted); fix-log 2026-12-10-f599-*. Nothing run on the VPS: re-copy `update-gomoku.sh` + `v2-switch.sh` to `~deploy/` after merge.
+
+## VPS dry run 2026-12-10 (owner go: deploy + on/off rehearsal)
+Prod 0ac5d245 → 0ea23707 (V2_ROOT off), then `v2-switch.sh on` (COOP/COEP + X-V2-Build on /, /rankings, /en/rankings, 404; ws OK) and `off` (v1 back, aliases 302): all OK, 0 games dropped.
+Found: update-gomoku.sh SIGPIPE stop (fix-log 2026-12-10-f599-update-script-sigpipe; fix uncommitted, live copy already on VPS). Left: Playwright port; prod flip = owner's call.
