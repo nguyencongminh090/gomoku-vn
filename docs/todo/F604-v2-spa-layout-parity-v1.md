@@ -31,3 +31,8 @@ Owner: v1's design is good. Copying its DOM + CSS beats re-styling `v2-*` rules 
 ## Done when
 - Side-by-side screenshots of every page (desktop + phone) show the same layout, or the owner accepted the difference here.
 - Vitest, `npm test` and the `tools/v2-*-check.js` passes stay green.
+
+## Progress
+- 2026-12-10, step 1 done: [difference list](../../features/v2-architecture/F604-layout-diffs.md) (tool `tools/v2-layout-shots.js`, uncommitted in wt-580).
+- 2026-12-10, owner: "Approve (but I will do it in new session)": A–D approved; E1–E4 = match v1.
+- Next: code in `../gomoku-vn-wt-580` (`feature/v2-spa`), docs on `dev`. Start with A (shell), then B1 home. Re-shoot with the tool after each.
