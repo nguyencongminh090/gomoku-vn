@@ -16,7 +16,6 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
    (cookie language, post-swap stamp). Known cost: `/` loses v1's 30 s edge cache (`EDGE_HTML`) and #410 Early Hints.
 6. **Returning users with v1 `sw.js`:** check `crossOriginIsolated` at `/` while the v1 worker controls the page
    (PC: flag off → visit → flag on → reload).
-
 ## Scope
 1. Owner decides per point: fix in v2 / accept. Then implement the accepted fixes (landing h1 + static landing in the
    shell for signed-out `/`, manifest + SW registration).
@@ -25,15 +24,17 @@ F599 made the switch and the deploy guard. Things the switch would lose on prod,
 - Do not turn V2_ROOT on in production before this item closes.
 ## Done when
 - Each point fixed or accepted by the owner in writing here; dev.play3cr.win pass recorded.
-
 ## Progress
 - 2026-12-10, points 1 and 2: owner chose "fix in v2"; done on feature/v2-spa (1778a25d), local Chromium pass OK.
   Not ported: v1's landing look, v1's install banner (`pwa-install.js`; browser install menu works). Offline retry blocked by CSP → #605.
-- Point 5 matters more now: the `/` home shell varies by session cookie (CF ignores `Vary`). Confirm no edge cache
-  stores `/`; a cached signed-in shell would hide the landing from crawlers.
-- Open: points 3–6; PWA install, phone and a real Google sign-in not done.
+- Left before close: owner accept/fix 3–6; dev pass for 6; PWA install; phone; a real Google sign-in.
 - 2026-12-10, 3+4 on `dev.play3cr.win` (build 1778a25d, headless 3 engines); no code change, owner decision pending.
   - **3:** beacon works under COEP: `/cdn-cgi/rum` 204, RUM lists `/`, `/rankings`, `/login` for all 3 engines.
     WebKit only: speculation-rules fetch failed. `csp.js` "COEP blocks the beacon" comment is outdated.
   - **4:** full-page redirect, so COOP is not involved; return hop (guest session stood in) and `oauth_failed` OK.
     No real sign-in: dev callback URI unregistered; Google accepts the prod one.
+- 2026-12-10, **5 + 6**, no code change. **5:** zone has no cache rules, page rules or Worker routes; prod `/` is
+  `DYNAMIC`, so v1's 30 s edge cache is not in effect: no edge-cache cost. #410 Early Hints on `/` IS lost. Left: prod's 103 lists v1 preloads;
+  after the flip, `curl -D - https://play3cr.win/` and purge `/` if they persist (CF documents no expiry).
+  **6:** pass, local server, Chromium/Firefox/WebKit (1778a25d): v1 `sw.js` controlling → flag on → reload serves
+  v2, `crossOriginIsolated` true (`/`, `/index.html`, `/rankings`, signed in); rollback OK. dev.play3cr.win was 502: dev pass owed.
