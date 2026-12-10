@@ -18,6 +18,9 @@ const SHELL_KEYS = [
   'shell.lobby', 'lobby.rankings', 'shell.learn', 'shell.tournaments_short', 'shell.clubs_short', 'v2.lab', 'rankings.h1', 'login.btn_login',
   'settings.page_title', 'social.chat_title', 'replay.info',
   'puzzles.eyebrow', 'puzzles.path_h1', 'puzzles.path_lead', 'puzzles.mine_h1', 'puzzles.editor_h1',
+  'landing.eyebrow', 'landing.title', 'landing.pitch', 'landing.cta_guest', 'landing.cta_signin',
+  'landing.f_rooms_t', 'landing.f_rooms_d', 'landing.f_ranked_t', 'landing.f_ranked_d',
+  'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
 ];
 
 /** Same as client-v2/src/app.tsx NAV. */
@@ -59,10 +62,27 @@ function shellLang(req) {
 }
 
 /**
+ * The home page of a visitor without a session (#549, #602): the h1 and body crawlers read. Same elements as the
+ * signed-out branch of client-v2/src/pages/home.tsx.
+ */
+function landingHtml(t, pre) {
+  const cards = ['rooms', 'ranked', 'puzzles', 'clubs']
+    .map((k) => `<li><h2>${t(`landing.f_${k}_t`)}</h2><p>${t(`landing.f_${k}_d`)}</p></li>`).join('');
+  return '<main class="papp v2-home"><section class="v2-land" data-testid="public-landing">'
+    + `<span class="v2-land__eyebrow">${t('landing.eyebrow')}</span>`
+    + `<h1 class="v2-land__title">${t('landing.title')}</h1>`
+    + `<p class="v2-land__pitch">${t('landing.pitch')}</p>`
+    + `<div class="v2-row"><button type="button" class="pbtn pbtn--primary" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
+    + `<a class="pbtn" href="${pre}/login">${t('landing.cta_signin')}</a></div>`
+    + `<ul class="v2-land__grid">${cards}</ul></section></main>`;
+}
+
+/**
  * #app's static content for route `name`. The room page needs the session, so it gets the nav only.
  * `app` is where the SPA lives: '/v2' (prototype) or '' (V2_ROOT, #599); client-v2/src/router.ts href() does the same.
+ * `signedIn`: the request carries a session cookie (#602).
  */
-function shellHtml(name, lang, text, app = '/v2') {
+function shellHtml(name, lang, text, app = '/v2', signedIn = false) {
   const t = (k) => esc(text[k] ?? k);
   const pre = (lang === 'en' ? '/en' : '') + app;
   const links = NAV.map(([n, to, k]) => (isNavActive(n, name)
@@ -73,7 +93,8 @@ function shellHtml(name, lang, text, app = '/v2') {
     + `<div class="pnav__links">${links}</div></nav>`;
   switch (name) {
     case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div></main></div>`;
-    case 'home': return `${nav}<main class="papp v2-home"><h1>Play3CR v2</h1></main>`;
+    // The server only sees the cookie: with one, no landing (a signed-in visitor must not see it flash).
+    case 'home': return nav + (signedIn ? '<main class="papp v2-home"><div class="v2-home__head"><h1>Play3CR</h1></div></main>' : landingHtml(t, pre));
     case 'login': return `${nav}<main class="papp v2-login"><h1>${t('login.btn_login')}</h1></main>`;
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
@@ -93,9 +114,10 @@ const OWN_HEAD = /[ \t]*<title>[\s\S]*?<\/title>\s*|[ \t]*<meta name="robots" co
  * index.html → the page for (route, lang): <html lang>, route CSS + module preloads, static #app content.
  * opts.base: URL prefix of the built files (always '/v2/': one artifact serves both modes).
  * opts.app: where the SPA's pages live ('/v2' or '' at the root, #599).
+ * opts.signedIn: see shellHtml.
  * opts.seo: v1's SEO tags for this URL (server/v2/seo-head.js); given, they replace index.html's title + noindex.
  */
-function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v2', seo = null } = {}) {
+function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v2', seo = null, signedIn = false } = {}) {
   // F598: admin is gated behind /api/admin/me — never preload its chunks in the public static shell.
   const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
@@ -108,7 +130,7 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   return html
     .replace(/<html lang="[a-z]+"/, () => `<html lang="${lang}"`)
     .replace('</head>', () => `  ${head}\n</head>`)
-    .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {}, app)}</div>`);
+    .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(name, lang, manifest.text?.[lang] || {}, app, signedIn)}</div>`);
 }
 
 module.exports = { SHELL_KEYS, ROUTES, routeFor, shellLang, shellHtml, renderShell };

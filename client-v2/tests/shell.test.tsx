@@ -6,15 +6,17 @@ import en_ from 'virtual:i18n/en';
 import { OWN } from '../src/texts';
 import * as shellMod from '../../server/v2/shell.js';
 
+const session = vi.hoisted(() => ({ user: null as null | { userId: string; displayName: string; isGuest: boolean } }));
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
   return {
     ...real,
-    GvnSession: { getUser: () => null, setUser() {}, hasBelievedSession: () => false, logout: async () => true },
+    GvnSession: { getUser: () => session.user, setUser() {}, hasBelievedSession: () => false, logout: async () => true },
     SocketClient: { shared: () => { throw new Error('no socket'); } },
   };
 });
 
+const { me } = await import('../src/socket');
 const { shellHtml, SHELL_KEYS } = ((shellMod as any).default ?? shellMod) as { shellHtml: (n: string, l: string, t: object) => string; SHELL_KEYS: string[] };
 const { App, preloadPage } = await import('../src/app');
 const { navigate } = await import('../src/router');
@@ -69,4 +71,43 @@ test.each([['/v2', '/v2/rankings'], ['', '/rankings']] as const)('#599: shell li
   await Promise.all([setLang('vi'), preloadPage('rankings')]);
   render(<App />, app);
   expect(hrefs().slice(0, before.length)).toEqual(before);
+});
+
+const homeShell = (l: 'vi' | 'en', signedIn: boolean) => {
+  document.body.innerHTML = `<div id="app">${(shellHtml as any)('home', l, text(l), '', signedIn)}</div>`;
+  return document.getElementById('app')!;
+};
+const LANDING = 'main, main *';
+
+test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App renders, node for node (%s)', async (l) => {
+  const app = homeShell(l, false);
+  const before = [...app.querySelectorAll(LANDING)];
+  const words = app.querySelector('main')!.textContent;
+  const signIn = () => app.querySelector('main a')!.getAttribute('href');
+  history.replaceState(null, '', l === 'en' ? '/en/' : '/');
+  const href = signIn();
+  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? vi_['landing.title'] : en_['landing.title']);
+  navigate('/', { replace: true }); // keeps the /en prefix set above
+  await Promise.all([setLang(l), preloadPage('home')]);
+  render(<App />, app);
+  const after = [...app.querySelectorAll(LANDING)];
+  expect(after).toHaveLength(before.length);
+  after.forEach((el, i) => expect(el).toBe(before[i]));
+  expect(signIn()).toBe(href);
+  expect(app.querySelector('main')!.textContent).toBe(words);
+});
+
+test('#602: signed-in home shell has no landing, and App keeps its heading', async () => {
+  session.user = me.value = { userId: 'u1', displayName: 'Ana', isGuest: false };
+  try {
+    const app = homeShell('vi', true);
+    expect(app.querySelector('[data-testid=public-landing]')).toBeNull();
+    const h1 = app.querySelector('h1')!;
+    expect(h1.textContent).toBe('Play3CR');
+    navigate('/', { replace: true });
+    await Promise.all([setLang('vi'), preloadPage('home')]);
+    render(<App />, app);
+    expect(app.querySelector('h1')).toBe(h1);
+    expect(h1.textContent).toBe('Play3CR');
+  } finally { session.user = me.value = null; }
 });

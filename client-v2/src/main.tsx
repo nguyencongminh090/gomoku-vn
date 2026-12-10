@@ -8,12 +8,14 @@ import './app.css';
 import { App, preloadPage } from './app';
 import './engine';
 import { initialLang, setLang } from './i18n';
+import { registerServiceWorker } from './pwa';
 import { route, startRouter } from './router';
 import { startRoomStore } from './room-store';
 import { startShellStore } from './shell-store';
 import { startTMatchStore } from './tmatch-store';
 import { connect } from './socket';
 
+registerServiceWorker();
 startRouter();
 connect();        // before any text or component: the handshake overlaps the rest of the load
 startRoomStore(); // a deep link to a room joins now
