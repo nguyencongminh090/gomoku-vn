@@ -1,5 +1,5 @@
 # B607 — Hourly WAL checkpoint blocks the event loop (up to 85 ms)
-**Status:** OPEN
+**Status:** OPEN — fix merged to `dev`; 24 h prod re-measure pending
 **Area:** `server/db/connection.js` (`walTimer`), `server/db/slow-query.js`
 **From:** prod performance measurement, 2026-12-10   **Depends:** —
 
@@ -25,7 +25,14 @@ window waits that long; the move SLO is 20 ms p99. Not checked: whether any brea
 - Metrics counters reset on restart: `slo.ok` right after a deploy proves nothing.
 
 ## Why this way
-Root cause is not yet proven, so no fix is pre-chosen. Knowledge: `docs/knowledge/observability-slo.md`.
+Cause (2026-12-11): the connection is `synchronous=NORMAL`, so the checkpoint is where fsyncs are paid. VPS
+scratch DB, 230 pages: 0.9 ms without sync, 18 ms with (15 pages: 0.1 vs 10.4). Prod WAL high water 935 kB;
+`optimize` over 5 ms only 5 times, max 9 ms. Chosen: one worker per run. Rejected: autocheckpoint only (fsyncs
+move into a move's COMMIT, more pages); more often (fsync floor stays); long-lived worker (little gain).
+
+## After deploy (step 3)
+`[DB] WAL checkpoint {ms,…}` in the out log gives duration/pages. The worker is not wrapped by slow-query, so
+missing slow-query lines prove nothing: read event-loop delay from `/metrics` across the hourly minute.
 
 ## Done when
 - Cause of the duration written here with numbers.
