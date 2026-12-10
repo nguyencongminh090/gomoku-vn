@@ -114,3 +114,19 @@ Not started. Work in wt-580 on top of 7057be40; do not edit `client/`.
 - Gates: Vitest (`cd client-v2`), tsc, `npm test`, 7 `v2-*-check` (`ENGINE_FILES_DIR` = main checkout), then
   `tools/v2-layout-shots.js --out <dir>` (> 10 min, run in background) and
   `node test-results/f604-pixdiff.js <dir> $PWD` from wt-580 (gitignored copy of the pixel-diff script).
+
+## Session 4 (2026-12-10)
+The "Next session" list above. Committed e834cf41; `feature/v2-spa` merged into `dev` as 516cb826 (not pushed).
+- 1 Phone room swipe-up: one rule in `app.css` (`touch-action: pinch-zoom` on `.rail > .stage`, ≤ 768 px). Kept check in
+  `v2-room-check.js` (CDP touch): failed without the rule, passes with it. No scrolling lost: `.room` overflow 0 px with the
+  stage 68 px (375x667) / 245 px (390x844), and no overflow with a tall stage mid-game.
+- 2 Club keyboard fold: v1 `syncKeyboard` = `kb` state in `pages/club.tsx` (every channel, as v1); `fitHints` (also missing
+  in v2) in `club-chat.tsx`. Vitest +2. Browser, faked keyboard, 390x844: v1 and v2 same numbers (rail 63→0, channels
+  132→0, stream 163→358, hint cap 242 px).
+- Owner decided: login Google link stays not underlined; room menu "Cài đặt" stays the in-room tab; DM icon stays the v2
+  drawer. All three are accepted differences.
+- Gates: Vitest 290, tsc, `npm test` 7057, 7 `v2-*-check` (room also on WebKit 27.2, which accepts `pinch-zoom`; CDP touch step is Chromium only).
+- Unverified: a real iPhone/Android (swipe, keyboard). #604 sign-off: not given.
+- Layout re-shot: `../gomoku-vn-wt-580/test-results/f604-layout-s4/` (`index.html`, `pixel-diff.txt`): 0 page errors, no row
+  moved more than 0.2 pt from session 3, so the pages over 1% are the session 3 list.
+- Next: owner sign-off (close #604).
