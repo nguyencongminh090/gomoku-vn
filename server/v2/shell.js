@@ -10,7 +10,7 @@
  * depends on localStorage, so it is left out: it appears whole, nothing that is already on screen moves.
  *
  * `manifest` is dist/shell.json, written by client-v2/vite.config.ts: { routes: {name: {js, css}}, i18n: {vi, en},
- * text: {vi: {key: text}, en: {…}}, hero: {x1, x2} } (hero: the landing photo's URLs as the built CSS writes them, #606).
+ * text: {vi: {key: text}, en: {…}}, hero: {x1, x2, type?} } (hero: the landing photo's URLs as the built CSS writes them, #606).
  */
 
 /** The texts the shell needs; the build copies exactly these into shell.json. */
@@ -142,19 +142,31 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
   // #606: the phone landing's LCP element is a CSS background, found only once home.css has arrived. Same candidates as
-  // its image-set; no crossorigin (a CSS image is a no-cors request); desktop never downloads the photo.
+  // its image-set; no crossorigin (a CSS image is a no-cors request); desktop never downloads the photo. Because #app
+  // already carries the full signed-out landing HTML, omit JS modulepreloads and deprioritise the entry script there so
+  // ~130 kB of JS does not compete with CSS and the hero photo on a slow mobile pipe.
+  const publicLanding = name === 'home' && !signedIn;
   const { hero } = manifest;
+  const heroType = hero?.type ? ` type="${hero.type}"` : '';
+  const heroLink = publicLanding && hero
+    ? `<link rel="preload" as="image"${heroType} href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`
+    : '';
+  const headEnd = indexHtml.indexOf('</head>');
+  const hasHeadScript = headEnd >= 0 && /<script\b/.test(indexHtml.slice(0, headEnd));
   const head = [
-    ...(name === 'home' && !signedIn && hero
-      ? [`<link rel="preload" as="image" href="${hero.x2}" imagesrcset="${hero.x1} 1x, ${hero.x2} 2x" media="(max-width: 860px)" fetchpriority="high">`] : []),
+    ...(heroLink && !hasHeadScript ? [heroLink] : []),
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
-    ...[...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`),
+    ...(publicLanding ? [] : [...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`)),
     // #604: every route's CSS files, so the SPA can switch off the sheets of pages no longer shown (client-v2/src/route-css.ts).
     // Admin: only the files another route lists too (F598: its own chunk names stay out of the public shell).
     `<script type="application/json" id="v2-route-css">${JSON.stringify(Object.fromEntries(Object.entries(manifest.routes || {}).map(([k, v]) => [k, k === 'admin' ? (v.css || []).filter((f) => sharedCss(manifest, f)) : v.css || []]))).replace(/</g, '\\u003c')}</script>`,
   ].join('\n  ');
   // B603: replacer functions only. A string replacement would expand `$&`, `$'` … found in names and titles.
-  const html = seo ? indexHtml.replace(OWN_HEAD, '').replace('</head>', () => `  ${seo.join('\n  ')}\n</head>`) : indexHtml;
+  let html = seo ? indexHtml.replace(OWN_HEAD, '').replace('</head>', () => `  ${seo.join('\n  ')}\n</head>`) : indexHtml;
+  if (publicLanding) {
+    html = html.replace(/<script type="module"(?=\s)(?![^>]*\bfetchpriority=)/, () => '<script type="module" fetchpriority="low"');
+    if (heroLink && hasHeadScript) html = html.replace(/<script\b/, (m) => `${heroLink}\n  ${m}`);
+  }
   // v1's lobby has its own body class; the platform class `pl` is not on it (client-v2/src/pages/home.tsx).
   // Signed out, v1's tournament list is index.html's landing (#604 E3); the client renders Home there (pages/tournament.tsx).
   const look = name === 'tournament' && list && !signedIn ? 'home' : name;
