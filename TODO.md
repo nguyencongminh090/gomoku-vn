@@ -15,5 +15,4 @@ in the detail file / fix-log).
 
 ## Open
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
-- **#606.** Phone landing: preload the hero photo (LCP ~2.4–2.6 s, request starts late) `[Model: Sonnet]` — [detail](docs/todo/F606-landing-hero-preload.md)
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
