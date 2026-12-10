@@ -1,7 +1,7 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { dropConnection } from './helpers/fixtures';
 import { authAsGuest } from './helpers/auth';
-import { ROOM_URL_WITH_ID } from './helpers/room';
+import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 
 /**
  * TEST-MATRIX.md row 18 — kicking a user is blocked while the room is
@@ -49,8 +49,7 @@ test.describe('Kick blocked during interrupted state', () => {
     await expect(A.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const aUserId = await A.page.evaluate(() => (window as any).RoomState.myUser.userId);
 
-    await B.page.locator('[data-slot="1"] .seatcard__sit').click();
-    await A.page.locator('[data-slot="2"] .seatcard__sit').click();
+    await sitBoth(B.page, A.page);
     await expect(B.page.locator('#start-modal')).toHaveClass(/visible/, { timeout: 15000 });
     await B.page.click('#start-modal-btn');
     await A.page.click('#start-modal-btn');

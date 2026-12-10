@@ -1,6 +1,6 @@
 import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember } from './helpers/auth';
-import { ROOM_URL_WITH_ID, joinRoom, sit } from './helpers/room';
+import { ROOM_URL_WITH_ID, joinRoom, sitBoth } from './helpers/room';
 import { UI_V2 } from './helpers/fixtures';
 
 /**
@@ -43,8 +43,7 @@ for (const ranked of [false, true]) {
     }
     await A.page.waitForURL(ROOM_URL_WITH_ID);
     await joinRoom(B.page, A.page.url());
-    await sit(A.page, 1);
-    await sit(B.page, 2);
+    await sitBoth(A.page, B.page);
     await expect(A.page.locator('#start-modal')).toHaveClass(/visible/);
     await A.page.click('#start-modal-btn');
     await B.page.click('#start-modal-btn');
