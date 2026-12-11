@@ -15,6 +15,7 @@
  */
 
 const { pagePath } = require('../seo/urls');
+const { GUIDE_PATHS } = require('../seo/guides-content');
 
 const SITE_ORIGIN = 'https://play3cr.win';
 const DEFAULT_NOINDEX_HOSTS = 'dev.play3cr.win';
@@ -23,7 +24,7 @@ const DEFAULT_NOINDEX_HOSTS = 'dev.play3cr.win';
  * Fixed public URLs; per-entity pages come from `entities` (server/seo/sitemap-entities.js, #546).
  * No login page (#614): it competed with `/` for the brand query. Read per call: the form follows V2_ROOT.
  */
-const sitemapPaths = () => ['/', pagePath('/rankings'), '/puzzles', pagePath('/clubs')];
+const sitemapPaths = () => ['/', pagePath('/rankings'), '/puzzles', pagePath('/clubs'), ...GUIDE_PATHS];
 
 const FILE_EXT_RE = /\.(txt|xml|json|webmanifest|png|jpe?g|gif|webp|avif|svg|ico|js|mjs|css|map|woff2?|ttf|otf|wasm|mp3|ogg|wav|zip|gz|php|env|bak|sql|db)$/i;
 

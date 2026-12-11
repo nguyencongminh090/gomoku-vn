@@ -49,6 +49,7 @@ const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
 const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
 const { seoPage, staticSeoPage, clubVisible } = require('./seo/page-meta');
+const { guidesRouter } = require('./seo/guides');
 const { enPrefix } = require('./seo/lang');
 const { ogImageRouter } = require('./seo/og-image');
 const { sitemapEntities } = require('./seo/sitemap-entities');
@@ -133,6 +134,8 @@ app.use(enPrefix());
 app.use(seoRouter({ entities: sitemapEntities }));
 // #546: per-entity link-preview images (text cards, disk-cached).
 app.use('/og', ogImageRouter());
+// #616: crawlable bilingual rules & strategy guide pages (full static HTML, no JS required).
+app.use(guidesRouter(setHtmlHeaders));
 
 // `client/` is what ships, in every environment (TODO.md #109).
 //
