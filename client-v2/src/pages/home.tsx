@@ -6,6 +6,7 @@
 import './home.css'; // v1's lobby sheets, in v1's order
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog, type ChallengeTarget } from '../challenge-dialog';
+import { C2About, HomeC2 } from './home-c2';
 import { HomeChallenge } from './home-challenge';
 import { attachRooms } from './home-rooms';
 import { UserCardModal } from './home-user-card';
@@ -303,6 +304,20 @@ function CreateRoomModal({
 }
 
 
+/** #623: desktop Trang chủ is the C2 slides (home-c2.tsx); phones keep v1's home screen. No matchMedia (jsdom) = phone. */
+const DESKTOP_MQ = '(min-width: 861px)';
+function useDesktop(): boolean {
+  const mq = typeof window.matchMedia === 'function' ? window.matchMedia(DESKTOP_MQ) : null;
+  const [on, setOn] = useState(() => !!mq?.matches);
+  useEffect(() => {
+    if (!mq?.addEventListener) return undefined;
+    const sync = () => setOn(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return on;
+}
+
 // #613: what a signed-out visitor asked for. Module level and plain data: the landing also shows on /tournaments and
 // /#rooms, so the Home that runs it after the guest login can be a different instance from the one that was clicked.
 type GuestAsk = 'play' | 'create' | { path: string };
@@ -343,6 +358,8 @@ export function Home() {
   // v1's two views of the lobby: '' is Trang chủ, '#rooms' is Phòng (#604). Signed out, both are the landing.
   const rooms = !!user && route.value.hash === '#rooms';
   const roomsHost = useRef<HTMLDivElement>(null);
+  const desktop = useDesktop();
+  const c2 = desktop && !rooms;
 
   // Load /api/home + 60 s fallback poll
   useEffect(() => {
@@ -515,9 +532,12 @@ export function Home() {
   // which server/v2/shell.js landingHtml mirrors. ──
   return (
     <>
-    <div class={`lobby-layout lobby-layout--single${user ? '' : ' lp-first'}`}>
-      <main class="lobby" role="main" data-testid={user ? 'rooms-section' : undefined}>
-        {rooms ? <div key="rooms" ref={roomsHost} style={{ display: 'contents' }} /> : (
+    <div class={`lobby-layout lobby-layout--single${c2 ? ' c2-layout' : user ? '' : ' lp-first'}`}>
+      <main class={c2 ? 'lobby c2-main' : 'lobby'} role="main" data-testid={user ? 'rooms-section' : undefined}>
+        {rooms ? <div key="rooms" ref={roomsHost} style={{ display: 'contents' }} /> : c2 ? (
+          <HomeC2 key="c2" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user} elsewhere={elsewhere.value}
+            enter={(path) => asGuest({ path })} busy={guestBusy} error={guestErr} />
+        ) : (
           <HomeScreen
             key="home" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user} qm={qm} update={updateQm}
             searching={qmSearching} elapsed={qmElapsed} inBucket={qmBucket} waiting={qmWaiting} eta={qmEta} error={qmError} notice={qmNotice}
@@ -543,7 +563,8 @@ export function Home() {
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />
       )}
     </div>
-    {!user && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
+    {!user && c2 && <C2About />}
+    {!user && !c2 && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
     </>
   );
 }

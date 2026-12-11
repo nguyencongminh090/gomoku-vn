@@ -1,6 +1,6 @@
 /** F592: Home/Lobby parity — public landing, active game banner, rooms screen (paged), online roster, create modal, quick-match. */
 import { render } from 'preact';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
 
 const h = vi.hoisted(() => {
@@ -53,11 +53,12 @@ vi.mock('../src/v1', async (orig) => {
 
 const { connect, disconnect, getClient, me } = await import('../src/socket');
 const { App, preloadPage } = await import('../src/app');
-const { setLang } = await import('../src/i18n');
+const { setLang, t } = await import('../src/i18n');
 const { navigate, route } = await import('../src/router');
 const { startRoomStore } = await import('../src/room-store');
 const shell = await import('../src/shell-store');
 const { Home, parseRoomCode } = await import('../src/pages/home');
+const { c2Frame, C2_GAME, C2_STILL } = await import('../src/pages/home-c2');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
 const flush = () => new Promise((r) => setTimeout(r, 25));
@@ -437,4 +438,106 @@ test('html.gvn-session follows the signed-in user', () => {
   expect(cls()).toBe(true);
   me.value = null;
   expect(cls()).toBe(false);
+});
+
+// ── #623: desktop (≥861px) Trang chủ is the C2 slides; phones keep v1's home screen (every test above: no matchMedia). ──
+describe('#623 desktop C2 slides', () => {
+  const desktop = (reduced = false) => vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: /min-width: 861px/.test(q) || (reduced && /reduce/.test(q)),
+    addEventListener() {}, removeEventListener() {},
+  }));
+  const HOME = (live: number) => ({
+    myGame: { roomId: '#MY1', state: 'playing', opponent: 'Bob', myTurn: true },
+    myMatches: [],
+    news: [{ id: 1, body: 'Season 2 live', link: '/rankings' }],
+    live: [{ roomId: '#LV1', black: 'Ana', white: 'Ben', viewers: 3, moves: 12, thumb: { cols: 3, rows: 3, cells: '....b..w.', last: 4 } },
+      { roomId: '#LV2', black: 'Cam', white: 'Dan', viewers: 1, moves: 4, thumb: null }].slice(0, live),
+    stats: { online: 12, playing: live ? 2 : 0, searching: 0 },
+    learn: { total: 312, solved: 41 },
+    tournaments: [{ tournamentId: 't1', name: 'A', status: 'draft' }, { tournamentId: 't2', name: 'B', status: 'draft' }, { tournamentId: 't3', name: 'C', status: 'active' }],
+  });
+  const mockApi = (live = 1) => {
+    const asked: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+      const s = String(url);
+      asked.push(s);
+      const body = s === '/api/home' ? HOME(live)
+        : s === '/api/auth/guest' ? { user: { userId: 'g1', displayName: 'guest1', isGuest: true } }
+        : s.startsWith('/api/rankings/me') ? { ratings: { freestyle: { rating: 1532 } } }
+        : s.startsWith('/api/rankings') ? { category: 'freestyle', players: [{ rating: 2104 }] }
+        : s.startsWith('/api/clubs') ? { clubs: [], pagination: { total: 7 } }
+        : { items: [], unread: 0, messages: [] };
+      return { ok: true, json: async () => body } as any;
+    });
+    return asked;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('signed in: one h1 with the name, replay board, live strip, five stones with real teasers, resume row, news', async () => {
+    desktop();
+    h.setStoredUser(MEMBER);
+    me.value = MEMBER;
+    mockApi(2);
+    connect();
+    render(<Home />, document.getElementById('app')!);
+    await flush();
+    await flush();
+    expect(document.querySelector('#screen-home')).toBeNull(); // no v1 home screen, no lamp, no quick match
+    expect(document.querySelector('[data-testid=qm-play]')).toBeNull();
+    expect([...document.querySelectorAll('h1')].map((e) => e.textContent)).toEqual(['Alice ơi, làm một ván nhé?']);
+    expect(document.querySelector('.c2-face svg')).not.toBeNull(); // the real BoardRenderer
+    expect(document.querySelector('.c2-mv')?.textContent).toBe('Nước 3');
+    expect(document.querySelectorAll('[data-testid=home-live-list] .c2-g')).toHaveLength(2);
+    expect(document.querySelectorAll('.c2-target')).toHaveLength(1); // the morph lands on the first card only
+    const n = [...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent);
+    expect(n).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', '2giải đang mở đăng ký', '7hội đang hoạt động']);
+    expect(document.querySelector('[data-testid=resume-my-game]')?.textContent).toContain('Bob');
+    expect(document.querySelector('[data-testid=home-news]')?.textContent).toContain('Season 2 live');
+    expect(document.querySelector('[data-testid=home-stats]')?.textContent).toContain('ván đang chơi');
+    expect(document.querySelector('[data-testid=public-landing]')).toBeNull(); // slide 4 is for visitors
+    h.fire('home:live', []); // the strip empties: the morph lands in the empty table slot instead
+    await flush();
+    expect(document.querySelector('.c2-slot .c2-target')).not.toBeNull();
+    document.querySelector<HTMLElement>('[data-testid=c2-play]')!.click();
+    await flush();
+    expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
+  });
+
+  test('signed out: the landing h1, slide 4 instead of the phone intro, no /rankings/me; Vào chơi = guest, then Phòng', async () => {
+    desktop();
+    me.value = null;
+    h.setStoredUser(null);
+    const asked = mockApi(0);
+    render(<Home />, document.getElementById('app')!);
+    await flush();
+    expect([...document.querySelectorAll('h1')].map((e) => e.id)).toEqual(['c2-h1']);
+    expect(document.querySelector('h1')!.textContent).toBe(t('landing.title'));
+    expect(document.querySelector('.c2-slot')).not.toBeNull(); // zero live: the empty table
+    expect(document.querySelector('[data-testid=home-stats]')?.textContent).not.toContain('ván đang chơi'); // no "0 ván đang chơi"
+    expect(document.querySelector('[data-testid=public-landing] .c2-guides')).not.toBeNull();
+    expect(document.querySelector('[data-testid=landing-guest]')).toBeNull();
+    expect(asked.some((u) => u.startsWith('/api/rankings/me'))).toBe(false); // 401 for visitors = a console error
+    document.querySelector<HTMLElement>('[data-testid=c2-play]')!.click();
+    await flush();
+    await flush();
+    expect(asked).toContain('/api/auth/guest');
+    expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
+  });
+
+  test('reduced motion: replay frozen on move 17, stones already down', async () => {
+    desktop(true);
+    h.setStoredUser(MEMBER);
+    me.value = MEMBER;
+    mockApi(1);
+    render(<Home />, document.getElementById('app')!);
+    await flush();
+    expect(document.querySelector('.c2-mv')?.textContent).toBe('Nước 17');
+    expect(document.querySelector('.c2-five')?.classList.contains('is-in')).toBe(true);
+  });
+
+  test('the sample game: 17 stones at the still frame, black five on the last move', () => {
+    expect(c2Frame(C2_STILL).board.flat().filter(Boolean)).toHaveLength(17);
+    expect(c2Frame(C2_GAME.length).winLine).toHaveLength(5);
+    expect(c2Frame(C2_GAME.length - 1).winLine).toBeNull();
+  });
 });
