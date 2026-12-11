@@ -88,7 +88,7 @@ test.describe('turn watchdog breaks the two-player deadlock (TODO.md #154)', () 
       page.on('pageerror', (e) => pageErrors.push(`${actor}: ${e.message}`));
       await page.goto('/login.html');
       await page.click('#btn-guest');
-      await page.waitForURL((u) => !u.pathname.endsWith('login.html'), { timeout: 20000 });
+      await page.waitForURL((u) => !/\/login(\.html)?$/.test(u.pathname), { timeout: 20000 });
       // WebKit reports a fetch cancelled by the next goto() as a pageerror, even when it is caught.
       await page.waitForLoadState('networkidle');
       const displayName = await page.evaluate(
