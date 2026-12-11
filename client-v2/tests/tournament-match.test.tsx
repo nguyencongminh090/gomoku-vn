@@ -538,3 +538,34 @@ test('tmatch seat clocks carry their time in the commit that creates them', asyn
   render(<TournamentMatchPage />, host); // no flush: nothing deferred to an effect has run yet
   expect(host.querySelector('[data-testid="tmatch-clock-white"]')!.textContent).toMatch(/^\d+:\d\d$/);
 });
+
+// #610: the phone's Back button must not leave a loaded match; the page's own controls still do.
+describe('system Back on a match (#610)', () => {
+  test('Back stays, the hint follows the leave lock, and the page releases it on leave', async () => {
+    const { startRouter } = await import('../src/router');
+    const { toasts } = await import('../src/shell-store');
+    startRouter();
+    const back = async () => { history.back(); await vi.advanceTimersByTimeAsync(50); };
+    navigate(tournamentPath('T1'));
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+
+    await back();
+    expect(route.value.name).toBe('tournament-match');
+    expect(toasts.value.at(-1)?.text).toBe('The match is still on, so Back is off.');
+
+    h.fire('tmatch:init', makeInit({ status: 'finished', result: { winner: 'u1', reason: 'resign' } }));
+    await flush();
+    await back();
+    expect(route.value.name).toBe('tournament-match');
+    expect(toasts.value.at(-1)?.text).toBe('To leave, use the arrow button at the top.');
+
+    expect(navigate(tournamentPath('T1'))).toBe(true);
+    render(null, host);
+    await flush();
+    await back(); // released: Back works again
+    expect(route.value.name).toBe('tournament-match');
+  });
+});

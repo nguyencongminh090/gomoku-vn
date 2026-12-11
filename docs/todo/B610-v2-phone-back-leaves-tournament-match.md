@@ -1,5 +1,5 @@
 # B610 — v2: the phone's Back button leaves a tournament match room
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-11 — branch fix/v2-tmatch-back-lock, not on prod; [fix-log](../fix-log/2026-12-11-b610-v2-tmatch-back-lock.md)
 **Area:** `client-v2/src/pages/tournament-match.tsx`
 **From:** found while fixing B609, 2026-12-11   **Depends:** B609
 
