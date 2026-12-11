@@ -182,6 +182,7 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
   overflow-x: hidden;
+  overflow-x: clip;   /* #624: hidden makes body a (never-scrolling) scroll container and kills position:sticky; hidden stays for Safari < 16 */
   transition: background-color var(--duration-normal) var(--ease-out), color var(--duration-normal) var(--ease-out);
 }
 

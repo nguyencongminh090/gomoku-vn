@@ -167,7 +167,7 @@ export function HomeC2(p: HomeC2Props) {
       const a = fly.getBoundingClientRect();
       const b = target.getBoundingClientRect();
       const y = window.scrollY;
-      // home-c2.css makes #pl-shell sticky here: slide 2 lands right under it (at the top if it ever scrolls away).
+      // #pl-shell is sticky (platform-shell.css, #624): slide 2 lands right under it (at the top if it ever scrolls away).
       const shell = document.getElementById('pl-shell');
       const nav = shell && getComputedStyle(shell).position === 'sticky' ? shell.getBoundingClientRect().height : 0;
       // Start once the hero starts leaving; land exactly when slide 2 sits under the sticky nav.
