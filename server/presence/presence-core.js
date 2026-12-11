@@ -19,7 +19,7 @@
 const BEAT_TTL_MS = 45_000;
 
 /** Activity kinds on the wire. */
-const KIND = { idle: 'idle', searching: 'search', playing: 'play', watching: 'watch', tournament: 'tour' };
+const KIND = { idle: 'idle', playing: 'play', watching: 'watch', tournament: 'tour' };
 
 /**
  * Fresh beats of one user, from either shape: per-tab `{ tabs: Map(tabId → {at, away}) }` (#487) or the
@@ -84,10 +84,10 @@ function isConnectedMember(u) {
 // ── Activity ─────────────────────────────────────────────────────────────────
 
 /**
- * What the user is doing (planning §2a). Precedence: tournament > playing > searching > watching > idle.
+ * What the user is doing (planning §2a). Precedence: tournament > playing > watching > idle.
  * Playing includes an interrupted game (a seat in grace): the game is not over (problem 3, planning §1f).
  * @param {string} userId
- * @param {{ room?: object|null, queued?: boolean, tournament?: boolean }} ctx
+ * @param {{ room?: object|null, tournament?: boolean }} ctx
  * @returns {{ kind: string, roomId?: string, since?: number }}
  */
 function activityOf(userId, ctx = {}) {
@@ -99,7 +99,6 @@ function activityOf(userId, ctx = {}) {
     const live = gs && gs.status === 'ongoing' && (room.state === 'playing' || room.state === 'interrupted');
     if (live) return { kind: 'playing', roomId: room.roomId, since: gs.startedAt || undefined };
   }
-  if (ctx.queued) return { kind: 'searching' };
   if (u && u.slot === null && memberAt(u) !== 'gone') return { kind: 'watching', roomId: room.roomId };
   return { kind: 'idle' };
 }

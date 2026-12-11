@@ -18,7 +18,7 @@ const dmText = require('./DmText');
 const { KINDS, removeImage } = require('../utils/club-image-store');
 const notifications = require('./NotificationService');
 const chat = require('./ClubChatCommands');
-const { PRESETS } = require('./MatchQueue');
+const { PRESETS } = require('./clock-presets');
 const { WINNING_RULES } = require('./rules');
 
 const MAX_MEMBERS = 500;

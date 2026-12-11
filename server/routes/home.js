@@ -9,7 +9,7 @@
  *   myMatches  — the caller's open tournament pairings (not byes, not Completed)
  *   tournaments — up to 5 draft/active tournaments, with a `registered` flag
  *   live       — up to 3 playing rooms with the most spectators (names, rule, move count — no stones)
- *   stats      — { online, playing, searching } site-wide counters (B223)
+ *   stats      — { online, playing } site-wide counters (B223)
  *   news       — newest admin announcement { id, body, link, createdAt } or null (#224, DB)
  *   learn      — { total, solved } approved puzzles / solved by the caller (null for guests) (#224, DB)
  *
@@ -177,10 +177,8 @@ function playingCount(rooms) {
   return n;
 }
 
-// Lazy: MatchHandler pulls in the socket layer, which this route (and its tests) should not load eagerly.
-const defaultQueueCounts = () => require('../socket/handlers/MatchHandler').queueCounts();
+// Lazy: this route (and its tests) should not load the socket layer eagerly.
 const defaultOnline = () => require('../socket/state').getOnlineUsersCount();
-const defaultQueueEta = () => require('../socket/handlers/MatchHandler').queueEstimates();
 
 const EMPTY_CONTENT = (member) => ({ news: [], learn: null });
 
@@ -208,18 +206,15 @@ function readContent(member) {
  * Build the dashboard payload. `user` is a session ({ userId, isGuest }) or null.
  * Managers are injected so tests can pass fakes.
  */
-function buildHome(user, rooms = roomManager, tm = tournamentManager, queueCounts = defaultQueueCounts, queueEta = defaultQueueEta, online = defaultOnline, content = defaultContent) {
+function buildHome(user, rooms = roomManager, tm = tournamentManager, online = defaultOnline, content = defaultContent) {
   const member = user && !user.isGuest ? user.userId : null;
   const seatedId = user ? user.userId : null; // guests can sit in casual rooms too
-  const queue = queueCounts();
   return {
     myGame: seatedId ? myGameOf(seatedId, rooms) : null,
     myMatches: member ? myMatchesOf(member, tm) : [],
     tournaments: tournamentsOf(member, tm),
     live: liveOf(rooms),
-    queue, // { 'caro|5+3': n } — quick-match waiters per rule|time (B210)
-    stats: { online: online(), playing: playingCount(rooms), searching: Object.values(queue).reduce((a, b) => a + b, 0) },
-    queueEta: queueEta(), // { 'caro|5+3': seconds } — median recent wait, only with enough samples
+    stats: { online: online(), playing: playingCount(rooms) },
     ...content(member),
   };
 }

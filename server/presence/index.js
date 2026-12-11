@@ -4,7 +4,7 @@
  * presence/index.js — reads the live stores and answers status questions through presence-core (#487).
  *
  * Stores stay where they are (state.js: _userSockets, awayUsers, heartbeats, hiddenOnline, grace timers;
- * RoomManager: rooms; MatchHandler: queue; tournamentState: live matches). Required lazily, because
+ * RoomManager: rooms; tournamentState: live matches). Required lazily, because
  * state.js itself delegates its presence predicates to presence-core and is loaded first.
  */
 
@@ -13,8 +13,8 @@ const core = require('./presence-core');
 const _state = () => require('../socket/state');
 const _rooms = () => require('../managers/RoomManager');
 
-/** Injected by SocketHandler.init (MatchHandler / tournament state); tests may override. */
-let hooks = { isQueued: () => false, inTournament: () => false };
+/** Injected by SocketHandler.init (tournament state); tests may override. */
+let hooks = { inTournament: () => false };
 function setHooks(h = {}) { hooks = { ...hooks, ...h }; }
 
 /** Site-wide facts for one user, as presence-core takes them. */
@@ -50,7 +50,6 @@ function graceUntil(userId) {
 function activityOf(userId) {
   return core.activityOf(userId, {
     room: _rooms().getRoomByUser(userId),
-    queued: !!hooks.isQueued(userId),
     tournament: !!hooks.inTournament(userId),
   });
 }

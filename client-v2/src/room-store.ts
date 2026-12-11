@@ -557,7 +557,7 @@ function onReturn(): void {
 
 function onJoined(d: RoomData): void {
   const expected = !!expectedRoom && expectedRoom.id === d.roomId && Date.now() <= expectedRoom.until;
-  // A room the server pushed (quick match, accepted challenge): this socket has not joined it, so every game action
+  // A room the server pushed (accepted challenge): this socket has not joined it, so every game action
   // would be refused. v1 joins by loading room.html; here the join is sent below.
   const pushed = d.roomId !== current && !creating;
   if (d.roomId !== current) {
@@ -659,10 +659,6 @@ onClient((c) => {
   c.quietReconnectOk = () => !playing() && !room.value?.users.find((u) => u.userId === myId())?.ready; // #434
 
   c.on('room:joined', onJoined);
-  // Quick match (MatchHandler): sent ONLY to the one socket that queued, right before room:joined.
-  c.on('match:found', (d: { roomId?: string }) => {
-    if (d?.roomId) { expectRoom(d.roomId); }
-  });
   c.on('room:updated', onUpdated);
   c.on('room:control', (d: { roomId?: string; controlling: boolean }) => {
     if (!d || (d.roomId && d.roomId !== current)) return;

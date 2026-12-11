@@ -6,13 +6,13 @@
  *
  * Clients on the home screen join the socket.io room `home` (`home:subscribe`)
  * and get:
- *   home:stats {online, playing, searching} — absolute counts, never +1/-1, so
+ *   home:stats {online, playing} — absolute counts, never +1/-1, so
  *               a missed event can't drift; the next one (or the 60 s poll) heals it.
  *   home:live   [..] — the same top-N list /api/home returns, re-sent only when
  *               the SET of playing rooms changes (game start/end), not per move.
  *
  * Call sites don't describe changes: they call scheduleHomeUpdate(io) wherever
- * the lobby / online list / match queue already says "something changed", and
+ * the lobby / online list already says "something changed", and
  * the flush recomputes from real state and emits only what differs from what
  * subscribers were last told — the same shape as broadcastLobbyUpdate().
  *
@@ -35,13 +35,11 @@ const _last = new WeakMap();
 /** Per-io: someone subscribed while a flush was pending → that flush must emit even if unchanged. */
 const _force = new WeakSet();
 
-// Lazy: state.js and MatchHandler both require this module's callers.
+// Lazy: state.js requires this module's callers.
 function stats() {
-  const queue = require('./handlers/MatchHandler').queueCounts();
   return {
     online: require('./state').getOnlineUsersCount(),
     playing: playingCount(roomManager),
-    searching: Object.values(queue).reduce((a, b) => a + b, 0),
   };
 }
 
@@ -51,7 +49,7 @@ function liveKey() {
   return ids.sort().join(',');
 }
 
-const statsKey = (s) => `${s.online}|${s.playing}|${s.searching}`;
+const statsKey = (s) => `${s.online}|${s.playing}`;
 
 function subscriberCount(io) {
   const rooms = io.sockets && io.sockets.adapter && io.sockets.adapter.rooms; // test fakes of io often lack an adapter

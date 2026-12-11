@@ -1,5 +1,6 @@
 # F622 — Retire quick match (client, phone, guest flow, server queue)
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-11 (branch feature/retire-quick-match, not committed/deployed)
+**Result:** server queue, v2 + v1 UI, lamp, presence "searching", dead strings/CSS removed; PRESETS → `server/managers/clock-presets.js`; cached clients' `match:*` events are ignored (kept test). Kept: matchmade room code (→ #629); `searching` in engine-manager is the engine's own state. npm test 6980 + v2 327 green; real browser 390/1440 on both clients (temp DB).
 **Area:** client-v2/src/pages/{home-screen.tsx,home.tsx,home.css,home-challenge.tsx}, client/js/{home-lamp.js,lobby-home.js,lobby-entry.js}, client/css/home-lamp.css, server/managers/MatchQueue.js, server/socket/handlers/MatchHandler.js, server/contracts/match.js, server/routes/home.js, server/v2/shell.js, tests
 **From:** features/home-redesign-v2 (prompt.md product decision, 2026-12-11)   **Depends:** the chosen home-redesign-v2 concept (desktop home is rebuilt there)
 

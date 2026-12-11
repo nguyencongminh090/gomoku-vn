@@ -1,21 +1,19 @@
 /**
  * home.tsx — full client/index.html parity: public landing (signed out), active game banner,
- * quick-match + challenge picker, live games + news, 3-char room code, create-room modal,
+ * live games + news, 3-char room code, create-room modal,
  * paged/searchable/filterable room list, and ranked online users mirror with profile card + DM.
  */
 import './home.css'; // v1's lobby sheets, in v1's order
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ChallengeDialog, type ChallengeTarget } from '../challenge-dialog';
 import { C2About, HomeC2 } from './home-c2';
-import { HomeChallenge } from './home-challenge';
 import { attachRooms } from './home-rooms';
 import { UserCardModal } from './home-user-card';
-import { HomeScreen, QM_AUTO, type HomeLiveGame, type HomePayload, type QmPick } from './home-screen';
-import { lang, serverMessage, t } from '../i18n';
+import { HomeScreen, type HomeLiveGame, type HomePayload } from './home-screen';
+import { lang, t } from '../i18n';
 import { createRoom, elsewhere } from '../room-store';
 import { navigate, route } from '../router';
-import { connect, getClient, me, onClient, refreshDirectRoute } from '../socket';
-import type { Coded, RoomSettings, User } from '../types';
+import { connect, me, onClient, refreshDirectRoute } from '../socket';
+import type { RoomSettings, User } from '../types';
 import { Icon, Link } from '../ui';
 import { LangLink } from '../seed';
 import { GvnSession } from '../v1';
@@ -28,7 +26,6 @@ const ROOM_CODE_RE = /^[A-HJ-NP-Z2-9]{3}$/;
 const SAFE_LINK_RE = /^\/(?![/\\])[^\s\\]*$/;
 const RENJU_OPENINGS = ['taraguchi10', 'yamaguchi'];
 const RULE_KEY = 'gvn_rooms_rule';
-const QM_KEY = 'gvn_quickmatch';
 const LAST_SETTINGS_KEY = 'gvn_room_last_settings';
 interface OnlineUser {
   userId: string; displayName: string; username?: string; avatarUrl?: string | null; isGuest?: boolean;
@@ -40,25 +37,6 @@ export function parseRoomCode(raw: string): string | null {
   const bare = s.replace(/^#/, '').toUpperCase();
   if (ROOM_CODE_RE.test(bare)) return `#${bare}`;
   return null;
-}
-
-function loadQmPick(): QmPick {
-  const def: QmPick = { rule: 'freestyle', wall: true, portal: false, time: QM_AUTO, rated: true };
-  try {
-    const s = JSON.parse(localStorage.getItem(QM_KEY) || 'null');
-    if (!s || typeof s !== 'object') return def;
-    return {
-      rule: s.rule === 'caro' ? 'caro' : 'freestyle',
-      wall: typeof s.wall === 'boolean' ? s.wall : true,
-      portal: s.portal === true,
-      time: typeof s.time === 'string' && s.time ? s.time : QM_AUTO,
-      rated: typeof s.rated === 'boolean' ? s.rated : true,
-    };
-  } catch { return def; }
-}
-
-function saveQmPick(p: QmPick): void {
-  try { localStorage.setItem(QM_KEY, JSON.stringify(p)); } catch { /* ignore */ }
 }
 
 // ── Subcomponents ───────────────────────────────────────────────────────────
@@ -320,7 +298,7 @@ function useDesktop(): boolean {
 
 // #613: what a signed-out visitor asked for. Module level and plain data: the landing also shows on /tournaments and
 // /#rooms, so the Home that runs it after the guest login can be a different instance from the one that was clicked.
-type GuestAsk = 'play' | 'create' | { path: string };
+type GuestAsk = 'create' | { path: string };
 let asked: GuestAsk | null = null;
 
 // ── Main Home component ─────────────────────────────────────────────────────
@@ -335,18 +313,6 @@ export function Home() {
 
   // Home dashboard (/api/home + home:stats + home:live)
   const [homeData, setHomeData] = useState<HomePayload | null>(null);
-
-  // Quick match
-  const [qm, setQm] = useState<QmPick>(() => loadQmPick());
-  const [qmSearching, setQmSearching] = useState(false);
-  const [qmStartedAt, setQmStartedAt] = useState(0);
-  const [qmElapsed, setQmElapsed] = useState(0);
-  const [qmBucket, setQmBucket] = useState(0);
-  const [qmError, setQmError] = useState('');
-  const [qmNotice, setQmNotice] = useState('');
-  // v1 HomeChallenge (popover/sheet) → "Tuỳ chọn khác" → ChallengeDialog (#604 mimic (b)).
-  const [challengeParts, setChallengeParts] = useState<string[] | null>(null);
-  const [moreTo, setMoreTo] = useState<ChallengeTarget | null | false>(false);
 
   // Room code + Create modal
   const [code, setCode] = useState('');
@@ -377,14 +343,7 @@ export function Home() {
     return () => { alive = false; clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
   }, [user?.userId]);
 
-  // Quick-match elapsed ticker
-  useEffect(() => {
-    if (!qmSearching) { setQmElapsed(0); return undefined; }
-    const id = setInterval(() => setQmElapsed(Math.max(0, Math.floor((Date.now() - qmStartedAt) / 1000))), 1000);
-    return () => clearInterval(id);
-  }, [qmSearching, qmStartedAt]);
-
-  // Socket subscriptions: the home feed and quick match on Trang chủ, rooms-h (home-rooms.ts) on Phòng.
+  // Socket subscriptions: the home feed on Trang chủ, rooms-h (home-rooms.ts) on Phòng.
   useEffect(() => {
     if (!user) return undefined;
     let leave: (() => void) | null = null;
@@ -395,15 +354,6 @@ export function Home() {
       if (!s) return;
       const onStats = (st: HomePayload['stats']) => setHomeData((d) => ({ ...(d ?? {}), stats: st }));
       const onLive = (live: HomeLiveGame[]) => setHomeData((d) => ({ ...(d ?? {}), live: Array.isArray(live) ? live : [] }));
-      const onMatchStatus = (st: { waiting?: boolean; inBucket?: number } | null) => {
-        if (st?.waiting) {
-          setQmBucket(st.inBucket ?? 0);
-          setQmSearching((was) => { if (!was) setQmStartedAt(Date.now()); return true; });
-        } else {
-          setQmSearching(false);
-        }
-      };
-      const onMatchError = (e: Coded) => { setQmError(serverMessage(e)); setQmSearching(false); };
       let online: ((n: number) => void) | null = null;
       const onlineIds = new Set<string>();
       const report = (total?: number) => online?.(Math.max(onlineIds.size, total ?? 0));
@@ -418,14 +368,12 @@ export function Home() {
 
       s.on('home:stats', onStats);
       s.on('home:live', onLive);
-      s.on('match:status', onMatchStatus);
-      s.on('match:error', onMatchError);
       s.on('lobby:online_users', onOnlineUsers);
       s.on('lobby:online_patch', onOnlinePatch);
       s.on('connect', subscribe);
       document.addEventListener('visibilitychange', onVis);
       subscribe();
-      // #613: only now are the guest's listeners on, so quick match's reply is heard.
+      // #613: run what was asked once the guest's listeners are on.
       const ask = rooms ? null : asked;
       if (ask) { asked = null; run(ask); }
       const screen = rooms && roomsHost.current
@@ -436,8 +384,6 @@ export function Home() {
       leave = () => {
         s.off?.('home:stats', onStats);
         s.off?.('home:live', onLive);
-        s.off?.('match:status', onMatchStatus);
-        s.off?.('match:error', onMatchError);
         s.off?.('lobby:online_users', onOnlineUsers);
         s.off?.('lobby:online_patch', onOnlinePatch);
         s.off?.('connect', subscribe);
@@ -461,33 +407,13 @@ export function Home() {
     return () => { b.remove('zen-lobby', 'is-home'); b.add('pl'); };
   }, [!!user, rooms]);
 
-  function updateQm(patch: Partial<QmPick>) {
-    setQm((cur) => {
-      const next = { ...cur, ...patch };
-      saveQmPick(next);
-      return next;
-    });
-    setQmError('');
-    setQmNotice('');
-  }
-
-  function startQuickMatch() {
-    const c = getClient();
-    if (!c) { navigate('/login'); return; }
-    setQmError('');
-    setQmNotice('');
-    c.emit('match:join', { rule: qm.rule, time: qm.time, rated: isMember && qm.rated, wall: qm.wall, portal: qm.portal });
-  }
-
   function guestFailed(message: string) {
     asked = null;
     setGuestErr(message);
-    setQmError(message); // the first screen's line; #pland-err is below the fold
   }
 
   function run(ask: GuestAsk) {
-    if (ask === 'play') startQuickMatch();
-    else if (ask === 'create') setCreateModalRule(null);
+    if (ask === 'create') setCreateModalRule(null);
     else navigate(ask.path);
   }
 
@@ -520,14 +446,6 @@ export function Home() {
     }
   }
 
-  // Queue waiting count & ETA for current QM pick
-  let qmWaiting = 0;
-  for (const [k, n] of Object.entries(homeData?.queue ?? {})) {
-    const [r, tm] = k.split('|');
-    if (r === qm.rule && (qm.time === QM_AUTO || tm === QM_AUTO || tm === qm.time)) qmWaiting += n;
-  }
-  const qmEta = homeData?.queueEta?.[`${qm.rule}|${qm.time}`] ?? 0;
-
   // ── v1's lobby frame, one of its two views. Signed out (#613) it is the home screen plus the intro below,
   // which server/v2/shell.js landingHtml mirrors. ──
   return (
@@ -539,25 +457,15 @@ export function Home() {
             enter={(path) => asGuest({ path })} busy={guestBusy} error={guestErr} />
         ) : (
           <HomeScreen
-            key="home" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user} qm={qm} update={updateQm}
-            searching={qmSearching} elapsed={qmElapsed} inBucket={qmBucket} waiting={qmWaiting} eta={qmEta} error={qmError} notice={qmNotice}
-            elsewhere={elsewhere.value} play={() => asGuest('play')} cancel={() => getClient()?.emit('match:leave')} challenge={(parts) => setChallengeParts((cur) => (cur ? null : parts))}
-            challengePanel={challengeParts && (
-              <HomeChallenge pick={qm} ruleParts={challengeParts}
-                onSent={(name) => { setQmError(''); setQmNotice(t('home.ch_sent', { name })); }}
-                onMore={(to) => setMoreTo(to)}
-                onClose={(focus) => { setChallengeParts(null); if (focus) document.getElementById('qm-challenge')?.focus(); }} />
-            )}
+            key="home" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user}
+            error={guestErr} elsewhere={elsewhere.value}
             create={() => asGuest('create')} parseCode={parseRoomCode}
-            enter={(path) => asGuest({ path })} />
+            enter={(path) => asGuest({ path })}
+          />
         )}
       </main>
       {createModalRule !== false && (
         <CreateRoomModal isGuest={!isMember} initialRule={createModalRule} onClose={() => setCreateModalRule(false)} />
-      )}
-      {moreTo !== false && (
-        <ChallengeDialog to={moreTo ?? undefined} onClose={() => setMoreTo(false)}
-          onSent={(name) => { setQmError(''); setQmNotice(name ? t('home.ch_sent', { name }) : t('home.ch_sent_any')); }} />
       )}
       {selectedUser && (
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />

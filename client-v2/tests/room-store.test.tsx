@@ -964,16 +964,6 @@ test('score hero: head-to-head of the seats, dots, crosstable of everyone', asyn
   expect([...document.querySelectorAll('[data-testid=crosstable] tbody tr')].map((tr) => tr.textContent)).toEqual(['1me—2–11–03', '2opp1–2—1', '3Zed0–1—0']);
 });
 
-test('a pushed room (quick match) is joined, or the server refuses every game action', () => {
-  navigate('/');
-  vi.clearAllMocks();
-  h.fire('match:found', { roomId: '#QM1' });
-  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true }));
-  expect(h.client.enter).toHaveBeenCalledWith({ roomId: '#QM1' });
-  h.fire('room:joined', joined({ roomId: '#QM1', gameState: null, state: 'waiting', matchmade: true })); // its answer
-  expect(h.client.enter).toHaveBeenCalledTimes(1);
-});
-
 test('phone: a swipe up on the stage opens the sheet, a swipe down or a tap does not (= room-stage.js, #604)', async () => {
   const { isPhone } = await import('../src/room-extras');
   isPhone.value = true;
