@@ -185,8 +185,11 @@ function init(io) {
   });
 
   // Listen for idle room destructions and clean up
-  roomManager.on('room_destroyed', (roomId) => {
-    io.to(roomId).emit('room:destroyed', { message: 'Phòng đã tự động đóng do quá lâu không có hoạt động.', code: 'ROOM_AUTO_CLOSED' });
+  roomManager.on('room_destroyed', (roomId, reason) => {
+    // #612: also fires when the last member leaves, while their socket is still in the room.
+    if (reason === 'idle') {
+      io.to(roomId).emit('room:destroyed', { message: 'Phòng đã tự động đóng do quá lâu không có hoạt động.', code: 'ROOM_AUTO_CLOSED' });
+    }
     io.in(roomId).socketsLeave(roomId);
     gameControl.clearBoard(gameControl.roomKey(roomId));
     // Goes through the shared broadcast so the lobby gets a delta like every
