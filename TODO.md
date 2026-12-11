@@ -16,3 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
+- **#610.** v2: the phone's Back button leaves a tournament match room `[Model: Sonnet]` — [detail](docs/todo/B610-v2-phone-back-leaves-tournament-match.md)

@@ -221,3 +221,4 @@
 - ✅ **#584.** Zod boundaries + checkJs: REST social routes (friends, dm, challenges, invites, notifications) `[Model: Sonnet]` — [detail](F584-zod-rest-social.md)
 - ✅ **#585.** Zod boundaries + checkJs: REST clubs, puzzles & admin routes `[Model: Sonnet]` — [detail](F585-zod-rest-clubs-puzzles-admin.md)
 - ✅ **#591.** v2 SPA: full Room parity (Swap2/Renju, chat, sounds, offers, settings) `[Model: Opus]` — [detail](F591-v2-spa-room-full-parity.md)
+- ✅ **#609.** v2: the phone's Back button left the room by accident `[Model: Sonnet]` — [detail](B609-v2-phone-back-leaves-room.md)
