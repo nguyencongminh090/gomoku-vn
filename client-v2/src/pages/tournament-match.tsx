@@ -15,7 +15,8 @@ import '@v1/css/room-arena.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { CONFIRM_MS, Face, isPhone, useArmed } from '../room-extras';
-import { navigate, route, tournamentPath } from '../router';
+import { lockBack, navigate, route, tournamentPath } from '../router';
+import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import { decodeChatText, RenjuOpeningUI } from '../tmatch-kit';
 import * as store from '../tmatch-store';
@@ -413,6 +414,18 @@ export default function TournamentMatchPage() {
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [open]);
+
+  // #610 (= room #609): a loaded match is left through the page's own controls, not the phone's Back button.
+  const joined = !!store.matchMeta.value;
+  useEffect(() => {
+    if (!joined) return undefined;
+    let hint = '';
+    const release = lockBack(() => {
+      dismissToast(hint);
+      hint = pushToast({ kind: 'info', text: t(store.isLeaveLocked() ? 'v2.back_locked_match' : 'v2.back_locked_tmatch') });
+    });
+    return () => { release(); dismissToast(hint); };
+  }, [joined]);
 
   if (!ready) return null;
 
