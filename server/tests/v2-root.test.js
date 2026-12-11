@@ -161,7 +161,8 @@ describe('#602: the landing is in the HTML of / for visitors without a session',
   const cookie = `${require('../config').SESSION_COOKIE_NAME}=abc`;
   test.each([['/', 'Chơi cờ caro online với người thật'], ['/en/', 'Play gomoku online against real people']])('%s', async (p, title) => {
     const html = await (await get(v2, p)).text();
-    expect(html).toContain(`<h1 class="lp-title" id="pland-title">${title}</h1>`);
+    expect(html).toContain(`<h1 class="hr-h1 c2-h1" id="c2-h1">${title}</h1>`); // #623: desktop slide 1 holds the one h1
+    expect(html).toContain(`<h2 class="lp-title" id="pland-title">${title}</h2>`);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html).toContain('class="hq-main"'); // #613: the frame the phone hero photo paints from
     expect(html).not.toContain('id="home-lamp"'); // v1's lamp module would mount on the empty frame and throw

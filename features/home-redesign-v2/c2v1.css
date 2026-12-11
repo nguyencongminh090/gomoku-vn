@@ -1,0 +1,90 @@
+/* C2 "Thử một nước" */
+.c2 { --bd: min(44vw, calc(100svh - 56px - 150px), 620px); }
+.c2-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(32px, 4vw, 80px); align-items: center; padding: clamp(28px, 4.5vh, 56px) 0 clamp(20px, 3vh, 36px); }
+.c2-copy { display: flex; flex-direction: column; gap: 22px; min-width: 0; max-width: 560px; }
+.c2-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+
+/* The practice board: a card with one status line above the real board. */
+.c2-demo { display: flex; flex-direction: column; gap: 12px; width: calc(var(--bd) + 36px); padding: 14px 18px 18px; background: var(--c-surface);
+  border: 1px solid var(--c-border-light); border-radius: 24px; box-shadow: var(--hr-shadow); }
+.c2-demo__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "h again" "msg again"; column-gap: 12px; align-items: center; }
+.c2-demo__h { grid-area: h; margin: 0; font-size: 13px; font-weight: 800; color: var(--c-ink-2); }
+.c2-demo__msg { grid-area: msg; margin: 0; font-size: 16px; font-weight: 800; color: var(--c-ink); min-height: 1.5em; }
+.c2-again { grid-area: again; min-height: 40px; font-size: 14px; }
+.c2-demo__board { position: relative; width: var(--bd); height: var(--bd); }
+/* First-visit hint: a soft ring on the centre point until the first move. */
+.c2-hint { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; pointer-events: none;
+  border: 3px solid var(--c-brand); animation: c2-ping 1.8s var(--hr-ease) infinite; }
+@keyframes c2-ping { 0% { transform: scale(.6); opacity: 1; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+.c2-demo__board svg { cursor: pointer; }
+
+/* Leading the eye: after a few moves or at the end, Vào chơi rings twice. */
+@keyframes c2-nudge { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-brand) 55%, transparent); } 70% { box-shadow: 0 0 0 16px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.hr-play.is-nudge { animation: c2-nudge 1.1s var(--hr-ease) 2; }
+
+/* Live strip: up to three games; a single line when there are none. */
+.c2-live { padding: 8px 0 28px; }
+.c2-live__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.c2-h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 900; color: var(--c-ink); }
+.c2-live__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.c2-g { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: var(--c-surface); border: 1px solid var(--c-border-light); color: inherit; text-decoration: none;
+  transition: transform var(--hr-dur) var(--hr-ease), box-shadow var(--hr-dur) var(--hr-ease); }
+.pl a.c2-g { color: inherit; }
+@media (hover: hover) { .c2-g:hover { transform: translateY(-3px); box-shadow: var(--hr-shadow); } }
+.c2-g__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c2-g__n { font-weight: 800; font-size: 16px; color: var(--c-ink); }
+.c2-g__p { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.c2-st { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.c2-st--b { background: var(--hr-stone-b); }
+.c2-st--w { background: var(--hr-stone-w); box-shadow: inset 0 0 0 1.5px var(--hr-stone-edge); }
+.c2-g .hr-meta { margin-top: 4px; }
+.hr-meta .icon { width: 16px; height: 16px; vertical-align: -3px; }
+.c2-live__none { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 18px 22px; border-radius: 18px; border: 1px dashed var(--c-border); color: var(--c-ink-2); font-weight: 600; }
+
+/* The path: a hand-drawn line with one stone per step, steps alternate sides. */
+.c2-path { padding: clamp(48px, 8vh, 96px) 0 24px; }
+.c2-path__head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 40px; }
+.c2-steps__wrap { position: relative; }
+.c2-steps__line { position: absolute; left: calc(50% - 10px); top: 24px; bottom: 24px; width: 20px; height: calc(100% - 48px); color: color-mix(in srgb, var(--c-brand-text) 55%, var(--c-surface)); }
+.c2-steps__line path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+@supports (animation-timeline: view()) {
+  @keyframes c2-grow { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+  .c2-steps__line { animation: c2-grow linear both; animation-timeline: view(); animation-range: entry 10% cover 70%; }
+}
+.c2-steps { position: relative; display: flex; flex-direction: column; gap: 56px; margin: 0; padding: 0; list-style: none; }
+.c2-step { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); align-items: center; gap: 0 32px; }
+.c2-step__stone { grid-column: 2; grid-row: 1; justify-self: center; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-weight: 900; font-size: 17px; z-index: 1; }
+.c2-step__stone--b { background: var(--hr-stone-b-fill); color: var(--hr-stone-w); }
+.c2-step__stone--w { background: var(--hr-stone-w-fill); color: var(--hr-stone-b); }
+.c2-step--l .c2-step__img { grid-column: 1; grid-row: 1; }
+.c2-step--l .c2-step__text { grid-column: 3; grid-row: 1; }
+.c2-step--r .c2-step__img { grid-column: 3; grid-row: 1; }
+.c2-step--r .c2-step__text { grid-column: 1; grid-row: 1; }
+.c2-step__img { max-width: 420px; justify-self: center; border: 1px solid var(--c-border-light); }
+.c2-step__text { display: flex; flex-direction: column; gap: 8px; max-width: 460px; min-width: 0; }
+.c2-step--r .c2-step__text { justify-self: end; }
+.c2-step__k { margin: 0; color: var(--c-brand-text); font-weight: 800; font-size: 15px; }
+.c2-step__t { margin: 0; font-size: 28px; font-weight: 900; color: var(--c-ink); line-height: 1.2; }
+.c2-step__d { margin: 0; color: var(--c-ink-2); font-size: 16px; }
+.c2-step__body { margin: 6px 0 4px; }
+.c2-big { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--c-ink-2); font-weight: 600; }
+.c2-big b { font-size: 34px; font-weight: 900; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.c2-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.c2-rows li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--c-border-light); }
+.c2-rows li > .hr-name { flex: 1; font-weight: 700; color: var(--c-ink); }
+.c2-rows b { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.c2-rows__me { color: var(--c-brand-text); }
+.c2-rows__me .c2-rk { width: auto; }
+.c2-rk { width: 20px; color: var(--c-brand-text); font-weight: 900; }
+.c2-soft { color: var(--c-ink-2); font-weight: 600; white-space: nowrap; }
+.c2-crest { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--cc); color: var(--hr-on-crest); font-size: 13px; font-weight: 900; flex: none; }
+
+.c2-about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 48px; padding: 56px 0 72px; margin-top: 40px; border-top: 1px solid var(--c-border-light); }
+.c2-about .hr-h2 { grid-row: span 2; }
+.c2-guides { display: flex; gap: 10px; flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-play.is-nudge, .c2-steps__line { animation: none !important; clip-path: none !important; }
+  .c2-hint { animation: none !important; transform: none; opacity: 1; }
+  .c2-g:hover { transform: none; }
+}

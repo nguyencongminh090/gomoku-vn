@@ -1,10 +1,9 @@
 /**
  * home-screen.tsx — v1's "Trang chủ" (#604): the DOM of client/index.html's #screen-home with its classes and ids, so
- * home-hero.css (phones) and home-lamp.css (≥861px) style it unchanged. The lamp itself is v1's home-lamp.js.
+ * home-hero.css styles it unchanged. Phones only since #623: ≥861px renders home-c2.tsx (the lamp is gone).
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { mountLamp } from '@v1/js/home-lamp.js';
 import { t } from '../i18n';
 import { navigate, roomPath, tournamentMatchPath, tournamentPath } from '../router';
 import { Link } from '../ui';
@@ -22,6 +21,10 @@ export interface HomePayload {
   queueEta?: Record<string, number>;
   stats?: { online: number; playing: number; searching: number };
   news?: HomeNews[];
+  /** #224: approved puzzles / solved by the caller (solved null for guests); null when the DB block failed. */
+  learn?: { total: number; solved: number | null } | null;
+  /** Up to 5 draft/active tournaments (#623 counts the draft ones). */
+  tournaments?: Array<{ tournamentId: string; name: string; format?: string; status: string; playerCount?: number; registered?: boolean }>;
 }
 
 export const QM_AUTO = 'auto';
@@ -61,7 +64,7 @@ function blankSpec(key: Blank, qm: QmPick, member: boolean, update: (p: Partial<
   };
 }
 
-function MiniBoard({ th, i }: { th?: HomeThumb | null; i: number }) {
+export function MiniBoard({ th, i }: { th?: HomeThumb | null; i: number }) {
   if (!th || !(th.cols > 0) || !(th.rows > 0) || th.cells?.length !== th.cols * th.rows) return <span class={`hh-mini hh-mini--${i % 3}`} aria-hidden="true" />;
   const P = 10; const W = th.cols * P; const H = th.rows * P;
   const c = (n: number) => n * P + P / 2;
@@ -175,33 +178,7 @@ export interface HomeScreenProps {
   landing?: boolean;
 }
 
-/** Lamp (≥861px). v1's module binds window and media-query listeners and gives no way back, so it gets a recording window. */
-function useLamp() {
-  useEffect(() => {
-    const undo: Array<() => void> = [];
-    const bind = (target: EventTarget) => (type: string, fn: EventListener) => {
-      target.addEventListener(type, fn);
-      undo.push(() => target.removeEventListener(type, fn));
-    };
-    const win = {
-      get devicePixelRatio() { return window.devicePixelRatio; },
-      requestAnimationFrame: (fn: FrameRequestCallback) => window.requestAnimationFrame(fn),
-      ResizeObserver: window.ResizeObserver && class extends window.ResizeObserver {
-        constructor(fn: ResizeObserverCallback) { super(fn); undo.push(() => this.disconnect()); }
-      },
-      addEventListener: bind(window),
-      matchMedia: (q: string) => {
-        const m = window.matchMedia(q);
-        return { get matches() { return m.matches; }, addEventListener: bind(m) };
-      },
-    };
-    if (typeof window.matchMedia === 'function') mountLamp(document, win as unknown as Window & typeof globalThis);
-    return () => undo.forEach((f) => f());
-  }, []);
-}
-
 export function HomeScreen(p: HomeScreenProps) {
-  useLamp();
   const { data, qm, member, searching } = p;
   const [open, setOpen] = useState<Blank | null>(null);
   const list = useRef<HTMLUListElement>(null);

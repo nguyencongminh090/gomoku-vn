@@ -1,3 +1,4 @@
+- ✅ **#623.** Desktop home C2 slides: 3D replay board, morph, five-in-a-row `[Model: Opus]` — [detail](F623-home-desktop-c2-slides.md)
 - ✅ **#620.** Phone rooms: 1× / 2× click-mode switch in the bottom dock `[Model: Sonnet]` — [detail](F620-room-click-mode-toggle.md)
 - ✅ **#616.** SEO content: bilingual rules/strategy guide pages & GSC keyword review `[Model: Sonnet]` — [detail](F616-seo-rules-guides-content-and-gsc-review.md)
 - ✅ **#618.** /puzzle/:id tablet portrait (769–860px) layout shift, CLS 0.61 `[Model: Sonnet]` — [detail](B618-puzzle-page-tablet-cls.md)
