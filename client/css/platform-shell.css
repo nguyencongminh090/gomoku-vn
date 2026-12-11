@@ -7,6 +7,8 @@
 /* ── Top nav ── */
 /* B261: JS fills the host after first paint; reserve the nav height (= .pnav height) so the page does not jump. */
 #pl-shell { min-height: 56px; }
+/* #624: .pnav is sticky only inside this 56px host, so the host sticks too. z 20 = .ptabbar (inside the host's stacking context). */
+#pl-shell { position: sticky; top: 0; z-index: 20; }
 .pnav { display: flex; align-items: center; gap: 28px; position: sticky; top: 0; z-index: 10; height: 56px; padding: 0 24px; background: var(--c-surface); border-bottom: 1px solid var(--c-border); }
 .pnav__brand { display: flex; align-items: center; font-size: var(--text-brand); font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
 .pnav__word b { font-weight: 600; color: var(--c-brand-text); }
