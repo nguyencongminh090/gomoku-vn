@@ -1,5 +1,5 @@
 # F611 — Room settings: quick board style + tap mode, and a way back from Settings
-**Status:** ✅ DONE 2026-12-11
+**Status:** ✅ DONE 2026-12-11, on prod 2026-12-11 (127749e2)
 **Area:** client-v2 (room.tsx, room-store.ts, click-mode.ts, ui.tsx, settings.tsx), client/css/room.css
 **From:** user request    **Depends:** —
 
