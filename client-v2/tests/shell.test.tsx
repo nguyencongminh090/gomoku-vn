@@ -150,21 +150,25 @@ test.each([
   expect(after).toHaveLength(before.length);
   after.forEach((el, i) => expect(el).toBe(before[i]));
   expect(app.querySelector('h1')!.textContent).toBe('A <b> $& name');
-  expect(app.querySelector('.seed a')!.getAttribute('href')).toBe(l === 'en' ? path : `/en${path}`);
+  expect(app.querySelector('.lang-alt')).toBeNull();
 });
 
-test.each([['clubs', '/clubs'], ['rankings', '/rankings'], ['puzzles', '/puzzles']] as const)('#615: %s: the shell has the other-language link; the heading survives render', async (name, path) => {
+test('#615: the signed-out landing keeps the link to /en/', () => {
+  document.body.innerHTML = `<div id="app">${shellHtml('home', 'vi', text('vi'), '')}</div>`;
+  expect(document.querySelector('.lang-alt a')!.getAttribute('href')).toBe('/en/');
+});
+
+test.each([['clubs', '/clubs'], ['rankings', '/rankings'], ['puzzles', '/puzzles']] as const)('%s: no stray other-language link; the shell heading survives render', async (name, path) => {
   history.replaceState(null, '', path);
   document.body.innerHTML = `<div id="app">${shellHtml(name, 'vi', text('vi'), '')}</div>`;
   const app = document.getElementById('app')!;
   const h1 = app.querySelector('h1');
   const words = h1!.textContent;
-  expect(app.querySelector('.lang-alt a')!.getAttribute('href')).toBe(`/en${path}`);
+  expect(app.querySelector('.lang-alt')).toBeNull();
   navigate(path, { replace: true });
   await Promise.all([setLang('vi'), preloadPage(name)]);
   render(<App />, app);
   expect(app.querySelector('h1')).toBe(h1);
   expect(h1!.textContent).toBe(words);
-  // Not under the loading state: it would be pushed down when the list arrives (layout shift).
   expect(app.querySelector('.lang-alt')).toBeNull();
 });
