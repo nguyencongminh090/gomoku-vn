@@ -430,6 +430,11 @@
   outline: 1px solid var(--c-border-strong, var(--c-border));
 }
 .pz-page .pz-solve__board .gboard[tabindex="0"] { cursor: pointer; }
+/* #617: the board mounts after first paint; hold its square so the panel below does not jump.
+   768px = board.js compactScreen(); wider screens size the board by viewport height. */
+@media (max-width: 768px) {
+  .pz-page .pz-solve__board { aspect-ratio: 1; }
+}
 .pz-page .pz-solve__side { display: grid; gap: 16px; padding: 18px; border-radius: var(--m-r-lg); min-width: 0; }
 .pz-page .pz-solve.is-open .pz-solve__board .gboard { animation: pz-unlock .5s var(--m-ease); }
 @keyframes pz-unlock {

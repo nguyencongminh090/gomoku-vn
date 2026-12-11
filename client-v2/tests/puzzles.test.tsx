@@ -459,6 +459,25 @@ describe('v2 PuzzlesPlay (F595)', () => {
     expect(h.boards[0]!.states.at(-1)?.interactive).toBe(true);
     expect(root.querySelector('#pz-view')?.classList.contains('is-open')).toBe(true);
   });
+
+  test('B617: signed out, the member probe is not requested (it only ever answers 401)', async () => {
+    navigate('/puzzle/pz-1', { replace: true, force: true });
+    const urls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const u = String(url);
+      urls.push(u);
+      if (u === '/api/puzzles/pz-1') return jsonRes({ puzzle: samplePuzzle });
+      if (u === '/api/puzzles/pz-1/solvers') return jsonRes({ total: 0, solvers: [] });
+      return jsonRes({}, 401);
+    });
+
+    render(<PuzzlesPlay />, root);
+    await flush();
+
+    expect((root.querySelector('#pz-login') as HTMLElement).hidden).toBe(false);
+    expect(urls).toEqual(['/api/puzzles/pz-1', '/api/puzzles/pz-1/solvers']);
+    render(null, root);
+  });
 });
 
 describe('v2 PuzzlesEditor (F595)', () => {
