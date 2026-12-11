@@ -10,8 +10,6 @@
 @import '@v1/css/rooms-hall.css';
 @import '@v1/css/rooms-h.css';
 @import '@v1/css/home-hero.css';
-/* #623: no home-lamp.css. Desktop is the C2 slides (home-c2.css); these lamp nodes stay in v1's phone DOM, hidden. */
-.hl-scene, .hl-title, .hl-play, .hl-rooms { display: none; }
 
 
 /* ══ #613 signed-out landing: the home screen, then the intro. Mockup: features/public-landing/mockup-home/ ══ */
@@ -24,7 +22,7 @@ html body #public-landing.lp-about { display: block; box-sizing: border-box; } /
 .lp-about .pland__guest, .lp-about .pland__signin { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; box-sizing: border-box; padding: 0 30px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; transform: none; box-shadow: none; }
 .lp-about .pland__guest:disabled { opacity: .6; cursor: default; }
 .lp-about .pland__err { margin-top: 12px; font-size: 14px; font-weight: 600; }
-.lp-about .lp-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--hl-line, var(--c-border)); font-size: 14px; }
+.lp-about .lp-guides { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--c-border); font-size: 14px; }
 .lp-about .lp-guides a { color: inherit; text-decoration: underline; text-underline-offset: 3px; opacity: .88; }
 .lp-about .lp-guides a:hover { opacity: 1; }
 

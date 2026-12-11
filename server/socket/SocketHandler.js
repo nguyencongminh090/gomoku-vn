@@ -11,7 +11,6 @@
  *   - handlers/DisconnectHandler.js — disconnect grace period
  *   - handlers/TournamentHandler.js      — tournament:* (create/register/pairing scheduling)
  *   - handlers/TournamentMatchHandler.js — tmatch:* (a pairing's live GameEngine)
- *   - handlers/MatchHandler.js           — match:* (quick-match queue, B197)
  *
  * No event names or payload structures are changed by this refactor.
  */
@@ -79,7 +78,6 @@ const DisconnectHandler = require('./handlers/DisconnectHandler');
 const TournamentHandler      = require('./handlers/TournamentHandler');
 const TournamentMatchHandler = require('./handlers/TournamentMatchHandler');
 const EngineHandler     = require('./handlers/EngineHandler');
-const MatchHandler           = require('./handlers/MatchHandler');
 const presence               = require('../presence');
 const tournamentState        = require('./tournamentState');
 const HomeFeed               = require('./home-feed');
@@ -89,9 +87,8 @@ const HomeFeed               = require('./home-feed');
  * @param {import('socket.io').Server} io
  */
 function init(io) {
-  // #487: the one presence derivation reads activity from the match queue and live tournament matches.
+  // #487: the one presence derivation reads activity from live tournament matches.
   presence.setHooks({
-    isQueued: (userId) => MatchHandler.isQueued(userId),
     inTournament: (userId) => {
       for (const m of tournamentState.tournamentGameMap.values()) if (m.entryByUserId && m.entryByUserId.has(userId)) return true;
       return false;
@@ -974,7 +971,6 @@ function init(io) {
     PrivateChatHandler.register(io, socket);
     TournamentHandler.register(io, socket);
     TournamentMatchHandler.register(io, socket);
-    MatchHandler.register(io, socket);
     HomeFeed.register(io, socket);
     EngineHandler.register(io, socket);
 

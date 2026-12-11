@@ -81,7 +81,6 @@ describe('activity (pure)', () => {
     ['problem 3: seated, game interrupted (opponent in grace) is still playing', room('interrupted', [a]), {}, { kind: 'playing', roomId: 'R', since: 42 }],
     ['seated, game not started', room('idle', [a], null), {}, { kind: 'idle' }],
     ['seated, game finished', room('playing', [a], 'finished'), {}, { kind: 'idle' }],
-    ['U16 queued for a match', null, { queued: true }, { kind: 'searching' }],
     ['U18 in a tournament match wins over everything', room('playing', [a]), { tournament: true }, { kind: 'tournament' }],
     ['nothing', null, {}, { kind: 'idle' }],
   ])('%s', (_c, r, extra, want) => {

@@ -2,7 +2,7 @@
 
 /**
  * home-feed.test.js — dashboard live push (B225).
- * Fake io/sockets; RoomManager, the match queue and the online list are stubs we mutate.
+ * Fake io/sockets; RoomManager and the online list are stubs we mutate.
  */
 
 jest.useFakeTimers();
@@ -11,11 +11,9 @@ jest.mock('../db/database', () => ({}));
 jest.mock('../managers/SessionManager', () => ({ getValidSession: () => null }));
 jest.mock('../managers/tournament/TournamentManager', () => ({ pairings: new Map(), listTournaments: () => [], getTournament: () => null }));
 jest.mock('../managers/RoomManager', () => ({ rooms: new Map(), getRoomByUser: () => null }));
-jest.mock('../socket/handlers/MatchHandler', () => ({ queueCounts: jest.fn(() => ({})) }));
 jest.mock('../socket/state', () => ({ getOnlineUsersCount: jest.fn(() => 0), getOnlineUsersList: jest.fn(() => []) }));
 
 const roomManager = require('../managers/RoomManager');
-const MatchHandler = require('../socket/handlers/MatchHandler');
 const state = require('../socket/state');
 const feed = require('../socket/home-feed');
 
@@ -51,7 +49,6 @@ let io;
 beforeEach(() => {
   io = makeIo();
   roomManager.rooms.clear();
-  MatchHandler.queueCounts.mockReturnValue({});
   online(0);
 });
 afterEach(() => feed._reset(io));
@@ -66,11 +63,10 @@ function subscribed(id = 's1') {
 describe('home:subscribe', () => {
   it('joins `home` and replies with the full snapshot', () => {
     online(3);
-    MatchHandler.queueCounts.mockReturnValue({ 'caro|5+3': 2, 'gomoku|3+2': 1 });
     roomManager.rooms.set('#A', playing('#A', 'An', 'Binh'));
     const s = subscribed();
     expect(io._rooms.get('home').has('s1')).toBe(true);
-    expect(s.got[0]).toEqual(['home:stats', { online: 3, playing: 1, searching: 3 }]);
+    expect(s.got[0]).toEqual(['home:stats', { online: 3, playing: 1 }]);
     expect(s.got[1][0]).toBe('home:live');
     expect(s.got[1][1]).toEqual([expect.objectContaining({ roomId: '#A', black: 'An', white: 'Binh' })]);
   });
@@ -87,11 +83,10 @@ describe('coalesced broadcast', () => {
     subscribed();
     online(1); feed.scheduleHomeUpdate(io);
     online(2); feed.scheduleHomeUpdate(io);
-    MatchHandler.queueCounts.mockReturnValue({ 'caro|5+3': 1 }); feed.scheduleHomeUpdate(io);
     jest.advanceTimersByTime(feed.HOME_DEBOUNCE_MS - 1);
     expect(io.sent).toEqual([]);
     jest.advanceTimersByTime(1);
-    expect(io.sent).toEqual([['home', 'home:stats', { online: 2, playing: 0, searching: 1 }]]);
+    expect(io.sent).toEqual([['home', 'home:stats', { online: 2, playing: 0 }]]);
   });
 
   it('no change → no emit', () => {
@@ -118,7 +113,7 @@ describe('coalesced broadcast', () => {
     g.gameState.moveHistory.push({ x: 7, y: 7 }); feed.scheduleHomeUpdate(io); settle();
     expect(io.sent).toEqual([]);
     g.state = 'ended'; feed.scheduleHomeUpdate(io); settle();
-    expect(io.sent).toEqual([['home', 'home:stats', { online: 0, playing: 0, searching: 0 }], ['home', 'home:live', []]]);
+    expect(io.sent).toEqual([['home', 'home:stats', { online: 0, playing: 0 }], ['home', 'home:live', []]]);
   });
 
   it('subscribing while a flush is pending forces that flush to emit (new socket may hold a newer value)', () => {
@@ -128,7 +123,7 @@ describe('coalesced broadcast', () => {
     subscribed('s2'); // gets online: 2
     online(1); // back to the old baseline
     settle();
-    expect(io.sent.find(([, ev]) => ev === 'home:stats')).toEqual(['home', 'home:stats', { online: 1, playing: 0, searching: 0 }]);
+    expect(io.sent.find(([, ev]) => ev === 'home:stats')).toEqual(['home', 'home:stats', { online: 1, playing: 0 }]);
   });
 });
 
@@ -147,6 +142,6 @@ describe('unsubscribe / disconnect', () => {
     online(4); feed.scheduleHomeUpdate(io); settle(); // nobody listening
     subscribed('s2');
     online(0); feed.scheduleHomeUpdate(io); settle();
-    expect(io.sent).toEqual([['home', 'home:stats', { online: 0, playing: 0, searching: 0 }]]);
+    expect(io.sent).toEqual([['home', 'home:stats', { online: 0, playing: 0 }]]);
   });
 });

@@ -105,7 +105,7 @@ describe('#549 module split: the lobby graph is never evaluated for a signed-out
   });
 
   test('lobby-entry.js keeps the old lobby import order', () => {
-    expect(statics(LOBBY_ENTRY_JS)).toEqual(['lobby.js', 'private-chat.js', 'tournaments.js', 'room-rules-guide.js', 'lobby-home.js', 'home-lamp.js']);
+    expect(statics(LOBBY_ENTRY_JS)).toEqual(['lobby.js', 'private-chat.js', 'tournaments.js', 'room-rules-guide.js', 'lobby-home.js']);
   });
 
   test('public-landing.js imports nothing that opens a socket or asks requireAuth', () => {

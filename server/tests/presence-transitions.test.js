@@ -65,7 +65,7 @@ afterEach(() => {
   roomManager.userRoomMap.clear();
   state.clearSockets(); state.awayUsers.clear(); state.heartbeats.clear();
   for (const id of ['a', 'b', 'v', 'h']) state.setHideOnline(id, false);
-  presence.setHooks({ isQueued: () => false, inTournament: () => false });
+  presence.setHooks({ inTournament: () => false });
   jest.clearAllTimers();
 });
 
@@ -137,10 +137,8 @@ describe('user scope through the live stores', () => {
     expect(presence.statusOf('h', 'public')).toEqual({ c: 'off' });
   });
 
-  test('U16/U18 activity from the match queue and tournament hooks', () => {
+  test('U16/U18 activity from the tournament hook', () => {
     connect(makeSocket('a'));
-    presence.setHooks({ isQueued: (id) => id === 'a' });
-    expect(presence.statusOf('a', 'friend')).toEqual({ c: 'on', k: 'search' });
     presence.setHooks({ inTournament: (id) => id === 'a' });
     expect(presence.statusOf('a', 'friend')).toEqual({ c: 'on', k: 'tour' });
   });

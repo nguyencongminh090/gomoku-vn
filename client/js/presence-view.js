@@ -27,7 +27,6 @@
     play: { key: 'presence.playing', glyph: 'core' },
     tour: { key: 'presence.tournament', glyph: 'core' },
     watch: { key: 'presence.watching', glyph: 'ring' },
-    search: { key: 'presence.searching', glyph: 'dotted' },
     idle: { key: 'presence.online', glyph: 'fill' },
   };
 

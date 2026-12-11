@@ -18,7 +18,6 @@ describe('describe(st) — outside the room', () => {
     ['online, idle', { c: 'on', k: 'idle' }, 'online', 'presence.online', 'ok', 'fill'],
     ['public projection (no kind)', { c: 'on' }, 'online', 'presence.online', 'ok', 'fill'],
     ['watching', { c: 'on', k: 'watch', r: 'R' }, 'watch', 'presence.watching', 'ok', 'ring'],
-    ['searching', { c: 'on', k: 'search' }, 'search', 'presence.searching', 'ok', 'dotted'],
     ['away', { c: 'on', a: 1, k: 'idle' }, 'away', 'presence.away', 'warn', 'half'],
     ['away while watching', { c: 'on', a: 1, k: 'watch' }, 'away', 'presence.away', 'warn', 'half'],
     ['away while playing keeps the game wording (Q4 A)', { c: 'on', a: 1, k: 'play' }, 'away', 'presence.playing_away', 'warn', 'half'],
@@ -46,7 +45,7 @@ describe('describe(member, {inRoom}) — the room keeps its own words (#113/#114
 test('outside the room each state has its own (tone, glyph) pair — colour is never the only cue', () => {
   const seen = new Map();
   const all = [
-    PV.describe({ c: 'on', k: 'idle' }), PV.describe({ c: 'on', k: 'play' }), PV.describe({ c: 'on', k: 'watch' }), PV.describe({ c: 'on', k: 'search' }),
+    PV.describe({ c: 'on', k: 'idle' }), PV.describe({ c: 'on', k: 'play' }), PV.describe({ c: 'on', k: 'watch' }),
     PV.describe({ c: 'on', a: 1 }), PV.describe({ c: 're' }), PV.describe({ c: 'off' }),
   ];
   for (const d of all) {
@@ -70,7 +69,7 @@ test('dotHtml escapes the label and carries role/aria-label/title', () => {
 test('every key presence-view can return exists in vi and en', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../client/js/i18n.js'), 'utf8');
   const keys = ['presence.online', 'presence.away', 'presence.playing_away', 'presence.reconnecting', 'presence.offline',
-    'presence.playing', 'presence.watching', 'presence.searching', 'presence.tournament',
+    'presence.playing', 'presence.watching', 'presence.tournament',
     'room.status_disconnected', 'room.status_away', 'room.status_active', 'room.status_waiting'];
   for (const k of keys) expect(src.split(`'${k}':`).length - 1).toBe(2);
 });
