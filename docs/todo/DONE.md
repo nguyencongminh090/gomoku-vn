@@ -1,3 +1,4 @@
+- ✅ **#618.** /puzzle/:id tablet portrait (769–860px) layout shift, CLS 0.61 `[Model: Sonnet]` — [detail](B618-puzzle-page-tablet-cls.md)
 - ✅ **#610.** v2: the phone's Back button leaves a tournament match room `[Model: Sonnet]` — [detail](B610-v2-phone-back-leaves-tournament-match.md)
 - ✅ **#617.** /puzzle/:id phone layout shift (CLS 0.37) when the board mounts `[Model: Sonnet]` — [detail](B617-puzzle-page-phone-cls.md)
 - ✅ **#615.** SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links `[Model: Sonnet]` — [detail](F615-seo-entity-shell-ssr-and-i18n-links.md)

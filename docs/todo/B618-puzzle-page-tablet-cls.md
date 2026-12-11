@@ -1,5 +1,5 @@
 # B618 — /puzzle/:id shifts on tablet portrait when the board mounts
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-11 (branch `fix/puzzle-tablet-cls`)
 **Area:** `client/css/puzzles.css`, `client/js/board.js` resize() (read)
 **From:** #617 browser pass, 2026-12-11   **Depends:** —
 
