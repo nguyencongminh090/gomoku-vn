@@ -3,7 +3,7 @@
 /**
  * og-image.js — per-entity link-preview image, 1200×630 PNG (#546).
  *
- * GET /og/<kind>/<key>.png?v=<hash>[&src=t]  kind = replay | profile | puzzle | tournament
+ * GET /og/<kind>/<key>.png?v=<hash>[&src=t][&lang=en]  kind = replay | profile | puzzle | tournament
  *
  * A text card (decision Q4: names/result/date, no board), SVG → PNG with `sharp` (already a
  * dependency; no headless browser). Same visibility gate as the page meta (`loadCard`): a hidden or
@@ -21,6 +21,7 @@ const { ipKeyGenerator } = require('express-rate-limit');
 const sharp = require('sharp');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const { loadCard, cardVersion, escapeHtml: x, resultSentence } = require('./page-meta');
+const en = require('./meta-en');
 
 const W = 1200; const H = 630;
 const KINDS = new Set(['replay', 'profile', 'puzzle', 'tournament']);
@@ -56,8 +57,10 @@ function txt(xp, yp, size, fill, body, weight = 400) {
  * Lines of the card body per kind: { label, rows: [{text, size, weight, fill, stone?, base, suffix, avail, min}] }.
  * Sizes here are a char-count estimate; `fitRows` corrects them with real text measurement before rendering.
  */
-function cardLines(c) {
+function cardLines(c, lang) {
   const TW = W - 160;
+  const L = lang === 'en';
+  const raw = c.raw || {};
   if (c.kind === 'replay') {
     const win = (side) => (c.winner === side ? '  ✓' : '');
     const row = (name, side) => {
@@ -65,10 +68,11 @@ function cardLines(c) {
       return { text: cut(name, TW - 70, s) + win(side), size: s, weight: 700, fill: C.ink, stone: side,
         base: name, suffix: win(side), avail: TW - 70, min: 36 };
     };
-    const meta = [resultSentence(c), c.moves ? `${c.moves} nước` : '', c.date].filter(Boolean).join(', ');
+    const meta = [L ? en.resultSentence(c) : resultSentence(c), c.moves ? `${c.moves} ${L ? 'moves' : 'nước'}` : '', L ? en.dateEn(raw.at) : c.date].filter(Boolean).join(', ');
+    const n = L ? en.names(c) : c;
     return {
-      label: c.tournament ? 'VÁN ĐẤU GIẢI' : 'VÁN ĐẤU',
-      rows: [row(c.black, 'BLACK'), row(c.white, 'WHITE'),
+      label: L ? (c.tournament ? 'TOURNAMENT GAME' : 'GAME') : c.tournament ? 'VÁN ĐẤU GIẢI' : 'VÁN ĐẤU',
+      rows: [row(n.black, 'BLACK'), row(n.white, 'WHITE'),
         { text: cut(meta, TW, 34), size: 34, fill: C.muted, base: meta, suffix: '', avail: TW, min: 34 }],
     };
   }
@@ -78,22 +82,29 @@ function cardLines(c) {
   };
   const sub = (t, fill = C.muted) => ({ text: cut(t, TW, 36), size: 36, fill, base: t, suffix: '', avail: TW, min: 36 });
   if (c.kind === 'profile') {
+    const cat = L ? en.CATEGORY[raw.category] || raw.category : c.category;
+    const rated = L ? `Elo ${c.rating} (${cat}), ${c.ratedGames} rated games` : `Elo ${c.rating} (${cat}), ${c.ratedGames} ván xếp hạng`;
     return {
-      label: 'NGƯỜI CHƠI',
+      label: L ? 'PLAYER' : 'NGƯỜI CHƠI',
       rows: [title(c.name), sub('@' + c.username),
-        c.rating != null ? sub(`Elo ${c.rating} (${c.category}), ${c.ratedGames} ván xếp hạng`, C.ink) : sub('Chưa có ván xếp hạng')],
+        c.rating != null ? sub(rated, C.ink) : sub(L ? 'No rated games yet' : 'Chưa có ván xếp hạng')],
     };
   }
   if (c.kind === 'puzzle') {
+    const board = `${c.boardSize}×${c.boardSize}`;
     return {
       label: 'PUZZLE',
-      rows: [title(c.name), sub(`Luật ${c.rule}, bàn ${c.boardSize}×${c.boardSize}`, C.ink), ...(c.prompt ? [sub(c.prompt)] : [])],
+      // The prompt is author text (usually Vietnamese): left off the English card.
+      rows: [title(c.name), sub(L ? `${en.CATEGORY[raw.rule] || raw.rule} rules, ${board} board` : `Luật ${c.rule}, bàn ${board}`, C.ink),
+        ...(c.prompt && !L ? [sub(c.prompt)] : [])],
     };
   }
+  const date = L ? en.dateEn(c.startedAt) : c.date;
   return {
-    label: 'GIẢI ĐẤU',
-    rows: [title(c.name), sub(`${c.format}, ${c.players} người chơi`, C.ink),
-      sub([c.statusLabel, c.date ? `bắt đầu ${c.date}` : ''].filter(Boolean).join(', '))],
+    label: L ? 'TOURNAMENT' : 'GIẢI ĐẤU',
+    rows: [title(L && raw.named === false ? 'Tournament' : c.name),
+      sub(L ? `${en.FORMAT[raw.format] || raw.format}, ${c.players} players` : `${c.format}, ${c.players} người chơi`, C.ink),
+      sub([L ? en.STATUS[c.status] || c.status : c.statusLabel, date ? `${L ? 'started' : 'bắt đầu'} ${date}` : ''].filter(Boolean).join(', '))],
   };
 }
 
@@ -196,13 +207,13 @@ async function prune(dir) {
 }
 
 /** PNG bytes for a card, from disk or freshly rendered (one render per file at a time). */
-async function pngFor(card, key) {
-  const v = cardVersion(card);
+async function pngFor(card, key, lang) {
+  const v = cardVersion(card, lang); // part of the file name: vi and en never collide
   const file = fileFor(card.kind, key, v);
   try { return await fs.promises.readFile(file); } catch (_) { /* miss */ }
   if (inflight.has(file)) return inflight.get(file);
   const p = withSlot(async () => {
-    const lines = cardLines(card);
+    const lines = cardLines(card, lang);
     await fitRows(lines.rows);
     const buf = await sharp(Buffer.from(cardSvg(card, lines))).png({ compressionLevel: 9, palette: true }).toBuffer();
     const dir = path.dirname(file);
@@ -243,10 +254,11 @@ function ogImageRouter() {
       res.setHeader('Cache-Control', 'public, max-age=300');
       return res.status(404).type('text/plain').send('Not found');
     }
+    const lang = req.query.lang === 'en' ? 'en' : 'vi';
     try {
-      const buf = await pngFor(card, kind === 'replay' && card.tournament ? `t:${key}` : key);
+      const buf = await pngFor(card, kind === 'replay' && card.tournament ? `t:${key}` : key, lang);
       // Exact current version → immutable (a change makes a new ?v=); anything else → short TTL.
-      res.setHeader('Cache-Control', req.query.v === cardVersion(card)
+      res.setHeader('Cache-Control', req.query.v === cardVersion(card, lang)
         ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
       res.type('png').send(buf);
     } catch (err) { next(err); }

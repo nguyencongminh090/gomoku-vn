@@ -193,10 +193,10 @@ function createV2RootPages({ distDir = DIST, clientDir } = {}) {
       res.setHeader('Cache-Control', 'no-store');
       return res.redirect(301, `${req.lang === 'en' ? '/en' : ''}${HTML_TO_CLEAN[p]}${searchOf(req)}`);
     }
-    let seo; let missing;
-    try { ({ tags: seo, missing } = v1Seo(name, routeQuery(p, searchOf(req)), req.lang === 'en' ? 'en' : 'vi', clientDir)); } catch (err) { return next(err); }
+    let seo; let missing; let summary;
+    try { ({ tags: seo, missing, summary } = v1Seo(name, routeQuery(p, searchOf(req)), req.lang === 'en' ? 'en' : 'vi', clientDir)); } catch (err) { return next(err); }
     isolate(res);
-    return sendPage(res, dist.load(), missing ? 404 : 200, name, shellLang(req), { app: '', seo, signedIn: signedIn(req), list: tournamentList(name, req) });
+    return sendPage(res, dist.load(), missing ? 404 : 200, name, shellLang(req), { app: '', seo, summary, signedIn: signedIn(req), list: tournamentList(name, req) });
   });
 
   /** Sends the SPA's not-found page; false when there is no build (the caller serves v1's). */

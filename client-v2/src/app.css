@@ -71,3 +71,10 @@ body.zen-lobby.is-home #pl-shell + :is(.v2-return, .v2-notice) { position: relat
 /* Preact wrappers that must not become a box of their own inside v1's flex and grid layouts (#604). */
 .v2-contents { display: contents; }
 #game-controls .v2-engine { flex: 1 1 100%; min-width: 0; }
+
+/* #615: server summary of an entity page, and the link to the page's other language. */
+.seed { padding: 16px 0; text-align: center; overflow-wrap: anywhere; }
+.lang-alt { margin: 16px 0; text-align: center; font-size: 13px; }
+.lang-alt a { display: inline-block; padding: 8px 12px; color: inherit; text-decoration: underline; }
+.lp-features h2 a { color: inherit; text-decoration: none; }
+.lp-features h2 a:hover { text-decoration: underline; }
