@@ -1,5 +1,5 @@
 # F616 — SEO content: bilingual rules/strategy guide pages & GSC keyword review
-**Status:** ✅ DONE 2026-12-11 — merged to `dev` (not `main` or prod); GSC Performance review pending ≈2026-12-19.
+**Status:** ✅ CLOSED 2026-12-11 — on prod (a2180318), not on `main`; GSC Performance review moved to F621.
 **Area:** `server/seo/{page-meta,meta-en}.js`, `server/middleware/seo.js`, `server/v2/{shell,seo-head}.js`, `client-v2/src/pages/`, `client-v2/src/i18n/`, `docs/knowledge/seo-public-pages.md`
 **From:** SEO audit 2026-12-11 ("Phân tích SEO." → "okay, TODO"); follows F548 GSC check ≈2026-12-19   **Depends:** F614
 
