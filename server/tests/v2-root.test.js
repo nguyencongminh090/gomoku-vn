@@ -128,12 +128,12 @@ describe('SEO head = v1 for the same URL', () => {
     expect(tags.some((t) => t.includes('hreflang="en"'))).toBe(true);
   });
 
-  test.each([['/u/ana', '/en/u/ana'], ['/en/u/ana', '/u/ana']])('#615: %s carries the entity name, its meta description and the link to %s', async (p, other) => {
+  test.each(['/u/ana', '/en/u/ana'])('#615: %s carries the entity name and its meta description, no language link', async (p) => {
     const doc = new JSDOM(await (await get(v2, p)).text()).window.document;
     const seed = doc.querySelector('#app main .seed');
     expect(seed.querySelector('h1').textContent).toBe('Ana Nguyễn');
     expect(seed.querySelector('p').textContent).toBe(doc.querySelector('meta[name="description"]').content);
-    expect(seed.querySelector('.lang-alt a').getAttribute('href')).toBe(other);
+    expect(seed.querySelector('.lang-alt')).toBeNull();
   });
 
   test('#615: an unknown profile has no summary', async () => {
