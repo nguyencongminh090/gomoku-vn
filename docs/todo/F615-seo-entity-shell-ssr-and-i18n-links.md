@@ -1,5 +1,5 @@
 # F615 — SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links
-**Status:** ✅ DONE 2026-12-11 — `feature/seo-entity-shell`, merged to `dev`. Browser pass on a temp DB (desktop + 390px, vi/en): summaries survive first render.
+**Status:** ✅ DONE 2026-12-11 — merged to `dev` 5a36d98f, on prod 2026-12-11 (not `main`); verified on play3cr.win by curl + websocket check. Browser pass on a temp DB (desktop + 390px, vi/en): summaries survive first render.
 **Area:** `server/v2/{shell,serve}.js`, `server/seo/{og-image,page-meta}.js`, `client-v2/src/pages/{home,profile,puzzles_play,tournament,clubs}.tsx`, `client-v2/tests/shell.test.tsx`
 **From:** SEO audit 2026-12-11 ("Phân tích SEO." → "okay, TODO")   **Depends:** F614
 
