@@ -1,0 +1,9 @@
+/* #620: phone dock's click-mode switch (v2 only; the round button itself is room-arena.css .rdock__btn). */
+body.arena-room .rdock__btn--click { font-size: 15px; font-weight: 800; }
+body.arena-room .rdock__btn--click[data-hint]::after {
+  content: attr(data-hint); position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 1; pointer-events: none;
+  white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-size: 13px;
+  background: var(--c-surface-2); color: var(--c-ink); border: 1px solid var(--c-border);
+}
+/* While typing, #btn-send comes back (room-arena.css): the switch gives its place up, so the field keeps its width. */
+body.arena-room .rdock:has(#chat-input:not(:placeholder-shown)) .rdock__btn--click { display: none; }

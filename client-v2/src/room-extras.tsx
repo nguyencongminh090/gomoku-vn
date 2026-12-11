@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from './i18n';
 import { movesView } from './room-dom';
 import { qrSvg } from './room-kit';
+import { getClickMode, setClickMode } from './click-mode';
 import * as store from './room-store';
 import type { RoomData, RoomSettings, RoomUser, ScoreEntry } from './types';
 
@@ -287,4 +288,21 @@ export function useArmed() {
     else setArmed({ what, until: Date.now() + CONFIRM_MS });
   };
   return { armed, tap };
+}
+
+// ── Phone dock: 1 tap / 2 taps to place (#620) ──────────────────────────────
+
+export function ClickModeButton() {
+  const single = getClickMode() === 'single';
+  const name = (one: boolean) => t(one ? 'settings.click_single' : 'settings.click_double');
+  const label = `${t('gset.click_mode_default')}: ${name(single)}`;
+  // The new mode, named above the button for a moment: a shell toast would cover the clocks.
+  const [hint, setHint] = useState('');
+  useEffect(() => {
+    if (!hint) return undefined;
+    const id = setTimeout(() => setHint(''), 1500);
+    return () => clearTimeout(id);
+  }, [hint]);
+  const toggle = () => { setClickMode(single ? 'double' : 'single'); setHint(name(!single)); };
+  return <button type="button" class="rdock__btn rdock__btn--click" data-testid="click-mode" data-hint={hint || undefined} title={label} aria-label={label} onClick={toggle}>{single ? '1×' : '2×'}</button>;
 }

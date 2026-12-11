@@ -88,6 +88,9 @@ const moved = (x: number, y: number, n: number) => h.fire('game:moved2', encode(
 }));
 const sent = (ev: string) => h.client.emit.mock.calls.filter(([e]) => e === ev).length;
 const board = () => (document.getElementById('game-canvas') as any).__gboard;
+const { isPhone } = await import('../src/room-extras');
+const { t } = await import('../src/i18n');
+const { setClickMode } = await import('../src/click-mode');
 const flush = () => vi.advanceTimersByTimeAsync(20);
 
 let started = false;
@@ -1060,4 +1063,38 @@ test('leaving a room opens the Rooms page, the match-end home button opens home'
   expect(await left(() => store.leaveRoom())).toEqual(['home', '#rooms']);
   expect(await left(() => store.leaveRoom('/'))).toEqual(['home', '']);
   expect(await left(() => {})).toEqual(['home', '#rooms']); // left by the server (another tab of this user)
+});
+
+// #620: the dock's 1×/2× switch (phone, seated only).
+const clickBtn = () => document.querySelector<HTMLButtonElement>('[data-testid=click-mode]');
+
+test('#620 click-mode switch: seated phone player flips board, storage and the settings choice', async () => {
+  expect(clickBtn()).toBeNull(); // desktop
+  isPhone.value = true;
+  try {
+    localStorage.setItem('gomoku_click_mode', 'double');
+    await flush();
+    expect(clickBtn()!.textContent).toBe('2×');
+    clickBtn()!.click();
+    await flush();
+    expect([clickBtn()!.textContent, localStorage.getItem('gomoku_click_mode'), board().clickMode]).toEqual(['1×', 'single', 'single']);
+    setClickMode('double'); // the Settings tab's control
+    await flush();
+    expect(clickBtn()!.textContent).toBe('2×');
+    // The sheet's Settings tab follows the dock button.
+    document.querySelector<HTMLButtonElement>('[data-testid=tab-settings]')!.click();
+    await flush();
+    const seg = () => document.querySelector('[role=group][aria-label="' + t('gset.click_mode_default') + '"] [aria-pressed=true], [aria-label="' + t('gset.click_mode_default') + '"] [aria-checked=true]')?.textContent;
+    expect(seg()).toBe(t('settings.click_double'));
+    clickBtn()!.click();
+    await flush();
+    expect([seg(), clickBtn()!.dataset.hint]).toEqual([t('settings.click_single'), t('settings.click_single')]);
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(clickBtn()!.dataset.hint).toBeUndefined();
+    h.fire('room:updated', { users: { removed: ['me'] } });
+    await flush();
+    expect(clickBtn()).toBeNull(); // spectator
+  } finally {
+    isPhone.value = false;
+  }
 });
