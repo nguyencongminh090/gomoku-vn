@@ -43,12 +43,6 @@
   body.zen-lobby .lobby-layout.c2-layout { max-width: none; margin: 0; }
   body.zen-lobby .lobby.c2-main { max-width: var(--hr-max); margin: 0 auto; padding: 0 var(--hr-gutter); box-sizing: border-box; }
   .c2-main #screen-home { display: none; }
-  /* The nav stays on top while the slides scroll (owner, 2026-12-11). .pnav is sticky only inside its 56px #pl-shell,
-     so on this page the shell itself sticks. */
-  body.zen-lobby:has(.c2-layout) #pl-shell { position: sticky; top: 0; z-index: 10; }
-  /* main.css hides body overflow-x, which makes body a (never-scrolling) scroll container and kills sticky; clip does
-     not (same fix as platform.css body.pl, #215). */
-  body.zen-lobby:has(.c2-layout) { overflow-x: clip; }
 }
 .c2-main *, .c2-main *::before, .c2-main *::after { box-sizing: border-box; }
 
