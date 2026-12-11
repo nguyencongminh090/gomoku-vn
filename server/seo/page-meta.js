@@ -55,9 +55,9 @@ function clean(s, max = 80) {
   return t.length > max ? t.slice(0, max - 1) + '…' : t;
 }
 
-/** Short stable hash of the fields drawn on an OG card — its `?v=` (FB/Zalo cache per URL). */
-function cardVersion(card) {
-  return crypto.createHash('sha1').update(JSON.stringify(card)).digest('hex').slice(0, 10);
+/** Short stable hash of the fields drawn on an OG card — its `?v=` (FB/Zalo cache per URL). The vi hash has no suffix, so shared previews stay valid. */
+function cardVersion(card, lang) {
+  return crypto.createHash('sha1').update(JSON.stringify(card) + (lang === 'en' ? 'en' : '')).digest('hex').slice(0, 10);
 }
 
 function dateVi(iso) {
@@ -126,7 +126,7 @@ function loadProfile(username) {
     category: top ? (CATEGORY_LABEL[top.category] || top.category) : null,
     ratedGames: ratings.reduce((s, r) => s + r.games, 0),
     indexable: ratings.length > 0 && !u.hide_history,
-  }, { category: top ? top.category : null });
+  }, { category: top ? top.category : null, heading: u.display_name || u.username });
 }
 
 function loadPuzzle(id) {
@@ -139,7 +139,7 @@ function loadPuzzle(id) {
   return withRaw({
     kind: 'puzzle', id: row.id, number: row.number, name: row.number ? `${title} #${row.number}` : title,
     prompt: clean(row.prompt, 140), rule: CATEGORY_LABEL[row.rule] || row.rule, boardSize: row.board_size,
-  }, { rule: row.rule });
+  }, { rule: row.rule, heading: row.number ? `${row.title} #${row.number}` : row.title });
 }
 
 const TOUR_STATUS = { active: 'Đang diễn ra', completed: 'Đã kết thúc', cancelled: 'Đã hủy' };
@@ -158,7 +158,7 @@ function loadTournament(id) {
     organizer: clean(row.organizer_name, 40),
     startedAt: row.started_at || row.created_at, completedAt: row.completed_at,
     date: dateVi(row.started_at || row.created_at),
-  }, { format: row.format, named: !!clean(row.name, 60) });
+  }, { format: row.format, named: !!clean(row.name, 60), heading: row.name || 'Giải đấu' });
 }
 
 // ── Meta per kind ───────────────────────────────────────────────────────────
@@ -177,10 +177,10 @@ function entityTitle(kind, name) {
   return clean(name, TITLE_MAX - suffix.length) + suffix;
 }
 
-function ogImageUrl(card) {
+function ogImageUrl(card, lang) {
   const key = card.kind === 'profile' ? card.username : card.id;
   const src = card.kind === 'replay' && card.tournament ? '&src=t' : '';
-  return `${SITE_ORIGIN}/og/${card.kind}/${encodeURIComponent(key)}.png?v=${cardVersion(card)}${src}`;
+  return `${SITE_ORIGIN}/og/${card.kind}/${encodeURIComponent(key)}.png?v=${cardVersion(card, lang)}${src}${lang === 'en' ? '&lang=en' : ''}`;
 }
 
 function resultSentence(c) {
@@ -264,14 +264,16 @@ function loadCard(kind, params) {
 
 /**
  * Full meta (incl. OG image URL) for one entity in `lang` (vi|en), or null. Canonical = own-language
- * URL; indexable pages also carry hreflang alternates (#548). The OG card image stays Vietnamese.
+ * URL; indexable pages also carry hreflang alternates (#548) and the OG card is drawn in `lang` (#615).
+ * `summary` is the visible text the v2 shell puts in <body> (#615).
  */
 function metaFor(kind, params, lang = 'vi') {
   const card = loadCard(kind, params);
   if (!card) return null;
   const p = PATH_OF[kind](card);
   const build = lang === 'en' ? META_EN[kind] : META[kind];
-  const m = { ...build(card, langUrl(p, lang)), image: ogImageUrl(card), lang };
+  const m = { ...build(card, langUrl(p, lang)), image: ogImageUrl(card, lang), lang };
+  m.summary = { title: (card.raw && card.raw.heading) || card.name, text: m.description, path: p };
   if (!m.robots) m.alternates = alternates(p);
   if (m.jsonLd && m.jsonLd['@type'] === 'Event') m.jsonLd.image = m.image; // #614
   return m;
@@ -364,7 +366,7 @@ function renderEntity(file, kind, params, lang) {
   const missing = !meta && !failed && !!(params.id || params.username);
   if (!meta && lang === 'en') meta = { ...GENERIC_EN[kind], image: DEFAULT_IMAGE, robots: 'noindex, follow', lang };
   const out = injectHead(html, meta ? buildHead(meta) : null);
-  return { html: lang === 'en' ? setHtmlLang(out, 'en') : out, missing };
+  return { html: lang === 'en' ? setHtmlLang(out, 'en') : out, missing, summary: (meta && meta.summary) || null };
 }
 
 const seoHtml = (file, kind, params, lang) => renderEntity(file, kind, params, lang).html;

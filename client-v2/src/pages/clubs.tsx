@@ -4,6 +4,7 @@ import { navigate, clubPath } from '../router';
 import { t } from '../i18n';
 import { Crest, GenBanner, Rail, clubError, colorKey, useMine, type MineClub } from '../club-kit';
 import { Icon, Link } from '../ui';
+import { LangLink } from '../seed';
 
 interface ClubRow { slug: string; name: string; color: string; tag?: string | null; avatarUrl?: string | null; members: number; avgRating?: number | null; description?: string; joinPolicy: string; rank?: number | null }
 interface Page { clubs: ClubRow[]; pagination: { page: number; totalPages: number } }
@@ -159,6 +160,7 @@ export function Clubs() {
               <button type="button" class="pbtn" disabled={pg.page >= pg.totalPages} onClick={() => setPage(page + 1)}>{t('rankings.next')}</button>
             </div>
           )}
+          {data && <LangLink to="/clubs" />}
         </div></div>
       </section>
     </main>

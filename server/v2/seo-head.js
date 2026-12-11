@@ -52,7 +52,7 @@ function seoTags(html) {
 /**
  * The SEO tags v1 sends for route `name` with `query` (the v2 router's query: `/u/x` → u=x, `/replay/x` → id=x …),
  * and whether that URL names an entity that doesn't exist (HTTP 404). `tags` is null for a v2-only route (lab,
- * missing), which the caller serves as noindex.
+ * missing), which the caller serves as noindex. `summary`: the entity's visible text for the shell (#615).
  * @param {string} name
  * @param {URLSearchParams} query
  * @param {'vi'|'en'} lang
@@ -62,14 +62,14 @@ function v1Seo(name, query, lang, clientDir = CLIENT) {
   const spec = V1_PAGE[name];
   if (!spec) return { tags: null, missing: false };
   const file = path.join(clientDir, spec.file);
-  let html; let missing = false;
+  let html; let missing = false; let summary = null;
   if (spec.page) {
     html = staticSeoHtml(file, spec.page, lang);
     missing = name === 'club' && !!query.get('slug') && !clubVisible(query.get('slug'));
   } else if (spec.kind && !(spec.rawUnless && !query.get(spec.rawUnless))) {
-    ({ html, missing } = renderEntity(file, spec.kind, spec.params(query), lang));
+    ({ html, missing, summary } = renderEntity(file, spec.kind, spec.params(query), lang));
   } else html = fs.readFileSync(file, 'utf8');
-  return { tags: seoTags(html), missing };
+  return { tags: seoTags(html), missing, summary };
 }
 
 const v1SeoTags = (...args) => v1Seo(...args).tags;

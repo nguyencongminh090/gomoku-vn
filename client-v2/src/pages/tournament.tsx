@@ -21,6 +21,7 @@ import {
 } from '../tournament-core';
 import { CreateTournamentModal, ReasonModal, TimePickerModal, type CreateTournamentPayload } from '../tournament-modals';
 import { Avatar, Icon, Link } from '../ui';
+import { SeedSummary } from '../seed';
 
 const READY_INTENT_KEY = 'gvn_tournament_ready_intent';
 const READY_INTENT_MAX_AGE_MS = 30_000;
@@ -933,7 +934,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   };
 
   if (loading && !tour) {
-    return <div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main"><p class="pnote">{t('history.loading')}</p></main></div>;
+    return <div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main"><SeedSummary /><p class="pnote">{t('history.loading')}</p></main></div>;
   }
   if (!tour) {
     return (

@@ -1,3 +1,4 @@
+- ✅ **#615.** SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links `[Model: Sonnet]` — [detail](F615-seo-entity-shell-ssr-and-i18n-links.md)
 - ✅ **#614.** SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD `[Model: Sonnet]` — [detail](F614-seo-url-hygiene-noindex-jsonld.md)
 - ✅ **#613.** Redesign signed-out landing to mimic the home page (desktop + phone) `[Model: Opus]` — [detail](F613-landing-mimics-home.md)
 - ✅ **#612.** "Room auto-closed" notice on leaving a room, and never hiding `[Model: Sonnet]` — [detail](B612-room-auto-closed-notice.md)

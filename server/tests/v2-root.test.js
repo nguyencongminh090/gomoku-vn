@@ -20,6 +20,7 @@ require('../db/database');
 const { enPrefix } = require('../seo/lang');
 const { seoPage, staticSeoPage, clubVisible } = require('../seo/page-meta');
 const { seoRouter, SITE_ORIGIN } = require('../middleware/seo');
+const { JSDOM } = require('jsdom');
 const { seoTags } = require('../v2/seo-head');
 const { createV2Router, createV2RootPages, v1AliasRouter, STAMP_HEADER } = require('../v2/serve');
 const { renderShell } = require('../v2/shell');
@@ -125,6 +126,18 @@ describe('SEO head = v1 for the same URL', () => {
     expect(tags.join('\n')).toMatch('Ana Nguyễn');
     expect(tags).toContain('<link rel="canonical" href="https://play3cr.win/u/ana" />');
     expect(tags.some((t) => t.includes('hreflang="en"'))).toBe(true);
+  });
+
+  test.each([['/u/ana', '/en/u/ana'], ['/en/u/ana', '/u/ana']])('#615: %s carries the entity name, its meta description and the link to %s', async (p, other) => {
+    const doc = new JSDOM(await (await get(v2, p)).text()).window.document;
+    const seed = doc.querySelector('#app main .seed');
+    expect(seed.querySelector('h1').textContent).toBe('Ana Nguyễn');
+    expect(seed.querySelector('p').textContent).toBe(doc.querySelector('meta[name="description"]').content);
+    expect(seed.querySelector('.lang-alt a').getAttribute('href')).toBe(other);
+  });
+
+  test('#615: an unknown profile has no summary', async () => {
+    expect(await (await get(v2, '/u/nobody')).text()).not.toContain('data-seed');
   });
 
   test('v2-only clean URLs take the matching v1 page head; /lab stays noindex', async () => {

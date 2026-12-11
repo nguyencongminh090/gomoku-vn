@@ -133,4 +133,4 @@ const STATIC_EN = {
   club: { path: null, robots: 'noindex, follow', i18n: 'clubs.title', title: 'Gomoku Clubs — Play3CR', description: 'A gomoku (caro) club on Play3CR: members, chat and internal tournaments.' },
 };
 
-module.exports = { META_EN, GENERIC_EN, STATIC_EN, TITLE_SUFFIX_EN: TITLE_SUFFIX, entityTitleEn: entityTitle, dateEn };
+module.exports = { CATEGORY, FORMAT, STATUS, names, resultSentence, META_EN, GENERIC_EN, STATIC_EN, TITLE_SUFFIX_EN: TITLE_SUFFIX, entityTitleEn: entityTitle, dateEn };

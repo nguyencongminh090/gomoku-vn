@@ -17,7 +17,8 @@ vi.mock('../src/v1', async (orig) => {
 });
 
 const { me } = await import('../src/socket');
-const { shellHtml, SHELL_KEYS } = ((shellMod as any).default ?? shellMod) as { shellHtml: (n: string, l: string, t: object) => string; SHELL_KEYS: string[] };
+const { captureSeed } = await import('../src/seed');
+const { shellHtml, SHELL_KEYS } = ((shellMod as any).default ?? shellMod) as { shellHtml: (n: string, l: string, t: object, app?: string, signedIn?: boolean, summary?: object | null) => string; SHELL_KEYS: string[] };
 const { App, preloadPage } = await import('../src/app');
 const { navigate } = await import('../src/router');
 const { setLang } = await import('../src/i18n');
@@ -129,4 +130,38 @@ test('#614: the opened page keeps the server title; client navigation retitles s
   await vi.waitFor(() => expect(document.title).toBe(vi_['puzzles.title']));
   navigate('/lab'); // no title of its own: the site name, not the previous page's
   await vi.waitFor(() => expect(document.title).toBe('Play3CR'));
+});
+
+test.each([
+  ['profile', '/u/ana', 'vi'], ['profile', '/u/ana', 'en'], ['puzzles_play', '/puzzle/p1', 'vi'], ['tournament', '/tournament?id=t1', 'en'],
+] as const)('#615: %s summary (%s, %s) is still there, node for node, while the data loads', async (name, path, l) => {
+  history.replaceState(null, '', l === 'en' ? `/en${path}` : path);
+  document.body.innerHTML = `<div id="app">${shellHtml(name, l, text(l), '', false, { path, title: 'A <b> $& name', text: 'Summary line' })}</div>`;
+  const app = document.getElementById('app')!;
+  const before = [...app.querySelectorAll('.seed, .seed *')];
+  captureSeed();
+  navigate(path, { replace: true });
+  await Promise.all([setLang(l), preloadPage(name)]);
+  render(<App />, app);
+  const after = [...app.querySelectorAll('.seed, .seed *')];
+  expect(after).toHaveLength(before.length);
+  after.forEach((el, i) => expect(el).toBe(before[i]));
+  expect(app.querySelector('h1')!.textContent).toBe('A <b> $& name');
+  expect(app.querySelector('.seed a')!.getAttribute('href')).toBe(l === 'en' ? path : `/en${path}`);
+});
+
+test.each([['clubs', '/clubs'], ['rankings', '/rankings'], ['puzzles', '/puzzles']] as const)('#615: %s: the shell has the other-language link; the heading survives render', async (name, path) => {
+  history.replaceState(null, '', path);
+  document.body.innerHTML = `<div id="app">${shellHtml(name, 'vi', text('vi'), '')}</div>`;
+  const app = document.getElementById('app')!;
+  const h1 = app.querySelector('h1');
+  const words = h1!.textContent;
+  expect(app.querySelector('.lang-alt a')!.getAttribute('href')).toBe(`/en${path}`);
+  navigate(path, { replace: true });
+  await Promise.all([setLang('vi'), preloadPage(name)]);
+  render(<App />, app);
+  expect(app.querySelector('h1')).toBe(h1);
+  expect(h1!.textContent).toBe(words);
+  // Not under the loading state: it would be pushed down when the list arrives (layout shift).
+  expect(app.querySelector('.lang-alt')).toBeNull();
 });
