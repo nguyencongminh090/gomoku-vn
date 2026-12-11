@@ -1,5 +1,5 @@
 # B624 — Sticky nav dead on every page whose body is not `.pl`
-**Status:** ✅ FIXED 2026-12-11 (branch fix/624-sticky-nav off dev, not committed/deployed)
+**Status:** ✅ FIXED 2026-12-11 (merged to dev, on prod 2eb1644a; not main)
 **Result:** owner chose "nav sticks on every page"; phone home (transparent nav over the hero) and rooms keep their own nav.
 **Area:** client/css/main.css (body overflow-x), client/css/platform.css, pages with body.zen-lobby / v1 bodies (Phòng `/#rooms`, phone home, …)
 **From:** found while doing #623 (2026-12-11); owner approved recording   **Depends:** —
