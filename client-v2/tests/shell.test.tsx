@@ -78,13 +78,14 @@ const homeShell = (l: 'vi' | 'en', signedIn: boolean) => {
   document.body.innerHTML = `<div id="app">${(shellHtml as any)('home', l, text(l), '', signedIn)}</div>`;
   return document.getElementById('app')!;
 };
-const LANDING = 'main, main *';
+const LANDING = '#public-landing, #public-landing *';
 
 test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App renders, node for node (%s)', async (l) => {
   const app = homeShell(l, false);
   const before = [...app.querySelectorAll(LANDING)];
-  const words = app.querySelector('main')!.textContent;
-  const signIn = () => app.querySelector('main a')!.getAttribute('href');
+  const words = app.querySelector('#public-landing')!.textContent;
+  const signIn = () => app.querySelector('#public-landing a')!.getAttribute('href');
+  const photo = app.querySelector('.hq-main'); // #606: the node that painted the hero is kept
   history.replaceState(null, '', l === 'en' ? '/en/' : '/');
   const href = signIn();
   expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? vi_['landing.title'] : en_['landing.title']);
@@ -95,7 +96,9 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
   expect(after).toHaveLength(before.length);
   after.forEach((el, i) => expect(el).toBe(before[i]));
   expect(signIn()).toBe(href);
-  expect(app.querySelector('main')!.textContent).toBe(words);
+  expect(app.querySelector('#public-landing')!.textContent).toBe(words);
+  expect(app.querySelector('.hq-main')).toBe(photo);
+  expect(app.querySelectorAll('h1')).toHaveLength(1);
 });
 
 test('#602: signed-in home shell has no landing, and App keeps its frame', async () => {
