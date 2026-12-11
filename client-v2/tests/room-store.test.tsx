@@ -999,3 +999,16 @@ test('a kicked tab opens no socket until Login has read the notice (the dead coo
   sessionStorage.removeItem('gvn_kicked_notice');
   expect(connect()).not.toBeNull();
 });
+
+test('#609: in a room, Back keeps the room and says how to leave', async () => {
+  const { startRouter } = await import('../src/router');
+  const { toasts } = await import('../src/shell-store');
+  startRouter();
+  const popped = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+  history.back();
+  await vi.advanceTimersByTimeAsync(20);
+  await popped;
+  expect([route.value.name, route.value.query.get('id')]).toEqual(['room', ID]);
+  expect(toasts.value.map((x) => x.text)).toEqual([expect.stringContaining('Rời phòng')]);
+  expect(h.client.detach).not.toHaveBeenCalled();
+});
