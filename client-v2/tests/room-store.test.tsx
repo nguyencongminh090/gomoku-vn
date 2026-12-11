@@ -1012,3 +1012,26 @@ test('#609: in a room, Back keeps the room and says how to leave', async () => {
   expect(toasts.value.map((x) => x.text)).toEqual([expect.stringContaining('Rời phòng')]);
   expect(h.client.detach).not.toHaveBeenCalled();
 });
+
+test('#611: the settings tab switches board look and tap mode live; the Board look link comes back to this room', async () => {
+  localStorage.clear();
+  (window as any).BoardPrefs.reset();
+  await click('tab-settings');
+  const pick = async (v: string) => { document.querySelector<HTMLButtonElement>(`#settings-panel [data-value="${v}"]`)!.click(); await flush(); };
+  const pressed = (v: string) => document.querySelector(`#settings-panel [data-value="${v}"]`)!.getAttribute('aria-pressed');
+  expect([pressed('paper'), pressed('double')]).toEqual(['true', 'true']);
+
+  await pick('stone');
+  expect(board().displayMode).toBe('stone');
+  expect(pressed('stone')).toBe('true');
+
+  board()._pendingCell = { x: 7, y: 7 };
+  await pick('single');
+  expect([board().clickMode, board()._pendingCell, localStorage.getItem('gomoku_click_mode')]).toEqual(['single', null, 'single']);
+  expect(pressed('single')).toBe('true');
+
+  const link = document.querySelector<HTMLAnchorElement>('.board-look-link')!;
+  expect(link.getAttribute('href')).toBe(`/settings?return=${encodeURIComponent(roomPath(ID))}#look`);
+  localStorage.clear();
+  (window as any).BoardPrefs.reset();
+});
