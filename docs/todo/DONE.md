@@ -1,3 +1,4 @@
+- ✅ **#614.** SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD `[Model: Sonnet]` — [detail](F614-seo-url-hygiene-noindex-jsonld.md)
 - ✅ **#613.** Redesign signed-out landing to mimic the home page (desktop + phone) `[Model: Opus]` — [detail](F613-landing-mimics-home.md)
 - ✅ **#612.** "Room auto-closed" notice on leaving a room, and never hiding `[Model: Sonnet]` — [detail](B612-room-auto-closed-notice.md)
 - ✅ **#611.** Room settings: quick board style and tap mode, back-to-room from Settings `[Model: Sonnet]` — [detail](F611-room-quick-look-settings.md)

@@ -23,7 +23,7 @@ const { JSDOM } = require('jsdom');
 const { db } = require('../db/connection');
 require('../db/database');
 const { encodeMoves } = require('../db/moves-codec');
-const {
+const { clubVisible, renderEntity,
   escapeHtml, jsonLdText, injectHead, seoPage, staticSeoPage, metaFor, cardVersion, OPEN, CLOSE, entityTitle, TITLE_MAX, DESC_MAX,
 } = require('../seo/page-meta');
 const { enPrefix } = require('../seo/lang');
@@ -110,9 +110,10 @@ beforeAll(async () => {
   const page = (file) => path.join(clientPath, file);
   for (const [route, file, key] of [['/', 'index.html', 'home'], ['/login.html', 'login.html', 'login'],
     ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs'],
-    ['/puzzles', 'puzzles.html', 'puzzles'], ['/c/:slug', 'club.html', 'club']]) {
+    ['/puzzles', 'puzzles.html', 'puzzles']]) {
     app.get(route, staticSeoPage(page(file), key));
   }
+  app.get('/c/:slug', staticSeoPage(page('club.html'), 'club', undefined, (r) => !clubVisible(r.params.slug)));
   app.get('/tournament.html', seoPage(page('tournament.html'), 'tournament', (r) => ({ id: String(r.query.id || '') })));
   app.get('/puzzle/:id', seoPage(page('puzzle.html'), 'puzzle', (r) => ({ id: r.params.id })));
   app.get('/replay/:id', seoPage(page('replay.html'), 'replay', (r) => ({ id: r.params.id, source: r.query.source === 'tournament' ? 'tournament' : undefined })));
@@ -197,9 +198,9 @@ describe('replay pages', () => {
     expect(meta(h, 'meta[property="og:title"]')).toBe(`${XSS} vs Guest — Ván Cờ Caro — Play3CR`);
     expect(h.querySelectorAll('script').length).toBe(head(fs.readFileSync(path.join(clientPath, 'replay.html'), 'utf8')).querySelectorAll('script').length);
   });
-  test('unknown id → generic block + noindex, still 200', async () => {
+  test('unknown id → generic block + noindex, 404', async () => {
     const r = await get('/replay/nope');
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(404);
     const h = head(r.body);
     expect(h.querySelector('title').textContent).toBe('Xem lại ván Cờ Caro — Play3CR');
     expect(robots(h)).toBe('noindex, follow');
@@ -229,9 +230,12 @@ describe('profile pages (Q2: index only with rated games and history shown)', ()
     const hid = head((await get('/u/hidden')).body);
     expect(hid.querySelector('script[type="application/ld+json"]')).toBeNull();
   });
-  test('unknown user → generic + noindex', async () => {
-    const h = head((await get('/u/ghost')).body);
+  test('unknown user → generic + noindex, 404', async () => {
+    const r = await get('/u/ghost');
+    expect(r.status).toBe(404);
+    const h = head(r.body);
     expect(h.querySelector('title').textContent).toBe('Hồ sơ kỳ thủ Cờ Caro — Play3CR');
+    expect(h.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
     expect(robots(h)).toBe('noindex, follow');
   });
 });
@@ -247,6 +251,7 @@ describe('puzzle pages', () => {
   });
   test('pending puzzle stays generic (title not leaked) + noindex', async () => {
     const r = await get('/puzzle/pz-pending');
+    expect(r.status).toBe(404); // as the logged-out API
     expect(r.body).not.toContain('Secret answer');
     expect(robots(head(r.body))).toBe('noindex, follow');
   });
@@ -267,10 +272,12 @@ describe('tournament pages (#547: indexable, page renders logged-out)', () => {
       eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
       location: { '@type': 'VirtualLocation' }, organizer: { '@type': 'Person', name: 'Org' },
     });
+    expect(ld.image).toBe(meta(h, 'meta[property="og:image"]'));
+    expect(meta(h, 'meta[property="og:locale:alternate"]')).toBe('en_US');
   });
-  test.each(['t-draft', 't-club', 'nope', ''])('%s → generic + noindex, name not leaked', async (id) => {
+  test.each([['t-draft', 404], ['t-club', 404], ['nope', 404], ['', 200]])('%s → %i, generic + noindex, name not leaked', async (id, status) => {
     const r = await get(`/tournament.html?id=${id}`);
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(status);
     expect(r.body).not.toMatch(/Draft Cup|Club Cup/);
     expect(robots(head(r.body))).toBe('noindex, follow');
   });
@@ -437,7 +444,7 @@ describe('English URLs (/en/…)', () => {
     expect(alts(head((await get('/en/replay/g1')).body))).toEqual([]);
     const g = await get('/en/u/ghost');
     const h = head(g.body);
-    expect(g.status).toBe(200);
+    expect(g.status).toBe(404);
     expect(htmlLang(g.body)).toBe('en');
     expect(h.querySelector('title').textContent).toBe(GENERIC_EN.profile.title);
     expect(robots(h)).toBe('noindex, follow');
@@ -514,4 +521,44 @@ describe('English URLs (/en/…)', () => {
     for (const u of urls) expect((u.match(/<xhtml:link rel="alternate" hreflang="(vi|en|x-default)"/g) || []).length).toBe(3);
     expect(xml).not.toContain('/en/replay/');
   });
+});
+
+describe('#614: site JSON-LD, club status, entity lookup failure', () => {
+  const graph = (h) => JSON.parse(h.querySelector('script[type="application/ld+json"]').textContent)['@graph'];
+  test.each([['/', 'vi', `${SITE_ORIGIN}/`, 'en_US'], ['/en/', 'en', `${SITE_ORIGIN}/en/`, 'vi_VN']])(
+    '%s has WebSite + Organization and the other og:locale', async (p, lang, url, other) => {
+      const h = head((await get(p)).body);
+      expect(graph(h)).toMatchObject([{ '@type': 'WebSite', url, inLanguage: lang }, { '@type': 'Organization', url: `${SITE_ORIGIN}/` }]);
+      expect(meta(h, 'meta[property="og:locale:alternate"]')).toBe(other);
+    });
+  test('only the home page carries it', async () => {
+    expect(head((await get('/rankings.html')).body).querySelector('script[type="application/ld+json"]')).toBeNull();
+  });
+  test('club: unknown or hidden → 404, public → 200; both languages noindex', async () => {
+    db.prepare("INSERT INTO clubs (id, slug, name, owner_id, created_at, hidden) VALUES ('c-pub', 'pub', 'Pub', 'u-ana', ?, 0), ('c-hid', 'hid', 'Hid', 'u-ana', ?, 1)").run(NOW, NOW);
+    expect((await get('/c/nope')).status).toBe(404);
+    expect((await get('/c/hid')).status).toBe(404);
+    for (const p of ['/c/pub', '/en/c/pub']) {
+      const r = await get(p);
+      expect(r.status).toBe(200);
+      expect(robots(head(r.body))).toBe('noindex, follow');
+    }
+  });
+  test('a DB error while loading the entity is not a 404', () => {
+    const throwing = { get id() { throw new Error('db'); }, username: 'x' };
+    const r = renderEntity(path.join(clientPath, 'puzzle.html'), 'puzzle', throwing, 'vi');
+    expect(r.missing).toBe(false);
+  });
+});
+
+test('#614: with V2_ROOT on, a tournament is /tournament?id= in canonical, JSON-LD, hreflang and sitemap', () => {
+  const config = require('../config');
+  const was = config.V2_ROOT;
+  config.V2_ROOT = true;
+  try {
+    const url = `${SITE_ORIGIN}/tournament?id=t-open`;
+    const m = metaFor('tournament', { id: 't-open' }, 'vi');
+    expect([m.url, m.jsonLd.url, m.alternates[0].href]).toEqual([url, url, url]);
+    expect(sitemapEntities().map((e) => e.path)).toContain('/tournament?id=t-open');
+  } finally { config.V2_ROOT = was; }
 });

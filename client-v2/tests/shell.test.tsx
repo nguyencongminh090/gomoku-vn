@@ -114,3 +114,19 @@ test('#602: signed-in home shell has no landing, and App keeps its frame', async
     expect(app.querySelector('main.lobby')).toBe(main);
   } finally { session.user = me.value = null; }
 });
+
+test('#614: the opened page keeps the server title; client navigation retitles static routes', async () => {
+  document.body.innerHTML = '<div id="app"></div>';
+  document.title = 'Server title';
+  navigate('/lab', { replace: true });
+  await Promise.all([setLang('vi'), preloadPage('lab'), preloadPage('rankings'), preloadPage('puzzles')]);
+  render(<App />, document.getElementById('app')!);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(document.title).toBe('Server title');
+  navigate('/rankings');
+  await vi.waitFor(() => expect(document.title).toBe(vi_['rankings.title']));
+  navigate('/puzzles');
+  await vi.waitFor(() => expect(document.title).toBe(vi_['puzzles.title']));
+  navigate('/lab'); // no title of its own: the site name, not the previous page's
+  await vi.waitFor(() => expect(document.title).toBe('Play3CR'));
+});

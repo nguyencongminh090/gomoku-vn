@@ -14,11 +14,16 @@
  * Config: NOINDEX_HOSTS=a.example,b.example (default dev.play3cr.win).
  */
 
+const { pagePath } = require('../seo/urls');
+
 const SITE_ORIGIN = 'https://play3cr.win';
 const DEFAULT_NOINDEX_HOSTS = 'dev.play3cr.win';
 
-/** Fixed public URLs; per-entity pages come from `entities` (server/seo/sitemap-entities.js, #546). */
-const SITEMAP_PATHS = ['/', '/login.html', '/rankings.html', '/puzzles', '/clubs.html'];
+/**
+ * Fixed public URLs; per-entity pages come from `entities` (server/seo/sitemap-entities.js, #546).
+ * No login page (#614): it competed with `/` for the brand query. Read per call: the form follows V2_ROOT.
+ */
+const sitemapPaths = () => ['/', pagePath('/rankings'), '/puzzles', pagePath('/clubs')];
 
 const FILE_EXT_RE = /\.(txt|xml|json|webmanifest|png|jpe?g|gif|webp|avif|svg|ico|js|mjs|css|map|woff2?|ttf|otf|wasm|mp3|ogg|wav|zip|gz|php|env|bak|sql|db)$/i;
 
@@ -34,6 +39,8 @@ function buildRobotsTxt(origin = SITE_ORIGIN) {
   return [
     'User-agent: *',
     'Disallow: /api/',
+    'Disallow: /socket.io/',
+    'Disallow: /engine/',
     'Allow: /',
     '',
     `Sitemap: ${origin}/sitemap.xml`,
@@ -50,7 +57,7 @@ function xmlEscape(s) {
  * incl. itself, x-default → vi (Google "Localized versions": fully-qualified URLs, return links).
  * @param {{path:string, lastmod?:string|null}[]} [entities]
  */
-function buildSitemapXml(origin = SITE_ORIGIN, paths = SITEMAP_PATHS, entities = []) {
+function buildSitemapXml(origin = SITE_ORIGIN, paths = sitemapPaths(), entities = []) {
   const pages = [...paths.map((p) => ({ path: p, lastmod: null })), ...entities];
   const urls = [];
   for (const e of pages) {
@@ -91,7 +98,7 @@ function seoRouter({ entities = null, ttlMs = 60 * 60 * 1000 } = {}) {
     if (cached && Date.now() - cachedAt < ttlMs) return cached;
     let list = [];
     try { list = entities(); } catch (_) { list = []; }
-    cached = buildSitemapXml(SITE_ORIGIN, SITEMAP_PATHS, list);
+    cached = buildSitemapXml(SITE_ORIGIN, sitemapPaths(), list);
     cachedAt = Date.now();
     return cached;
   };
@@ -108,5 +115,5 @@ function seoRouter({ entities = null, ttlMs = 60 * 60 * 1000 } = {}) {
 }
 
 module.exports = {
-  SITE_ORIGIN, SITEMAP_PATHS, buildRobotsTxt, buildSitemapXml, isFileLikePath, noindexHosts, seoRouter,
+  SITE_ORIGIN, sitemapPaths, buildRobotsTxt, buildSitemapXml, isFileLikePath, noindexHosts, seoRouter,
 };

@@ -1,5 +1,5 @@
 # F614 — SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-11 (branch `feature/seo-url-hygiene`; not committed, not deployed)
 **Area:** `server/middleware/seo.js`, `server/seo/{page-meta,meta-en,sitemap-entities}.js`, `server/v2/{seo-head,serve,shell}.js`, `client/{index,social,tournament-match,profile,club}.html`, `client-v2/src/{nav,router,app}.tsx`
 **From:** SEO audit 2026-12-11 ("Phân tích SEO." → "okay, TODO")   **Depends:** F545, F546, F548, F599
 
@@ -30,3 +30,10 @@ Fixes crawl-signal split, index bloat, and brand SERP signals with low-risk edit
 ## Done when
 - `server/tests/seo-baseline.test.js` & `seo-public-pages.test.js` cover canonical/sitemap alignment, new `noindex` pages, 404 on missing entities, `robots.txt`, and JSON-LD.
 - `client-v2` tests verify SPA `document.title` updates and shell hydration; `npm test` + `cache-bust` pass.
+
+## Result (2026-12-11)
+- Clean paths while `V2_ROOT` is on, `.html` when off: `server/seo/urls.js`. `.html` → clean is 301 + `no-store` (a cached 301 would loop against `v1AliasRouter` after a rollback).
+- `/tournaments` signed out: stays noindex and out of the sitemap (no public list to index); nav unchanged.
+- `/c/:slug`: noindex, 404 for unknown/hidden. 404 = what the logged-out API hides; a DB error stays 200.
+- Verified: `npm test` 7098, client-v2 313 + typecheck, cache-bust OK; headless Chromium on a throwaway DB with V2_ROOT on, then off with the same profile.
+- Unchanged: a missing tournament still client-redirects to `/login` (status is now 404). Prod needs server + v2 dist deploy; then recheck GSC.

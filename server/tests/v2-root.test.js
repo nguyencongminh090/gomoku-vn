@@ -18,7 +18,8 @@ const path = require('path');
 const { db } = require('../db/connection');
 require('../db/database');
 const { enPrefix } = require('../seo/lang');
-const { seoPage, staticSeoPage } = require('../seo/page-meta');
+const { seoPage, staticSeoPage, clubVisible } = require('../seo/page-meta');
+const { seoRouter, SITE_ORIGIN } = require('../middleware/seo');
 const { seoTags } = require('../v2/seo-head');
 const { createV2Router, createV2RootPages, v1AliasRouter, STAMP_HEADER } = require('../v2/serve');
 const { renderShell } = require('../v2/shell');
@@ -75,7 +76,7 @@ beforeAll(async () => {
   for (const [route, file, page] of [['/', 'index.html', 'home'], ['/index.html', 'index.html', 'home'], ['/login.html', 'login.html', 'login'],
     ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs']]) b.get(route, staticSeoPage(path.join(CLIENT, file), page));
   b.get('/tournament.html', seoPage(path.join(CLIENT, 'tournament.html'), 'tournament', (req) => ({ id: String(req.query.id || '') })));
-  b.get('/c/:slug', staticSeoPage(path.join(CLIENT, 'club.html'), 'club'));
+  b.get('/c/:slug', staticSeoPage(path.join(CLIENT, 'club.html'), 'club', undefined, (req) => !clubVisible(req.params.slug)));
   b.get('/puzzles', staticSeoPage(path.join(CLIENT, 'puzzles.html'), 'puzzles'));
   b.get('/puzzle/:id', seoPage(path.join(CLIENT, 'puzzle.html'), 'puzzle', (req) => ({ id: req.params.id })));
   b.get('/replay/:id', seoPage(path.join(CLIENT, 'replay.html'), 'replay', (req) => ({ id: req.params.id })));
@@ -99,12 +100,13 @@ const get = (s, p, headers = {}) => fetch(s.base + p, { redirect: 'manual', head
 describe('SEO head = v1 for the same URL', () => {
   test.each([
     '/', '/en/', '/index.html', '/login.html', '/en/login.html', '/rankings.html', '/clubs.html', '/en/clubs.html', '/puzzles', '/en/puzzles',
-    '/c/some-club', '/u/ana', '/en/u/ana', '/u/nobody', '/replay/nope', '/puzzle/nope', '/tournament.html?id=999', '/en/tournament.html?id=999',
+    '/u/ana', '/en/u/ana',
     '/room.html', '/settings.html', '/social.html', '/admin.html', '/puzzles-mine.html', '/puzzle-editor.html', '/tournament-match.html',
-  ])('%s', async (p) => {
+  ].map((p) => [p, 200]).concat(['/c/some-club', '/u/nobody', '/replay/nope', '/puzzle/nope', '/tournament.html?id=999',
+    '/en/tournament.html?id=999'].map((p) => [p, 404])))('%s → %i', async (p, status) => { // #614: soft 404s are real 404s
     const [r2, r1] = await Promise.all([get(v2, p), get(v1, p)]);
-    expect(r2.status).toBe(200);
-    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(status);
+    expect(r1.status).toBe(status);
     const [h2, h1] = await Promise.all([r2.text(), r1.text()]);
     expect(seoTags(h2)).toEqual(seoTags(h1));
     expect(seoTags(h2).length).toBeGreaterThan(0);
@@ -331,4 +333,60 @@ test('a signed-in shell marks <html> gvn-session, so v1 sheets do not paint the 
     expect(renderShell(INDEX, manifest, name, 'vi', { signedIn: true })).toContain('<html lang="vi" class="gvn-session"');
     expect(renderShell(INDEX, manifest, name, 'vi')).not.toContain('gvn-session');
   }
+});
+
+// #614: one URL per page while V2_ROOT is on; .html again once it is off.
+describe('canonical form follows V2_ROOT', () => {
+  const config = require('../config');
+  const canon = (html) => /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
+  let was; let map;
+  beforeAll(async () => {
+    was = config.V2_ROOT;
+    const a = express();
+    a.use(seoRouter());
+    map = await listen(a);
+  });
+  afterAll(() => { config.V2_ROOT = was; map.server.close(); });
+
+  describe('on', () => {
+    beforeAll(() => { config.V2_ROOT = true; });
+    test.each([
+      ['/rankings.html', '/rankings'], ['/en/login.html?e=1', '/en/login?e=1'], ['/clubs.html', '/clubs'],
+      ['/puzzles.html', '/puzzles'], ['/tournament.html?id=7', '/tournament?id=7'], ['/u/login.html', '/login.html'],
+    ])('%s → %s, never cached', async (p, to) => {
+      const r = await get(v2, p);
+      expect([r.status >= 301 && r.status <= 302, r.headers.get('location')]).toEqual([true, to]);
+      if (r.status === 301) expect(r.headers.get('cache-control')).toBe('no-store');
+    });
+    test.each([['/rankings', '/rankings'], ['/en/clubs', '/en/clubs'], ['/login', '/login']])('%s canonical %s', async (p, c) => {
+      const html = await (await get(v2, p)).text();
+      expect(canon(html)).toBe(SITE_ORIGIN + c);
+      expect(html).not.toMatch(/(canonical|alternate|og:url)[^>]*(rankings|clubs|login)\.html/);
+    });
+    test('without a build there is no redirect (v1 would send the clean path back)', async () => {
+      expect((await get(bare, '/rankings.html')).status).toBe(418);
+    });
+    test('sitemap lists the clean paths', async () => {
+      const xml = await (await get(map, '/sitemap.xml')).text();
+      expect(xml).toContain(`<loc>${SITE_ORIGIN}/rankings</loc>`);
+      expect(xml).not.toMatch(/\.html|\/login/);
+    });
+  });
+
+  describe('off (rollback)', () => {
+    beforeAll(() => { config.V2_ROOT = false; });
+    test('the clean path goes to .html, which serves in place with an .html canonical: no loop', async () => {
+      const a = express();
+      a.use(v1AliasRouter());
+      a.get('/rankings.html', staticSeoPage(path.join(CLIENT, 'rankings.html'), 'rankings'));
+      const s = await listen(a);
+      try {
+        const hop = await get(s, '/rankings');
+        expect([hop.status, hop.headers.get('location')]).toEqual([302, '/rankings.html']);
+        const page = await get(s, '/rankings.html');
+        expect(page.status).toBe(200);
+        expect(canon(await page.text())).toBe(`${SITE_ORIGIN}/rankings.html`);
+      } finally { s.server.close(); }
+    });
+  });
 });

@@ -17,7 +17,7 @@ async function makeGuest(browser: any, actor: string): Promise<Player> {
   const page = await ctx.newPage();
   await page.goto('/login.html');
   await page.click('#btn-guest');
-  await page.waitForURL((u: URL) => !u.pathname.endsWith('login.html'), { timeout: 30000 });
+  await page.waitForURL((u: URL) => !/\/login(\.html)?$/.test(u.pathname), { timeout: 30000 });
   const displayName = await page.evaluate(
     () => JSON.parse(localStorage.getItem('gvn_user') || '{}').displayName || '');
   expect(displayName, `${actor} guest login`).toBeTruthy();
@@ -49,7 +49,7 @@ async function makeGuestThrottled(browser: any, actor: string, latencyMs: number
   });
   await page.goto('/login.html');
   await page.click('#btn-guest');
-  await page.waitForURL((u: URL) => !u.pathname.endsWith('login.html'), { timeout: 30000 });
+  await page.waitForURL((u: URL) => !/\/login(\.html)?$/.test(u.pathname), { timeout: 30000 });
   const displayName = await page.evaluate(
     () => JSON.parse(localStorage.getItem('gvn_user') || '{}').displayName || '');
   expect(displayName, `${actor} guest login`).toBeTruthy();
