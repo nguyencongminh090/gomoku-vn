@@ -649,3 +649,12 @@ describe('B617 phone board box is reserved', () => {
     expect(css).toMatch(/@media \(max-width: 768px\) \{\s*\.pz-page \.pz-solve__board \{ aspect-ratio: 1; \}/);
   });
 });
+
+// B618: 769–860px is single-column but not compact: resize() takes min(host width, viewport - 130px top - 16px).
+// A plain square would lose that height cap, so the reservation carries it. Browser numbers are in the fix-log.
+describe('B618 tablet-portrait board box is reserved', () => {
+  test('puzzles.css reserves a height-capped square between 769px and 860px', () => {
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'css', 'puzzles.css'), 'utf8');
+    expect(css).toMatch(/@media \(min-width: 769px\) and \(max-width: 860px\) \{\s*\.pz-page \.pz-solve > \.pz-solve__board \{ aspect-ratio: 1; justify-self: stretch; max-height: calc\(100vh - 146px\); max-height: calc\(100dvh - 146px\); \}/);
+  });
+});
