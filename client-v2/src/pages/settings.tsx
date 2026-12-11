@@ -13,7 +13,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
 import { navigate, profilePath, route, switchPrefix } from '../router';
 import { logout, me } from '../socket';
-import { Avatar, Icon, Link } from '../ui';
+import { Avatar, Icon, Link, Seg } from '../ui';
+import { getClickMode, setClickMode } from '../click-mode';
 import { GvnSession } from '../v1';
 import { COUNTRIES, countryOptions } from '../countries';
 
@@ -22,23 +23,11 @@ const TABS = ['profile', 'look', 'game', 'account'] as const;
 type Tab = typeof TABS[number];
 const TAB_ICON: Record<Tab, string> = { profile: 'user-circle', look: 'paint-brush', game: 'sliders-horizontal', account: 'user-gear' };
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
-const CLICK_MODE_KEY = 'gomoku_click_mode';
 const AUDIENCE: Record<string, string[]> = { whoCanDm: ['everyone', 'friends', 'nobody'], whoCanChallenge: ['everyone', 'friends', 'nobody'], whoCanFriend: ['everyone', 'nobody'] };
 const ROOM_RETURN = /^\/room(\.html)?(\?[^#\\\s]*)?$/;
 
 interface Privacy { country?: string; city?: string; hideHistory?: boolean; hideBio?: boolean; hideOnline?: boolean; [k: string]: unknown }
 interface OwnProfile { username: string; displayName: string; avatarUrl: string | null; bio?: string | null; privacy?: Privacy }
-
-function Seg({ options, active, onPick, label }: { options: Array<[string, string, string?]>; active: string; onPick: (v: string) => void; label?: string }) {
-  return (
-    <div class="pseg" role="group" aria-label={label}>
-      {options.map(([value, text, icon]) => (
-        <button key={value} type="button" class={`pseg__opt${value === active ? ' is-active' : ''}`} aria-pressed={value === active}
-          aria-label={text} title={text} data-value={value} onClick={() => onPick(value)}>{icon ? ic(icon) : text}</button>
-      ))}
-    </div>
-  );
-}
 
 function Row({ icon, label, hint, children }: { icon: string; label: preact.ComponentChildren; hint?: string; children: preact.ComponentChildren }) {
   return <div class="psrow">{ic(icon)}<div class="psrow__t"><span>{label}</span>{hint && <small>{hint}</small>}</div>{children}</div>;
@@ -110,17 +99,12 @@ function GameTab() {
     }, () => {});
   }, []);
   const am = audioManager();
-  const clickMode = (() => { try { return localStorage.getItem(CLICK_MODE_KEY) === 'single' ? 'single' : 'double'; } catch { return 'double'; } })();
-  const setClick = (mode: string) => {
-    try { localStorage.setItem(CLICK_MODE_KEY, mode); } catch { /* private mode */ }
-    window.dispatchEvent(new CustomEvent('clickmodechange', { detail: { mode } }));
-    bump((n) => n + 1);
-  };
+  const setClick = (mode: string) => { setClickMode(mode); bump((n) => n + 1); };
   return (
     <>
       <Tile icon="cursor-click" title={t('settings.tile_input')} span="half">
         <Row icon="cursor-click" label={t('gset.click_mode_default')} hint={t('settings.row_click_hint')}>
-          <Seg options={[['single', t('settings.click_single')], ['double', t('settings.click_double')]]} active={clickMode} onPick={setClick} />
+          <Seg options={[['single', t('settings.click_single')], ['double', t('settings.click_double')]]} active={getClickMode()} onPick={setClick} />
         </Row>
       </Tile>
       <Tile icon="speaker-high" title={t('settings.sound')} span="half">
