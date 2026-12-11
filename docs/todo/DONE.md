@@ -1,3 +1,4 @@
+- ✅ **#620.** Phone rooms: 1× / 2× click-mode switch in the bottom dock `[Model: Sonnet]` — [detail](F620-room-click-mode-toggle.md)
 - ✅ **#616.** SEO content: bilingual rules/strategy guide pages & GSC keyword review `[Model: Sonnet]` — [detail](F616-seo-rules-guides-content-and-gsc-review.md)
 - ✅ **#618.** /puzzle/:id tablet portrait (769–860px) layout shift, CLS 0.61 `[Model: Sonnet]` — [detail](B618-puzzle-page-tablet-cls.md)
 - ✅ **#610.** v2: the phone's Back button leaves a tournament match room `[Model: Sonnet]` — [detail](B610-v2-phone-back-leaves-tournament-match.md)
