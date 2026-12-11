@@ -435,6 +435,10 @@
 @media (max-width: 768px) {
   .pz-page .pz-solve__board { aspect-ratio: 1; }
 }
+/* #618: single column but not compact — resize() also caps by height: viewport - 130px (board top) - 16px. */
+@media (min-width: 769px) and (max-width: 860px) {
+  .pz-page .pz-solve > .pz-solve__board { aspect-ratio: 1; justify-self: stretch; max-height: calc(100vh - 146px); max-height: calc(100dvh - 146px); }
+}
 .pz-page .pz-solve__side { display: grid; gap: 16px; padding: 18px; border-radius: var(--m-r-lg); min-width: 0; }
 .pz-page .pz-solve.is-open .pz-solve__board .gboard { animation: pz-unlock .5s var(--m-ease); }
 @keyframes pz-unlock {

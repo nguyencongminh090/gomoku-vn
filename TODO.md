@@ -17,4 +17,3 @@ in the detail file / fix-log).
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - **#616.** SEO content: bilingual rules/strategy guide pages & GSC keyword review `[Model: Sonnet]` — [detail](docs/todo/F616-seo-rules-guides-content-and-gsc-review.md)
-- **#618.** /puzzle/:id tablet portrait (769–860px) layout shift, CLS 0.61 `[Model: Sonnet]` — [detail](docs/todo/B618-puzzle-page-tablet-cls.md)
