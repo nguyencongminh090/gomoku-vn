@@ -4,7 +4,7 @@
  */
 import { effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 import { movesView } from './room-dom';
 import { qrSvg } from './room-kit';
 import * as store from './room-store';
@@ -87,6 +87,13 @@ export function Pills({ names, cls = '' }: { names: string[]; cls?: string }) {
   return <>{names.map((n, i) => <>{i > 0 && <span class="rsr">, </span>}<span class={`rpill${cls}`}>{n}</span></>)}</>;
 }
 
+export function guidePathFor(settings: RoomSettings): string {
+  const pre = lang.value === 'en' ? '/en' : '';
+  if (settings.winningRule === 'renju') return `${pre}/guides/renju`;
+  if (settings.ruleWall || settings.rulePortal) return `${pre}/guides/wall-portal`;
+  return `${pre}/guides/caro-rules`;
+}
+
 export function RulesBody({ settings }: { settings: RoomSettings }) {
   return (
     <div id="rules-pop-body">
@@ -105,6 +112,9 @@ export function RulesBody({ settings }: { settings: RoomSettings }) {
           </section>
         );
       })}
+      <p class="rules-pop__more">
+        <a href={guidePathFor(settings)} target="_blank" rel="noopener">{t('rules.full_guide')}</a>
+      </p>
     </div>
   );
 }

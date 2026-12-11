@@ -30,14 +30,18 @@ static `client/*.html`, i18n keys `*.title` / `seo.title_*`. The served title wi
 
 | Page | vi primary (secondary) | en primary (secondary) |
 |---|---|---|
-| `/`, login | cờ caro online (chơi caro online miễn phí, gomoku) | play gomoku online (caro, five in a row) |
+| `/`, login | cờ caro online (chơi caro online miễn phí, gomoku, elo) | play gomoku online (caro, five in a row) |
+| `/rules` | luật chơi cờ caro (luật gomoku, cách chơi caro) | gomoku rules (caro rules, how to play five in a row) |
+| `/guides/caro-rules` | luật caro chặn 2 đầu (caro vs gomoku, swap2) | caro vs gomoku rules (freestyle, standard, swap2) |
+| `/guides/renju` | luật renju (nước cấm tam tam 3-3, tứ tứ 4-4, taraguchi-10, yamaguchi) | renju rules (forbidden moves 3-3 4-4 overline, taraguchi-10, yamaguchi) |
+| `/guides/wall-portal` | luật wall và portal cờ caro (ô khoá, hố đen) | gomoku wall and portal rules (blocked cells, paired portals) |
 | rankings | bảng xếp hạng cờ caro (elo caro) | gomoku rankings (gomoku elo leaderboard) |
 | puzzles, puzzle | puzzle cờ caro (bài tập thế cờ caro) | gomoku puzzles (gomoku tactics) |
 | clubs, club | hội nhóm cờ caro (clb caro) | gomoku clubs |
 | tournament | giải đấu cờ caro (giải caro online) | gomoku tournament |
 | `/u/<name>` | `<name>` kỳ thủ cờ caro | `<name>` gomoku player |
 | replay (noindex) | ván cờ caro, xem lại ván | gomoku game replay |
-Chosen from common query forms, **no volume data**: re-rank with GSC Performance ≈ 2026-12-19.
+Chosen from common query forms, **no volume data**: re-rank with GSC Performance ≈ 2026-12-19 (#616 refined vi `/` title to include `Gomoku, Elo` ≤ 60 chars and added the 4 static bilingual guide pages; GSC Performance review remains pending ≈ 2026-12-19).
 Don't promise "chơi với máy" until the engine flag is on. English text only lives on vi URLs today
 (localStorage language) → Google saw vi only; `features/seo-i18n/` adds per-language URLs:
 - Every page also at `/en/…` (`server/seo/lang.js` `enPrefix()` strips it first, sets `req.lang`).

@@ -10,7 +10,7 @@ import { HomeChallenge } from './home-challenge';
 import { attachRooms } from './home-rooms';
 import { UserCardModal } from './home-user-card';
 import { HomeScreen, QM_AUTO, type HomeLiveGame, type HomePayload, type QmPick } from './home-screen';
-import { serverMessage, t } from '../i18n';
+import { lang, serverMessage, t } from '../i18n';
 import { createRoom, elsewhere } from '../room-store';
 import { navigate, route } from '../router';
 import { connect, getClient, me, onClient, refreshDirectRoute } from '../socket';
@@ -550,6 +550,7 @@ export function Home() {
 
 /** #613: the indexed text of `/`, below the home screen. Same elements as server/v2/shell.js landingHtml. */
 function LandingIntro({ busy, error, guest }: { busy: boolean; error: string; guest: () => void }) {
+  const gp = lang.value === 'en' ? '/en' : '';
   return (
     <section id="public-landing" class="lp-about" aria-labelledby="pland-title" data-testid="public-landing">
       <h1 class="lp-title" id="pland-title">{t('landing.title')}</h1>
@@ -565,6 +566,12 @@ function LandingIntro({ busy, error, guest }: { busy: boolean; error: string; gu
         <Link to="/login" class="pland__signin">{t('landing.cta_signin')}</Link>
       </div>
       <p class="pland__err" id="pland-err" role="alert" hidden={!error}>{error}</p>
+      <nav class="lp-guides" aria-label={t('landing.guides_nav')}>
+        <a href={`${gp}/rules`}>{t('landing.guides_all')}</a>
+        <a href={`${gp}/guides/caro-rules`}>{t('landing.guides_caro')}</a>
+        <a href={`${gp}/guides/renju`}>{t('landing.guides_renju')}</a>
+        <a href={`${gp}/guides/wall-portal`}>{t('landing.guides_wp')}</a>
+      </nav>
       <LangLink to="/" />
     </section>
   );
