@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home redesign v2: so sánh 3 concept</title>
+<style>
+  :root { --ink: #1f2328; --ink2: #555c66; --line: #e3e1db; --bg: #f8f7f4; --card: #fff; --brand: #3f6f1c; --head: #f1efe9; --white: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, "Nunito", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1600px; margin: 0 auto; padding: 32px 28px 80px; }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  h2 { margin: 48px 0 14px; font-size: 22px; }
+  p { margin: 0 0 10px; color: var(--ink2); max-width: 70em; }
+  code { font-size: .9em; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: var(--head); font-size: 14px; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .col h3 { margin: 0 0 8px; font-size: 17px; }
+  figure { margin: 0 0 14px; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+  figcaption { margin-top: 4px; font-size: 13px; color: var(--ink2); }
+  .rec { padding: 18px 20px; background: var(--card); border: 2px solid var(--brand); border-radius: 14px; }
+  .rec p { color: var(--ink); }
+  a { color: var(--brand); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Trang chủ desktop v2: so sánh 3 concept</h1>
+  <p>Mockup chạy bằng <code>node features/home-redesign-v2/tools/serve.js 3108</code>, rồi mở
+    <a href="http://localhost:3108/hr2/c1-san-khau.html">C1</a>,
+    <a href="http://localhost:3108/hr2/c2-thu-mot-nuoc.html">C2</a>,
+    <a href="http://localhost:3108/hr2/c3-nam-chuong.html">C3</a>.
+    Mặc định là bản đã đăng nhập; thêm <code>?state=out</code> cho bản chưa đăng nhập, <code>?live=0</code> khi không có ván nào, <code>?mode=dark</code> nền tối, <code>?lang=en</code> tiếng Anh.
+    Số liệu lấy từ <code>shots/report.json</code> (chụp lại ngày 2026-12-11).</p>
+
+  <h2>Số liệu</h2>
+  <table>
+    <thead><tr><th></th><th>C1 Sân khấu ván đấu</th><th>C2 Thử một nước</th><th>C3 Năm chương</th></tr></thead>
+    <tbody>
+      <tr><th>Ý tưởng</th><td>Ván đang diễn ra lớn nhất làm tiêu điểm, 2 ván kế bên cạnh</td><td>Bàn cờ thật trong hero, đánh thử với máy (bot ~2 KB)</td><td>Một ván mẫu chạy theo 5 chương khi cuộn</td></tr>
+      <tr><th>Khi 0 ván</th><td>Thành "Thế cờ hôm nay" (puzzle chơi được)</td><td>Dải ván thành một dòng nét đứt + "Mở bàn"</td><td>Chương 1 hiện dòng nét đứt + "Mở bàn"; câu chuyện vẫn giữ trang</td></tr>
+      <tr><th>Số lần chụp</th><td class="n">14</td><td class="n">16</td><td class="n">18</td></tr>
+      <tr><th>Tràn ngang</th><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><th>Lỗi console / 404</th><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+      <tr><th>Số h1</th><td class="n">1</td><td class="n">1</td><td class="n">1</td></tr>
+      <tr><th>Tương phản chữ thấp nhất</th><td class="n">4.9:1 (tối) / 4.98:1 (sáng)</td><td class="n">4.9:1 / 4.98:1</td><td class="n">4.9:1 / 4.98:1</td></tr>
+      <tr><th>"Vào chơi" trong màn hình đầu</th><td>Có, mọi lần chụp</td><td>Có, mọi lần chụp</td><td>Có; khi cuộn, nút chuyển vào thẻ bàn cờ</td></tr>
+      <tr><th>Giảm chuyển động</th><td>0 animation chạy</td><td>0 animation chạy</td><td>0 animation chạy (bàn cờ nhảy thẳng tới nước của chương)</td></tr>
+      <tr><th>Code riêng (gzip)</th><td class="n">5.7 KB</td><td class="n">7.1 KB</td><td class="n">6.0 KB</td></tr>
+      <tr><th>Kit chung (gzip)</th><td class="n">7.9 KB</td><td class="n">7.9 KB</td><td class="n">7.9 KB</td></tr>
+      <tr><th>Hình minh hoạ</th><td class="n">60 KB (4 WebP, lazy, dưới màn hình đầu)</td><td class="n">60 KB (lazy)</td><td class="n">0 KB</td></tr>
+      <tr><th>WebGL / three.js</th><td>Không</td><td>Không</td><td>Không</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Chưa đăng nhập, sáng, 1440×900</h2>
+  <div class="grid">
+    <div class="col"><h3>C1</h3><figure><img src="shots/c1-out-light-1440.png" alt="C1 chưa đăng nhập 1440"></figure></div>
+    <div class="col"><h3>C2</h3><figure><img src="shots/c2-out-light-1440.png" alt="C2 chưa đăng nhập 1440"></figure></div>
+    <div class="col"><h3>C3</h3><figure><img src="shots/c3-out-light-1440.png" alt="C3 chưa đăng nhập 1440"></figure></div>
+  </div>
+
+  <h2>Đã đăng nhập, sáng, 1920×1080</h2>
+  <div class="grid">
+    <figure><img src="shots/c1-in-light-1920.png" alt="C1 1920"></figure>
+    <figure><img src="shots/c2-in-light-1920.png" alt="C2 1920"></figure>
+    <figure><img src="shots/c3-in-light-1920.png" alt="C3 1920"></figure>
+  </div>
+
+  <h2>Đã đăng nhập, tối, 1440×900</h2>
+  <div class="grid">
+    <figure><img src="shots/c1-in-dark-1440.png" alt="C1 tối"></figure>
+    <figure><img src="shots/c2-in-dark-1440.png" alt="C2 tối"></figure>
+    <figure><img src="shots/c3-in-dark-1440.png" alt="C3 tối"></figure>
+  </div>
+
+  <h2>Không có ván nào đang diễn ra</h2>
+  <div class="grid">
+    <figure><img src="shots/c1-out-light-1440-live0.png" alt="C1 0 ván"></figure>
+    <figure><img src="shots/c2-out-light-1440-live0.png" alt="C2 0 ván"></figure>
+    <figure><img src="shots/c3-out-dark-1440-ch1-live0.png" alt="C3 0 ván, chương 1, tối"><figcaption>C3: chương 1, nền tối</figcaption></figure>
+  </div>
+
+  <h2>Chưa đăng nhập, sáng, 1280×800, tiếng Anh</h2>
+  <div class="grid">
+    <figure><img src="shots/c1-out-light-1280-en.png" alt="C1 EN"></figure>
+    <figure><img src="shots/c2-out-light-1280-en.png" alt="C2 EN"></figure>
+    <figure><img src="shots/c3-out-light-1280-en.png" alt="C3 EN"></figure>
+  </div>
+
+  <h2>Toàn trang (1440, chưa đăng nhập)</h2>
+  <div class="grid">
+    <figure><img src="shots/c1-out-light-1440-full.png" alt="C1 toàn trang" loading="lazy"></figure>
+    <figure><img src="shots/c2-out-light-1440-full.png" alt="C2 toàn trang" loading="lazy"></figure>
+    <figure><img src="shots/c3-out-light-1440-full.png" alt="C3 toàn trang" loading="lazy"></figure>
+  </div>
+
+  <h2>Vòng 2: chủ dự án chọn C2 (bản làm lại)</h2>
+  <p>Màn 1 vừa khít viewport. Bàn gỗ 3D bằng CSS phát lại một ván mẫu (BoardRenderer thật, không WebGL, thêm 0 KB). Khi cuộn, bàn duỗi phẳng và bay vào thẻ ván đang diễn ra đầu tiên. Màn 3 "Còn một nước nữa": Học, Xếp hạng, Giải đấu, Hội nhóm là quân 1 tới 4, quân 5 là "Vào chơi". Bản C2 có máy cũ: <a href="http://localhost:3108/hr2/c2v1-thu-mot-nuoc.html">c2v1</a> (cột C2 trong các ảnh phía trên giờ cũng là bản mới; số liệu C2 trong bảng đầu là của bản cũ).</p>
+  <table>
+    <tbody>
+      <tr><th>Số lần chụp</th><td class="n">26</td></tr>
+      <tr><th>Màn 1 vừa khít (đáy màn 1 = đáy viewport, không lộ màn 2)</th><td class="n">17/17 lần chụp ở đầu trang, gồm cả viewport laptop thật 1366×650 và 1536×730</td></tr>
+      <tr><th>h1</th><td class="n">1 thẻ; 2 dòng (1 dòng ở 1280 đã đăng nhập và tiếng Anh)</td></tr>
+      <tr><th>Tràn ngang / lỗi console</th><td class="n">0 / 0</td></tr>
+      <tr><th>Tương phản thấp nhất</th><td class="n">4.9:1 (tối) / 4.98:1 (sáng)</td></tr>
+      <tr><th>Giảm chuyển động</th><td>0 animation chạy; ván dừng ở nước 17; không nghiêng theo chuột, không morph, quân hiện sẵn</td></tr>
+      <tr><th>Code riêng (gzip)</th><td class="n">8.6 KB + kit 7.9 KB; hình 55 KB lazy (4 WebP)</td></tr>
+    </tbody>
+  </table>
+  <h2>C2 mới: màn 1 (1280 chưa đăng nhập, 1440 đã đăng nhập, 1920 đã đăng nhập)</h2>
+  <div class="grid">
+    <figure><img src="shots/c2-out-light-1280.png" alt="C2 màn 1 1280"></figure>
+    <figure><img src="shots/c2-in-light-1440.png" alt="C2 màn 1 1440"></figure>
+    <figure><img src="shots/c2-in-light-1920.png" alt="C2 màn 1 1920"></figure>
+  </div>
+  <h2>C2 mới: đang morph, màn 2, màn 3</h2>
+  <div class="grid">
+    <figure><img src="shots/c2-out-light-1440-morph.png" alt="C2 đang morph"><figcaption>Giữa lúc morph, 1440</figcaption></figure>
+    <figure><img src="shots/c2-in-light-1280-s2.png" alt="C2 màn 2"><figcaption>Màn 2: bàn đã đáp vào thẻ đầu</figcaption></figure>
+    <figure><img src="shots/c2-in-light-1920-s3.png" alt="C2 màn 3"><figcaption>Màn 3: Còn một nước nữa</figcaption></figure>
+  </div>
+  <h2>C2 mới: nền tối và không có ván nào</h2>
+  <div class="grid">
+    <figure><img src="shots/c2-out-dark-1440.png" alt="C2 tối"></figure>
+    <figure><img src="shots/c2-in-dark-1440-morph-live0.png" alt="C2 morph 0 ván"><figcaption>0 ván: bàn bay vào ô "Bàn đang trống"</figcaption></figure>
+    <figure><img src="shots/c2-out-dark-1440-s2-live0.png" alt="C2 màn 2 0 ván"></figure>
+  </div>
+</main>
+</body>
+</html>
