@@ -45,7 +45,7 @@ async function call(method, p, as, body) {
   const r = await fetch(base + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
 }
-const home = (user) => buildHome(user, undefined, undefined, () => ({}), () => ({}), () => 0);
+const home = (user) => buildHome(user, undefined, undefined, () => 0);
 const ME = (id) => ({ userId: id, isGuest: false });
 
 beforeAll(async () => {

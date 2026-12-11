@@ -1,7 +1,6 @@
 /**
  * B195 — lobby screens (Chơi / Phòng / Giải đấu) and the "Chơi" dashboard (lobby-home.js).
  * Replaces B193's tab-sync suite: the shell nav's hashes now pick one of three screens.
- * B197 — quick match panel (match:* socket events).
  *
  * @jest-environment jsdom
  */
@@ -14,7 +13,6 @@ const path = require('path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const BODY = read('index.html').match(/<body[^>]*>([\s\S]*)<\/body>/i)[1].replace(/<script[\s\S]*?<\/script>/g, '');
 const SHELL = read('js/platform-shell.js');
-const HCH = read('js/home-challenge.js'); // #361 classic script, loaded before the index-entry module
 // ES module → classic script: swap the lobby.js import for a stub, expose the exports.
 const HOME = read('js/lobby-home.js')
   .replace(/^import [^\n]*lobby\.js[^\n]*\n/m, 'const { client, setHeroTab, roomsRule } = window.__lobbyStub;\n')
@@ -23,16 +21,7 @@ const HOME = read('js/lobby-home.js')
 const EMPTY = { myGame: null, myMatches: [], tournaments: [], live: [] };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-// #252: a prior instance that got `match:status {waiting:true}` keeps a 1 s setInterval(renderQuickMatch)
-// alive; under load it ticks between boots and paints its stale state into the NEXT test's #qm-line.
-function stopPriorTicker() {
-  const s = window.__lobbyStub;
-  if (s && s.client) { try { s.client.fire('match:status', { waiting: false }); } catch { /* no handler yet */ } }
-}
-
 async function boot(url = '/index.html', data = EMPTY, user = null, opts = {}) {
-  stopPriorTicker();
-  if (window.HomeChallenge) window.HomeChallenge.close(); // a picker left open by the prior test keeps its document listener
   jest.useRealTimers();
   window.history.replaceState(null, '', url);
   document.body.innerHTML = BODY;
@@ -45,7 +34,6 @@ async function boot(url = '/index.html', data = EMPTY, user = null, opts = {}) {
     client: { emitted: [], on(ev, fn) { handlers[ev] = fn; }, emit(ev, d) { this.emitted.push([ev, d]); }, fire(ev, d) { handlers[ev](d); } },
   };
   try { localStorage.clear(); } catch { /* ignore */ }
-  if (opts.saved) localStorage.setItem('gvn_quickmatch', JSON.stringify(opts.saved));
   window.__home = {};
   global.fetch = jest.fn((u, init) => {
     const api = opts.api && opts.api(String(u), init);
@@ -55,7 +43,6 @@ async function boot(url = '/index.html', data = EMPTY, user = null, opts = {}) {
       : { ok: false, json: () => Promise.resolve({}) });
   });
   window.eval(SHELL);
-  window.eval(HCH);
   window.PlatformShell.build('lobby');
   window.eval(HOME);
   await flush();
@@ -68,7 +55,7 @@ const visible = () => ['screen-home', 'panel-tables', 'panel-tournaments'].filte
 const actions = () => ['btn-create-tournament'].filter((id) => !document.getElementById(id).hidden); // rooms create = the grid card #btn-create, shown with its screen (#364)
 const navOn = () => [...document.querySelectorAll('#pl-shell .is-active')].map((a) => a.dataset.tab);
 
-afterEach(() => { stopPriorTicker(); window.__home.showScreen && window.__home.showScreen('rooms'); }); // stop polling + quick-match ticker
+afterEach(() => { window.__home.showScreen && window.__home.showScreen('rooms'); }); // stop polling
 
 /** Ticket meta segments (separate spans — no "·"-joined strings in the DOM). */
 const segs = (row) => [...row.querySelectorAll('.hrow__meta > span')].map((x) => x.textContent);
@@ -166,27 +153,26 @@ describe('dashboard rendering', () => {
     }
   });
 
-  it('#366 scoreboard: online / searching / playing as digit plates (textContent = number), labels name the count, one live game (click watches); dashes without stats', async () => {
+  it('#366 scoreboard: online / playing as digit plates (textContent = number), labels name the count, one live game (click watches); dashes without stats', async () => {
     const num = (id) => document.getElementById(id).textContent;
     const lbl = (id) => [...document.querySelectorAll('#' + id + ' > span')].map((s) => s.textContent);
     const cls = (id, c) => document.getElementById(id).classList.contains(c);
-    await boot('/index.html', { ...DATA, stats: { online: 12, playing: 3, searching: 2 }, queueEta: { 'freestyle|auto': 20 } });
-    expect([num('home-n-online'), num('home-n-search'), num('home-n-live')]).toEqual(['12', '2', '3']);
+    await boot('/index.html', { ...DATA, stats: { online: 12, playing: 3 } });
+    expect([num('home-n-online'), num('home-n-live')]).toEqual(['12', '3']);
     expect([document.getElementById('home-online').hidden, document.getElementById('home-online').textContent]).toEqual([false, 'home.online{"n":12}']); // phone tag
     expect([...document.querySelectorAll('#home-n-online > i')].map((i) => i.textContent)).toEqual(['1', '2']);
-    expect([cls('home-n-online', 'is-1'), cls('home-n-search', 'is-1')]).toEqual([false, true]); // 1 digit → CSS "0" plate
-    expect(lbl('home-n-search-l')).toEqual(['home.pulse_searching', 'home.eta_short{"s":20}']);
+    expect([cls('home-n-online', 'is-1'), cls('home-n-live', 'is-1')]).toEqual([false, true]); // 1 digit → CSS "0" plate
     expect(lbl('home-n-live-l')).toEqual(['home.pulse_playing']);
     const live = document.querySelector('#home-live-one .hq-live');
     expect([live.querySelector('.hq-live__t').textContent, live.querySelector('.hq-live__m').textContent]).toEqual(['kim vs sak', 'home.moves{"n":42}']);
     live.click();
     expect(window.joinRoom).toHaveBeenCalledWith('L1');
-    await boot('/index.html', { ...EMPTY, stats: { online: 5, playing: 0, searching: 0 }, queueEta: { 'freestyle|auto': 20 } }); // #292: zero counts dimmed, label kept, no ETA
-    expect(['home-n-online', 'home-n-search', 'home-n-live'].map((id) => cls(id, 'is-zero'))).toEqual([false, true, true]);
-    expect([lbl('home-n-search-l'), lbl('home-n-live-l')]).toEqual([['home.pulse_searching'], ['home.pulse_playing']]);
+    await boot('/index.html', { ...EMPTY, stats: { online: 5, playing: 0 } }); // #292: zero counts dimmed, label kept
+    expect(['home-n-online', 'home-n-live'].map((id) => cls(id, 'is-zero'))).toEqual([false, true]);
+    expect(lbl('home-n-live-l')).toEqual(['home.pulse_playing']);
     expect(document.getElementById('home-live-one').children).toHaveLength(0);
     await boot('/index.html', DATA);
-    expect([num('home-n-online'), num('home-n-search'), num('home-n-live')]).toEqual(['–', '–', '–']);
+    expect([num('home-n-online'), num('home-n-live')]).toEqual(['–', '–']);
     expect(document.getElementById('home-online').hidden).toBe(true);
   });
   it('no game to resume → the resume card stays hidden; the empty payload renders without throwing', async () => {
@@ -273,18 +259,38 @@ const pick = (k, text) => { blank(k).click(); opts().find((o) => o.textContent =
 const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
 describe('home M4 "Câu lệnh" (#358)', () => {
-  it('shape: greeting row, news, resume strip, sentence + Chơi nhanh + room code, count cards', async () => {
+  it('shape: greeting row, news, resume strip, heading + Vào chơi + room code, count cards', async () => {
     await boot('/index.html', EMPTY, { userId: 'u', isGuest: false, displayName: 'Me' });
     const home = document.getElementById('screen-home');
-    expect([...home.children].map((n) => n.id || n.className)).toEqual(['home-lamp', 'hq-hello', 'hl-title', 'home-news', 'home-mine-card', 'hq-main', 'home-live-card', 'home-stats']); // #418 adds the phone live card
+    expect([...home.children].map((n) => n.id || n.className)).toEqual(['hq-hello', 'home-news', 'home-mine-card', 'hq-main', 'home-live-card', 'home-stats']); // #418 adds the phone live card
     expect(home.getAttribute('aria-labelledby')).toBe('home-q');
     expect(document.getElementById('home-q').tagName).toBe('H1');
     expect(document.getElementById('home-hello').textContent).toBe('home.hello{"name":"Me"}');
-    expect(['rule', 'time', 'mode'].map((k) => [blank(k).getAttribute('aria-haspopup'), blank(k).getAttribute('aria-expanded')]))
-      .toEqual([['listbox', 'false'], ['listbox', 'false'], ['listbox', 'false']]);
-    expect(document.getElementById('qm-pick').hidden).toBe(true);
     expect(document.querySelector('#home-code').querySelectorAll('input.hq-code__box')).toHaveLength(3);
     expect(document.querySelectorAll('.hub-btn, #qm-menu, #qm-menu-btn, .hstats')).toHaveLength(0);
+  });
+
+  it('#622: Vào chơi goes to the rooms screen; no quick-match control is left', async () => {
+    await boot('/index.html', EMPTY, { userId: 'u', isGuest: false, displayName: 'Me' });
+    document.getElementById('home-play').click();
+    expect(visible()).toEqual(['panel-tables']);
+    expect(document.querySelector('#qm-play, #qm-pick, #qm-challenge, #qm-search, #home-chips, #home-s-search')).toBeNull();
+    expect(document.getElementById('qm-line').textContent).toBe('');
+  });
+
+  it('#622: a guest reads the casual-only reason with a login link', async () => {
+    await boot('/index.html', EMPTY, { userId: 'g', isGuest: true, displayName: 'G' });
+    const line = document.getElementById('qm-line');
+    expect(line.textContent).toContain('qm.guest_casual_only');
+    expect(line.querySelector('a.qm-line__login').getAttribute('href')).toBe('/login.html');
+  });
+
+  it('#622: every data-i18n key on the home screen exists in v1 i18n (vi + en)', () => {
+    const dict = read('js/i18n.js');
+    const home = BODY.slice(BODY.indexOf('id="screen-home"'), BODY.indexOf('id="panel-tables"'));
+    const keys = [...home.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
+    expect(keys).toContain('home.play');
+    for (const key of keys) expect([key, dict.split(`'${key}':`).length - 1]).toEqual([key, 2]);
   });
 
   it('guest greeting has no name', async () => {
@@ -307,139 +313,6 @@ describe('home M4 "Câu lệnh" (#358)', () => {
     expect(document.querySelector('#home-stats .hub-more').previousElementSibling.classList.contains('hq-board')).toBe(true);
   });
 
-  it('a blank opens the listbox: selected option focused, arrows rove, Enter picks; Escape closes and returns focus; outside click closes', async () => {
-    await boot('/index.html', EMPTY, { userId: 'u', isGuest: false, displayName: 'Me' });
-    const list = document.getElementById('qm-pick');
-    blank('time').click();
-    expect([list.hidden, list.getAttribute('role'), list.getAttribute('aria-label'), blank('time').getAttribute('aria-expanded')]).toEqual([false, 'listbox', 'qm.pick_time', 'true']);
-    expect(document.activeElement.textContent).toBe('qm.time_auto');
-    expect(opts().map((o) => o.tabIndex)).toEqual([0, -1, -1, -1]);
-    key(document.activeElement, 'ArrowDown');
-    key(document.activeElement, 'ArrowDown');
-    expect(opts().map((o) => o.tabIndex)).toEqual([-1, -1, 0, -1]);
-    key(document.activeElement, 'Enter');
-    expect([list.hidden, blank('time').textContent, document.activeElement]).toEqual([true, 'home.per_move{"s":"30"}', blank('time')]);
-    blank('rule').click();
-    key(document.activeElement, 'End');
-    key(document.activeElement, 'Escape');
-    expect([list.hidden, blank('rule').textContent, document.activeElement]).toEqual([true, 'rankings.cat_freestyle (room.rule_wall)', blank('rule')]);
-    blank('mode').click();
-    document.body.click();
-    expect([list.hidden, blank('mode').getAttribute('aria-expanded')]).toEqual([true, 'false']);
-  });
-});
-
-describe('quick match panel (B197)', () => {
-  const MEMBER = { userId: 'u1', isGuest: false, displayName: 'Me' };
-  const GUEST = { userId: 'g1', isGuest: true, displayName: 'G' };
-  const client = () => window.__lobbyStub.client;
-  const buttons = () => [...document.querySelectorAll('#qm-actions button')].map((b) => b.textContent);
-  const blanks = () => ['rule', 'time', 'mode'].map((k) => blank(k).textContent);
-
-  it('member: 2 rules, Auto + 45s/30s/1+1, rated|casual; sentence reads Luật 1 (Ô khoá) · auto · rated by default; Thách đấu shown', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    expect(optTexts('rule')).toEqual(['rankings.cat_freestyle', 'rankings.cat_freestyle (room.rule_wall)', 'rankings.cat_caro', 'rankings.cat_caro (room.rule_wall)']);
-    expect(optTexts('time')).toEqual(['qm.time_auto', 'home.per_move{"s":"45"}', 'home.per_move{"s":"30"}', '1+1']);
-    expect(optTexts('mode')).toEqual(['qm.find_rated', 'qm.find_casual']);
-    expect(blanks()).toEqual(['rankings.cat_freestyle (room.rule_wall)', 'qm.blank_time_auto', 'qm.blank_rated']);
-    expect(document.getElementById('qm-challenge').hidden).toBe(false);
-    expect(document.getElementById('qm-friend')).toBeNull(); // #361: the grey "Thách bạn bè" link is replaced
-    expect(buttons()).toEqual([]); // idle: the one Chơi nhanh button is the action
-  });
-
-  it('guest: casual only (play sends rated:false), mode is fixed text not a control, no Thách đấu, reason + login link under the button', async () => {
-    await boot('/index.html', EMPTY, GUEST);
-    expect(blank('mode')).toBeNull();
-    expect(document.querySelector('#home-q .hq-blank--fixed').textContent).toBe('qm.blank_casual');
-    expect(document.getElementById('qm-challenge').hidden).toBe(true);
-    document.getElementById('qm-play').click();
-    expect(client().emitted.pop()[1]).toMatchObject({ rated: false });
-    expect(document.querySelector('#qm-line .qm-line__note').textContent).toBe('qm.guest_casual_only — qm.guest_login_rated');
-    // ui-audit home F2: "log in" is a real link, not plain text
-    expect(document.querySelector('#qm-line .qm-line__note a.qm-line__login').getAttribute('href')).toBe('/login.html');
-  });
-
-  it('picking blanks changes the request and is remembered; a saved choice is restored', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    pick('rule', 'rankings.cat_freestyle (room.rule_wall)');
-    pick('time', '1+1');
-    document.getElementById('qm-play').click();
-    expect(client().emitted.pop()).toEqual(['match:join', { rule: 'freestyle', time: '1+1', rated: true, wall: true, portal: false }]);
-    pick('mode', 'qm.find_casual');
-    document.getElementById('qm-play').click();
-    expect(client().emitted.pop()[1]).toMatchObject({ rated: false });
-    expect(JSON.parse(localStorage.getItem('gvn_quickmatch'))).toEqual({ rule: 'freestyle', time: '1+1', wall: true, portal: false, rated: false });
-    await boot('/index.html', EMPTY, MEMBER, { saved: { rule: 'freestyle', time: '10+0', rated: false } });
-    // a saved clock outside the Home menu stays visible and selected, nothing silently changes
-    expect([chosen('rule'), chosen('time'), chosen('mode')]).toEqual([['rankings.cat_freestyle (room.rule_wall)'], ['10+0'], ['qm.find_casual']]);
-    expect(blanks()).toEqual(['rankings.cat_freestyle (room.rule_wall)', '10+0', 'qm.blank_casual']);
-  });
-
-  it('Ô khoá rides the rule blank: "(Ô khoá)" only when walls are on; the pick sets rule + wall and is remembered', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    pick('rule', 'rankings.cat_freestyle');
-    expect(blank('rule').textContent).toBe('rankings.cat_freestyle');
-    expect(chosen('rule')).toEqual(['rankings.cat_freestyle']);
-    document.getElementById('qm-play').click();
-    expect(client().emitted.pop()[1]).toMatchObject({ rule: 'freestyle', wall: false });
-    expect(JSON.parse(localStorage.getItem('gvn_quickmatch'))).toMatchObject({ rule: 'freestyle', wall: false });
-    await boot('/index.html', EMPTY, MEMBER, { saved: { rule: 'freestyle', time: 'auto', wall: false, rated: true } });
-    expect(blank('rule').textContent).toBe('rankings.cat_freestyle');
-    pick('rule', 'rankings.cat_freestyle (room.rule_wall)');
-    expect(blank('rule').textContent).toBe('rankings.cat_freestyle (room.rule_wall)');
-    document.getElementById('qm-play').click();
-    expect(client().emitted.pop()[1]).toMatchObject({ rule: 'freestyle', wall: true });
-  });
-
-  it('a bogus saved choice falls back to the defaults', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { saved: { rule: 'renju', time: '2+1' } });
-    expect([chosen('rule'), chosen('time')]).toEqual([['rankings.cat_freestyle (room.rule_wall)'], ['qm.time_auto']]);
-  });
-
-  it('searching: the pill replaces Chơi nhanh in place (elapsed + queue, Huỷ tìm), blanks lock; cancel emits match:leave', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    client().fire('match:status', { waiting: true, inBucket: 3, rated: true });
-    expect(['rule', 'time', 'mode'].every((k) => blank(k).disabled)).toBe(true);
-    expect([document.getElementById('qm-play').hidden, document.getElementById('qm-search').hidden]).toEqual([true, false]);
-    expect(buttons()).toEqual(['qm.cancel']);
-    expect(document.getElementById('qm-status').textContent).toBe('qm.searching_rated{"t":"0:00"}qm.in_queue{"n":3}');
-    expect(document.querySelectorAll('#qm-status span')).toHaveLength(2); // spans, no "·" string
-    expect(document.getElementById('qm-line').textContent).toBe('');
-    document.querySelector('#qm-actions button').click();
-    expect(client().emitted.pop()).toEqual(['match:leave', undefined]);
-    client().fire('match:status', { waiting: false });
-    expect(buttons()).toEqual([]);
-    expect([document.getElementById('qm-play').hidden, document.getElementById('qm-play').disabled, document.getElementById('qm-search').hidden]).toEqual([false, false, true]);
-    expect(['rule', 'time', 'mode'].some((k) => blank(k).disabled)).toBe(false);
-  });
-
-  it('searching closes an open listbox', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    blank('rule').click();
-    client().fire('match:status', { waiting: true, inBucket: 1 });
-    expect(document.getElementById('qm-pick').hidden).toBe(true);
-  });
-
-  it('alone in the bucket → no queue count', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    client().fire('match:status', { waiting: true, inBucket: 1, rated: false });
-    expect(document.getElementById('qm-status').textContent).toBe('qm.searching_casual{"t":"0:00"}');
-  });
-
-  it('match:error shows the translated code and unlocks', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    client().fire('match:status', { waiting: true, inBucket: 1 });
-    client().fire('match:error', { code: 'ALREADY_IN_ANOTHER_ROOM', message: 'x' });
-    expect(document.getElementById('qm-line').textContent).toBe('err.already_in_another_room');
-    expect(buttons()).toEqual([]);
-  });
-
-  it('match:found → "entering the room" (lobby.js follows room:joined)', async () => {
-    await boot('/index.html', EMPTY, MEMBER);
-    client().fire('match:status', { waiting: true, inBucket: 2 });
-    client().fire('match:found', { roomId: 'R' });
-    expect(document.getElementById('qm-status').textContent).toBe('qm.found');
-  });
 });
 
 describe('Vào phòng bằng mã on Home (#358)', () => {
@@ -481,44 +354,6 @@ describe('Vào phòng bằng mã on Home (#358)', () => {
   });
 });
 
-describe('quick-match waiting count (B210)', () => {
-  const MEMBER2 = { userId: 'u1', isGuest: false, displayName: 'Me' };
-  const line = () => document.getElementById('qm-line').textContent;
-
-  it('"N đang chờ" for the selected rule|time comes with /api/home; none waiting → no suffix', async () => {
-    await boot('/index.html', { ...EMPTY, queue: { 'caro|5+3': 214, 'caro|1+0': 3 } }, MEMBER2, { saved: { rule: 'caro', time: '5+3' } });
-    await flush();
-    expect(line()).toContain('qm.in_queue{"n":214}');
-    await boot('/index.html', { ...EMPTY, queue: { 'standard|10+0': 9 } }, MEMBER2, { saved: { rule: 'caro', time: '5+3' } });
-    await flush();
-    expect(line()).not.toContain('qm.in_queue');
-  });
-
-  it('"ước tính N giây" shows only when the server sent an estimate for the selected rule|time', async () => {
-    await boot('/index.html', { ...EMPTY, queue: {}, queueEta: { 'caro|5+3': 8, 'caro|1+0': 2 } }, MEMBER2, { saved: { rule: 'caro', time: '5+3' } });
-    await flush();
-    expect(line()).toContain('qm.eta{"s":8}');
-    await boot('/index.html', { ...EMPTY, queue: {}, queueEta: { 'standard|10+0': 8 } }, MEMBER2, { saved: { rule: 'caro', time: '5+3' } });
-    await flush();
-    expect(line()).not.toContain('qm.eta');
-  });
-
-  it('count adds auto waiters; an auto pick counts every clock of the rule', async () => {
-    await boot('/index.html', { ...EMPTY, queue: { 'freestyle|5+3': 4, 'freestyle|auto': 2, 'freestyle|1+1': 3, 'standard|auto': 9 } }, MEMBER2);
-    await flush();
-    expect(line()).toContain('qm.in_queue{"n":9}'); // auto: 4 + 2 + 3
-    pick('time', '1+1');
-    expect(line()).toContain('qm.in_queue{"n":5}'); // 1+1: 3 + auto 2
-  });
-
-  it('changing the chip re-reads the count for the new rule|time', async () => {
-    await boot('/index.html', { ...EMPTY, queue: { 'freestyle|5+3': 214, 'freestyle|1+1': 3 } }, MEMBER2);
-    await flush();
-    pick('time', '1+1');
-    expect(line()).toContain('qm.in_queue{"n":3}');
-  });
-});
-
 describe('Phòng screen entry points (#440: join-by-code dropped, B210 → #364 → #440)', () => {
   const $ = (id) => document.getElementById(id);
 
@@ -540,18 +375,11 @@ describe('Phòng screen entry points (#440: join-by-code dropped, B210 → #364 
     for (const bad of ['', 'A3', 'A3FF', 'A0F', 'A1F', 'AIF', 'AOF', '#', 'A F', null, undefined]) expect(parseRoomCode(bad)).toBeNull();
   });
 
-  it('home: Thách đấu (twin of Chơi nhanh) for members only — hidden for guests (#361)', async () => {
-    await boot('/index.html', EMPTY, { userId: 'u', isGuest: false, displayName: 'Z' });
-    expect($('qm-challenge').hidden).toBe(false);
-    expect($('qm-challenge').closest('.hq-go')).toBe($('qm-play').parentElement);
-    await boot('/index.html', EMPTY, { userId: 'g', isGuest: true, displayName: 'G' });
-    expect($('qm-challenge').hidden).toBe(true);
-  });
 });
 
 describe('live push (B225)', () => {
   const subs = () => window.__lobbyStub.client.emitted.map(([ev]) => ev).filter((ev) => ev.startsWith('home:'));
-  const nums = () => ['home-n-online', 'home-n-search', 'home-n-live'].map((id) => document.getElementById(id).textContent);
+  const nums = () => ['home-n-online', 'home-n-live'].map((id) => document.getElementById(id).textContent);
   const setHidden = (v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
   afterEach(() => { delete document.hidden; });
 
@@ -570,9 +398,9 @@ describe('live push (B225)', () => {
   });
 
   it('home:stats redraws the strip with the pushed absolute values', async () => {
-    await boot('/index.html', { ...EMPTY, stats: { online: 1, playing: 0, searching: 0 } });
-    window.__lobbyStub.client.fire('home:stats', { online: 7, playing: 2, searching: 1 });
-    expect(nums()).toEqual(['7', '1', '2']);
+    await boot('/index.html', { ...EMPTY, stats: { online: 1, playing: 0 } });
+    window.__lobbyStub.client.fire('home:stats', { online: 7, playing: 2 });
+    expect(nums()).toEqual(['7', '2']);
   });
 
   it('hidden tab unsubscribes; visible again resubscribes and refetches', async () => {
@@ -643,155 +471,6 @@ describe('live push (B225)', () => {
   });
 });
 
-describe('#361 Thách đấu on Home', () => {
-  const MEMBER = { userId: 'u1', isGuest: false, displayName: 'Me' };
-  const $ = (id) => document.getElementById(id);
-  const ok = (body, status = 200) => ({ ok: status < 400, status, json: () => Promise.resolve(body) });
-  const FRIENDS = [{ username: 'lan', displayName: 'Lan Anh', avatarUrl: null, st: { c: 'on', k: 'idle' } }, { username: 'quang', displayName: 'Quang', avatarUrl: null, st: { c: 'off' } }];
-  const ONLINE = [{ userId: 'k', username: 'khanh', displayName: 'Khánh', avatarUrl: null }, { userId: 'l', username: 'lan', displayName: 'Lan Anh', avatarUrl: null }];
-  let posts;
-  const api = (postReply = ok({ id: 'c1', rule: 'caro', games: 1, stake: 'none' }, 201)) => (u, init) => { // real reply shape: no `to`
-    if (u === '/api/friends') return ok({ friends: FRIENDS });
-    if (u === '/api/challenges/online') return ok({ players: ONLINE });
-    if (u === '/api/challenges' && init && init.method === 'POST') { posts.push(JSON.parse(init.body)); return postReply; }
-    return null;
-  };
-  const rows = () => [...document.querySelectorAll('#home-ch .hch__row')].map((r) => [r.dataset.u, !!r.querySelector('.hch__tag'), r.querySelector('.hch__av').classList.contains('is-on')]);
-  const tab = (k) => document.querySelector(`#home-ch .hch__tab[data-tab="${k}"]`).click();
-  const openPicker = async () => { $('qm-challenge').click(); await flush(); await flush(); };
-  beforeEach(() => { posts = []; });
-
-  it('opens a picker merging friends (online first) + online players by username; tabs filter; search filters', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    await openPicker();
-    expect($('qm-challenge').getAttribute('aria-expanded')).toBe('true');
-    expect($('home-ch').classList.contains('hch--sheet')).toBe(false); // jsdom: 768px tall, button at 0 → popover
-    expect($('home-ch').style.getPropertyValue('--ch-max')).toMatch(/^\d+px$/); // capped to the viewport (home doesn't scroll)
-    expect(document.activeElement).toBe(document.querySelector('#home-ch .hch__search'));
-    expect(rows()).toEqual([['lan', true, true], ['quang', true, false], ['khanh', false, true]]); // Lan once, tagged + online
-    tab('friends');
-    expect(rows().map((r) => r[0])).toEqual(['lan', 'quang']);
-    tab('online');
-    expect(rows().map((r) => r[0])).toEqual(['lan', 'khanh']);
-    tab('all');
-    const q = document.querySelector('#home-ch .hch__search');
-    q.value = 'KHÁ'; q.dispatchEvent(new Event('input'));
-    expect(rows().map((r) => r[0])).toEqual(['khanh']);
-    q.value = 'zzz'; q.dispatchEvent(new Event('input'));
-    expect([rows(), document.querySelector('#home-ch .hch__note').textContent]).toEqual([[], 'challenge.no_match']);
-  });
-
-  it('shows the sentence rules; send is disabled until a pick; sends one game with the sentence settings; notice in #qm-line', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api(), saved: { rule: 'freestyle', time: 'm45', rated: false, wall: false, portal: true } });
-    await openPicker();
-    expect([...document.querySelectorAll('#home-ch .hch__rules .rtag')].map((n) => n.textContent))
-      .toEqual(['rankings.cat_freestyle', 'home.per_move{"s":"45"}', 'qm.find_casual']);
-    const send = document.querySelector('#home-ch .hch__send');
-    expect([send.disabled, send.textContent]).toEqual([true, 'home.ch_pick']);
-    document.querySelector('#home-ch .hch__row[data-u="khanh"]').click();
-    expect([send.disabled, send.textContent]).toEqual([false, 'home.ch_send{"name":"Khánh"}']);
-    send.click();
-    await flush(); await flush();
-    expect(posts).toEqual([{ to: 'khanh', games: 1, stake: 'none', settings: {
-      boardSize: 17, winningRule: 'freestyle', ranked: false, ruleSwap2: false, ruleWall: false, rulePortal: true,
-      timerMode: 'per_move', timerSeconds: 45, timerIncrementSeconds: 0 } }]);
-    expect($('home-ch')).toBeNull();
-    expect(document.activeElement).toBe($('qm-challenge'));
-    expect($('qm-line').textContent).toBe('home.ch_sent{"name":"Khánh"}');
-    // the next pick clears the notice
-    document.querySelector('#home-q [data-blank="rule"]').click();
-    document.querySelector('#qm-pick [role="option"]').click();
-    expect($('qm-line').textContent).not.toContain('home.ch_sent');
-  });
-
-  it('server refusal (privacy gate) is shown in the picker, which stays open', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api(ok({ error: 'Người này không nhận thách đấu từ bạn.', code: 'CHALLENGE_NOT_ALLOWED' }, 403)) });
-    await openPicker();
-    document.querySelector('#home-ch .hch__row[data-u="lan"]').click();
-    document.querySelector('#home-ch .hch__send').click();
-    await flush(); await flush();
-    expect(document.querySelector('#home-ch .hch__status').textContent).toBe('Người này không nhận thách đấu từ bạn.');
-    expect(document.querySelector('#home-ch .hch__send').disabled).toBe(false);
-  });
-
-  it.each([
-    ['phone width', true, 0, true], ['short window: <460px under the button', false, 400, true], ['room under the button', false, 100, false],
-  ])('%s → sheet %s/%s → %s', async (_, phone, bottom, sheet) => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    window.matchMedia = (q) => ({ matches: phone && q.includes('860') });
-    $('qm-challenge').getBoundingClientRect = () => ({ top: bottom - 60, bottom, left: 0, right: 200, width: 200, height: 60 });
-    await openPicker();
-    expect($('home-ch').classList.contains('hch--sheet')).toBe(sheet);
-    expect(!!$('home-ch').style.getPropertyValue('--ch-max')).toBe(!sheet);
-    delete window.matchMedia;
-  });
-
-  it('outside tap: popover closes and the tap goes through; sheet closes and swallows the tap (scrim)', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    const tapPlay = () => { $('qm-play').dispatchEvent(new Event('pointerdown', { bubbles: true })); $('qm-play').click(); };
-    await openPicker();
-    tapPlay();
-    expect([$('home-ch'), window.__lobbyStub.client.emitted.filter(([ev]) => ev === 'match:join').length]).toEqual([null, 1]);
-    window.matchMedia = () => ({ matches: true });
-    await openPicker();
-    expect($('home-ch').classList.contains('hch--sheet')).toBe(true);
-    tapPlay();
-    expect([$('home-ch'), window.__lobbyStub.client.emitted.filter(([ev]) => ev === 'match:join').length]).toEqual([null, 1]);
-    delete window.matchMedia;
-  });
-
-  it('Escape closes and returns focus; a second click toggles it closed; searching hides the button and closes the picker', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    await openPicker();
-    $('home-ch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect([$('home-ch'), document.activeElement, $('qm-challenge').getAttribute('aria-expanded')]).toEqual([null, $('qm-challenge'), 'false']);
-    await openPicker();
-    $('qm-challenge').click();
-    expect($('home-ch')).toBeNull();
-    await openPicker();
-    window.__lobbyStub.client.fire('match:status', { waiting: true, inBucket: 1 });
-    expect([$('home-ch'), $('qm-challenge').hidden]).toEqual([null, true]);
-    window.__lobbyStub.client.fire('match:status', { waiting: false });
-    expect($('qm-challenge').hidden).toBe(false);
-  });
-
-  it('"Tuỳ chọn khác" hands the picked player to the full #222 ChallengeModal (focus on Thách đấu when it opens, so Escape returns there)', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    let focusAtOpen = null;
-    window.ChallengeModal = { open: jest.fn(() => { focusAtOpen = document.activeElement; }) };
-    await openPicker();
-    document.querySelector('#home-ch .hch__row[data-u="quang"]').click();
-    document.querySelector('#home-ch .hch__more').click();
-    expect($('home-ch')).toBeNull();
-    expect(focusAtOpen).toBe($('qm-challenge'));
-    expect(window.ChallengeModal.open).toHaveBeenCalledWith(expect.objectContaining({ to: { username: 'quang', displayName: 'Quang', avatarUrl: null } }));
-    // the modal sends → notice names the picked player
-    window.ChallengeModal.open.mock.calls[0][0].onSent({ id: 'c2' });
-    expect($('qm-line').textContent).toBe('home.ch_sent{"name":"Quang"}');
-    delete window.ChallengeModal;
-  });
-
-  it('"Tuỳ chọn khác" with nobody picked opens the modal picker; its send shows a name-less notice', async () => {
-    await boot('/index.html', EMPTY, MEMBER, { api: api() });
-    window.ChallengeModal = { open: jest.fn() };
-    await openPicker();
-    document.querySelector('#home-ch .hch__more').click();
-    const arg = window.ChallengeModal.open.mock.calls[0][0];
-    expect(arg.to).toBeUndefined();
-    arg.onSent({ id: 'c3' });
-    expect($('qm-line').textContent).toBe('home.ch_sent_any');
-    delete window.ChallengeModal;
-  });
-
-  it.each([
-    ['auto', ['per_move', 60, 0]], ['m30', ['per_move', 30, 0]], ['1+1', ['blitz', 60, 1]], ['5+3', ['blitz', 300, 3]], ['bogus', ['per_move', 60, 0]],
-  ])('util.settings: time %s → %j (auto plays the server default m60)', async (time, [timerMode, timerSeconds, timerIncrementSeconds]) => {
-    await boot('/index.html', EMPTY, MEMBER);
-    expect(window.HomeChallenge.util.settings({ rule: 'caro', time, rated: true, wall: true, portal: false }))
-      .toEqual({ boardSize: 17, winningRule: 'caro', ranked: true, ruleSwap2: false, ruleWall: true, rulePortal: false, timerMode, timerSeconds, timerIncrementSeconds });
-  });
-});
-
 describe('#360/#503 phone links → secondary pill row after Tạo phòng', () => {
   it('3 tiles (same hrefs as the desktop chips) sit right after #hh-create inside .hq-main', async () => {
     await boot('/index.html');
@@ -844,22 +523,20 @@ describe('#362 phone: counts as one status line, links in one card', () => {
   it('line sits right after .hq-go with "–" placeholders before data (B261: no reflow)', async () => {
     await boot('/index.html');
     const p = document.getElementById('home-pulse');
-    expect(p.previousElementSibling.id).toBe('home-stats-phone'); // #418: chips + counts sit between (the line itself is hidden on phones now)
-    expect(p.querySelectorAll('b')).toHaveLength(2);
-    expect([...p.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['–', '–']);
+    expect(p.previousElementSibling.id).toBe('home-stats-phone'); // #418: counts sit between (the line itself is hidden on phones now)
+    expect(p.querySelectorAll('b')).toHaveLength(1);
+    expect(p.querySelector('b').textContent).toBe('–');
   });
 
-  it('renders the same counts as the cards (no ETA — #qm-line shows it); "M ván đang chơi" links to Phòng', async () => {
-    await boot('/index.html', { ...EMPTY, stats: { online: 9, playing: 3, searching: 2 }, queueEta: { 'freestyle|auto': 20 } });
-    expect(part('home-pulse-search')).toEqual(['2', 'home.pulse_searching']);
+  it('renders the same counts as the cards "M ván đang chơi" links to Phòng', async () => {
+    await boot('/index.html', { ...EMPTY, stats: { online: 9, playing: 3 } });
     expect(part('home-pulse-live')).toEqual(['3', 'home.pulse_playing']);
     const live = document.getElementById('home-pulse-live');
     expect(live.getAttribute('href')).toBe('#rooms'); // Phòng lists live games under "Đang chơi" (no Quan sát filter since #364)
   });
 
   it('zero counts: de-emphasised numbers, the playing part is plain text (no href)', async () => {
-    await boot('/index.html', { ...EMPTY, stats: { online: 1, playing: 0, searching: 0 }, queueEta: { 'freestyle|auto': 20 } });
-    expect(part('home-pulse-search')).toEqual(['0', 'home.pulse_searching']);
+    await boot('/index.html', { ...EMPTY, stats: { online: 1, playing: 0 } });
     const live = document.getElementById('home-pulse-live');
     expect(live.hasAttribute('href')).toBe(false);
     expect([...document.querySelectorAll('#home-pulse b')].every((b) => b.classList.contains('is-zero'))).toBe(true);
@@ -885,9 +562,8 @@ describe('#366 desktop scoreboard vs phone', () => {
   });
 });
 
-describe('#418 phone hero: chips, counts, live card, news card', () => {
+describe('#418 phone hero: counts, live card, news card', () => {
   const member = { userId: 'u', isGuest: false, displayName: 'Me' };
-  const chip = (k) => document.querySelector('#home-chips [data-chip="' + k + '"]');
   const LIVE = [
     { roomId: 'L1', black: '<b>kim</b>', white: 'sak', viewers: 120, boardSize: 15, moves: 42 },
     { roomId: 'L2', black: 'an', white: 'binh', viewers: 0, boardSize: 15, moves: 3 },
@@ -901,62 +577,21 @@ describe('#418 phone hero: chips, counts, live card, news card', () => {
     expect(document.body.classList.contains('is-home')).toBe(false);
   });
 
-  it('ui/home-phone-create-room: Tạo phòng sits right after Chơi nhanh (chips above), carries data-create-room, locks while searching', async () => {
+  it('ui/home-phone-create-room: Tạo phòng sits right after Vào chơi, carries data-create-room', async () => {
     await boot('/index.html', EMPTY, member);
-    const main = document.querySelector('.hq-main');
-    const kids = [...main.children].map((n) => n.id || n.className);
-    expect(kids.indexOf('home-chips')).toBeLessThan(kids.indexOf('hq-go'));
     expect(document.querySelector('.hq-go').nextElementSibling.id).toBe('hh-create');
     const create = document.getElementById('hh-create');
     expect(create.hasAttribute('data-create-room')).toBe(true);
     expect(create.id).not.toBe('btn-create');
     expect(create.disabled).toBe(false);
-    window.__lobbyStub.client.fire('match:status', { waiting: true, inBucket: 1, rated: true });
-    expect(create.disabled).toBe(true);
   });
 
-  it('member: three chip buttons with short labels; Ô khoá adds a lock + full-name title', async () => {
-    await boot('/index.html', EMPTY, member);
-    expect(['rule', 'time', 'mode'].map((k) => chip(k).querySelector('.hh-chip__t').textContent))
-      .toEqual(['rankings.cat_freestyle', 'qm.time_auto', 'home.chip_rated']);
-    expect(chip('rule').querySelectorAll('svg')).toHaveLength(2); // rule icon + lock (wall on by default)
-    expect(chip('rule').title).toBe('rankings.cat_freestyle (room.rule_wall)');
-    expect(['rule', 'time', 'mode'].map((k) => chip(k).getAttribute('aria-haspopup'))).toEqual(['listbox', 'listbox', 'listbox']);
-  });
-
-  it('guest: the mode chip is plain text (casual only), not a control', async () => {
-    await boot('/index.html');
-    expect(chip('mode')).toBeNull();
-    const fixed = document.querySelector('#home-chips .hh-chip--fixed');
-    expect(fixed.tagName).toBe('SPAN');
-    expect(fixed.textContent).toBe('home.chip_casual');
-  });
-
-  it('a chip opens the shared #qm-pick; choosing updates both the chip and the sentence', async () => {
-    await boot('/index.html', EMPTY, member);
-    chip('mode').click();
-    expect(document.getElementById('qm-pick').hidden).toBe(false);
-    expect(chip('mode').getAttribute('aria-expanded')).toBe('true');
-    [...document.querySelectorAll('#qm-pick [role="option"]')].find((o) => o.textContent === 'qm.find_casual').click();
-    expect(document.getElementById('qm-pick').hidden).toBe(true);
-    expect(chip('mode').querySelector('.hh-chip__t').textContent).toBe('home.chip_casual');
-    expect(document.querySelector('#home-q [data-blank="mode"]').textContent).toBe('qm.blank_casual');
-    document.getElementById('qm-play').click();
-    expect(window.__lobbyStub.client.emitted.find(([ev]) => ev === 'match:join')[1].rated).toBe(false);
-  });
-
-  it('chips are disabled while searching', async () => {
-    await boot('/index.html', EMPTY, member);
-    window.__lobbyStub.client.fire('match:status', { waiting: true, inBucket: 1 });
-    expect(['rule', 'time', 'mode'].map((k) => chip(k).disabled)).toEqual([true, true, true]);
-  });
-
-  it('counts: "–" before data, then online / searching / playing (0 when missing)', async () => {
-    const ids = ['home-s-online', 'home-s-search', 'home-s-live'];
+  it('counts: "–" before data, then online / playing (0 when missing)', async () => {
+    const ids = ['home-s-online', 'home-s-live'];
     const text = () => ids.map((id) => document.getElementById(id).textContent);
     expect(BODY).toMatch(/id="home-s-online">–</);
-    await boot('/index.html', { ...EMPTY, stats: { online: 128, searching: 9 } });
-    expect(text()).toEqual(['128', '9', '0']);
+    await boot('/index.html', { ...EMPTY, stats: { online: 128 } });
+    expect(text()).toEqual(['128', '0']);
   });
 
   it('live card: seated games only, names as text, viewers, click spectates; "Xem tất cả" → Phòng', async () => {
@@ -1059,7 +694,7 @@ describe('#418 phone hero: chips, counts, live card, news card', () => {
   it('CSS: every .hh-* part is hidden on desktop; the photo loads only inside the phone media query', () => {
     const css = read('css/home-hero.css');
     const phoneAt = css.indexOf('@media (max-width: 860px)');
-    expect(css.slice(0, phoneAt)).toMatch(/\.hh-title, \.hh-sub, \.hh-chips, \.hh-create, \.hh-stats, \.hh-card, \.hnews__head, \.hnews__at \{ display: none; \}/);
+    expect(css.slice(0, phoneAt)).toMatch(/\.hh-title, \.hh-sub, \.hh-create, \.hh-stats, \.hh-card, \.hnews__head, \.hnews__at \{ display: none; \}/);
     expect(css.indexOf('home-hero-720.webp')).toBeGreaterThan(phoneAt);
     expect(css.slice(phoneAt)).toMatch(/body\.zen-lobby\.is-home \.pnav \{/);
   });

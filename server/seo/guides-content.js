@@ -131,7 +131,7 @@ const GUIDES = [
               ['Renju', 'Đen đúng 5; Trắng từ 5+', 'Đen thua ngay; Trắng thắng', 'Đen cấm 6+, tam tam (3-3) và tứ tứ (4-4) trừ khi cùng nước tạo đúng 5'],
             ],
           },
-          note: 'Quick Match hỗ trợ Caro VN, Standard và Freestyle. Renju có thể chọn khi tạo phòng, đấu giải hoặc luyện trong mục Puzzle.',
+          note: 'Khi tạo phòng chọn được Caro VN, Standard, Freestyle và Renju. Renju còn có trong giải đấu và mục Puzzle.',
         },
         {
           id: 'variants-openings',
@@ -188,7 +188,7 @@ const GUIDES = [
               ['Renju', 'Black exact 5; White 5+', 'Black loses; White wins', 'Black forfeits on 6+, double-three (3-3), or double-four (4-4) unless the move makes exact 5'],
             ],
           },
-          note: 'Quick Match pairs Caro VN, Standard, and Freestyle. Renju is available in custom rooms, tournaments, and tactical puzzles.',
+          note: 'Caro VN, Standard, Freestyle and Renju can all be chosen when you create a room. Renju is also in tournaments and tactical puzzles.',
         },
         {
           id: 'variants-openings',

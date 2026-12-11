@@ -78,8 +78,8 @@ function asSortedKeys(entries) {
 describe.each([
   ['room.html', 'room-entry.js', 11], // F443 room-invite.js (host invite picker) is the 11th
   // #424 home-lamp.js was the 9th, #432 room-rules-guide.js the 10th; #549 split them into
-  // index-entry.js (4) + import('lobby-entry.js') (1) + lobby-entry.js (6).
-  ['index.html', 'index-entry.js', 11],
+  // index-entry.js (4) + import('lobby-entry.js') (1) + lobby-entry.js (6); #622 removed home-lamp.js.
+  ['index.html', 'index-entry.js', 10],
 ])('%s modulepreload hints vs %s imports (TODO.md #126)', (htmlFile, entryFile, expectedCount) => {
   test(`entry file has exactly ${expectedCount} static imports (sanity check on the count itself)`, () => {
     const imports = extractPreloadedImports(entryFile);

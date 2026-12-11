@@ -176,14 +176,14 @@ describe('buildHome — live', () => {
     expect(t.last).toBe(8);
   });
 
-  it('stats: online, all playing rooms (not just top 3), searchers summed over buckets', () => {
+  it('stats: online, all playing rooms (not just top 3)', () => {
     const mk = (id) => room(id, [user('b' + id, 1), user('w' + id, 2)], { state: 'playing', gameState: engine('b' + id, 'w' + id, [], 'b' + id) });
-    const h = buildHome(null, roomsOf(['a', 'b', 'c', 'd', 'e'].map(mk)), EMPTY_TM, () => ({ 'caro|5+3': 2, 'caro|1+0': 1 }), () => ({}), () => 7);
-    expect(h.stats).toEqual({ online: 7, playing: 5, searching: 3 });
+    const h = buildHome(null, roomsOf(['a', 'b', 'c', 'd', 'e'].map(mk)), EMPTY_TM, () => 7);
+    expect(h.stats).toEqual({ online: 7, playing: 5 });
   });
 
   it('empty site → all empty', () => {
-    expect(buildHome(null, roomsOf([]), EMPTY_TM)).toEqual({ myGame: null, myMatches: [], tournaments: [], live: [], stats: { online: 0, playing: 0, searching: 0 }, queue: {}, queueEta: {}, news: [], learn: null });
+    expect(buildHome(null, roomsOf([]), EMPTY_TM)).toEqual({ myGame: null, myMatches: [], tournaments: [], live: [], stats: { online: 0, playing: 0 }, news: [], learn: null });
   });
 });
 
@@ -191,24 +191,17 @@ describe('content blocks (#224)', () => {
   it('passes the injected news/learn through and keys the content on the member id', () => {
     const seen = [];
     const content = (member) => { seen.push(member); return { news: [{ id: 'n1', body: 'Hi' }], learn: { total: 3, solved: null } }; };
-    const h = buildHome(null, roomsOf([]), EMPTY_TM, () => ({}), () => ({}), () => 0, content);
+    const h = buildHome(null, roomsOf([]), EMPTY_TM, () => 0, content);
     expect(h.news).toEqual([{ id: 'n1', body: 'Hi' }]);
-    buildHome({ userId: 'g1', isGuest: true }, roomsOf([]), EMPTY_TM, () => ({}), () => ({}), () => 0, content);
-    buildHome(ME, roomsOf([]), EMPTY_TM, () => ({}), () => ({}), () => 0, content);
+    buildHome({ userId: 'g1', isGuest: true }, roomsOf([]), EMPTY_TM, () => 0, content);
+    buildHome(ME, roomsOf([]), EMPTY_TM, () => 0, content);
     expect(seen).toEqual([null, null, 'u1']); // guests are never members
   });
 
   it('DB unavailable → blocks empty, rest of the dashboard still served', () => {
     // ../db/database is mocked as {} in this file, so the real reader throws.
-    const h = buildHome(ME, roomsOf([]), EMPTY_TM, () => ({}), () => ({}), () => 0);
+    const h = buildHome(ME, roomsOf([]), EMPTY_TM, () => 0);
     expect(h).toMatchObject({ news: [], learn: null, live: [] });
-  });
-});
-
-describe('queue counts (B210)', () => {
-  it('buildHome passes the quick-match waiters per rule|time through', () => {
-    const h = buildHome(ME, roomsOf([]), EMPTY_TM, () => ({ 'caro|5+3': 214 }));
-    expect(h.queue).toEqual({ 'caro|5+3': 214 });
   });
 });
 
@@ -231,7 +224,7 @@ describe('GET /api/home', () => {
     const out = await get();
     expect(out.status).toBe(200);
     expect(out.cc).toBe('no-store');
-    expect(out.body).toEqual({ myGame: null, myMatches: [], tournaments: [], live: [], stats: { online: 0, playing: 0, searching: 0 }, queue: {}, queueEta: {}, news: [], learn: null });
+    expect(out.body).toEqual({ myGame: null, myMatches: [], tournaments: [], live: [], stats: { online: 0, playing: 0 }, news: [], learn: null });
     const name = require('../config').SESSION_COOKIE_NAME;
     expect((await get(name + '=good')).body.myGame).toMatchObject({ roomId: 'r1', roomName: 'Mine' });
     expect((await get(name + '=forged')).body.myGame).toBeNull();

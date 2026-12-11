@@ -1,9 +1,8 @@
 /**
  * home-screen.tsx — v1's "Trang chủ" (#604): the DOM of client/index.html's #screen-home with its classes and ids, so
- * home-hero.css styles it unchanged. Phones only since #623: ≥861px renders home-c2.tsx (the lamp is gone).
+ * home-hero.css styles it unchanged. Phones only since #623: ≥861px renders home-c2.tsx.
  */
-import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { navigate, roomPath, tournamentMatchPath, tournamentPath } from '../router';
 import { Link } from '../ui';
@@ -17,9 +16,7 @@ export interface HomePayload {
   myGame?: HomeMyGame | null;
   myMatches?: HomeMyMatch[];
   live?: HomeLiveGame[];
-  queue?: Record<string, number>;
-  queueEta?: Record<string, number>;
-  stats?: { online: number; playing: number; searching: number };
+  stats?: { online: number; playing: number };
   news?: HomeNews[];
   /** #224: approved puzzles / solved by the caller (solved null for guests); null when the DB block failed. */
   learn?: { total: number; solved: number | null } | null;
@@ -27,42 +24,10 @@ export interface HomePayload {
   tournaments?: Array<{ tournamentId: string; name: string; format?: string; status: string; playerCount?: number; registered?: boolean }>;
 }
 
-export const QM_AUTO = 'auto';
-const QM_MENU_TIMES = [QM_AUTO, 'm45', 'm30', '1+1'];
-export interface QmPick { rule: 'freestyle' | 'caro'; wall: boolean; portal: boolean; time: string; rated: boolean }
 const SAFE_LINK = /^\/(?![/\\])[^\s\\]*$/;
 
 const SPRITE = '/assets/icons/phosphor-sprite.svg';
 const Ic = ({ name }: { name: string }) => <svg class="icon" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
-
-const timeLabel = (v: string) => (v === QM_AUTO ? t('qm.time_auto') : v.startsWith('m') ? t('home.per_move', { s: v.slice(1) }) : v);
-const ruleWallLabel = (rule: string, wall: boolean) => (wall ? `${t(`rankings.cat_${rule}`)} (${t('room.rule_wall')})` : t(`rankings.cat_${rule}`));
-
-type Blank = 'rule' | 'time' | 'mode';
-
-/** The three picks of the sentence: what the listbox offers, what is chosen and how to choose. */
-function blankSpec(key: Blank, qm: QmPick, member: boolean, update: (p: Partial<QmPick>) => void) {
-  if (key === 'rule') {
-    const rules = ['freestyle', 'caro'];
-    return {
-      aria: 'qm.pick_rule', current: `${qm.rule}${qm.wall ? '+wall' : ''}`,
-      options: rules.flatMap((r) => [{ v: r, label: ruleWallLabel(r, false) }, { v: `${r}+wall`, label: ruleWallLabel(r, true) }]),
-      blank: ruleWallLabel(qm.rule, qm.wall),
-      pick: (v: string) => update({ wall: v.endsWith('+wall'), rule: v.replace('+wall', '') as QmPick['rule'] }),
-    };
-  }
-  if (key === 'time') {
-    const values = QM_MENU_TIMES.includes(qm.time) ? QM_MENU_TIMES : [...QM_MENU_TIMES, qm.time];
-    return {
-      aria: 'qm.pick_time', current: qm.time, options: values.map((v) => ({ v, label: timeLabel(v) })),
-      blank: qm.time === QM_AUTO ? t('qm.blank_time_auto') : timeLabel(qm.time), pick: (v: string) => update({ time: v }),
-    };
-  }
-  return {
-    aria: 'qm.pick_mode', current: qm.rated ? '1' : '0', options: [{ v: '1', label: t('qm.find_rated') }, { v: '0', label: t('qm.find_casual') }],
-    blank: t(member && qm.rated ? 'qm.blank_rated' : 'qm.blank_casual'), pick: (v: string) => update({ rated: v === '1' }),
-  };
-}
 
 export function MiniBoard({ th, i }: { th?: HomeThumb | null; i: number }) {
   if (!th || !(th.cols > 0) || !(th.rows > 0) || th.cells?.length !== th.cols * th.rows) return <span class={`hh-mini hh-mini--${i % 3}`} aria-hidden="true" />;
@@ -154,22 +119,8 @@ export interface HomeScreenProps {
   data: HomePayload | null;
   displayName: string | null;
   member: boolean;
-  qm: QmPick;
-  update(p: Partial<QmPick>): void;
-  searching: boolean;
-  elapsed: number;
-  inBucket: number;
-  waiting: number;
-  eta: number;
   error: string;
-  notice: string;
   elsewhere: string | null;
-  play(): void;
-  cancel(): void;
-  /** ruleParts: the sentence's rule, time and mode labels (v1 lobby-home.js openChallenge). */
-  challenge(ruleParts: string[]): void;
-  /** v1's picker sits inside .hq-go, under the button. */
-  challengePanel?: ComponentChildren;
   create(): void;
   parseCode(raw: string): string | null;
   /** Open a room or the room list. */
@@ -179,23 +130,7 @@ export interface HomeScreenProps {
 }
 
 export function HomeScreen(p: HomeScreenProps) {
-  const { data, qm, member, searching } = p;
-  const [open, setOpen] = useState<Blank | null>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const spec = (k: Blank) => blankSpec(k, qm, member, p.update);
-  const shown = open && !searching ? spec(open) : null;
-
-  useEffect(() => {
-    if (!shown) return undefined;
-    list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-    const away = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(null); };
-    document.addEventListener('click', away);
-    return () => document.removeEventListener('click', away);
-  }, [open]);
-
-  const toggle = (k: Blank) => (e: Event) => { e.stopPropagation(); setOpen(open === k ? null : k); };
-  const choose = (v: string) => { shown!.pick(v); setOpen(null); };
-
+  const { data, member } = p;
   const st = data?.stats;
   const known = !!st;
   const live = (data?.live ?? []).filter((g) => g?.black && g?.white);
@@ -203,20 +138,6 @@ export function HomeScreen(p: HomeScreenProps) {
   const g = data?.myGame;
   const matches = data?.myMatches ?? [];
   const hello = p.displayName && member ? t('home.hello', { name: '%%' }).split('%%') : null;
-  const sentence = t('home.q', { rule: '%%rule%%', time: '%%time%%', mode: '%%mode%%' }).split(/%%(rule|time|mode)%%/);
-
-  const chip = (k: Blank) => {
-    const s = spec(k);
-    const fixed = k === 'mode' && !member;
-    const label = k === 'rule' ? t(`rankings.cat_${qm.rule}`) : k === 'time' ? timeLabel(qm.time) : t(member && qm.rated ? 'home.chip_rated' : 'home.chip_casual');
-    const icon = k === 'rule' ? 'ph-regular-scales' : k === 'time' ? 'ph-regular-timer' : member && qm.rated ? 'ph-regular-trophy' : 'ph-regular-handshake';
-    const body = <><Ic name={icon} /><span class="hh-chip__t">{label}</span>{k === 'rule' && qm.wall && <Ic name="ph-regular-lock" />}</>;
-    return fixed
-      ? <span key={k} class="hh-chip hh-chip--fixed">{body}</span>
-      : <button key={k} type="button" class="hh-chip" data-chip={k} disabled={searching} aria-label={`${t(s.aria)}: ${s.options.find((o) => o.v === s.current)?.label ?? ''}`}
-          aria-haspopup="listbox" aria-expanded={open === k} title={k === 'rule' && qm.wall ? s.blank : undefined} onClick={toggle(k)}>{body}</button>;
-  };
-
   const row = (key: string, title: string, meta: string[], action: string, onClick: () => void, bullet: boolean, testid?: string) => (
     <button key={key} type="button" class="prow hrow" data-testid={testid} onClick={onClick}>
       <span class={`hbullet${bullet ? ' on' : ''}`} />
@@ -238,7 +159,7 @@ export function HomeScreen(p: HomeScreenProps) {
     return out;
   };
 
-  // v1's sheets pick the visible tiles by their literal href (home-hero.css, home-lamp.css), so these keep v1's hrefs
+  // v1's sheets pick the visible tiles by their literal href (home-hero.css), so these keep v1's hrefs
   // and route in-app on a plain click; at the root the server serves v2 for both.
   const tiles = (cls: string) => [['/puzzles', '/puzzles', 'ph-regular-target', 'shell.learn'], ['/index.html#tournaments', '/tournaments', 'ph-regular-trophy', 'tabs.tournaments'],
     ['/clubs.html', '/clubs', 'ph-regular-users-three', 'lobby.clubs']]
@@ -255,19 +176,11 @@ export function HomeScreen(p: HomeScreenProps) {
   const hasMine = !!g || matches.length > 0 || !!p.elsewhere;
 
   return (
-    <section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">
-      <div class="hl-scene" id="home-lamp" aria-hidden="true">
-        <div class="hl-wood" />
-        <div class="hl-win"><div class="hl-under"><div class="hl-grid" /><div class="hl-stones" /></div></div>
-        <div class="hl-pool" />
-        <i class="hl-d hl-d--t" /><i class="hl-d hl-d--b" /><i class="hl-d hl-d--l" /><i class="hl-d hl-d--r" />
-        <i class="hl-rule" />
-      </div>
+    <section class="lobby-home hq" id="screen-home" aria-labelledby="home-brand">
       <div class="hq-hello">
         <span class="hq-hi" id="home-hello">{hello ? [hello[0], <b>{p.displayName}</b>, hello[1]] : t(p.landing ? 'landing.eyebrow' : 'home.hello_anon')}</span>
         <span class="hq-online" id="home-online" hidden={!st?.online}><span class="hq-online__dot" /><span>{t('home.online', { n: st?.online ?? 0 })}</span></span>
       </div>
-      <Title class="hl-title"><span>{t('home.lamp_a')}</span> <em>{t('home.lamp_b')}</em></Title>
       <div class="hnews" id="home-news" data-testid="home-news" hidden={!news.length}>
         {news.length > 0 && <h2 class="hnews__head"><Ic name="ph-regular-megaphone" />{t('home.news_title')}</h2>}
         {news.map((n) => {
@@ -293,80 +206,30 @@ export function HomeScreen(p: HomeScreenProps) {
       <div class="hq-main">
         <Title class="hh-title" id="home-brand">Play<b>3CR</b></Title>
         <p class="hh-sub">{t('home.slogan')}</p>
-        <Title class="hq-q" id="home-q">
-          {sentence.map((part, i) => {
-            if (i % 2 === 0) return part;
-            const k = part as Blank;
-            if (k === 'mode' && !member) return <span class="hq-blank hq-blank--fixed">{spec(k).blank}</span>;
-            return <button key={k} type="button" class="hq-blank" data-blank={k} disabled={searching} aria-haspopup="listbox" aria-controls="qm-pick" aria-expanded={open === k} onClick={toggle(k)}>{spec(k).blank}</button>;
-          })}
-        </Title>
-        <ul class="hq-menu" id="qm-pick" role="listbox" ref={list} hidden={!shown} aria-label={shown ? t(shown.aria) : undefined}
-          onKeyDown={(e) => {
-            const opts = [...list.current!.children] as HTMLElement[];
-            const i = opts.indexOf(document.activeElement as HTMLElement);
-            const go = (j: number) => { e.preventDefault(); opts[j]!.focus(); };
-            if (e.key === 'ArrowDown') go(Math.min(opts.length - 1, i + 1));
-            else if (e.key === 'ArrowUp') go(Math.max(0, i - 1));
-            else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); choose(shown!.options[i]!.v); }
-            else if (e.key === 'Escape' || e.key === 'Tab') setOpen(null);
-          }}>
-          {shown?.options.map((o) => (
-            <li key={o.v} class="hq-opt" role="option" data-value={o.v} aria-selected={o.v === shown.current} tabIndex={o.v === shown.current ? 0 : -1}
-              onClick={(e) => { e.stopPropagation(); choose(o.v); }}>{o.label}</li>
-          ))}
-        </ul>
-        <div class="hh-chips" id="home-chips" role="group" aria-label={t('home.chips_aria')}>{chip('rule')}{chip('time')}{chip('mode')}</div>
         <div class="hq-go">
-          <button type="button" class="hq-play" id="qm-play" data-testid="qm-play" hidden={searching} disabled={searching} onClick={p.play}>
-            <span class="hq-play__disc"><Ic name="ph-fill-play" /></span><span class="hq-play__t">{t('qm.play')}</span><span class="hl-play">{t('home.play_now')}</span>
+          <button type="button" class="hq-play" id="home-play" data-testid="home-play" onClick={() => p.enter('/#rooms')}>
+            <span class="hq-play__disc"><Ic name="ph-fill-play" /></span><span class="hq-play__t">{t('home2.play')}</span>
           </button>
-          <button type="button" class="hq-chal" id="qm-challenge" data-testid="qm-challenge" aria-haspopup="dialog" aria-expanded={!!p.challengePanel}
-            aria-controls={p.challengePanel ? 'home-ch' : undefined} hidden={!member || searching}
-            onClick={() => p.challenge((['rule', 'time', 'mode'] as const).map((k) => { const s = spec(k); return s.options.find((o) => o.v === s.current)?.label ?? ''; }))}>
-            <span class="hq-chal__disc"><Ic name="ph-regular-sword" /></span><span>{t('qm.challenge')}</span>
-          </button>
-          <div class="hq-search" id="qm-search" data-testid="qm-searching" hidden={!searching}>
-            <span class="hq-ring" aria-hidden="true" />
-            <span class="hq-search__text" id="qm-status" aria-live="polite">
-              {searching && <>
-                <span class="qm-line__lead">{t(qm.rated && member ? 'qm.searching_rated' : 'qm.searching_casual', { t: `${Math.floor(p.elapsed / 60)}:${String(p.elapsed % 60).padStart(2, '0')}` })}</span>
-                {p.inBucket > 1 && <span class="rtag">{t('qm.in_queue', { n: p.inBucket })}</span>}
-              </>}
-            </span>
-            <div class="pactions" id="qm-actions">
-              {searching && <button type="button" class="link-action hq-cancel" data-testid="qm-cancel" onClick={p.cancel}>{t('qm.cancel')}</button>}
-            </div>
-          </div>
-          {p.challengePanel}
         </div>
-        <button type="button" class="hh-create" id="hh-create" disabled={searching} onClick={p.create}><Ic name="ph-regular-plus-circle" /><span>{t('home.create_room')}</span></button>
+        <button type="button" class="hh-create" id="hh-create" onClick={p.create}><Ic name="ph-regular-plus-circle" /><span>{t('home.create_room')}</span></button>
         <nav class="hq-tiles" aria-label={t('home.more_aria')}>{tiles('hq-tile')}</nav>
         <dl class="hh-stats" id="home-stats-phone">
           <div><dt>{t('home.s_online')}</dt><dd id="home-s-online">{known ? st!.online : '–'}</dd></div>
-          <div><dt>{t('home.s_search')}</dt><dd id="home-s-search">{known ? st!.searching : '–'}</dd></div>
           <div><dt>{t('home.s_playing')}</dt><dd id="home-s-live">{known ? st!.playing : '–'}</dd></div>
         </dl>
         <p class="hq-pulse" id="home-pulse">
           <span class="hq-pulse__dot" aria-hidden="true" />
-          <span class="hq-pulse__part" id="home-pulse-search"><b class={st?.searching ? '' : 'is-zero'}>{known ? st!.searching : '–'}</b><span>{t('home.pulse_searching')}</span></span>
-          <span class="hq-pulse__sep" aria-hidden="true" />
           <a class="hq-pulse__part" id="home-pulse-live" href={st?.playing ? '#rooms' : undefined} title={st?.playing ? t('home.pulse_watch') : undefined} onClick={rooms}>
             <b class={st?.playing ? '' : 'is-zero'}>{known ? st!.playing : '–'}</b><span>{t('home.pulse_playing')}</span>
           </a>
         </p>
         <p class="muted small qm-line" id="qm-line" aria-live="polite">
-          {searching ? null : p.error ? p.error : p.notice ? p.notice : <>
-            {p.waiting > 0 && <span class="qm-line__lead">{t('qm.in_queue', { n: p.waiting })}</span>}
-            {p.eta > 0 && <span class="rtag">{t('qm.eta', { s: p.eta })}</span>}
-            {!member && <span class="qm-line__note">{t(p.landing ? 'landing.play_note' : 'qm.guest_casual_only')} — <Link class="qm-line__login" to="/login">{t('qm.guest_login_rated')}</Link></span>}
-          </>}
+          {p.error ? p.error : !member && <span class="qm-line__note">{t(p.landing ? 'landing.play_note' : 'qm.guest_casual_only')} — <Link class="qm-line__login" to="/login">{t('qm.guest_login_rated')}</Link></span>}
         </p>
         <p class="hq-or">{t('home.or_code')}</p>
         <CodeBoxes parse={p.parseCode} onRoom={(id) => p.enter(roomPath(id))}>
           <a class="hq-list" id="hub-rooms" href="#rooms" onClick={rooms}>
             <span class="hq-list__t">{t('home.open_rooms')}</span>
-            <span class="hl-rooms"><b>{t('home.rooms_title')}</b><small><i aria-hidden="true" /><b id="home-lamp-live">{known ? st!.playing : '–'}</b> <span>{t('home.s_playing')}</span></small></span>
             <Ic name="ph-regular-caret-right" />
           </a>
         </CodeBoxes>
@@ -393,9 +256,6 @@ export function HomeScreen(p: HomeScreenProps) {
         <section class="hq-board" aria-labelledby="home-board-h">
           <h2 class="hq-board__top"><span id="home-board-h">{t('home.board_title')}</span><span class="hq-board__live"><i aria-hidden="true" /><span>{t('home.board_live')}</span></span></h2>
           <p class="hq-row hq-row--on"><Digits id="home-n-online" n={st?.online ?? 0} known={known} /><span class="hq-row__l"><span>{t('home.board_online')}</span></span></p>
-          <p class="hq-row"><Digits id="home-n-search" n={st?.searching ?? 0} known={known} /><span class="hq-row__l" id="home-n-search-l">
-            <span>{t('home.pulse_searching')}</span>{!!st?.searching && p.eta > 0 && <span>{t('home.eta_short', { s: p.eta })}</span>}
-          </span></p>
           <p class="hq-row"><Digits id="home-n-live" n={st?.playing ?? 0} known={known} /><span class="hq-row__l" id="home-n-live-l"><span>{t('home.pulse_playing')}</span></span></p>
           <div id="home-live-one">
             {live[0] && <button type="button" class="hq-live" onClick={() => p.enter(roomPath(live[0]!.roomId))}>
