@@ -10,6 +10,7 @@
  * (only the tab that controls the game plays them, F573), scores, settings and kick (F591).
  */
 import { batch, effect, signal, untracked } from '@preact/signals';
+import { getClickMode } from './click-mode';
 import { RoomClock } from './clock';
 import { engine, stopForGame } from './engine';
 import { serverMessage, t, setLang } from './i18n';
@@ -136,14 +137,16 @@ export function mountBoard(host: HTMLElement): () => void {
   wrap.id = 'board-wrap';
   wrap.appendChild(svg);
   host.appendChild(wrap);
-  let clickMode = 'double';
-  try { if (localStorage.getItem('gomoku_click_mode') === 'single') clickMode = 'single'; } catch { /* storage blocked */ }
-  const b = new BoardRenderer(svg, { boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode, onCellClick: cellClick });
+  const b = new BoardRenderer(svg, { boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode: getClickMode(), onCellClick: cellClick });
   board = b;
   drawBoard();
   const raf = requestAnimationFrame(() => { b.resize(); if (gs) markReady('board'); });
+  // The room's own quick switch: a cell already picked in 2-tap mode is dropped.
+  const onClickMode = () => { (b as any).clickMode = getClickMode(); b.clearPending(); };
+  window.addEventListener('clickmodechange', onClickMode);
   return () => {
     cancelAnimationFrame(raf);
+    window.removeEventListener('clickmodechange', onClickMode);
     b.destroy();
     host.replaceChildren();
     if (board === b) board = null;
