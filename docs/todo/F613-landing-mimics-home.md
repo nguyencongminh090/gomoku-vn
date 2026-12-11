@@ -34,3 +34,4 @@ User approved mockup, the `shell.js` edit, and guest auto-login for Play / Creat
 - Desktop, same throttle: LCP 2130–2163 ms (element = JS-rendered Play pill), CLS 0.001. Option: put the pill in the server frame.
 - Watch after deploy: anonymous visitors poll `/api/home` every 60 s and share its 300/15 min per-IP limit (CGNAT).
 - After deploy: GSC live test `/` + `/en/` still renders `#pland-title`.
+- 2026-12-11 on prod `333712e2` (previous `5ab242e0`, 0 live games at drain): `/` + `/en/` 200 with `#pland-title` in source, guest 200, socket OK / evil origin rejected, Chromium desk + Pixel 7 no console errors. GSC live test still open.
