@@ -38,6 +38,8 @@ Reason: user picked M4 (2026-11-12) from 8 mockups in `features/home-redesign/`.
 - Imagery: none (no photos); background = paper grid only, leaves removed, faded out below the hero. Decorative stones/boards CSS only. Exceptions: phone Home (≤860px) hero photo, #418 (user-approved 2026-11-18; self-hosted webp + dark scrim, white text ≥4.5:1); desktop Home oak table, #424 (user-approved 2026-11-19).
 
 ## Layout
+Play entry (#622, 2026-12-11): quick match is retired. The sentence composer, chips and Chơi nhanh below are history; the one primary action is "Vào chơi" → Phòng. Desktop Home is the C2 slides (#623).
+
 - Sections (top to bottom): greeting row (Chào name · online tag · 4 icon-only links right) → resume strip (only when the user has a game) → sentence composer h1 with 3 blanks → Chơi nhanh button (swaps to searching state in place) → "hoặc vào phòng bằng mã" + 3-box code input + Vào phòng + "Xem N phòng đang mở"; right column (desktop): Đang tìm trận card (queue, ETA, sparkline), Đang chơi card (count + one live game).
 - Eye-flow note: eye enters at the sentence (largest, top-left), reads the chosen options, drops to the Chơi nhanh button; Vào phòng code input is the second stop directly below; stats sit right (secondary, F-pattern). Phone: sentence → button → code input, all above the tab bar.
 
@@ -47,7 +49,7 @@ Reason: user picked M4 (2026-11-12) from 8 mockups in `features/home-redesign/`.
 - Emoji as icons; text labels on the 4 secondary links (user chose icon-only + tooltip + aria-label).
 - Photos/stock imagery (except the #418 phone Home hero photo and the #424 desktop Home wood), leaf background on home, animating stones/board (the #424 lamp moves light over still stones).
 
-## Home desktop (#424, "Một ngọn đèn", ≥861px)
+## Home desktop (#424, "Một ngọn đèn", ≥861px) — RETIRED (#623, files removed #622)
 Mockup m9 in `features/home-desktop-minimal/`, picked by the user 2026-11-19. Style stays minimal; the page is one dark oak table with a single lamp.
 - Color: always dark, also in light mode (a lamp needs a dark room). Tokens `--hl-*` in `client/css/home-lamp.css`; site `--c-*` are remapped inside `#screen-home`.
 - Type: Playfair Display 500 ("Home Serif") for the heading and the two actions; Nunito for everything else. Line-height ≥1.14 for Vietnamese marks.
@@ -130,7 +132,7 @@ Mockup m9 in `features/home-desktop-minimal/`, picked by the user 2026-11-19. St
 - Specification: [features/widget-system/SPEC.md](features/widget-system/SPEC.md) · Living 6-theme gallery: [features/widget-system/gallery.html](features/widget-system/gallery.html) · Phase 1 inventory: [features/widget-system/INVENTORY.md](features/widget-system/INVENTORY.md).
 - Shared control height scale: **32 / 40 / 48 px** (`--ctl-h-sm` / `--ctl-h-md` / `--ctl-h-lg`, rising to `44px` minimum touch target at `≤860px`) shared by buttons, inputs, selects, and segmented controls so controls in the same row align to the exact pixel.
 - Shared stylesheet `client/css/components.css` (built strictly from `client/css/tokens.css`, no literal colours or radii) defines all 11 widget roles (`primary` / `secondary` / `ghost` / `danger` / `icon` variants) and all states (`default`, `hover`, `active`, `focus-visible`, `disabled`, `loading`, `error/invalid`) across all 6 themes (Arena, Zen, Bento × dark, light).
-- Locked designs remain untouched: `BoardRenderer` / board canvas / stones, desktop Home `#424` (`home-lamp.css`), phone Home `#418` hero CTA & glass Tạo phòng, Rankings LED arena, and mobile room top scoreboard `#413`.
+- Locked designs remain untouched: `BoardRenderer` / board canvas / stones, phone Home `#418` hero CTA & glass Tạo phòng, Rankings LED arena, and mobile room top scoreboard `#413`.
 
 ## Tournaments (Giải đấu, brief 2026-12-03, M4 Hành trình chosen 2026-12-03)
 Scope: the list (`#panel-tournaments` in `client/index.html`, `tournaments.js`) and the detail page (`tournament.html`, `tournament-detail.js`, `tournament.css`). Out: `tournament-match.html` (BoardRenderer locked). Work folder `features/tournaments-redesign/` (5 mockups, comparison `index.html`, audit `audit/audit.md`, open questions `planning.md`).

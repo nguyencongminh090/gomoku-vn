@@ -26,7 +26,7 @@ jest.mock('../managers/RoomInviteService', () => ({ setHooks: jest.fn(), purgeSt
 jest.mock('../managers/FriendService', () => ({ setHooks: jest.fn(), friendIdsAmong: () => new Set() }));
 jest.mock('../managers/DmService', () => ({ setHooks: jest.fn(), isMember: () => false }));
 jest.mock('../managers/NotificationService', () => ({ setEmitter: jest.fn() }));
-jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (_id, base) => base, cooldownLeftMs: () => 0 }));
+jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (_id, base) => base }));
 jest.mock('../socket/handlers/TournamentHandler', () => ({ init: jest.fn(), register: jest.fn() }));
 jest.mock('../socket/handlers/EngineHandler', () => ({ register: jest.fn() }));
 
@@ -38,7 +38,6 @@ const gameControl = require('../socket/game-control');
 const roomManager = require('../managers/RoomManager');
 const DisconnectHandler = require('../socket/handlers/DisconnectHandler');
 const LobbyHandler = require('../socket/handlers/LobbyHandler');
-const MatchHandler = require('../socket/handlers/MatchHandler');
 const { init } = require('../socket/SocketHandler');
 const { BAD_PAYLOAD_ACK } = require('../contracts/socket');
 const lobby = require('../contracts/lobby');
@@ -62,8 +61,6 @@ describe('schemas never reject (F581 lenient contract)', () => {
     roomPresenceSchema: room.roomPresenceSchema,
     roomSettingsSchema: room.roomSettingsSchema,
     roomKickSchema: room.roomKickSchema,
-    matchJoinSchema: match.matchJoinSchema,
-    matchLeaveSchema: match.matchLeaveSchema,
     homeSubscribeSchema: match.homeSubscribeSchema,
     homeUnsubscribeSchema: match.homeUnsubscribeSchema,
   };
@@ -96,11 +93,6 @@ describe('schemas never reject (F581 lenient contract)', () => {
     expect(room.roomKickSchema.parse({ userId: 'u2' }).userId).toBe('u2');
   });
 
-  test('match: String(x || ""), === true', () => {
-    expect(match.matchJoinSchema.parse(null)).toEqual({ rule: '', time: '', rated: false, wall: false, portal: false });
-    expect(match.matchJoinSchema.parse({ rule: 'caro', time: 5, rated: 'yes', wall: true, portal: 1 }))
-      .toEqual({ rule: 'caro', time: '5', rated: false, wall: true, portal: false });
-  });
 });
 
 describe('real Socket.IO path (SocketHandler wrapper + onValidated)', () => {
@@ -120,7 +112,7 @@ describe('real Socket.IO path (SocketHandler wrapper + onValidated)', () => {
   });
   afterAll((done) => { io.close(() => done()); });
 
-  beforeEach(() => { clients = []; DisconnectHandler._resetOutage(); gameControl._reset(); MatchHandler._reset(); });
+  beforeEach(() => { clients = []; DisconnectHandler._resetOutage(); gameControl._reset(); });
   afterEach(async () => {
     for (const c of clients) c.disconnect();
     await until(() => state._userSockets.size === 0);
@@ -244,18 +236,16 @@ describe('real Socket.IO path (SocketHandler wrapper + onValidated)', () => {
     expect(got(c, 'room:error').every((e) => e.data.code !== undefined)).toBe(true);
   });
 
-  test('match:join / match:leave keep match:error + match:status for malformed payloads', async () => {
+  test('#622: a cached client that still emits quick-match events is ignored, no reply', async () => {
     const c = await open('a');
-    for (const p of [undefined, null, 'x', [], {}]) {
-      c.log.length = 0;
-      if (p === undefined) c.emit('match:join'); else c.emit('match:join', p);
-      await until(() => got(c, 'match:error').length + got(c, 'match:status').length > 0);
-      expect(got(c, 'match:error')[0].data).toMatchObject({ code: expect.any(String) }); // empty rule -> queue's own error
-    }
     c.log.length = 0;
-    c.emit('match:leave', 'junk');
-    await until(() => got(c, 'match:status').length === 1);
-    expect(got(c, 'match:status')[0].data).toEqual({ waiting: false });
+    c.emit('match:join', { rule: 'caro', time: 'auto', rated: true });
+    c.emit('match:join');
+    c.emit('match:leave');
+    await sync(c);
+    expect(c.connected).toBe(true);
+    expect(c.log.filter((e) => /^(match:|room:joined|room:error)/.test(e.ev))).toEqual([]);
+    expect(roomManager.rooms.size).toBe(0);
   });
 });
 

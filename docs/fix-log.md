@@ -512,3 +512,4 @@
 | 2026-12-11 16:28 | B618 /puzzle/:id no longer shifts at 769–860px when the board mounts | [detail](fix-log/2026-12-11-b618-puzzle-tablet-cls.md) |
 | 2026-12-11 17:55 | F620 tournament match drops the picked cell on a click-mode change | [detail](fix-log/2026-12-11-f620-tmatch-click-mode-pending.md) |
 | 2026-12-11 18:04 | Stray "English" link removed from clubs/rankings/puzzles/entity pages (landing + guides keep theirs) | [detail](fix-log/2026-12-11-untracked-stray-lang-link.md) |
+| 2026-12-11 22:49 | #622 quick match retired (server, v2, v1, lamp); Vào chơi → Phòng; matchmade code left → #629 | [detail](fix-log/2026-12-11-622-retire-quick-match.md) |

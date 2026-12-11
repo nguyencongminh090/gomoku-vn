@@ -17,23 +17,17 @@ describe('lobby layout-shift reservations (B261)', () => {
     expect(host[1]).toBe(nav[1]);
   });
 
-  // #qm-actions is no longer reserved: since the hub (Chơi nhanh is #qm-play) it only fills with the
-  // cancel button of a search the user started — input-driven, so not CLS (ui-audit home F8).
-  it('#qm-actions collapses while empty', () => {
-    expect(zen).toMatch(/#qm-actions:empty \{ display: none; \}/);
-  });
-
   it('#home-mine keeps a min-height while empty', () => {
     expect(zen).toMatch(/#home-mine:empty \{ min-height: \d+px; \}/);
   });
 
-  // #358: the sentence + count cards ship their final shape in the HTML, so /api/home only swaps text (no reserve needed).
-  it('#358: the sentence ships with its three default blanks; the count cards ship their structure, visible', () => {
-    const q = html.match(/<h1 class="hq-q" id="home-q">([\s\S]*?)<\/h1>/);
+  // #358: the heading + count cards ship their final shape in the HTML, so /api/home only swaps text (no reserve needed).
+  it('#358: the heading ships in the HTML; the count cards ship their structure, visible', () => {
+    const q = html.match(/<h1 class="hq-q" id="home-q"[^>]*>([\s\S]*?)<\/h1>/);
     expect(q).toBeTruthy();
-    expect(q[1].match(/class="hq-blank"/g)).toHaveLength(3);
+    expect(q[1].trim()).not.toBe('');
     expect(html).not.toMatch(/id="home-stats"[^>]*\bhidden\b/);
-    for (const id of ['home-n-search', 'home-n-live']) expect(html).toMatch(new RegExp('id="' + id + '">–<'));
+    for (const id of ['home-n-live']) expect(html).toMatch(new RegExp('id="' + id + '">–<'));
   });
 
   it('hero title reserves a line while empty', () => {

@@ -2,7 +2,7 @@
  * lobby-home.js — the lobby's three screens and the "Chơi" dashboard (B195, R2).
  *
  * Screens follow the hash the shared Arena nav links to:
- *   ''            → home   (#screen-home, #358 M4: greeting + online, news line, resume strip, quick-match sentence + room code, count cards)
+ *   ''            → home   (#screen-home, #358 M4: greeting + online, news line, resume strip, Vào chơi + room code, count cards)
  *   '#rooms'      → rooms  (#panel-tables: the room list lobby.js renders)
  *   '#tournaments'→ tournaments (#panel-tournaments: tournaments.js)
  * Legacy `?tab=tournaments` (tournament.html's back link) still lands on tournaments.
@@ -10,9 +10,7 @@
  * Dashboard data: GET /api/home (server/routes/home.js) on entering the home
  * screen, then a 60 s fallback poll. Between polls the server pushes the stats
  * strip and the live list (B225: home:subscribe → home:stats / home:live,
- * server/socket/home-feed.js) — only while the home screen is shown and the tab visible. Quick match (B197): match:* socket events
- * (server/socket/handlers/MatchHandler.js); a pair arrives as room:joined,
- * which lobby.js already follows into room.html. All text goes in via textContent.
+ * server/socket/home-feed.js) — only while the home screen is shown and the tab visible. All text goes in via textContent.
  */
 
 import { client, setHeroTab, roomsRule } from './lobby.js?v=d5db7da1';
@@ -183,12 +181,10 @@ function renderStats(data) {
     const label = labelId && document.getElementById(labelId);
     if (label) label.replaceChildren(...parts.filter(Boolean).map((p) => el('span', p)));
   };
-  const eta = data.queueEta ? data.queueEta[qm.rule + '|' + qm.time] || 0 : 0;
   fill('home-n-online', null, st && st.online, []);
-  fill('home-n-search', 'home-n-search-l', st && st.searching, [t('home.pulse_searching'), st && st.searching && eta && t('home.eta_short', { s: eta })]);
   fill('home-n-live', 'home-n-live-l', st && st.playing, [t('home.pulse_playing')]);
   renderPulse(st);
-  for (const [id, n] of [['home-s-online', st && st.online], ['home-s-search', st && st.searching], ['home-s-live', st && st.playing], ['home-lamp-live', st && st.playing]]) {
+  for (const [id, n] of [['home-s-online', st && st.online], ['home-s-live', st && st.playing]]) {
     const dd = document.getElementById(id);
     if (dd) dd.textContent = st ? String(n || 0) : '–';
   }
@@ -267,15 +263,14 @@ function renderLive(live) {
   if (!games.length) list.appendChild(el('li', t('home.live_empty'), 'hh-live__empty'));
 }
 
-/** #362 phone status line: same counts as the cards; "M ván đang chơi" links to Phòng › Quan sát only when M > 0. */
-function renderPulse(st) {   // no ETA here: #qm-line right under it already says "ước tính N giây"
-  const search = document.getElementById('home-pulse-search');
+/** #362 phone status line: "M ván đang chơi" links to Phòng › Quan sát only when M > 0. */
+function renderPulse(st) {
   const live = document.getElementById('home-pulse-live');
-  if (!search || !live) return;
-  const num = (n) => { const b = el('b', st ? String(n || 0) : '–'); b.classList.toggle('is-zero', !n); return b; };
-  const ns = st && st.searching, nl = st && st.playing;
-  search.replaceChildren(num(ns), el('span', t('home.pulse_searching')));
-  live.replaceChildren(num(nl), el('span', t('home.pulse_playing')));
+  if (!live) return;
+  const nl = st && st.playing;
+  const b = el('b', st ? String(nl || 0) : '–');
+  b.classList.toggle('is-zero', !nl);
+  live.replaceChildren(b, el('span', t('home.pulse_playing')));
   if (nl) {
     live.href = '#rooms';
     live.title = t('home.pulse_watch');
@@ -321,7 +316,6 @@ export function renderHome(data) {
   renderStats(data);
   renderNews(data);
   renderMine(data);
-  renderQuickMatch(); // the "N đang chờ" count comes with /api/home
 }
 
 export async function loadHome() {
@@ -386,309 +380,26 @@ client.on('connect', () => {
   loadHome();
 });
 
-// ── Quick match (B197) — #358 M4: the options are the blanks of one sentence ──
-
-const QM_RULES = ['freestyle', 'caro']; // Home menu: two rules (Standard stays reachable via rooms)
-const QM_TIMES_GAME = ['1+0', '1+1', '3+2', '5+3', '7+3', '10+0']; // total + increment per move
-const QM_TIMES_MOVE = ['m60', 'm45', 'm30', 'm5']; // seconds per move
-const QM_AUTO = 'auto'; // no clock preference: pairs with anyone, adopts the other side's clock (default 60s/nước)
-const QM_MENU_TIMES = [QM_AUTO, 'm45', 'm30', '1+1']; // Home menu: Auto + 45s / 30s per move + 1p+1s
-const QM_TIMES = [QM_AUTO, ...QM_TIMES_GAME, ...QM_TIMES_MOVE]; // still accepted from a saved pick
-const qmTimeLabel = (v) => (v === QM_AUTO ? t('qm.time_auto') : v[0] === 'm' ? t('home.per_move', { s: v.slice(1) }) : v);
-const QM_KEY = 'gvn_quickmatch';
-const qm = { rule: 'freestyle', time: QM_AUTO, wall: true, portal: false, rated: true, searching: false, startedAt: 0, inBucket: 0, error: '', notice: '' }; // notice: last challenge sent (#361)
-let qmTimer = null;
-
-try {
-  const saved = JSON.parse(localStorage.getItem(QM_KEY) || 'null');
-  if (saved && QM_RULES.includes(saved.rule)) qm.rule = saved.rule;
-  if (saved && QM_TIMES.includes(saved.time)) qm.time = saved.time;
-  if (saved && typeof saved.rated === 'boolean') qm.rated = saved.rated;
-  qm.wall = saved && typeof saved.wall === 'boolean' ? saved.wall : true;
-  qm.portal = !!saved && saved.portal === true;
-} catch { /* per-viewer convenience only */ }
-
-function saveQm() {
-  try { localStorage.setItem(QM_KEY, JSON.stringify({ rule: qm.rule, time: qm.time, wall: qm.wall, portal: qm.portal, rated: qm.rated })); } catch { /* ignore */ }
-}
+// ── Greeting + the guest line under Vào chơi ─────────────────────────────────
 
 function isMember() {
   const u = window.GvnSession && window.GvnSession.getUser && window.GvnSession.getUser();
   return !!(u && !u.isGuest);
 }
 
-/** Per blank: the field it sets, the values offered (a saved pick outside the menu stays listed, nothing silently changes),
- *  the label inside the listbox and the (lower-case, mid-sentence) label in the blank itself. */
-const QM_WALL = '+wall';
-function ruleWallLabel(v) {
-  const wall = v.endsWith(QM_WALL);
-  const name = t('rankings.cat_' + (wall ? v.slice(0, -QM_WALL.length) : v));
-  return wall ? name + ' (' + t('room.rule_wall') + ')' : name;
-}
-const blankValue = (spec) => (spec.get ? spec.get() : qm[spec.field]);
-
-const BLANKS = {
-  // Rule + Ô khoá share one blank: "Luật 1 (Ô khoá)" only when walls are on, plain "Luật 1" otherwise.
-  rule: { aria: 'qm.pick_rule', get: () => qm.rule + (qm.wall ? QM_WALL : ''),
-    set: (v) => { qm.wall = v.endsWith(QM_WALL); qm.rule = qm.wall ? v.slice(0, -QM_WALL.length) : v; },
-    values: () => (QM_RULES.includes(qm.rule) ? QM_RULES : [...QM_RULES, qm.rule]).flatMap((r) => [r, r + QM_WALL]),
-    option: ruleWallLabel, blank: ruleWallLabel },
-  time: { field: 'time', aria: 'qm.pick_time', values: () => (QM_MENU_TIMES.includes(qm.time) ? QM_MENU_TIMES : [...QM_MENU_TIMES, qm.time]),
-    option: qmTimeLabel, blank: (v) => (v === QM_AUTO ? t('qm.blank_time_auto') : qmTimeLabel(v)) },
-  mode: { field: 'rated', aria: 'qm.pick_mode', values: () => [true, false],
-    option: (v) => t(v ? 'qm.find_rated' : 'qm.find_casual'), blank: (v) => t(v ? 'qm.blank_rated' : 'qm.blank_casual') },
-};
-let openBlank = null; // key of BLANKS while #qm-pick is open
-
-/** "Tìm cho tôi một ván [rule], [time], [mode]." — the template comes from i18n, the blanks are buttons (listbox pattern).
- *  Guests can only play casual, so their mode blank is plain text, not a control. */
-function renderSentence() {
-  const h = document.getElementById('home-q');
-  if (!h) return;
-  const member = isMember();
-  // The sentence is rebuilt on every render (1 s ticker, picks): keep keyboard focus on the same blank.
-  const focused = h.contains(document.activeElement) ? document.activeElement.dataset.blank : null;
-  const parts = t('home.q', { rule: '%%rule%%', time: '%%time%%', mode: '%%mode%%' }).split(/%%(rule|time|mode)%%/);
-  h.replaceChildren(...parts.map((p, i) => {
-    if (i % 2 === 0) return document.createTextNode(p);
-    const spec = BLANKS[p];
-    if (p === 'mode' && !member) return el('span', spec.blank(false), 'hq-blank hq-blank--fixed');
-    const b = el('button', spec.blank(blankValue(spec)), 'hq-blank');
-    b.type = 'button';
-    b.dataset.blank = p;
-    b.disabled = qm.searching;
-    b.setAttribute('aria-haspopup', 'listbox');
-    b.setAttribute('aria-controls', 'qm-pick');
-    b.setAttribute('aria-expanded', String(openBlank === p));
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (openBlank === p) closePick(true); else openPick(p); });
-    b.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openPick(p); } });
-    return b;
-  }));
-  if (focused && blankBtn(focused)) blankBtn(focused).focus();
-  renderChips();
-}
-
-/** #418 phone chips: the same three picks as the sentence blanks, short capitalised labels; open the same #qm-pick sheet. */
-const CHIP_ICON = { rule: 'ph-regular-scales', time: 'ph-regular-timer' };
-function chipLabel(key) {
-  if (key === 'rule') return t('rankings.cat_' + qm.rule);
-  if (key === 'time') return qmTimeLabel(qm.time);
-  return t(isMember() && qm.rated ? 'home.chip_rated' : 'home.chip_casual');
-}
-function renderChips() {
-  const box = document.getElementById('home-chips');
-  if (!box) return;
-  const member = isMember();
-  const focused = box.contains(document.activeElement) ? document.activeElement.dataset.chip : null;
-  box.replaceChildren(...['rule', 'time', 'mode'].map((key) => {
-    const spec = BLANKS[key];
-    const fixed = key === 'mode' && !member; // guests: casual only, not a control
-    const c = el(fixed ? 'span' : 'button', undefined, 'hh-chip');
-    c.appendChild(el('span', chipLabel(key), 'hh-chip__t'));
-    withIcon(c, CHIP_ICON[key] || (member && qm.rated ? 'ph-regular-trophy' : 'ph-regular-handshake'));
-    if (key === 'rule' && qm.wall) { // Ô khoá on: a lock after the rule name; the full name is the accessible name
-      c.appendChild(window.PlatformShell ? window.PlatformShell.icon('ph-regular-lock') : el('span'));
-      c.title = ruleWallLabel(blankValue(spec));
-    }
-    if (fixed) { c.classList.add('hh-chip--fixed'); return c; }
-    c.type = 'button';
-    c.dataset.chip = key;
-    c.disabled = qm.searching;
-    c.setAttribute('aria-label', t(spec.aria) + ': ' + spec.option(blankValue(spec)));
-    c.setAttribute('aria-haspopup', 'listbox');
-    c.setAttribute('aria-controls', 'qm-pick');
-    c.setAttribute('aria-expanded', String(openBlank === key));
-    c.addEventListener('click', (e) => { e.stopPropagation(); if (openBlank === key) closePick(true); else openPick(key); });
-    return c;
-  }));
-  if (focused) { const c = box.querySelector('[data-chip="' + focused + '"]'); if (c) c.focus(); }
-}
-
-/** The visible control for a pick: the chip on phones (#418, the sentence is hidden there), else the sentence blank. */
-const blankBtn = (key) => {
-  const chip = document.querySelector('#home-chips [data-chip="' + key + '"]');
-  if (chip && chip.offsetParent !== null) return chip;
-  return document.querySelector('#home-q [data-blank="' + key + '"]');
-};
-
-/** Open the shared listbox for one blank: in flow under the sentence on desktop (pushes Chơi nhanh down, never covers it),
- *  a bottom sheet on phones (CSS). Roving tabindex: only the selected option is tabbable. */
-function openPick(key) {
-  const list = document.getElementById('qm-pick');
-  if (!list || qm.searching) return;
-  const spec = BLANKS[key];
-  openBlank = key;
-  list.setAttribute('aria-label', t(spec.aria));
-  list.replaceChildren(...spec.values().map((v) => {
-    const o = el('li', spec.option(v), 'hq-opt');
-    o.setAttribute('role', 'option');
-    o.setAttribute('aria-selected', String(v === blankValue(spec)));
-    o.tabIndex = v === blankValue(spec) ? 0 : -1;
-    o.addEventListener('click', (e) => { e.stopPropagation(); choose(key, v); });
-    o.qmValue = v;
-    return o;
-  }));
-  list.hidden = false;
-  renderSentence(); // aria-expanded on the blank
-  const b = blankBtn(key);
-  // Measured against the row that holds the control: the sentence is hidden wherever the chips are shown.
-  const h = b && b.closest('#home-chips') ? b.parentElement : document.getElementById('home-q');
-  if (b && h) {
-    const x = b.getBoundingClientRect().left - h.getBoundingClientRect().left;
-    list.style.setProperty('--pick-x', Math.max(0, Math.min(x, h.clientWidth - 240)) + 'px');
-  }
-  (list.querySelector('[aria-selected="true"]') || list.firstElementChild).focus();
-}
-
-function closePick(focusBlank) {
-  const list = document.getElementById('qm-pick');
-  const key = openBlank;
-  if (!list || !key) return;
-  openBlank = null;
-  list.hidden = true;
-  list.replaceChildren();
-  renderSentence();
-  if (focusBlank && blankBtn(key)) blankBtn(key).focus();
-}
-
-function choose(key, v) {
-  const spec = BLANKS[key];
-  if (spec.set) spec.set(v); else qm[spec.field] = v;
-  qm.error = '';
-  qm.notice = '';
-  saveQm();
-  closePick(true);
-  renderQuickMatch();
-}
-
-function wirePick() {
-  const list = document.getElementById('qm-pick');
-  if (!list) return;
-  list.addEventListener('keydown', (e) => {
-    const opts = [...list.children];
-    const i = opts.indexOf(document.activeElement);
-    const go = (j) => { e.preventDefault(); opts.forEach((o, k) => { o.tabIndex = k === j ? 0 : -1; }); opts[j].focus(); };
-    if (e.key === 'ArrowDown') go(Math.min(opts.length - 1, i + 1));
-    else if (e.key === 'ArrowUp') go(Math.max(0, i - 1));
-    else if (e.key === 'Home') go(0);
-    else if (e.key === 'End') go(opts.length - 1);
-    else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); choose(openBlank, opts[i].qmValue); }
-    else if (e.key === 'Escape') { e.preventDefault(); closePick(true); }
-    else if (e.key === 'Tab') closePick(false);
-  });
-  document.addEventListener('click', (e) => { if (openBlank && !list.contains(e.target)) closePick(false); });
-}
-
-function elapsed() {
-  const s = Math.max(0, Math.floor((Date.now() - qm.startedAt) / 1000));
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-}
-
-/** Idle: the sentence + Chơi nhanh; #qm-line = facts for the picked rule|time (queue, ETA, guest note, error).
- *  Searching: the button is swapped in place for the #qm-search pill (status, elapsed, queue, Huỷ tìm). */
-export function renderQuickMatch() {
-  renderHello();
-  if (qm.searching && openBlank) closePick(false);
-  renderSentence();
-  const member = isMember();
-  // #361 Thách đấu: members only; gone while searching (the pill takes the .hq-go row).
-  const chal = document.getElementById('qm-challenge');
-  if (chal) chal.hidden = !member || qm.searching;
-  if ((!member || qm.searching) && window.HomeChallenge && window.HomeChallenge.isOpen()) window.HomeChallenge.close();
-  const play = document.getElementById('qm-play');
-  const pill = document.getElementById('qm-search');
-  if (play) { play.hidden = qm.searching; play.disabled = qm.searching; }
-  if (pill) pill.hidden = !qm.searching;
-  const create = document.getElementById('hh-create'); // phone Tạo phòng: no new room while queued
-  if (create) create.disabled = qm.searching;
-
-  const acts = document.getElementById('qm-actions');
-  const status = document.getElementById('qm-status');
-  const line = document.getElementById('qm-line');
-  if (!acts || !line || !status) return;
-  if (qm.searching) {
-    // Built once per search: the 1 s ticker re-renders, and a rebuilt button would drop keyboard focus.
-    if (!acts.firstElementChild) {
-      const b = el('button', t('qm.cancel'), 'link-action hq-cancel');
-      b.type = 'button';
-      b.addEventListener('click', cancelSearch);
-      acts.appendChild(b);
-    }
-    setSegments(status, [t(qm.rated ? 'qm.searching_rated' : 'qm.searching_casual', { t: elapsed() }), qm.inBucket > 1 && t('qm.in_queue', { n: qm.inBucket })]);
-    line.replaceChildren();
-    return;
-  }
-  acts.replaceChildren();
-  status.replaceChildren();
-  // Who can pair with this pick: same clock, an auto waiter, and (for auto) everyone of the rule.
-  let waiting = 0;
-  for (const [k, n] of Object.entries((lastData && lastData.queue) || {})) {
-    const [rule, time] = k.split('|');
-    if (rule === qm.rule && (qm.time === QM_AUTO || time === QM_AUTO || time === qm.time)) waiting += n;
-  }
-  const eta = lastData && lastData.queueEta ? lastData.queueEta[qm.rule + '|' + qm.time] || 0 : 0;
-  if (qm.error) line.textContent = qm.error;
-  else if (qm.notice) line.textContent = qm.notice;
-  else setSegments(line, [waiting && t('qm.in_queue', { n: waiting }), eta && t('qm.eta', { s: eta }), !member && { node: guestNote() }], 'rtag');
-  if (lastData) renderStats(lastData); // the searching card's ETA follows the picked rule|time
-}
-
-/** Status parts as separate spans spaced by CSS gap (ticket-rows.md: no "a · b · c" strings); `lead` = class of the first part, the rest are .rtag chips. */
-function setSegments(line, parts, lead = 'qm-line__lead') {
-  line.replaceChildren(...parts.filter(Boolean).map((p, i) => (p.node ? p.node : el('span', p, i ? 'rtag' : lead))));
-}
-
 /** Guest reason + a real link to act on it (ui-audit home F2: "đăng nhập" was plain text). */
-function guestNote() {
+export function renderViewer() {
+  renderHello();
+  const line = document.getElementById('qm-line');
+  if (!line) return;
+  line.replaceChildren();
+  if (isMember()) return;
   const note = el('span', t('qm.guest_casual_only') + ' — ', 'qm-line__note');
   const a = el('a', t('qm.guest_login_rated'), 'qm-line__login');
   a.href = '/login.html';
   note.appendChild(a);
-  return note;
+  line.appendChild(note);
 }
-
-function startSearch(rated) {
-  qm.error = '';
-  qm.notice = '';
-  qm.rated = rated;
-  client.emit('match:join', { rule: qm.rule, time: qm.time, rated, wall: qm.wall, portal: qm.portal });
-}
-
-function cancelSearch() {
-  client.emit('match:leave');
-}
-
-function setSearching(on) {
-  if (on && !qm.searching) qm.startedAt = Date.now();
-  const was = qm.searching;
-  qm.searching = on;
-  if (qmTimer) clearInterval(qmTimer);
-  qmTimer = on ? setInterval(renderQuickMatch, 1000) : null;
-  renderQuickMatch();
-  // The control under the user's finger swapped: keep focus on the replacement (pill's Huỷ tìm ↔ Chơi nhanh).
-  const target = on ? document.querySelector('#qm-actions button') : document.getElementById('qm-play');
-  if (was !== on && target && document.activeElement && (document.activeElement === document.body || !document.activeElement.isConnected || document.activeElement.closest('.hq-go'))) target.focus();
-}
-
-client.on('match:status', (st) => {
-  if (st && st.waiting) {
-    qm.inBucket = st.inBucket || 0;
-    if (typeof st.rated === 'boolean') qm.rated = st.rated;
-    setSearching(true);
-  } else {
-    setSearching(false);
-  }
-});
-client.on('match:error', (e) => {
-  qm.error = e && e.code ? t('err.' + e.code.toLowerCase(), e.vars) : (e && e.message) || ''; // #495 vars: MATCH_COOLDOWN minutes
-  setSearching(false);
-});
-client.on('match:found', () => {
-  // room:joined follows and lobby.js navigates; stop the ticking status meanwhile.
-  if (qmTimer) clearInterval(qmTimer);
-  const status = document.getElementById('qm-status');
-  if (status) status.textContent = t('qm.found');
-});
 
 // ── Vào phòng bằng mã on Home (#358): 3 boxes, auto-advance, paste "#a3f" fills all; same parse + join as the rooms form ──
 
@@ -740,29 +451,13 @@ function wireCodeBoxes(formId, errId, boxSel) {
   });
 }
 
-/** #361: Thách đấu → opponent picker (home-challenge.js) carrying the sentence's pick as a single game. */
-function openChallenge() {
-  const chal = document.getElementById('qm-challenge');
-  if (!chal || !window.HomeChallenge || qm.searching || !isMember()) return;
-  if (openBlank) closePick(false);
-  window.HomeChallenge.open({
-    anchor: chal,
-    pick: { rule: qm.rule, time: qm.time, rated: qm.rated, wall: qm.wall, portal: qm.portal },
-    ruleParts: ['rule', 'time', 'mode'].map((k) => BLANKS[k].option(blankValue(BLANKS[k]))),
-    onSent: (who) => { qm.error = ''; qm.notice = who && who.displayName ? t('home.ch_sent', { name: who.displayName }) : t('home.ch_sent_any'); renderQuickMatch(); },
-  });
-}
-
 function wireHub() {
   const rooms = document.getElementById('hub-rooms');
   if (rooms) rooms.addEventListener('click', (e) => { e.preventDefault(); showScreen('rooms'); });
   const all = document.getElementById('home-live-all');
   if (all) all.addEventListener('click', (e) => { e.preventDefault(); showScreen('rooms'); });
-  const play = document.getElementById('qm-play');
-  if (play) play.addEventListener('click', () => startSearch(isMember() && qm.rated));
-  const chal = document.getElementById('qm-challenge');
-  if (chal) chal.addEventListener('click', openChallenge);
-  wirePick();
+  const play = document.getElementById('home-play');
+  if (play) play.addEventListener('click', (e) => { e.preventDefault(); showScreen('rooms'); });
   wireCodeBoxes('home-code', 'home-code-error', '.hq-code__box');
 }
 wireHub();
@@ -781,7 +476,7 @@ document.addEventListener('visibilitychange', () => {
 document.querySelectorAll('#pl-shell a[data-tab="lobby"]').forEach((a) => a.addEventListener('click', (e) => {
   if (location.pathname.endsWith('/index.html') || /^(?:\/en)?\/?$/.test(location.pathname)) { e.preventDefault(); showScreen('home'); }
 }));
-window.addEventListener('langchange', () => { const acts = document.getElementById('qm-actions'); if (acts) acts.replaceChildren(); if (lastData) renderHome(lastData); renderQuickMatch(); }); // acts: rebuild Huỷ tìm in the new language
+window.addEventListener('langchange', () => { if (lastData) renderHome(lastData); renderViewer(); });
 
-renderQuickMatch();
+renderViewer();
 showScreen(screenFromLocation());

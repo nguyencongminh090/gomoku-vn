@@ -22,7 +22,7 @@ const SHELL_KEYS = [
   'landing.f_rooms_t', 'landing.f_rooms_d', 'landing.f_ranked_t', 'landing.f_ranked_d',
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
   'landing.guides_nav', 'landing.guides_all', 'landing.guides_caro', 'landing.guides_renju', 'landing.guides_wp',
-  'home.slogan', 'home.lamp_a', 'home.lamp_b',
+  'home.slogan',
   'home2.lead_out', 'home2.play', 'home2.online', 'home2.sample', 'home2.board_alt', 'home2.scroll',
   'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
@@ -116,10 +116,8 @@ function landingHtml(t, pre, alt, langPre = '') {
     + '</section></div>';
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
   const first = '<div class="lobby-layout lobby-layout--single lp-first c2-layout"><main class="lobby c2-main" role="main">'
-    + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">'
-    + '<div class="hl-scene" aria-hidden="true"></div>' // no id: home-lamp.js mounts on #home-lamp at import and needs its layers
+    + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-brand">'
     + `<div class="hq-hello"><span class="hq-hi" id="home-hello">${t('landing.eyebrow')}</span></div>`
-    + `<p class="hl-title"><span>${t('home.lamp_a')}</span> <em>${t('home.lamp_b')}</em></p>`
     + '<div class="hnews" hidden></div><div class="ppanel hp-mine" hidden></div>'
     + `<div class="hq-main"><p class="hh-title" id="home-brand">Play<b>3CR</b></p><p class="hh-sub">${t('home.slogan')}</p></div>`
     + `</section>${slide1}</main></div>`;
