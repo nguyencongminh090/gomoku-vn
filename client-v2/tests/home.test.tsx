@@ -51,7 +51,8 @@ vi.mock('../src/v1', async (orig) => {
   };
 });
 
-const { connect, disconnect, me } = await import('../src/socket');
+const { connect, disconnect, getClient, me } = await import('../src/socket');
+const { App, preloadPage } = await import('../src/app');
 const { setLang } = await import('../src/i18n');
 const { navigate, route } = await import('../src/router');
 const { startRoomStore } = await import('../src/room-store');
@@ -100,6 +101,53 @@ test('signed-out Home shows public landing with guest CTA and login link', async
   expect(document.querySelector('[data-testid=public-landing]')).not.toBeNull();
   expect(document.querySelector('[data-testid=landing-guest]')).not.toBeNull();
   expect(document.querySelector('[data-testid=rooms-section]')).toBeNull();
+  // #613: the home screen itself, with exactly one heading (the indexed one)
+  expect(document.querySelector('#screen-home [data-testid=qm-play]')).not.toBeNull();
+  expect([...document.querySelectorAll('h1')].map((e) => e.id)).toEqual(['pland-title']);
+});
+
+// The landing also shows at /tournaments and /#rooms; the action must survive the page changing with the login.
+test.each(['/tournaments', '/#rooms'].flatMap((from) => ['qm-play', 'hh-create'].map((id) => [from, id])))(
+  '#613: signed out at %s, #%s ends on / and happens', async (from, id) => {
+    me.value = null;
+    h.setStoredUser(null);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => (String(url) === '/api/auth/guest'
+      ? { ok: true, json: async () => ({ user: { userId: 'g1', displayName: 'guest1', isGuest: true } }) }
+      : { ok: true, json: async () => ({ items: [], rooms: [] }) }) as any);
+    navigate(from, { replace: true });
+    await Promise.all([preloadPage('home'), preloadPage('tournament')]);
+    render(<App />, document.getElementById('app')!);
+    await flush();
+    document.getElementById(id)!.click();
+    await flush();
+    await flush();
+    expect([route.value.name, route.value.hash]).toEqual(['home', '']);
+    if (id === 'qm-play') expect(h.client.emit).toHaveBeenCalledWith('match:join', expect.anything());
+    else expect(document.querySelector('[data-testid=modal-create-room]')).not.toBeNull();
+  });
+
+test.each([
+  ['qm-play', () => document.querySelector<HTMLElement>('[data-testid=qm-play]')!.click()],
+  ['create', () => document.querySelector<HTMLElement>('#hh-create')!.click()],
+])('#613: signed out, %s signs in as a guest first, then does it', async (what, click) => {
+  me.value = null;
+  h.setStoredUser(null);
+  const posted: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
+    posted.push(String(url));
+    if (String(url) === '/api/auth/guest') return { ok: true, json: async () => ({ user: { userId: 'g1', displayName: 'guest1', isGuest: true } }) } as any;
+    return { ok: true, json: async () => ({}) } as any;
+  });
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  expect(posted).toContain('/api/home'); // real numbers on the landing
+  expect(getClient()).toBeNull(); // no socket for a visitor who has not asked for anything
+  click();
+  await flush();
+  await flush();
+  expect(posted).toContain('/api/auth/guest');
+  if (what === 'qm-play') expect(h.client.emit).toHaveBeenCalledWith('match:join', expect.objectContaining({ rated: false }));
+  else expect(document.querySelector('[data-testid=modal-create-room]')).not.toBeNull();
 });
 
 test('Trang chủ shows the running game, news and live games from /api/home (#604: v1 DOM)', async () => {
