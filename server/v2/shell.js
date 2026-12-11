@@ -22,6 +22,7 @@ const SHELL_KEYS = [
   'landing.f_rooms_t', 'landing.f_rooms_d', 'landing.f_ranked_t', 'landing.f_ranked_d',
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
   'home.slogan', 'home.lamp_a', 'home.lamp_b',
+  'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
 
 /** Same as client-v2/src/nav.tsx LINKS / TABS / activeTab. */
@@ -56,6 +57,8 @@ const routeFor = (p) => ROUTES[p]
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const icon = (n) => `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${n}"></use></svg>`;
+
 /** The language the client will pick: URL prefix (#548), then the cookie v2's setLang writes (localStorage is not sent). */
 function shellLang(req) {
   if (req.lang === 'en') return 'en';
@@ -65,13 +68,27 @@ function shellLang(req) {
 }
 
 /**
+ * #615: the crawlable link to the same page in the other language. Same element as client-v2/src/seed.tsx LangLink.
+ * `path` is the app path of the page.
+ */
+function langLink(lang, app, path) {
+  const [to, label, href] = lang === 'en' ? ['vi', 'Tiếng Việt', `${app}${path}`] : ['en', 'English', `/en${app}${path}`];
+  return `<p class="lang-alt"><a href="${esc(href)}" hreflang="${to}" lang="${to}">${label}</a></p>`;
+}
+
+/** #615: an entity page's visible text, the same words as its <head> meta. Same elements as seed.tsx SeedSummary. */
+function seedHtml(lang, app, { path, title, text }) {
+  return `<div class="seed" data-seed="${esc(path)}"><h1>${esc(title)}</h1><p>${esc(text)}</p>${langLink(lang, app, path)}</div>`;
+}
+
+/**
  * The home page of a visitor without a session (#549, #602, #613): the h1 and text crawlers read, below an empty frame
  * of the home screen. client-v2/src/pages/home.tsx renders over both; the frame is a viewport tall (home.css .lp-first)
  * so the text does not move, and the phone's hero photo (#606) paints from it.
  */
-function landingHtml(t, pre) {
-  const cards = ['rooms', 'ranked', 'puzzles', 'clubs']
-    .map((k) => `<li><h2>${t(`landing.f_${k}_t`)}</h2><p>${t(`landing.f_${k}_d`)}</p></li>`).join('');
+function landingHtml(t, pre, alt) {
+  const cards = [['rooms', '/#rooms'], ['ranked', '/rankings'], ['puzzles', '/puzzles'], ['clubs', '/clubs']]
+    .map(([k, to]) => `<li><h2><a href="${pre}${to}">${t(`landing.f_${k}_t`)}</a></h2><p>${t(`landing.f_${k}_d`)}</p></li>`).join('');
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
   const first = '<div class="lobby-layout lobby-layout--single lp-first"><main class="lobby" role="main">'
     + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">'
@@ -87,23 +104,24 @@ function landingHtml(t, pre) {
     + `<ul class="lp-features">${cards}</ul>`
     + `<div class="lp-cta"><button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
     + `<a class="pland__signin" href="${pre}/login">${t('landing.cta_signin')}</a></div>`
-    + '<p class="pland__err" id="pland-err" role="alert" hidden></p></section>';
+    + `<p class="pland__err" id="pland-err" role="alert" hidden></p>${alt}</section>`;
 }
 
 /**
  * #app's static content for route `name`. The room page needs the session, so it gets the nav only.
  * `app` is where the SPA lives: '/v2' (prototype) or '' (V2_ROOT, #599); client-v2/src/router.ts href() does the same.
  * `signedIn`: the request carries a session cookie (#602).
+ * `summary`: {path, title, text} of the entity this URL names (#615); null renders as before.
  */
-function shellHtml(name, lang, text, app = '/v2', signedIn = false) {
+function shellHtml(name, lang, text, app = '/v2', signedIn = false, summary = null) {
   const t = (k) => esc(text[k] ?? k);
   const pre = (lang === 'en' ? '/en' : '') + app;
   // The server sees no hash: '/#rooms' paints the lobby lit and App moves the class.
   const on = ACTIVE[name] || '';
   const mark = (id) => (id === on ? 'class="is-active" aria-current="page"' : 'class=""');
   const links = LINKS.map(([id, to, k]) => `<a ${mark(id)} href="${pre}${to}">${t(k)}</a>`).join('');
-  const tabs = TABS.map(([id, to, icon, k]) => `<a ${mark(id)} href="${pre}${id === 'me' && signedIn ? '/profile' : to}">`
-    + `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${icon}"></use></svg><span>${t(k)}</span></a>`).join('');
+  const tabs = TABS.map(([id, to, glyph, k]) => `<a ${mark(id)} href="${pre}${id === 'me' && signedIn ? '/profile' : to}">`
+    + `${icon(glyph)}<span>${t(k)}</span></a>`).join('');
   const banner = '<div id="status-banner" class="status-banner" aria-live="polite"></div>';
   // Login has no nav (client/login.html); app.css keeps it hidden until its stylesheet is on the page.
   if (name === 'login' || ((name === 'room' || name === 'tournament-match') && !signedIn)) {
@@ -117,17 +135,30 @@ function shellHtml(name, lang, text, app = '/v2', signedIn = false) {
     + `<div id="pl-shell"><header class="pnav"><a class="pnav__brand" href="${pre}/"><span class="pnav__word">Play<b>3CR</b></span></a>`
     + `<nav class="pnav__links" aria-label="${t('shell.nav')}">${links}</nav></header>`
     + `<nav class="ptabbar" aria-label="${t('shell.nav_mobile')}">${tabs}</nav></div>`;
+  // Fixed paths only: renders without a summary are cached per route (serve.js sendPage).
+  const alt = (path) => langLink(lang, app, path);
+  const loading = `<p class="pnote">${t('history.loading')}</p>`;
   switch (name) {
-    case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div></main></div>`;
+    case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div>${alt('/rankings')}</main></div>`;
     // The server only sees the cookie: with one, no landing (a signed-in visitor must not see it flash).
-    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre));
+    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre, alt('/')));
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
     case 'replay': return `${nav}<main id="view-replay" class="rp rp-page" role="main" aria-labelledby="rp-title"><div class="rp-bg rp-bg--panel" aria-hidden="true"></div><div class="rp-bg rp-bg--card" aria-hidden="true"></div><h1 id="rp-title" class="rp-sr">${t('replay.info')}</h1></main>`;
-    case 'puzzles': return `${nav}<div class="pz-page pz-index"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="pz-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="pz-h1">${t('puzzles.path_h1')}</h1><p class="pz-lead">${t('puzzles.path_lead')}</p><p id="pz-total" class="pz-help"></p></div></section></main></div>`;
+    case 'puzzles': return `${nav}<div class="pz-page pz-index"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="pz-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="pz-h1">${t('puzzles.path_h1')}</h1><p class="pz-lead">${t('puzzles.path_lead')}</p><p id="pz-total" class="pz-help"></p></div></section>${alt('/puzzles')}</main></div>`;
     case 'puzzles_mine': return `${nav}<div class="pz-page"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="mn-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="mn-h1">${t('puzzles.mine_h1')}</h1><p id="mn-count" class="pz-help"></p></div></section></main></div>`;
     case 'puzzles_editor': return `${nav}<div class="pz-page"><main class="papp" role="main"><p class="pz-back"></p><div class="pintro"><h1 id="ed-h1" class="pz-title">${t('puzzles.editor_h1')}</h1></div></main></div>`;
     case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
+    // The rail of a reader with no clubs yet, then pages/clubs.tsx's own heading.
+    case 'clubs': return `${nav}<main class="cl-hq cl-hq--dir" id="cl-app" role="main"><nav class="cl-rail" id="cb-rail" aria-label="${t('clubs.rail')}">`
+      + `<a class="cl-rail__btn is-on" aria-label="${t('clubs.discover')}" aria-current="page" href="${pre}/clubs">${icon('ph-regular-magnifying-glass')}</a></nav>`
+      + `<section class="cl-mid"><div class="cl-dir"><div class="cl-dir__in"><h1 class="cl-dir__title">${t('clubs.dir_title')}</h1><p class="cl-lead">${t('clubs.dir_lead')}</p>`
+      + `${alt('/clubs')}</div></div></section></main>`;
+    // Entity pages: the page's loading state plus the summary (pages/profile, puzzles_play, tournament).
+    case 'profile': return summary ? `${nav}<main class="papp pprofile" role="main">${seedHtml(lang, app, summary)}<p class="pnote" role="status"></p></main>` : nav;
+    case 'puzzles_play': return summary ? `${nav}<div class="pz-page"><main class="papp" role="main"><p class="pz-back"><a class="mback" href="${pre}/puzzles">${icon('ph-regular-arrow-left')}<span>${t('puzzles.back')}</span></a></p>`
+      + `<div id="pz-error" class="pnote" hidden></div>${seedHtml(lang, app, summary)}</main></div>` : nav;
+    case 'tournament': return summary ? `${nav}<div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main">${seedHtml(lang, app, summary)}${loading}</main></div>` : nav;
     default: return nav;
   }
 }
@@ -146,7 +177,7 @@ const OWN_HEAD = /[ \t]*<title>[\s\S]*?<\/title>\s*|[ \t]*<meta name="robots" co
  * opts.list: the tournament route without ?id (its list); signed out it is the landing (#604 E3).
  * opts.seo: v1's SEO tags for this URL (server/v2/seo-head.js); given, they replace index.html's title + noindex.
  */
-function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v2', seo = null, signedIn = false, list = false } = {}) {
+function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v2', seo = null, signedIn = false, list = false, summary = null } = {}) {
   // F598: admin is gated behind /api/admin/me — never preload its chunks in the public static shell.
   const r = name === 'admin' ? { js: [], css: [] } : (manifest.routes?.[name] || { js: [], css: [] });
   const dict = manifest.i18n?.[lang];
@@ -179,12 +210,12 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   // v1's lobby has its own body class; the platform class `pl` is not on it (client-v2/src/pages/home.tsx).
   // Signed out, v1's tournament list is index.html's landing (#604 E3); the client renders Home there (pages/tournament.tsx).
   const look = name === 'tournament' && list && !signedIn ? 'home' : name;
-  const bodyClass = look === 'home' ? `zen-lobby pshell${signedIn ? '' : ' is-home'}` : signedIn && name === 'room' ? 'arena-room' : signedIn && name === 'tournament-match' ? 'arena-room tmatch-room' : '';
+  const bodyClass = look === 'home' ? `zen-lobby pshell${signedIn ? '' : ' is-home'}` : signedIn && name === 'room' ? 'arena-room' : signedIn && name === 'tournament-match' ? 'arena-room tmatch-room' : look === 'tournament' && summary ? 'pshell tm4-page' : '';
   const page = bodyClass ? html.replace('<body class="pl pshell">', () => `<body class="${bodyClass}">`) : html;
   return page
     .replace(/<html lang="[a-z]+"/, () => `<html lang="${lang}"${signedIn ? ' class="gvn-session"' : ''}`)
     .replace('</head>', () => `  ${head}\n</head>`)
-    .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(look, lang, manifest.text?.[lang] || {}, app, signedIn)}</div>`);
+    .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(look, lang, manifest.text?.[lang] || {}, app, signedIn, summary)}</div>`);
 }
 
 module.exports = { SHELL_KEYS, ROUTES, routeFor, shellLang, shellHtml, renderShell };

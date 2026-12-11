@@ -16,6 +16,7 @@ import { navigate, route } from '../router';
 import { connect, getClient, me, onClient, refreshDirectRoute } from '../socket';
 import type { Coded, RoomSettings, User } from '../types';
 import { Icon, Link } from '../ui';
+import { LangLink } from '../seed';
 import { GvnSession } from '../v1';
 
 // ── Constants & helpers ─────────────────────────────────────────────────────
@@ -554,16 +555,17 @@ function LandingIntro({ busy, error, guest }: { busy: boolean; error: string; gu
       <h1 class="lp-title" id="pland-title">{t('landing.title')}</h1>
       <p class="lp-pitch">{t('landing.pitch')}</p>
       <ul class="lp-features">
-        <li><h2>{t('landing.f_rooms_t')}</h2><p>{t('landing.f_rooms_d')}</p></li>
-        <li><h2>{t('landing.f_ranked_t')}</h2><p>{t('landing.f_ranked_d')}</p></li>
-        <li><h2>{t('landing.f_puzzles_t')}</h2><p>{t('landing.f_puzzles_d')}</p></li>
-        <li><h2>{t('landing.f_clubs_t')}</h2><p>{t('landing.f_clubs_d')}</p></li>
+        <li><h2><Link to="/#rooms">{t('landing.f_rooms_t')}</Link></h2><p>{t('landing.f_rooms_d')}</p></li>
+        <li><h2><Link to="/rankings">{t('landing.f_ranked_t')}</Link></h2><p>{t('landing.f_ranked_d')}</p></li>
+        <li><h2><Link to="/puzzles">{t('landing.f_puzzles_t')}</Link></h2><p>{t('landing.f_puzzles_d')}</p></li>
+        <li><h2><Link to="/clubs">{t('landing.f_clubs_t')}</Link></h2><p>{t('landing.f_clubs_d')}</p></li>
       </ul>
       <div class="lp-cta">
         <button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest" disabled={busy} onClick={guest}>{t('landing.cta_guest')}</button>
         <Link to="/login" class="pland__signin">{t('landing.cta_signin')}</Link>
       </div>
       <p class="pland__err" id="pland-err" role="alert" hidden={!error}>{error}</p>
+      <LangLink to="/" />
     </section>
   );
 }

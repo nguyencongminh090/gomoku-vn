@@ -13,6 +13,7 @@ import { navigate, profilePath, replayPath, route } from '../router';
 import { openDmByUsername } from '../dm-open';
 import { me } from '../socket';
 import { Avatar, Icon, Link } from '../ui';
+import { SeedSummary } from '../seed';
 
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
 const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
@@ -273,7 +274,7 @@ export function ProfilePage() {
     setOppPage(d.pagination.page);
   }
 
-  if (!p) return <main class="papp pprofile" role="main"><p class="pnote" role="status">{status}</p></main>;
+  if (!p) return <main class="papp pprofile" role="main"><SeedSummary /><p class="pnote" role="status">{status}</p></main>;
 
   const main = mainRating(p.ratings);
   const countryText = p.country ? countryName(p.country, lang.value) : '';

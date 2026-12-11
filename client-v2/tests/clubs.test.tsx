@@ -300,11 +300,12 @@ test('Club: the hint list is capped to the room above the input, again when the 
   expect(cap()).toBe('164px');
 });
 
-test('static shell: club routes get the nav only (their page appears whole), with the Clubs link active', async () => {
+test('static shell: the directory has its heading, a club page gets the nav only; the Clubs link is active', async () => {
   const { shellHtml } = await import('../../server/v2/shell.js');
   const html = shellHtml('clubs', 'vi', { 'lobby.clubs': 'Hội nhóm', 'shell.lobby': 'Sảnh' });
   expect(html).toContain('class="is-active" aria-current="page" href="/v2/clubs">Hội nhóm');
-  expect(html).not.toContain('<main');
+  expect(html).toContain('cl-dir__title');
+  expect(shellHtml('club', 'vi', {})).not.toContain('<main');
 });
 
 // ── #601: edit / report / mentions / hints / voters / calendar / unread / crop ──
