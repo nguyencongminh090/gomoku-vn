@@ -169,6 +169,10 @@ export interface HomeScreenProps {
   challengePanel?: ComponentChildren;
   create(): void;
   parseCode(raw: string): string | null;
+  /** Open a room or the room list. */
+  enter(path: string): void;
+  /** #613: the signed-out landing: its one <h1> is in the intro below, so the titles here are not headings. */
+  landing?: boolean;
 }
 
 /** Lamp (≥861px). v1's module binds window and media-query listeners and gives no way back, so it gets a recording window. */
@@ -269,7 +273,8 @@ export function HomeScreen(p: HomeScreenProps) {
       }}><Ic name={icon!} /><span>{t(key!)}</span></a>
     ));
 
-  const rooms = (e: Event) => { e.preventDefault(); navigate('/#rooms'); };
+  const rooms = (e: Event) => { e.preventDefault(); p.enter('/#rooms'); };
+  const Title = p.landing ? 'p' : 'h1';
   const hasMine = !!g || matches.length > 0 || !!p.elsewhere;
 
   return (
@@ -282,10 +287,10 @@ export function HomeScreen(p: HomeScreenProps) {
         <i class="hl-rule" />
       </div>
       <div class="hq-hello">
-        <span class="hq-hi" id="home-hello">{hello ? [hello[0], <b>{p.displayName}</b>, hello[1]] : t('home.hello_anon')}</span>
+        <span class="hq-hi" id="home-hello">{hello ? [hello[0], <b>{p.displayName}</b>, hello[1]] : t(p.landing ? 'landing.eyebrow' : 'home.hello_anon')}</span>
         <span class="hq-online" id="home-online" hidden={!st?.online}><span class="hq-online__dot" /><span>{t('home.online', { n: st?.online ?? 0 })}</span></span>
       </div>
-      <h1 class="hl-title"><span>{t('home.lamp_a')}</span> <em>{t('home.lamp_b')}</em></h1>
+      <Title class="hl-title"><span>{t('home.lamp_a')}</span> <em>{t('home.lamp_b')}</em></Title>
       <div class="hnews" id="home-news" data-testid="home-news" hidden={!news.length}>
         {news.length > 0 && <h2 class="hnews__head"><Ic name="ph-regular-megaphone" />{t('home.news_title')}</h2>}
         {news.map((n) => {
@@ -301,7 +306,7 @@ export function HomeScreen(p: HomeScreenProps) {
       <div class="ppanel hp-mine" id="home-mine-card" data-testid="active-game-banner" hidden={!hasMine}>
         <h2 class="ph2">{t('home.my_games')}</h2>
         <div class="prows" id="home-mine">
-          {g && row('game', g.opponent ? t('home.vs', { name: g.opponent }) : (g.roomName || g.roomId), gameMeta(g), t('home.go_game'), () => navigate(roomPath(g.roomId)), true, 'resume-my-game')}
+          {g && row('game', g.opponent ? t('home.vs', { name: g.opponent }) : (g.roomName || g.roomId), gameMeta(g), t('home.go_game'), () => p.enter(roomPath(g.roomId)), true, 'resume-my-game')}
           {!g && p.elsewhere && row('elsewhere', t('v2.back_to_game'), [], t('v2.back'), () => navigate(roomPath(p.elsewhere!)), true, 'resume-my-game')}
           {matches.map((m) => row(m.pairingId, m.tournamentName,
             [m.roundIndex != null ? t('home.round', { n: m.roundIndex + 1 }) : '', t('home.vs', { name: m.opponent }), t(`home.match_${m.state}`)],
@@ -309,16 +314,16 @@ export function HomeScreen(p: HomeScreenProps) {
         </div>
       </div>
       <div class="hq-main">
-        <h1 class="hh-title" id="home-brand">Play<b>3CR</b></h1>
+        <Title class="hh-title" id="home-brand">Play<b>3CR</b></Title>
         <p class="hh-sub">{t('home.slogan')}</p>
-        <h1 class="hq-q" id="home-q">
+        <Title class="hq-q" id="home-q">
           {sentence.map((part, i) => {
             if (i % 2 === 0) return part;
             const k = part as Blank;
             if (k === 'mode' && !member) return <span class="hq-blank hq-blank--fixed">{spec(k).blank}</span>;
             return <button key={k} type="button" class="hq-blank" data-blank={k} disabled={searching} aria-haspopup="listbox" aria-controls="qm-pick" aria-expanded={open === k} onClick={toggle(k)}>{spec(k).blank}</button>;
           })}
-        </h1>
+        </Title>
         <ul class="hq-menu" id="qm-pick" role="listbox" ref={list} hidden={!shown} aria-label={shown ? t(shown.aria) : undefined}
           onKeyDown={(e) => {
             const opts = [...list.current!.children] as HTMLElement[];
@@ -377,11 +382,11 @@ export function HomeScreen(p: HomeScreenProps) {
           {searching ? null : p.error ? p.error : p.notice ? p.notice : <>
             {p.waiting > 0 && <span class="qm-line__lead">{t('qm.in_queue', { n: p.waiting })}</span>}
             {p.eta > 0 && <span class="rtag">{t('qm.eta', { s: p.eta })}</span>}
-            {!member && <span class="qm-line__note">{t('qm.guest_casual_only')} — <Link class="qm-line__login" to="/login">{t('qm.guest_login_rated')}</Link></span>}
+            {!member && <span class="qm-line__note">{t(p.landing ? 'landing.play_note' : 'qm.guest_casual_only')} — <Link class="qm-line__login" to="/login">{t('qm.guest_login_rated')}</Link></span>}
           </>}
         </p>
         <p class="hq-or">{t('home.or_code')}</p>
-        <CodeBoxes parse={p.parseCode} onRoom={(id) => navigate(roomPath(id))}>
+        <CodeBoxes parse={p.parseCode} onRoom={(id) => p.enter(roomPath(id))}>
           <a class="hq-list" id="hub-rooms" href="#rooms" onClick={rooms}>
             <span class="hq-list__t">{t('home.open_rooms')}</span>
             <span class="hl-rooms"><b>{t('home.rooms_title')}</b><small><i aria-hidden="true" /><b id="home-lamp-live">{known ? st!.playing : '–'}</b> <span>{t('home.s_playing')}</span></small></span>
@@ -397,7 +402,7 @@ export function HomeScreen(p: HomeScreenProps) {
         <ul class="hh-live" id="home-live" data-testid="home-live-list">
           {live.map((x, i) => (
             <li key={x.roomId}>
-              <button type="button" class="hh-game" aria-label={t('home.live_aria', { black: x.black, white: x.white, n: x.viewers || 0 })} onClick={() => navigate(roomPath(x.roomId))}>
+              <button type="button" class="hh-game" aria-label={t('home.live_aria', { black: x.black, white: x.white, n: x.viewers || 0 })} onClick={() => p.enter(roomPath(x.roomId))}>
                 <MiniBoard th={x.thumb} i={i} />
                 <span class="hh-game__p"><span class="hh-game__n">{x.black}</span><span class="hh-game__vs">{t('home.live_vs_word')}</span><span class="hh-game__n">{x.white}</span></span>
                 <span class="hh-game__w" aria-hidden="true"><Ic name="ph-regular-eye" />{x.viewers || 0}</span>
@@ -416,13 +421,18 @@ export function HomeScreen(p: HomeScreenProps) {
           </span></p>
           <p class="hq-row"><Digits id="home-n-live" n={st?.playing ?? 0} known={known} /><span class="hq-row__l" id="home-n-live-l"><span>{t('home.pulse_playing')}</span></span></p>
           <div id="home-live-one">
-            {live[0] && <button type="button" class="hq-live" onClick={() => navigate(roomPath(live[0]!.roomId))}>
+            {live[0] && <button type="button" class="hq-live" onClick={() => p.enter(roomPath(live[0]!.roomId))}>
               <span class="hq-live__t">{`${live[0].black} vs ${live[0].white}`}</span><span class="hq-live__m">{t('home.moves', { n: live[0].moves || 0 })}</span>
             </button>}
           </div>
         </section>
         <nav class="hub-more" aria-label={t('home.more_aria')}>{tiles('hq-chip')}</nav>
       </div>
+      {p.landing && (
+        <a class="lp-more" href="#public-landing" onClick={(e) => { e.preventDefault(); document.getElementById('public-landing')?.scrollIntoView({ behavior: 'smooth' }); }}>
+          {t('landing.more')} ↓
+        </a>
+      )}
     </section>
   );
 }

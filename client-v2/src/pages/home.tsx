@@ -302,6 +302,11 @@ function CreateRoomModal({
 }
 
 
+// #613: what a signed-out visitor asked for. Module level and plain data: the landing also shows on /tournaments and
+// /#rooms, so the Home that runs it after the guest login can be a different instance from the one that was clicked.
+type GuestAsk = 'play' | 'create' | { path: string };
+let asked: GuestAsk | null = null;
+
 // ── Main Home component ─────────────────────────────────────────────────────
 
 export function Home() {
@@ -340,7 +345,6 @@ export function Home() {
 
   // Load /api/home + 60 s fallback poll
   useEffect(() => {
-    if (!user) return undefined;
     let alive = true;
     const load = () => {
       fetch('/api/home', { credentials: 'same-origin' })
@@ -403,6 +407,9 @@ export function Home() {
       s.on('connect', subscribe);
       document.addEventListener('visibilitychange', onVis);
       subscribe();
+      // #613: only now are the guest's listeners on, so quick match's reply is heard.
+      const ask = rooms ? null : asked;
+      if (ask) { asked = null; run(ask); }
       const screen = rooms && roomsHost.current
         ? attachRooms(roomsHost.current, c, { openCreate: (rule) => setCreateModalRule(rule as RuleId | null), openUser: (u) => setSelectedUser(u) })
         : null;
@@ -430,6 +437,8 @@ export function Home() {
     b.remove('pl');
     b.add('zen-lobby');
     b.toggle('is-home', !rooms); // v1 puts it on the signed-out landing too
+    // skin-preload.js marks /#rooms to hide the home screen; the landing is that screen (#613).
+    if (!user) document.documentElement.removeAttribute('data-lobby-start');
     // Always back to the platform class: opened fresh, the server's home shell had no `pl` to remember (#604).
     return () => { b.remove('zen-lobby', 'is-home'); b.add('pl'); };
   }, [!!user, rooms]);
@@ -452,6 +461,26 @@ export function Home() {
     c.emit('match:join', { rule: qm.rule, time: qm.time, rated: isMember && qm.rated, wall: qm.wall, portal: qm.portal });
   }
 
+  function guestFailed(message: string) {
+    asked = null;
+    setGuestErr(message);
+    setQmError(message); // the first screen's line; #pland-err is below the fold
+  }
+
+  function run(ask: GuestAsk) {
+    if (ask === 'play') startQuickMatch();
+    else if (ask === 'create') setCreateModalRule(null);
+    else navigate(ask.path);
+  }
+
+  /** Signed out, an action that needs a session signs in as a guest first (#613). */
+  function asGuest(ask: GuestAsk) {
+    if (user) { run(ask); return; }
+    if (guestBusy) return;
+    asked = ask;
+    void guestLogin();
+  }
+
   async function guestLogin() {
     if (guestBusy) return;
     setGuestBusy(true);
@@ -459,13 +488,15 @@ export function Home() {
     try {
       const res = await fetch('/api/auth/guest', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const data = await res.json() as { user?: User };
-      if (!res.ok || !data.user) { setGuestErr(t('login.err_guest_fail')); return; }
+      if (!res.ok || !data.user) { guestFailed(t('login.err_guest_fail')); return; }
       await refreshDirectRoute();
       GvnSession.setUser(data.user);
+      // The action runs on the home screen: leave /tournaments or /#rooms in the same update that signs in (#613).
+      if (asked && (route.value.name !== 'home' || route.value.hash)) navigate('/');
       me.value = data.user;
       connect();
     } catch {
-      setGuestErr(t('login.err_network'));
+      guestFailed(t('login.err_network'));
     } finally {
       setGuestBusy(false);
     }
@@ -479,52 +510,25 @@ export function Home() {
   }
   const qmEta = homeData?.queueEta?.[`${qm.rule}|${qm.time}`] ?? 0;
 
-  // ── Signed-out public landing (server/v2/shell.js landingHtml mirrors it) ─────────────────────────────────────────────
-  if (!user) {
-    // The empty, unshown #screen-home is what v1's lamp sheet keys the transparent header on (home-lamp.css :has()).
-    return (
-      <>
-      <div id="screen-home" style="display:none" />
-      <main id="public-landing" class="pland" aria-labelledby="pland-title" data-testid="public-landing">
-        <header class="zen-hero pland__hero">
-          <span class="zen-hero__eyebrow pland__eyebrow">{t('landing.eyebrow')}</span>
-          <h1 class="zen-hero__title pland__title" id="pland-title">{t('landing.title')}</h1>
-          <p class="pland__pitch">{t('landing.pitch')}</p>
-          <div class="pland__cta">
-            <button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest" disabled={guestBusy} onClick={() => void guestLogin()}>
-              {t('landing.cta_guest')}
-            </button>
-            <Link to="/login" class="pland__signin">{t('landing.cta_signin')}</Link>
-          </div>
-          <p class="pland__err" id="pland-err" role="alert" hidden={!guestErr}>{guestErr}</p>
-        </header>
-        <ul class="pland__features">
-          <li><h2>{t('landing.f_rooms_t')}</h2><p>{t('landing.f_rooms_d')}</p></li>
-          <li><h2>{t('landing.f_ranked_t')}</h2><p>{t('landing.f_ranked_d')}</p></li>
-          <li><h2>{t('landing.f_puzzles_t')}</h2><p>{t('landing.f_puzzles_d')}</p></li>
-          <li><h2>{t('landing.f_clubs_t')}</h2><p>{t('landing.f_clubs_d')}</p></li>
-        </ul>
-      </main>
-      </>
-    );
-  }
-
-  // ── Signed in: v1's lobby frame, one of its two views ──────────────────────
+  // ── v1's lobby frame, one of its two views. Signed out (#613) it is the home screen plus the intro below,
+  // which server/v2/shell.js landingHtml mirrors. ──
   return (
-    <div class="lobby-layout lobby-layout--single">
-      <main class="lobby" role="main" data-testid="rooms-section">
+    <>
+    <div class={`lobby-layout lobby-layout--single${user ? '' : ' lp-first'}`}>
+      <main class="lobby" role="main" data-testid={user ? 'rooms-section' : undefined}>
         {rooms ? <div key="rooms" ref={roomsHost} style={{ display: 'contents' }} /> : (
           <HomeScreen
-            key="home" data={homeData} displayName={user.displayName} member={isMember} qm={qm} update={updateQm}
+            key="home" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user} qm={qm} update={updateQm}
             searching={qmSearching} elapsed={qmElapsed} inBucket={qmBucket} waiting={qmWaiting} eta={qmEta} error={qmError} notice={qmNotice}
-            elsewhere={elsewhere.value} play={startQuickMatch} cancel={() => getClient()?.emit('match:leave')} challenge={(parts) => setChallengeParts((cur) => (cur ? null : parts))}
+            elsewhere={elsewhere.value} play={() => asGuest('play')} cancel={() => getClient()?.emit('match:leave')} challenge={(parts) => setChallengeParts((cur) => (cur ? null : parts))}
             challengePanel={challengeParts && (
               <HomeChallenge pick={qm} ruleParts={challengeParts}
                 onSent={(name) => { setQmError(''); setQmNotice(t('home.ch_sent', { name })); }}
                 onMore={(to) => setMoreTo(to)}
                 onClose={(focus) => { setChallengeParts(null); if (focus) document.getElementById('qm-challenge')?.focus(); }} />
             )}
-            create={() => setCreateModalRule(null)} parseCode={parseRoomCode} />
+            create={() => asGuest('create')} parseCode={parseRoomCode}
+            enter={(path) => asGuest({ path })} />
         )}
       </main>
       {createModalRule !== false && (
@@ -538,6 +542,29 @@ export function Home() {
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />
       )}
     </div>
+    {!user && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
+    </>
+  );
+}
+
+/** #613: the indexed text of `/`, below the home screen. Same elements as server/v2/shell.js landingHtml. */
+function LandingIntro({ busy, error, guest }: { busy: boolean; error: string; guest: () => void }) {
+  return (
+    <section id="public-landing" class="lp-about" aria-labelledby="pland-title" data-testid="public-landing">
+      <h1 class="lp-title" id="pland-title">{t('landing.title')}</h1>
+      <p class="lp-pitch">{t('landing.pitch')}</p>
+      <ul class="lp-features">
+        <li><h2>{t('landing.f_rooms_t')}</h2><p>{t('landing.f_rooms_d')}</p></li>
+        <li><h2>{t('landing.f_ranked_t')}</h2><p>{t('landing.f_ranked_d')}</p></li>
+        <li><h2>{t('landing.f_puzzles_t')}</h2><p>{t('landing.f_puzzles_d')}</p></li>
+        <li><h2>{t('landing.f_clubs_t')}</h2><p>{t('landing.f_clubs_d')}</p></li>
+      </ul>
+      <div class="lp-cta">
+        <button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest" disabled={busy} onClick={guest}>{t('landing.cta_guest')}</button>
+        <Link to="/login" class="pland__signin">{t('landing.cta_signin')}</Link>
+      </div>
+      <p class="pland__err" id="pland-err" role="alert" hidden={!error}>{error}</p>
+    </section>
   );
 }
 

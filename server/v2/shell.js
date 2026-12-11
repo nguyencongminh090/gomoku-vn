@@ -21,6 +21,7 @@ const SHELL_KEYS = [
   'landing.eyebrow', 'landing.title', 'landing.pitch', 'landing.cta_guest', 'landing.cta_signin',
   'landing.f_rooms_t', 'landing.f_rooms_d', 'landing.f_ranked_t', 'landing.f_ranked_d',
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
+  'home.slogan', 'home.lamp_a', 'home.lamp_b',
 ];
 
 /** Same as client-v2/src/nav.tsx LINKS / TABS / activeTab. */
@@ -64,21 +65,29 @@ function shellLang(req) {
 }
 
 /**
- * The home page of a visitor without a session (#549, #602): the h1 and body crawlers read. Same elements as the
- * signed-out branch of client-v2/src/pages/home.tsx (v1's public landing).
+ * The home page of a visitor without a session (#549, #602, #613): the h1 and text crawlers read, below an empty frame
+ * of the home screen. client-v2/src/pages/home.tsx renders over both; the frame is a viewport tall (home.css .lp-first)
+ * so the text does not move, and the phone's hero photo (#606) paints from it.
  */
 function landingHtml(t, pre) {
   const cards = ['rooms', 'ranked', 'puzzles', 'clubs']
     .map((k) => `<li><h2>${t(`landing.f_${k}_t`)}</h2><p>${t(`landing.f_${k}_d`)}</p></li>`).join('');
-  // The empty, unshown #screen-home is what v1's lamp sheet keys the transparent header on (home-lamp.css :has()).
-  return '<div id="screen-home" style="display:none"></div><main id="public-landing" class="pland" aria-labelledby="pland-title" data-testid="public-landing"><header class="zen-hero pland__hero">'
-    + `<span class="zen-hero__eyebrow pland__eyebrow">${t('landing.eyebrow')}</span>`
-    + `<h1 class="zen-hero__title pland__title" id="pland-title">${t('landing.title')}</h1>`
-    + `<p class="pland__pitch">${t('landing.pitch')}</p>`
-    + `<div class="pland__cta"><button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
+  // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
+  const first = '<div class="lobby-layout lobby-layout--single lp-first"><main class="lobby" role="main">'
+    + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">'
+    + '<div class="hl-scene" aria-hidden="true"></div>' // no id: home-lamp.js mounts on #home-lamp at import and needs its layers
+    + `<div class="hq-hello"><span class="hq-hi" id="home-hello">${t('landing.eyebrow')}</span></div>`
+    + `<p class="hl-title"><span>${t('home.lamp_a')}</span> <em>${t('home.lamp_b')}</em></p>`
+    + '<div class="hnews" hidden></div><div class="ppanel hp-mine" hidden></div>'
+    + `<div class="hq-main"><p class="hh-title" id="home-brand">Play<b>3CR</b></p><p class="hh-sub">${t('home.slogan')}</p></div>`
+    + '</section></main></div>';
+  return `${first}<section id="public-landing" class="lp-about" aria-labelledby="pland-title" data-testid="public-landing">`
+    + `<h1 class="lp-title" id="pland-title">${t('landing.title')}</h1>`
+    + `<p class="lp-pitch">${t('landing.pitch')}</p>`
+    + `<ul class="lp-features">${cards}</ul>`
+    + `<div class="lp-cta"><button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
     + `<a class="pland__signin" href="${pre}/login">${t('landing.cta_signin')}</a></div>`
-    + '<p class="pland__err" id="pland-err" role="alert" hidden></p></header>'
-    + `<ul class="pland__features">${cards}</ul></main>`;
+    + '<p class="pland__err" id="pland-err" role="alert" hidden></p></section>';
 }
 
 /**
