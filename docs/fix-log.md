@@ -509,3 +509,4 @@
 | 2026-12-11 15:22 | #617 /puzzle/:id phone CLS 0.37 → 0 (board box reserved ≤768px); signed-out 401 member probe dropped | [detail](fix-log/2026-12-11-b617-puzzle-phone-cls.md) |
 | 2026-12-11 15:59 | B610 v2: phone Back no longer leaves a tournament match room (same lock as #609) | [detail](fix-log/2026-12-11-b610-v2-tmatch-back-lock.md) |
 | 2026-12-11 16:08 | v2 "Leave room" now opens the Rooms page, not home | [detail](fix-log/2026-12-11-untracked-v2-leave-room-to-rooms.md) |
+| 2026-12-11 16:28 | B618 /puzzle/:id no longer shifts at 769–860px when the board mounts | [detail](fix-log/2026-12-11-b618-puzzle-tablet-cls.md) |
