@@ -1,6 +1,6 @@
 # B612 — "Room auto-closed" shown after creating/leaving a room, and never hides
 
-**Status:** ✅ FIXED 2026-12-11 (branch `fix/612-room-auto-closed-notice`)
+**Status:** ✅ FIXED 2026-12-11 (branch `fix/612-room-auto-closed-notice`); on prod 2026-12-11 (`5ab242e0`)
 
 **Area:** `server/managers/RoomManager.js`, `server/socket/SocketHandler.js`, `client-v2/src/room-store.ts`
 **From:** user: "Thông báo \"Phòng đã tự động đóng do quá lâu ...\" không tự biết mất … xuất hiện cả khi người dùng tạo bàn và thoát bàn"
