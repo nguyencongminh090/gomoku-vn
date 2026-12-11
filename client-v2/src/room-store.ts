@@ -408,16 +408,18 @@ export function createRoom(settings: object): void {
   emit('room:create', { settings });
 }
 
-export function leaveRoom(): void { emit('room:leave'); }
+/** Where `room:left` lands: the Rooms page, unless the button pressed promises somewhere else (#619). */
+let leftTo = '/#rooms';
+export function leaveRoom(to = '/#rooms'): void { leftTo = to; emit('room:leave'); }
 
-/** The room is gone or refused: forget it without a detach, then go home. */
-function lost(message: string, opts: { keepElsewhere?: boolean } = {}): void {
+/** Out of the room (left, gone or refused): forget it without a detach, then go home or to `opts.to`. */
+function lost(message: string, opts: { keepElsewhere?: boolean; to?: string } = {}): void {
   if (!opts.keepElsewhere) elsewhere.value = null;
   notice.value = message;
   getClient()?.detach();
   current = null;
   reset();
-  navigate('/', { replace: true });
+  navigate(opts.to ?? '/', { replace: true });
 }
 
 export const sit = (slot: 1 | 2): void => emit('room:sit', { slot });
@@ -668,7 +670,7 @@ onClient((c) => {
     if (!controlling.value) clearPending();
     applied();
   });
-  c.on('room:left', () => { if (current) lost(''); });
+  c.on('room:left', () => { const to = leftTo; leftTo = '/#rooms'; if (current) lost('', { to }); });
   c.on('room:kicked', (d: Coded) => { elsewhere.value = null; if (current) lost(serverMessage(d) || t('room.kicked')); });
   // Also sent to any reconnecting socket whose user is in no room (ROOM_GONE): then it only means "no game to return to".
   c.on('room:destroyed', (d: Coded) => { elsewhere.value = null; if (current) lost(serverMessage(d)); });
