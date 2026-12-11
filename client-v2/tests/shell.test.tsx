@@ -100,6 +100,9 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
   expect(app.querySelector('#public-landing')!.textContent).toBe(words);
   expect(app.querySelector('.hq-main')).toBe(photo);
   expect(app.querySelectorAll('h1')).toHaveLength(1);
+  const pre = l === 'en' ? '/en' : '';
+  expect([...app.querySelectorAll('.lp-guides a')].map((a) => a.getAttribute('href')))
+    .toEqual([`${pre}/rules`, `${pre}/guides/caro-rules`, `${pre}/guides/renju`, `${pre}/guides/wall-portal`]);
 });
 
 test('#602: signed-in home shell has no landing, and App keeps its frame', async () => {

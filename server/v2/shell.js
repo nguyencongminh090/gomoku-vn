@@ -21,6 +21,7 @@ const SHELL_KEYS = [
   'landing.eyebrow', 'landing.title', 'landing.pitch', 'landing.cta_guest', 'landing.cta_signin',
   'landing.f_rooms_t', 'landing.f_rooms_d', 'landing.f_ranked_t', 'landing.f_ranked_d',
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
+  'landing.guides_nav', 'landing.guides_all', 'landing.guides_caro', 'landing.guides_renju', 'landing.guides_wp',
   'home.slogan', 'home.lamp_a', 'home.lamp_b',
   'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
@@ -86,9 +87,15 @@ function seedHtml(lang, app, { path, title, text }) {
  * of the home screen. client-v2/src/pages/home.tsx renders over both; the frame is a viewport tall (home.css .lp-first)
  * so the text does not move, and the phone's hero photo (#606) paints from it.
  */
-function landingHtml(t, pre, alt) {
+function landingHtml(t, pre, alt, langPre = '') {
   const cards = [['rooms', '/#rooms'], ['ranked', '/rankings'], ['puzzles', '/puzzles'], ['clubs', '/clubs']]
     .map(([k, to]) => `<li><h2><a href="${pre}${to}">${t(`landing.f_${k}_t`)}</a></h2><p>${t(`landing.f_${k}_d`)}</p></li>`).join('');
+  const guides = [
+    ['/rules', 'landing.guides_all'],
+    ['/guides/caro-rules', 'landing.guides_caro'],
+    ['/guides/renju', 'landing.guides_renju'],
+    ['/guides/wall-portal', 'landing.guides_wp'],
+  ].map(([to, k]) => `<a href="${langPre}${to}">${t(k)}</a>`).join('');
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
   const first = '<div class="lobby-layout lobby-layout--single lp-first"><main class="lobby" role="main">'
     + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">'
@@ -104,7 +111,8 @@ function landingHtml(t, pre, alt) {
     + `<ul class="lp-features">${cards}</ul>`
     + `<div class="lp-cta"><button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
     + `<a class="pland__signin" href="${pre}/login">${t('landing.cta_signin')}</a></div>`
-    + `<p class="pland__err" id="pland-err" role="alert" hidden></p>${alt}</section>`;
+    + `<p class="pland__err" id="pland-err" role="alert" hidden></p>`
+    + `<nav class="lp-guides" aria-label="${t('landing.guides_nav')}">${guides}</nav>${alt}</section>`;
 }
 
 /**
@@ -141,7 +149,7 @@ function shellHtml(name, lang, text, app = '/v2', signedIn = false, summary = nu
   switch (name) {
     case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div>${alt('/rankings')}</main></div>`;
     // The server only sees the cookie: with one, no landing (a signed-in visitor must not see it flash).
-    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre, alt('/')));
+    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre, alt('/'), lang === 'en' ? '/en' : ''));
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
     case 'replay': return `${nav}<main id="view-replay" class="rp rp-page" role="main" aria-labelledby="rp-title"><div class="rp-bg rp-bg--panel" aria-hidden="true"></div><div class="rp-bg rp-bg--card" aria-hidden="true"></div><h1 id="rp-title" class="rp-sr">${t('replay.info')}</h1></main>`;

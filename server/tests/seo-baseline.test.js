@@ -46,7 +46,10 @@ describe('robots.txt / sitemap.xml content', () => {
   test('sitemap lists every fixed public URL, absolute, and nothing per-entity', () => {
     const xml = buildSitemapXml();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(sitemapPaths()).toEqual(['/', '/rankings.html', '/puzzles', '/clubs.html']); // #614: no login page
+    expect(sitemapPaths()).toEqual([
+      '/', '/rankings.html', '/puzzles', '/clubs.html',
+      '/rules', '/guides/caro-rules', '/guides/renju', '/guides/wall-portal',
+    ]); // #614: no login page; #616: bilingual guide pages
     expect(locs).toEqual(sitemapPaths().flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
     expect(locs.every((l) => l.startsWith('https://play3cr.win/'))).toBe(true);
     expect(locs.some((l) => /\/(replay|u|c|puzzle)\//.test(l))).toBe(false);

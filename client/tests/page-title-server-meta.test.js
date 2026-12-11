@@ -42,7 +42,7 @@ describe('server title kept in the page language', () => {
     ['/puzzles', 'Puzzle Cờ Caro: Bài tập thế cờ — Play3CR'],
     ['/rankings.html', 'Bảng xếp hạng Cờ Caro (Elo) — Play3CR'],
     ['/u/ana', 'Ana — Kỳ thủ Cờ Caro — Play3CR'],
-    ['/', 'Chơi Cờ Caro Online miễn phí — Play3CR'],
+    ['/', 'Chơi Cờ Caro Online Miễn Phí (Gomoku, Elo) — Play3CR'],
   ])('%s keeps its title for a vi visitor (crawler: no saved language)', (url, title) => {
     const out = load(url, { title, description: 'mô tả' });
     expect(out.title).toBe(title);

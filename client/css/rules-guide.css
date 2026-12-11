@@ -181,3 +181,20 @@
 @container (min-width: 900px) {
   [data-group="opening"] .rg-group__rules { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.rg-full-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+  font-size: var(--text-sm);
+  color: var(--c-ink-3);
+}
+.rg-full-links a {
+  color: var(--c-brand-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

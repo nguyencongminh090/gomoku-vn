@@ -29,6 +29,8 @@ const { clubVisible, renderEntity,
 const { enPrefix } = require('../seo/lang');
 const { STATIC_EN, GENERIC_EN } = require('../seo/meta-en');
 const { ogImageRouter, cardSvg, cardLines, fitRows, measure } = require('../seo/og-image');
+const { guidesRouter } = require('../seo/guides');
+const { GUIDE_PATHS } = require('../seo/guides-content');
 const { sitemapEntities } = require('../seo/sitemap-entities');
 const { seoRouter, SITE_ORIGIN } = require('../middleware/seo');
 
@@ -107,6 +109,7 @@ beforeAll(async () => {
   app.use(enPrefix());
   app.use(seoRouter({ entities: sitemapEntities }));
   app.use('/og', ogImageRouter());
+  app.use(guidesRouter());
   const page = (file) => path.join(clientPath, file);
   for (const [route, file, key] of [['/', 'index.html', 'home'], ['/login.html', 'login.html', 'login'],
     ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs'],
@@ -585,4 +588,75 @@ test('#614: with V2_ROOT on, a tournament is /tournament?id= in canonical, JSON-
     expect([m.url, m.jsonLd.url, m.alternates[0].href]).toEqual([url, url, url]);
     expect(sitemapEntities().map((e) => e.path)).toContain('/tournament?id=t-open');
   } finally { config.V2_ROOT = was; }
+});
+
+describe('#616: bilingual static rules/strategy guides & vi home title', () => {
+  const altsOf = (h) => [...h.querySelectorAll('link[rel="alternate"][hreflang]')]
+    .map((l) => [l.getAttribute('hreflang'), l.getAttribute('href')]);
+  const altSet = (p) => [['vi', `${SITE_ORIGIN}${p}`], ['en', `${SITE_ORIGIN}/en${p}`], ['x-default', `${SITE_ORIGIN}${p}`]];
+
+  test('vi / title includes Cờ Caro, Gomoku, Elo within 60 chars', async () => {
+    const h = head((await get('/')).body);
+    const t = h.querySelector('title').textContent;
+    expect(t.length).toBeLessThanOrEqual(TITLE_MAX);
+    expect(t).toMatch(/Cờ Caro/);
+    expect(t).toMatch(/Gomoku/);
+    expect(t).toMatch(/Elo/);
+    expect(t).toMatch(/ — Play3CR$/);
+  });
+
+  test.each(GUIDE_PATHS)('%s renders full static HTML, BreadcrumbList JSON-LD, canonical + hreflang in vi and en', async (p) => {
+    for (const [lang, reqPath, otherPath] of [['vi', p, `/en${p}`], ['en', `/en${p}`, p]]) {
+      const r = await get(reqPath);
+      expect(r.status).toBe(200);
+      const doc = new JSDOM(r.body).window.document;
+      expect(doc.documentElement.lang).toBe(lang);
+      const h = doc.head;
+      const title = h.querySelector('title').textContent;
+      const desc = meta(h, 'meta[name="description"]');
+      expect(title.length).toBeLessThanOrEqual(TITLE_MAX);
+      expect(title).toMatch(/ — Play3CR$/);
+      expect(desc.length).toBeLessThanOrEqual(DESC_MAX);
+      expect(desc.toLowerCase()).toContain(lang === 'vi' ? 'cờ caro' : 'gomoku');
+      expect(h.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(SITE_ORIGIN + reqPath);
+      expect(altsOf(h)).toEqual(altSet(p));
+      expect(meta(h, 'meta[property="og:locale"]')).toBe(lang === 'vi' ? 'vi_VN' : 'en_US');
+      expect(meta(h, 'meta[property="og:locale:alternate"]')).toBe(lang === 'vi' ? 'en_US' : 'vi_VN');
+
+      const ld = JSON.parse(h.querySelector('script[type="application/ld+json"]').textContent);
+      expect(ld['@type']).toBe('BreadcrumbList');
+      const crumbs = [...doc.querySelectorAll('.gd-crumb ol li')];
+      expect(ld.itemListElement).toHaveLength(crumbs.length);
+      expect(ld.itemListElement[ld.itemListElement.length - 1].item).toBe(SITE_ORIGIN + reqPath);
+      expect(ld.itemListElement.map((x) => x.name)).toEqual(crumbs.map((li) => li.textContent.trim()));
+
+      expect(doc.querySelectorAll('article h1')).toHaveLength(1);
+      expect(doc.querySelectorAll('article h2').length).toBeGreaterThanOrEqual(2);
+      expect(doc.querySelectorAll('.rg-board').length).toBeGreaterThanOrEqual(1);
+      expect(doc.querySelector(`a[href="${otherPath}"]`)).not.toBeNull();
+      expect(doc.querySelector(`a[href="${lang === 'en' ? '/en' : ''}/puzzles"]`)).not.toBeNull();
+      expect(doc.querySelector(`a[href="${lang === 'en' ? '/en' : ''}/#rooms"]`)).not.toBeNull();
+      // Don't promise playing vs AI/bots.
+      expect(r.body.toLowerCase()).not.toMatch(/chơi với máy|play vs ai|play against ai|play against bots/);
+    }
+  });
+
+  test('/guides redirects 301 to /rules; unknown guide slug answers 404', async () => {
+    const rVi = await get('/guides');
+    expect(rVi.status).toBe(301);
+    expect(rVi.headers.location).toBe('/rules');
+    const rEn = await get('/en/guides');
+    expect(rEn.status).toBe(301);
+    expect(rEn.headers.location).toBe('/en/rules');
+    expect((await get('/guides/unknown-guide')).status).toBe(404);
+    expect((await get('/en/guides/unknown-guide')).status).toBe(404);
+  });
+
+  test('sitemap lists every guide page in both vi and en', async () => {
+    const xml = (await get('/sitemap.xml')).body;
+    for (const p of GUIDE_PATHS) {
+      expect(xml).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
+      expect(xml).toContain(`<loc>${SITE_ORIGIN}/en${p}</loc>`);
+    }
+  });
 });
