@@ -4,12 +4,13 @@ import '@v1/css/shell.css';
 import '@v1/css/game.css';
 import '@v1/css/settings-panel.css';
 import '@v1/css/room-arena.css';
+import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
 import type { Armed } from '../room-extras';
 import { burst } from '../room-dom';
-import { Bubble, CONFIRM_MS, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
+import { Bubble, CONFIRM_MS, ClickModeButton, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
 import { bindRoomKeyboard } from '../room-keyboard';
 import { getClickMode, setClickMode } from '../click-mode';
 import * as store from '../room-store';
@@ -806,6 +807,7 @@ export default function Room() {
             <div class="rdock" id="rdock">
               <Audience r={r} />
               <ChatInput />
+              {phone && mySlot ? <ClickModeButton /> : null}
               <button class="rdock__btn rdock__btn--react" id="btn-react" type="button" data-testid="react" title={t('room.react')} aria-label={t('room.react')} onClick={store.react}><span aria-hidden="true">👏</span></button>
               <button class="rdock__btn" id="btn-sheet" type="button" data-testid="sheet-open" aria-expanded={open} aria-controls="rsheet" title={t('room.sheet_open')} aria-label={t('room.sheet_open')} onClick={sheetButton}>
                 <Icon name="ph-regular-chat-circle" />{unread > 0 && phone && <span class="rdock__badge" id="sheet-badge" data-testid="unread">{unread > 9 ? '9+' : unread}</span>}

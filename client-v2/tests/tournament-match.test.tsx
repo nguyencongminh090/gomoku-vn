@@ -569,3 +569,27 @@ describe('system Back on a match (#610)', () => {
     expect(route.value.name).toBe('tournament-match');
   });
 });
+
+describe('#620 phone click-mode switch', () => {
+  test('seated player toggles 1×/2×; the picked cell is dropped', async () => {
+    const { isPhone } = await import('../src/room-extras');
+    isPhone.value = true;
+    localStorage.setItem('gomoku_click_mode', 'double');
+    try {
+      navigate(tournamentMatchPath('T1', 'P1'));
+      render(<TournamentMatchPage />, host);
+      h.fire('tmatch:init', makeInit());
+      await flush();
+      const b = (document.getElementById('match-canvas') as any).__gboard;
+      b._pendingCell = { x: 3, y: 3 };
+      const btn = host.querySelector<HTMLButtonElement>('[data-testid=click-mode]')!;
+      expect(btn.textContent).toBe('2×');
+      btn.click();
+      await flush();
+      expect([btn.textContent, b.clickMode, b._pendingCell]).toEqual(['1×', 'single', null]);
+    } finally {
+      isPhone.value = false;
+      localStorage.removeItem('gomoku_click_mode');
+    }
+  });
+});
