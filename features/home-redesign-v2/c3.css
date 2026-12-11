@@ -1,0 +1,67 @@
+/* C3 "Năm chương" */
+.c3 { --bd: min(40vw, calc(100svh - 56px - 150px), 600px); }
+.c3-layout { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--bd) + 40px); gap: clamp(32px, 4vw, 80px); }
+.c3-flow { min-width: 0; }
+
+.c3-hero { display: flex; flex-direction: column; justify-content: center; gap: 22px; min-height: calc(100svh - 56px); padding: 32px 0 48px; }
+.c3-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+.c3-toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; padding-top: 22px; border-top: 1px solid var(--c-border-light); }
+.c3-toc a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px 0 8px; white-space: nowrap; border-radius: 999px; background: var(--hr-soft); color: var(--c-ink); font-weight: 700; font-size: 15px; text-decoration: none; }
+.pl .c3-toc a { color: var(--c-ink); }
+.c3-toc a:hover { background: var(--hr-soft-2); }
+.c3-toc a:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.c3-toc__dot { flex: none; width: 16px; height: 16px; border-radius: 50%; }
+.c3-toc__dot--b { background: var(--hr-stone-b-fill); }
+.c3-toc__dot--w { background: var(--hr-stone-w-fill); box-shadow: inset 0 0 0 1px var(--hr-stone-edge); }
+
+/* Chapters: each one tall enough that the pinned board has time to change. */
+.c3-ch { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 78svh; padding: 48px 0; border-top: 1px solid var(--c-border-light); scroll-margin-top: 72px; }
+.c3-ch__k { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--c-ink-2); font-weight: 700; font-size: 15px; }
+.c3-ch__place { padding: 3px 12px; border-radius: 999px; background: var(--hr-brand-soft); color: var(--c-brand-text); font-weight: 800; }
+.c3-ch__t { font-size: clamp(30px, 1.4vw + 18px, 44px); }
+.c3-ch__note { margin: 0; max-width: 34em; color: var(--c-ink-2); font-size: 18px; line-height: 1.55; }
+.c3-ch__body { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 10px; max-width: 520px; width: 100%; }
+
+.c3-rows { display: flex; flex-direction: column; gap: 0; width: 100%; margin: 0; padding: 0; list-style: none; font-size: 16px; }
+.c3-rows li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--c-border-light); }
+.c3-rows__n { flex: 1; font-weight: 700; color: var(--c-ink); }
+.c3-rk { min-width: 22px; color: var(--c-brand-text); font-weight: 900; }
+.c3-num { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.c3-me { color: var(--c-brand-text); }
+.c3-soft { color: var(--c-ink-2); font-weight: 600; white-space: nowrap; }
+.c3-crest { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--cc); color: var(--hr-on-crest); font-size: 13px; font-weight: 900; flex: none; }
+.c3-big { display: flex; align-items: baseline; gap: 10px; margin: 0; color: var(--c-ink-2); font-weight: 600; font-size: 17px; }
+.c3-big b { font-size: 56px; line-height: 1; font-weight: 900; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.c3-rows--live li { padding: 0; border: 0; }
+.c3-rows--live { gap: 10px; }
+.c3-g { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px; border-radius: 16px; background: var(--c-surface); border: 1px solid var(--c-border-light); color: inherit; text-decoration: none; }
+.pl a.c3-g { color: inherit; }
+@media (hover: hover) { .c3-g:hover { box-shadow: var(--hr-shadow); } }
+.c3-g__t { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.c3-g__n { font-weight: 800; color: var(--c-ink); }
+.c3-vs { color: var(--c-ink-2); font-size: 14px; flex: none; }
+.hr-meta .icon { width: 16px; height: 16px; vertical-align: -3px; }
+.c3-none { margin: 0; padding: 16px 20px; border-radius: 16px; border: 1px dashed var(--c-border); color: var(--c-ink-2); font-weight: 600; }
+
+.c3-end { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; min-height: 70svh; padding: 48px 0; border-top: 1px solid var(--c-border-light); }
+.c3-about { display: flex; flex-direction: column; gap: 14px; padding: 48px 0 80px; border-top: 1px solid var(--c-border-light); }
+
+/* The pinned board. */
+.c3-stage { position: relative; }
+.c3-stage__card { position: sticky; top: calc(56px + max(16px, (100svh - 56px - var(--bd) - 96px) / 2)); display: flex; flex-direction: column; gap: 10px; padding: 14px 20px 16px;
+  background: var(--c-surface); border: 1px solid var(--c-border-light); border-radius: 24px; box-shadow: var(--hr-shadow); margin-top: max(16px, (100svh - 56px - var(--bd) - 96px) / 2); }
+.c3-stage__cap { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.c3-stage__move { font-weight: 800; color: var(--c-ink-2); font-variant-numeric: tabular-nums; font-size: 15px; }
+.c3-stage__board { width: var(--bd); height: var(--bd); }
+.c3-stage__foot { display: grid; place-items: center; min-height: 60px; }
+.c3-stage__go { animation: c3-in var(--hr-dur) var(--hr-ease); }
+.c3-stage__go[hidden], .c3-stage__hint[hidden] { display: none; }
+@keyframes c3-in { from { opacity: 0; transform: translateY(8px); } }
+.c3-stage__hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--c-ink-2); font-size: 14px; font-weight: 700; }
+.c3-stage__hint .icon { width: 16px; height: 16px; animation: c3-bob 1.6s ease-in-out infinite; }
+@keyframes c3-bob { 50% { transform: translateY(3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .c3-stage__hint .icon, .c3-stage__go { animation: none !important; }
+  html { scroll-behavior: auto; }
+}

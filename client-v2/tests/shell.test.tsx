@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 test.each([
-  ['rankings', '/rankings', 'vi'], ['rankings', '/rankings', 'en'], ['home', '/', 'vi'], ['login', '/login', 'en'], ['lab', '/lab', 'vi'],
+  ['rankings', '/rankings', 'vi'], ['rankings', '/rankings', 'en'], ['login', '/login', 'en'], ['lab', '/lab', 'vi'], // home: #623 tests below
   ['settings', '/settings', 'vi'], ['settings', '/settings', 'en'], ['social', '/social', 'vi'],
   ['replay', '/replay/g1', 'vi'], ['replay', '/replay/g1', 'en'],
   ['puzzles', '/puzzles', 'vi'], ['puzzles', '/puzzles', 'en'],
@@ -81,19 +81,25 @@ const homeShell = (l: 'vi' | 'en', signedIn: boolean) => {
 };
 const LANDING = '#public-landing, #public-landing *';
 
+// Phones (no matchMedia here = phone). #623: the server's h1 is desktop slide 1's, so the intro title is an h2 in the
+// shell and the phone's render makes it the h1 (below the fold); every other landing node is kept.
 test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App renders, node for node (%s)', async (l) => {
   const app = homeShell(l, false);
-  const before = [...app.querySelectorAll(LANDING)];
+  const title = l === 'vi' ? vi_['landing.title'] : en_['landing.title'];
+  const kept = () => [...app.querySelectorAll(LANDING)].filter((e) => !e.classList.contains('lp-title'));
+  const before = kept();
   const words = app.querySelector('#public-landing')!.textContent;
   const signIn = () => app.querySelector('#public-landing a')!.getAttribute('href');
   const photo = app.querySelector('.hq-main'); // #606: the node that painted the hero is kept
   history.replaceState(null, '', l === 'en' ? '/en/' : '/');
   const href = signIn();
-  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? vi_['landing.title'] : en_['landing.title']);
+  expect(app.querySelector('h1')!.textContent).toBe(title);
+  expect(app.querySelector('h2.lp-title')!.textContent).toBe(title);
   navigate('/', { replace: true }); // keeps the /en prefix set above
   await Promise.all([setLang(l), preloadPage('home')]);
   render(<App />, app);
-  const after = [...app.querySelectorAll(LANDING)];
+  expect([...app.querySelectorAll('h1')].map((h) => [h.id, h.textContent])).toEqual([['pland-title', title]]);
+  const after = kept();
   expect(after).toHaveLength(before.length);
   after.forEach((el, i) => expect(el).toBe(before[i]));
   expect(signIn()).toBe(href);
@@ -103,6 +109,32 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
   const pre = l === 'en' ? '/en' : '';
   expect([...app.querySelectorAll('.lp-guides a')].map((a) => a.getAttribute('href')))
     .toEqual([`${pre}/rules`, `${pre}/guides/caro-rules`, `${pre}/guides/renju`, `${pre}/guides/wall-portal`]);
+});
+
+// #623: desktop (≥861px) renders the C2 slides; slide 1 (the LCP h1) is the server's, node for node.
+test.each(['vi', 'en'] as const)('#623: desktop signed-out home keeps the shell\'s slide 1 and its h1 (%s)', async (l) => {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width: 861px/.test(q), addEventListener() {}, removeEventListener() {} }));
+  try {
+  const app = homeShell(l, false);
+  const slide = () => [...app.querySelectorAll('.c2-s1, .c2-s1 *')];
+  const before = { slide: slide(), nav: app.querySelector('header'), main: app.querySelector('main.lobby'), intro: app.querySelector('#public-landing') };
+  expect(before.slide.length).toBeGreaterThan(20);
+  expect(app.querySelectorAll('h1')).toHaveLength(1);
+  history.replaceState(null, '', l === 'en' ? '/en/' : '/');
+  navigate('/', { replace: true });
+  await Promise.all([setLang(l), preloadPage('home')]);
+  render(<App />, app);
+  const after = slide();
+  expect(after).toHaveLength(before.slide.length);
+  after.forEach((el, i) => expect(el).toBe(before.slide[i]));
+  expect(app.querySelector('header')).toBe(before.nav);
+  expect(app.querySelector('main.lobby')).toBe(before.main);
+  expect(app.querySelector('#public-landing')).toBe(before.intro); // slide 4 takes over the intro's node
+  expect(app.querySelectorAll('#public-landing')).toHaveLength(1);
+  expect(app.querySelector('#screen-home')).toBeNull();
+  expect([...app.querySelectorAll('h1')].map((h) => h.id)).toEqual(['c2-h1']);
+  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? vi_['landing.title'] : en_['landing.title']);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 test('#602: signed-in home shell has no landing, and App keeps its frame', async () => {

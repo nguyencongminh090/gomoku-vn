@@ -1,0 +1,98 @@
+/* C1 "Sân khấu ván đấu" */
+.c1-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4vw, 72px); align-items: center;
+  min-height: calc(100svh - 56px - 96px); padding: clamp(32px, 5vh, 64px) 0 clamp(24px, 4vh, 48px); }
+.c1-copy { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.c1-h1 { max-width: 12em; }
+.c1-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.c1-note { margin: -8px 0 0; color: var(--c-ink-2); font-size: 14px; font-weight: 600; }
+.c1-stats { margin-top: 6px; }
+.c1-h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 900; color: var(--c-ink); }
+
+/* Stage: one card, the busiest live game large, the next two beside it. */
+.c1-stage { padding: 22px; gap: 18px; box-shadow: var(--hr-shadow); min-width: 0; }
+.c1-stage__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.c1-stage__grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.c1-stage__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.c1-game { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 10px; margin: -10px; border-radius: 16px; color: inherit; text-decoration: none;
+  transition: background-color var(--hr-dur-fast) var(--hr-ease); }
+.pl a.c1-game { color: inherit; }
+@media (hover: hover) { .c1-game:hover { background: var(--hr-soft); } }
+.c1-game__board { display: block; }
+.c1-game__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.c1-players { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 800; font-size: 15px; }
+.c1-game--big .c1-players { font-size: 18px; }
+.c1-p { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.c1-vs { color: var(--c-ink-2); font-weight: 600; font-size: 14px; flex: none; }
+.c1-st { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.c1-st--b { background: var(--hr-stone-b); }
+.c1-st--w { background: var(--hr-stone-w); box-shadow: inset 0 0 0 1.5px var(--hr-stone-edge); }
+.hr-meta .icon { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* Last move: the newest stone lands once, its ring pulses twice. Only the last move is animated (the thumb has no move order). */
+@keyframes c1-land { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes c1-ring { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .2; } }
+.c1-game--big .is-last { animation: c1-ring 1.6s ease-in-out 3; }
+@keyframes c1-dot { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--hr-live) 50%, transparent); } 60% { box-shadow: 0 0 0 7px transparent; } }
+.c1-pulse { animation: c1-dot 2s ease-out infinite; }
+
+/* Zero live: today's puzzle on the real board. */
+.c1-stage--puzzle { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 26px; align-items: center; }
+.c1-pz__board { width: 100%; max-width: 460px; aspect-ratio: 1; }
+.c1-pz__text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.c1-pz__empty { display: flex; gap: 10px; margin: 0 0 8px; padding-bottom: 14px; border-bottom: 1px solid var(--c-border-light); color: var(--c-ink-2); font-size: 14px; font-weight: 600; }
+.c1-pz__empty .hr-dot { margin-top: 6px; align-self: flex-start; }
+.c1-pz__q { margin: 0; font-size: 17px; color: var(--c-ink); font-weight: 600; min-height: 3em; }
+.c1-pz__q.is-ok { color: var(--c-brand-text); font-weight: 800; }
+
+/* Beyond the board: four places, each with a real-data teaser. */
+.c1-beyond { padding: clamp(40px, 7vh, 88px) 0 32px; border-top: 1px solid var(--c-border-light); }
+.c1-beyond__head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+.c1-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.c1-tile { padding: 14px 18px 18px; gap: 8px; transition: transform var(--hr-dur) var(--hr-ease), box-shadow var(--hr-dur) var(--hr-ease); }
+@media (hover: hover) { .c1-tile:hover { transform: translateY(-3px); box-shadow: var(--hr-shadow); } }
+.c1-tile__img { margin-bottom: 6px; aspect-ratio: 3 / 2; object-fit: cover; }
+.c1-tile__t { margin: 0; font-size: 20px; font-weight: 900; }
+.c1-tile__t a { color: var(--c-ink); text-decoration: none; }
+.c1-tile__t a::after { content: ''; position: absolute; inset: 0; border-radius: var(--hr-r-card); }
+.c1-tile { position: relative; }
+.c1-tile__t a:focus-visible { outline: none; }
+.c1-tile:has(.c1-tile__t a:focus-visible) { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+.c1-tile__d { margin: 0; color: var(--c-ink-2); font-size: 15px; line-height: 1.5; }
+.c1-tile__body { margin-top: 6px; flex: 1; }
+.c1-tile__more { margin-top: 10px; }
+.c1-kv { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--c-ink-2); font-weight: 600; }
+.c1-kv b { font-size: 30px; font-weight: 900; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.c1-bar { height: 8px; margin-top: 8px; border-radius: 99px; background: var(--hr-soft-2); overflow: hidden; }
+.c1-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c-brand); }
+.c1-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.c1-rows li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.c1-rows__n { flex: 1; font-weight: 700; color: var(--c-ink); }
+.c1-rk { width: 18px; color: var(--c-brand-text); font-weight: 900; font-variant-numeric: tabular-nums; }
+.c1-num { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.c1-num--soft { color: var(--c-ink-2); font-weight: 700; }
+.c1-crest { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--cc); color: var(--hr-on-crest); font-size: 13px; font-weight: 900; flex: none; }
+
+/* Signed-out: the crawlable intro (pitch + rule guides), below the four places. */
+.c1-about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 48px; padding: 40px 0 72px; }
+.c1-about .hr-h2 { grid-row: span 2; }
+.c1-guides { display: flex; gap: 10px; flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .c1-game--big .is-last, .c1-pulse { animation: none !important; }
+  .c1-tile:hover { transform: none; }
+}
+
+/* Side: the next two games as compact rows, then the way to all rooms. */
+.c1-stage__grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.c1-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; margin: -8px; border-radius: 14px; color: inherit; text-decoration: none; }
+.pl a.c1-row { color: inherit; }
+@media (hover: hover) { .c1-row:hover { background: var(--hr-soft); } }
+.c1-row .c1-p { font-weight: 800; font-size: 15px; }
+.c1-stage__side { gap: 18px; }
+.c1-more { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--hr-soft); color: var(--c-ink-2); font-weight: 700; font-size: 15px; text-decoration: none; }
+.pl a.c1-more { color: var(--c-ink-2); }
+.c1-more__n { color: var(--c-ink); font-weight: 900; font-size: 20px; }
+.c1-more .icon { width: 18px; height: 18px; margin-left: auto; color: var(--c-ink); }
+@media (hover: hover) { .c1-more:hover { background: var(--hr-soft-2); } }
+.c1-stage--puzzle { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); }
+.c1-more .c1-more__plus { margin-left: 0; color: var(--c-brand-text); width: 20px; height: 20px; }

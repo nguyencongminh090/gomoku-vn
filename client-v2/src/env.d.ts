@@ -3,3 +3,4 @@ declare module 'virtual:i18n-admin/*' { const d: Record<string, string>; export 
 declare module '@v1/*';
 declare module '*.css';
 declare const __COMMIT__: string;
+declare module '*.webp' { const url: string; export default url; }

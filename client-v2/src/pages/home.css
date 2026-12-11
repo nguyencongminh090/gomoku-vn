@@ -10,7 +10,8 @@
 @import '@v1/css/rooms-hall.css';
 @import '@v1/css/rooms-h.css';
 @import '@v1/css/home-hero.css';
-@import '@v1/css/home-lamp.css';
+/* #623: no home-lamp.css. Desktop is the C2 slides (home-c2.css); these lamp nodes stay in v1's phone DOM, hidden. */
+.hl-scene, .hl-title, .hl-play, .hl-rooms { display: none; }
 
 
 /* ══ #613 signed-out landing: the home screen, then the intro. Mockup: features/public-landing/mockup-home/ ══ */
@@ -27,21 +28,21 @@ html body #public-landing.lp-about { display: block; box-sizing: border-box; } /
 .lp-about .lp-guides a { color: inherit; text-decoration: underline; text-underline-offset: 3px; opacity: .88; }
 .lp-about .lp-guides a:hover { opacity: 1; }
 
+/* ≥861px the client renders the C2 slides (home-c2.tsx). Before it does, the server's page (server/v2/shell.js
+   landingHtml) shows slide 1 (.c2-ssr) instead of the phone frame, and the intro below it in the slides' light look. */
 @media (min-width: 861px) {
-  html body #public-landing.lp-about { padding: 88px var(--hl-pad) 96px; border-top: 1px solid var(--hl-line); background: var(--hl-night); color: var(--hl-ink); }
-  .lp-about .lp-title { font-family: var(--hl-serif); font-size: 44px; font-weight: 500; line-height: 1.15; color: var(--hl-ink); }
-  .lp-about .lp-pitch { margin-top: 16px; font-size: 17px; line-height: 1.65; color: var(--hl-ink-2); }
-  .lp-about .lp-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; margin: 56px 0; }
-  .lp-about .lp-features li { padding-top: 18px; border-top: 1px solid var(--hl-line); }
-  .lp-about .lp-features h2 { margin-bottom: 10px; font-family: var(--hl-serif); font-size: 23px; font-weight: 500; color: var(--hl-ink); }
-  .lp-about .lp-features p { font-size: 15px; line-height: 1.6; color: var(--hl-ink-2); }
-  .lp-about .pland__guest { background: var(--hl-paper); color: var(--hl-paper-ink); }
-  .lp-about .pland__signin { border-color: var(--hl-line); background: transparent; color: var(--hl-ink); }
-  .lp-about :is(.pland__guest, .pland__signin):focus-visible { outline: 3px solid var(--hl-amber); outline-offset: 3px; }
-  body.zen-lobby #screen-home > .lp-more { position: absolute; z-index: 6; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 12px; color: var(--hl-ink-2); font-size: 13px; font-weight: 600; text-decoration: none; }
+  html body #public-landing.lp-about { max-width: 1280px; margin: 0 auto; padding: 56px clamp(24px, 1rem + 2.4vw, 64px) 72px; border-top: 1px solid var(--c-border-light); color: var(--c-ink); }
+  .lp-about .lp-title { font-size: clamp(26px, 1vw + 16px, 34px); font-weight: 900; line-height: 1.2; color: var(--c-ink); }
+  .lp-about .lp-pitch { margin-top: 16px; font-size: 17px; line-height: 1.6; color: var(--c-ink-2); }
+  .lp-about .lp-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 40px 0; }
+  .lp-about .lp-features h2 { margin-bottom: 8px; font-size: 20px; font-weight: 900; color: var(--c-ink); }
+  .lp-about .lp-features p { font-size: 15px; line-height: 1.6; color: var(--c-ink-2); }
+  .lp-about .pland__guest { background: var(--c-brand); color: var(--c-on-brand); }
+  .lp-about .pland__signin { border-color: var(--c-border); color: var(--c-ink); }
+  .lp-about :is(.pland__guest, .pland__signin):focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
 }
-@media (min-width: 861px) and (max-width: 1100px) {
-  .lp-about .lp-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) {
+  .c2-ssr { display: none; }
 }
 @media (max-width: 860px) {
   html body #public-landing.lp-about { padding: 28px 16px calc(96px + env(safe-area-inset-bottom, 0px)); color: var(--hh-on-photo); }

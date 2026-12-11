@@ -23,6 +23,7 @@ const SHELL_KEYS = [
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
   'landing.guides_nav', 'landing.guides_all', 'landing.guides_caro', 'landing.guides_renju', 'landing.guides_wp',
   'home.slogan', 'home.lamp_a', 'home.lamp_b',
+  'home2.lead_out', 'home2.play', 'home2.online', 'home2.sample', 'home2.board_alt', 'home2.scroll',
   'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
 
@@ -83,9 +84,11 @@ function seedHtml({ path, title, text }) {
 }
 
 /**
- * The home page of a visitor without a session (#549, #602, #613): the h1 and text crawlers read, below an empty frame
- * of the home screen. client-v2/src/pages/home.tsx renders over both; the frame is a viewport tall (home.css .lp-first)
- * so the text does not move, and the phone's hero photo (#606) paints from it.
+ * The home page of a visitor without a session (#549, #602, #613, #623): an empty frame of the phone home screen, slide 1
+ * of the desktop home (client-v2/src/pages/home-c2.tsx: eyebrow, the page's one h1, lead, Vào chơi), then the text
+ * crawlers read. CSS shows one of the two frames per width (home.css, home-c2.css). client-v2/src/pages/home.tsx renders
+ * over all of it; the frame is a viewport tall (home.css .lp-first) so the text does not move, and the phone's hero
+ * photo (#606) paints from it.
  */
 function landingHtml(t, pre, alt, langPre = '') {
   const cards = [['rooms', '/#rooms'], ['ranked', '/rankings'], ['puzzles', '/puzzles'], ['clubs', '/clubs']]
@@ -96,17 +99,33 @@ function landingHtml(t, pre, alt, langPre = '') {
     ['/guides/renju', 'landing.guides_renju'],
     ['/guides/wall-portal', 'landing.guides_wp'],
   ].map(([to, k]) => `<a href="${langPre}${to}">${t(k)}</a>`).join('');
+  // Desktop slide 1, the same elements as home-c2.tsx; the board face stays empty until the client mounts BoardRenderer.
+  const arrow = (n) => `<svg class="icon" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${n}"></use></svg>`;
+  const slide1 = '<div class="c2-ssr c2-root"><section class="c2-s c2-s1" aria-labelledby="c2-h1"><div class="c2-copy">'
+    + `<p class="hr-eyebrow"><span>${t('landing.eyebrow')}</span></p>`
+    + `<div><h1 class="hr-h1 c2-h1" id="c2-h1">${t('landing.title')}</h1>`
+    + '<svg class="hr-stroke" viewBox="0 0 220 14" aria-hidden="true"><path d="M3 9 C 40 3, 70 12, 110 7 S 180 3, 217 8"></path></svg></div>'
+    + `<p class="hr-lead">${t('home2.lead_out')}</p>`
+    + `<div class="c2-cta"><a class="hr-play" id="c2-play" data-testid="c2-play" href="${pre}/#rooms">${arrow('ph-regular-door-open')}<span>${t('home2.play')}</span></a></div>`
+    + `<ul class="hr-stats" data-testid="home-stats"><li class="hr-stat"><span class="hr-dot" aria-hidden="true"></span><b>–</b><span>${t('home2.online')}</span></li></ul>`
+    + '</div>'
+    + `<figure class="c2-stage" role="img" aria-label="${t('home2.board_alt')}"><div class="c2-fly"><div class="c2-tilt">`
+    + '<span class="c2-slab c2-slab--front" aria-hidden="true"></span><span class="c2-slab c2-slab--right" aria-hidden="true"></span><div class="c2-face" inert></div></div></div>'
+    + `<figcaption class="c2-cap" aria-hidden="true"><span class="hr-pill">${t('home2.sample')}</span><span class="c2-mv"></span></figcaption></figure>`
+    + `<a class="c2-cue" href="#c2-s2">${t('home2.scroll')}${arrow('ph-regular-arrow-down')}</a>`
+    + '</section></div>';
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
-  const first = '<div class="lobby-layout lobby-layout--single lp-first"><main class="lobby" role="main">'
+  const first = '<div class="lobby-layout lobby-layout--single lp-first c2-layout"><main class="lobby c2-main" role="main">'
     + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-q">'
     + '<div class="hl-scene" aria-hidden="true"></div>' // no id: home-lamp.js mounts on #home-lamp at import and needs its layers
     + `<div class="hq-hello"><span class="hq-hi" id="home-hello">${t('landing.eyebrow')}</span></div>`
     + `<p class="hl-title"><span>${t('home.lamp_a')}</span> <em>${t('home.lamp_b')}</em></p>`
     + '<div class="hnews" hidden></div><div class="ppanel hp-mine" hidden></div>'
     + `<div class="hq-main"><p class="hh-title" id="home-brand">Play<b>3CR</b></p><p class="hh-sub">${t('home.slogan')}</p></div>`
-    + '</section></main></div>';
+    + `</section>${slide1}</main></div>`;
+  // The h1 is slide 1's; the phone's client render (home.tsx LandingIntro) makes this title its h1 again.
   return `${first}<section id="public-landing" class="lp-about" aria-labelledby="pland-title" data-testid="public-landing">`
-    + `<h1 class="lp-title" id="pland-title">${t('landing.title')}</h1>`
+    + `<h2 class="lp-title" id="pland-title">${t('landing.title')}</h2>`
     + `<p class="lp-pitch">${t('landing.pitch')}</p>`
     + `<ul class="lp-features">${cards}</ul>`
     + `<div class="lp-cta"><button type="button" class="pland__guest" id="pland-guest" data-testid="landing-guest">${t('landing.cta_guest')}</button>`
