@@ -1,5 +1,5 @@
 # F626 — Desktop home slide 3: five stones as the visitor's own progress
-**Status:** OPEN
+**Status:** ✅ BUILT 2026-12-12 (branch ui/626-five-stones-progress, committed, not merged; real-browser pass pending). Owner picked the mockup c2-s3-progress.html; tournaments counted from /api/home only (5 open, no new endpoint).
 **Area:** client-v2/src/pages/home-c2.{tsx,css}, texts.ts (home2.*), maybe server/routes/home.js (flags only)
 **From:** idea after #623, owner approved recording 2026-12-11   **Depends:** #623 (merged)
 
