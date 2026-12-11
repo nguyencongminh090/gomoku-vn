@@ -123,14 +123,14 @@ const GENERIC_EN = {
   tournament: { title: 'Gomoku Tournament — Play3CR', description: 'Online gomoku (caro) tournament on Play3CR: standings, pairings and every game.' },
 };
 
-/** Static pages; `path` = app path of an indexable page (canonical + hreflang), null = no canonical. */
+/** Static pages; `path` = clean app path of an indexable page (canonical + hreflang, urls.pagePath), null = none. */
 const STATIC_EN = {
   home: { path: '/', i18n: 'lobby.title', title: 'Play Gomoku Online Free (Caro, Five in a Row) — Play3CR', description: 'Play gomoku (caro, five in a row) online for free on Play3CR: join a room, climb the Elo rankings, solve puzzles, enter tournaments and clubs.' },
-  login: { path: '/login.html', i18n: 'login.title', title: 'Log in to Play Gomoku Online — Play3CR', description: 'Log in to Play3CR to play gomoku (caro) online for free: rated games, puzzles, tournaments, Wall and Portal rules.' },
-  rankings: { path: '/rankings.html', i18n: 'rankings.title', title: 'Gomoku Rankings: Elo Leaderboard — Play3CR', description: 'Elo leaderboard of online gomoku (caro) players on Play3CR, per rule set, updated after every game.' },
+  login: { path: '/login', i18n: 'login.title', title: 'Log in to Play Gomoku Online — Play3CR', description: 'Log in to Play3CR to play gomoku (caro) online for free: rated games, puzzles, tournaments, Wall and Portal rules.' },
+  rankings: { path: '/rankings', i18n: 'rankings.title', title: 'Gomoku Rankings: Elo Leaderboard — Play3CR', description: 'Elo leaderboard of online gomoku (caro) players on Play3CR, per rule set, updated after every game.' },
   puzzles: { path: '/puzzles', title: 'Gomoku Puzzles: Tactics Training — Play3CR', i18n: 'puzzles.title', description: 'Gomoku (caro) puzzles on Play3CR: solve set positions and train winning tactics, free.' },
-  clubs: { path: '/clubs.html', i18n: 'clubs.title', title: 'Gomoku Clubs — Play3CR', description: 'Find and join gomoku (caro) clubs on Play3CR: chat, internal tournaments and club rankings.' },
-  club: { path: null, i18n: 'clubs.title', title: 'Gomoku Clubs — Play3CR', description: 'A gomoku (caro) club on Play3CR: members, chat and internal tournaments.' },
+  clubs: { path: '/clubs', i18n: 'clubs.title', title: 'Gomoku Clubs — Play3CR', description: 'Find and join gomoku (caro) clubs on Play3CR: chat, internal tournaments and club rankings.' },
+  club: { path: null, robots: 'noindex, follow', i18n: 'clubs.title', title: 'Gomoku Clubs — Play3CR', description: 'A gomoku (caro) club on Play3CR: members, chat and internal tournaments.' },
 };
 
 module.exports = { META_EN, GENERIC_EN, STATIC_EN, TITLE_SUFFIX_EN: TITLE_SUFFIX, entityTitleEn: entityTitle, dateEn };

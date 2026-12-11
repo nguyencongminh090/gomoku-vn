@@ -25,6 +25,7 @@ const { resolveWinnerSeat } = require('../db/games');
 const { SITE_ORIGIN } = require('../middleware/seo');
 const { langUrl, alternates, setHtmlLang, OG_LOCALE } = require('./lang');
 const { META_EN, GENERIC_EN, STATIC_EN } = require('./meta-en');
+const { pagePath } = require('./urls');
 
 const OPEN = '<!--seo:head-->';
 const CLOSE = '<!--/seo:head-->';
@@ -252,7 +253,7 @@ const PATH_OF = {
   replay: (c) => `/replay/${encodeURIComponent(c.id)}${c.tournament ? '?source=tournament' : ''}`,
   profile: (c) => `/u/${encodeURIComponent(c.username)}`,
   puzzle: (c) => `/puzzle/${encodeURIComponent(c.id)}`,
-  tournament: (c) => `/tournament.html?id=${encodeURIComponent(c.id)}`,
+  tournament: (c) => `${pagePath('/tournament')}?id=${encodeURIComponent(c.id)}`,
 };
 
 /** Card data for one entity, or null when it doesn't exist / isn't public. */
@@ -272,10 +273,25 @@ function metaFor(kind, params, lang = 'vi') {
   const build = lang === 'en' ? META_EN[kind] : META[kind];
   const m = { ...build(card, langUrl(p, lang)), image: ogImageUrl(card), lang };
   if (!m.robots) m.alternates = alternates(p);
+  if (m.jsonLd && m.jsonLd['@type'] === 'Event') m.jsonLd.image = m.image; // #614
   return m;
 }
 
 // ── Head rendering + template injection ─────────────────────────────────────
+
+const otherLocale = (lang) => `<meta property="og:locale:alternate" content="${OG_LOCALE[lang === 'en' ? 'vi' : 'en']}" />`;
+
+/** `/` only (#614): the site and who runs it, both visible on the home page. */
+function siteJsonLd(lang) {
+  const url = langUrl('/', lang);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name: SITE, url, inLanguage: lang },
+      { '@type': 'Organization', name: SITE, url: `${SITE_ORIGIN}/`, logo: `${SITE_ORIGIN}/assets/brand/logo-mark.svg` },
+    ],
+  };
+}
 
 function buildHead(m) {
   const e = escapeHtml;
@@ -298,6 +314,7 @@ function buildHead(m) {
     '<meta property="og:image:height" content="630" />',
     `<meta property="og:image:alt" content="${e(m.imageAlt || m.title)}" />`,
     `<meta property="og:locale" content="${OG_LOCALE[m.lang] || OG_LOCALE.vi}" />`,
+    ...(m.alternates ? [otherLocale(m.lang)] : []),
     '<meta name="twitter:card" content="summary_large_image" />',
   );
   if (m.jsonLd) lines.push(`<script type="application/ld+json">${jsonLdText(m.jsonLd)}</script>`);
@@ -309,8 +326,9 @@ function injectHead(html, block) {
   const a = html.indexOf(OPEN);
   const b = html.indexOf(CLOSE, a + OPEN.length);
   if (a < 0 || b < 0) return html; // unmarked template: serve as-is
+  const kept = html.slice(a + OPEN.length, b);
   const inner = block == null
-    ? html.slice(a + OPEN.length, b) + '  <meta name="robots" content="noindex, follow" />\n  '
+    ? kept + (kept.includes('name="robots"') ? '' : '  <meta name="robots" content="noindex, follow" />\n  ')
     : `\n  ${block}\n  `;
   return html.slice(0, a + OPEN.length) + inner + html.slice(b);
 }
@@ -336,13 +354,27 @@ const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/brand/og-default.png`;
  * @param {object} params loader params
  * @param {'vi'|'en'} lang
  */
-function seoHtml(file, kind, params, lang) {
+function renderEntity(file, kind, params, lang) {
   const html = readTemplate(file);
   let meta = null;
-  try { meta = metaFor(kind, params, lang); } catch (_) { meta = null; } // DB hiccup → generic page, never a 500
+  let failed = false;
+  try { meta = metaFor(kind, params, lang); } catch (_) { failed = true; } // DB hiccup → generic page, never a 500
+  // #614: 404 for an entity the logged-out API doesn't show (the loaders apply the same gates). A bare page
+  // without id/username is not an entity.
+  const missing = !meta && !failed && !!(params.id || params.username);
   if (!meta && lang === 'en') meta = { ...GENERIC_EN[kind], image: DEFAULT_IMAGE, robots: 'noindex, follow', lang };
   const out = injectHead(html, meta ? buildHead(meta) : null);
-  return lang === 'en' ? setHtmlLang(out, 'en') : out;
+  return { html: lang === 'en' ? setHtmlLang(out, 'en') : out, missing };
+}
+
+const seoHtml = (file, kind, params, lang) => renderEntity(file, kind, params, lang).html;
+
+/** Is `/c/<slug>` a club a logged-out visitor can open? A DB error counts as yes. */
+function clubVisible(slug) {
+  try {
+    const row = stmt('SELECT hidden FROM clubs WHERE slug = ?').get(String(slug || '').toLowerCase().slice(0, 60));
+    return !!row && !row.hidden;
+  } catch (_) { return true; }
 }
 
 /**
@@ -352,19 +384,26 @@ function seoHtml(file, kind, params, lang) {
 function staticSeoHtml(file, page, lang) {
   const html = readTemplate(file);
   const def = STATIC_EN[page];
+  const p = def.path && pagePath(def.path);
+  const jsonLd = page === 'home' ? siteJsonLd(lang) : null;
   if (lang === 'en') {
     const m = {
-      title: def.title, description: def.description, url: def.path ? langUrl(def.path, 'en') : null,
-      alternates: def.path ? alternates(def.path) : null, ogType: 'website', image: DEFAULT_IMAGE,
+      title: def.title, description: def.description, url: p ? langUrl(p, 'en') : null, robots: def.robots, jsonLd,
+      alternates: p ? alternates(p) : null, ogType: 'website', image: DEFAULT_IMAGE,
       imageAlt: 'Play3CR — Play gomoku online', lang: 'en',
     };
     return setHtmlLang(injectHead(html, buildHead(m)), 'en');
   }
-  if (!def.path) return html;
-  const links = alternates(def.path)
-    .map((x) => `<link rel="alternate" hreflang="${escapeHtml(x.hreflang)}" href="${escapeHtml(x.href)}" />`).join('\n  ');
-  const at = html.indexOf(CLOSE);
-  return at < 0 ? html : `${html.slice(0, at)}${links}\n  ${html.slice(at)}`;
+  if (!p) return html;
+  // The template's canonical + og:url are the `.html` form; V2_ROOT serves the clean one.
+  const own = p === def.path ? html.split(`"${SITE_ORIGIN}${def.path}.html"`).join(`"${SITE_ORIGIN}${p}"`) : html;
+  const extra = [
+    ...alternates(p).map((x) => `<link rel="alternate" hreflang="${escapeHtml(x.hreflang)}" href="${escapeHtml(x.href)}" />`),
+    otherLocale('vi'),
+    ...(jsonLd ? [`<script type="application/ld+json">${jsonLdText(jsonLd)}</script>`] : []),
+  ].join('\n  ');
+  const at = own.indexOf(CLOSE);
+  return at < 0 ? own : `${own.slice(0, at)}${extra}\n  ${own.slice(at)}`;
 }
 
 /**
@@ -376,25 +415,25 @@ function staticSeoHtml(file, page, lang) {
  */
 function seoPage(file, kind, paramsOf, setHeaders) {
   return (req, res, next) => {
-    let html;
-    try { html = seoHtml(file, kind, paramsOf(req), req.lang === 'en' ? 'en' : 'vi'); } catch (err) { return next(err); }
+    let page;
+    try { page = renderEntity(file, kind, paramsOf(req), req.lang === 'en' ? 'en' : 'vi'); } catch (err) { return next(err); }
     if (setHeaders) setHeaders(res);
-    res.type('html').send(html);
+    res.status(page.missing ? 404 : 200).type('html').send(page.html);
   };
 }
 
 /** Express handler for a static page in the request's language (#548); see staticSeoHtml. */
-function staticSeoPage(file, page, setHeaders) {
+function staticSeoPage(file, page, setHeaders, isMissing) {
   return (req, res, next) => {
     let html;
     try { html = staticSeoHtml(file, page, req.lang === 'en' ? 'en' : 'vi'); } catch (err) { return next(err); }
     if (setHeaders) setHeaders(res);
-    res.type('html').send(html);
+    res.status(isMissing && isMissing(req) ? 404 : 200).type('html').send(html);
   };
 }
 
 module.exports = {
   OPEN, CLOSE, TITLE_MAX, DESC_MAX, entityTitle, escapeHtml, jsonLdText, clean, cardVersion, dateVi,
-  loadCard, metaFor, buildHead, injectHead, seoHtml, staticSeoHtml, seoPage, staticSeoPage, resultSentence, ogImageUrl, PATH_OF,
+  loadCard, metaFor, buildHead, injectHead, renderEntity, clubVisible, seoHtml, staticSeoHtml, seoPage, staticSeoPage, resultSentence, ogImageUrl, PATH_OF,
   _templates: templates,
 };

@@ -8,6 +8,7 @@
  */
 
 const { stmt } = require('../db/connection');
+const { pagePath } = require('./urls');
 
 // Every entity is listed twice (vi + /en, #548): 2 × 22 000 + fixed paths stays under 50 000.
 const CAP = { puzzle: 4000, profile: 14000, tournament: 4000 };
@@ -32,7 +33,7 @@ function sitemapEntities() {
   }
   for (const r of stmt(`SELECT id, COALESCE(completed_at, cancelled_at, started_at, created_at) AS t FROM tournaments
       WHERE club_id IS NULL AND status != 'draft' ORDER BY created_at DESC LIMIT ?`).all(CAP.tournament)) {
-    out.push({ path: `/tournament.html?id=${encodeURIComponent(r.id)}`, lastmod: day(r.t) });
+    out.push({ path: `${pagePath('/tournament')}?id=${encodeURIComponent(r.id)}`, lastmod: day(r.t) });
   }
   return out;
 }

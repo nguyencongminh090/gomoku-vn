@@ -181,6 +181,27 @@ function Page() {
   }
 }
 
+/** Static pages whose title is an i18n key; entity pages (profile ?u, club, puzzle) set their own. */
+const TITLES: Partial<Record<RouteName, string>> = {
+  home: 'lobby.title', login: 'login.title', rankings: 'rankings.title', puzzles: 'puzzles.title', clubs: 'clubs.title',
+};
+
+/**
+ * #614: client-side navigation keeps the previous page's title otherwise. The page the document opened on keeps the
+ * server's (already in the right language). Inside Suspense, after the old page's own title cleanup.
+ */
+function TitleSync() {
+  const name = showsLogin(route.value.name) ? 'login' : route.value.name;
+  const opened = useRef<RouteName | null>(name);
+  useEffect(() => {
+    if (opened.current === name) return;
+    opened.current = null;
+    const key = TITLES[name];
+    document.title = key ? t(key) : 'Play3CR';
+  }, [name]);
+  return null;
+}
+
 /**
  * Mounted next to Page inside Suspense: its layout effect runs only once the page's chunk (and so its CSS) is in,
  * then the sheets of other routes go off (route-css.ts). Login brings its own inline sheet: no route sheet is on.
@@ -209,7 +230,7 @@ export function App() {
         </div>
       )}
       {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}
-      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /></Suspense>
+      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
       <DmDrawer />
       <ToastStack />
     </>

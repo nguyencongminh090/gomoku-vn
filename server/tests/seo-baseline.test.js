@@ -12,7 +12,7 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const {
-  SITE_ORIGIN, SITEMAP_PATHS, buildRobotsTxt, buildSitemapXml, isFileLikePath, noindexHosts, seoRouter,
+  SITE_ORIGIN, sitemapPaths, buildRobotsTxt, buildSitemapXml, isFileLikePath, noindexHosts, seoRouter,
 } = require('../middleware/seo');
 
 const clientPath = path.join(__dirname, '..', '..', 'client');
@@ -35,10 +35,10 @@ function get(server, urlPath, headers = {}) {
 }
 
 describe('robots.txt / sitemap.xml content', () => {
-  test('robots disallows only /api/ and points at the sitemap', () => {
+  test('robots disallows the API, socket and engine paths and points at the sitemap', () => {
     const txt = buildRobotsTxt();
     const disallow = txt.split('\n').filter((l) => l.startsWith('Disallow:'));
-    expect(disallow).toEqual(['Disallow: /api/']);
+    expect(disallow).toEqual(['Disallow: /api/', 'Disallow: /socket.io/', 'Disallow: /engine/']);
     expect(txt).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
     expect(txt).not.toMatch(/Disallow: \/(js|css|assets)/);
   });
@@ -46,7 +46,8 @@ describe('robots.txt / sitemap.xml content', () => {
   test('sitemap lists every fixed public URL, absolute, and nothing per-entity', () => {
     const xml = buildSitemapXml();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual(SITEMAP_PATHS.flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
+    expect(sitemapPaths()).toEqual(['/', '/rankings.html', '/puzzles', '/clubs.html']); // #614: no login page
+    expect(locs).toEqual(sitemapPaths().flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
     expect(locs.every((l) => l.startsWith('https://play3cr.win/'))).toBe(true);
     expect(locs.some((l) => /\/(replay|u|c|puzzle)\//.test(l))).toBe(false);
   });
@@ -130,6 +131,8 @@ describe('client page head tags', () => {
   };
   const DYNAMIC = ['club.html', 'profile.html', 'puzzle.html', 'replay.html', 'tournament.html',
     'tournament-match.html', 'social.html'];
+  // #614: private pages and bare shells with nothing of their own to index.
+  const DYNAMIC_NOINDEX = ['club.html', 'profile.html', 'tournament-match.html', 'social.html'];
   const NOINDEX = ['admin.html', 'settings.html', 'offline.html', 'puzzle-editor.html',
     'puzzles-mine.html', 'room.html', 'diagnostic.html', 'oauth-complete.html'];
   const head = (f) => new JSDOM(fs.readFileSync(path.join(clientPath, f), 'utf8')).window.document.head;
@@ -148,7 +151,8 @@ describe('client page head tags', () => {
     expect(meta(h, 'meta[property="og:image"]')).toBe(`${SITE_ORIGIN}/assets/brand/og-default.png`);
     expect(meta(h, 'meta[property="og:locale"]')).toBe('vi_VN');
     expect(meta(h, 'meta[name="twitter:card"]')).toBe('summary_large_image');
-    expect(h.querySelector('meta[name="robots"]')).toBeNull();
+    if (DYNAMIC_NOINDEX.includes(f)) expect(meta(h, 'meta[name="robots"]')).toBe('noindex, follow');
+    else expect(h.querySelector('meta[name="robots"]')).toBeNull();
   });
 
   test.each(Object.entries(CANONICAL))('%s canonical + og:url = %s', (f, p) => {
