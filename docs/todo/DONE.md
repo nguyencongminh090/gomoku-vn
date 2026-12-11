@@ -1,3 +1,4 @@
+- ✅ **#608.** v2 phone lobby painted with the dark guest background — [detail](B608-v2-phone-lobby-dark-background.md)
 - ✅ **#599.** v2 SPA: PC build artifact, VPS deploy/rollback & full cutover `[Model: Opus]` — [detail](F599-v2-spa-build-deploy-cutover.md)
 - ✅ **#600.** v2 SPA: room rail extras (moves list, reactions, rules guide, QR, match end, phone dock) `[Model: Sonnet]` — [detail](F600-v2-spa-room-rail-extras.md)
 - ✅ **#540.** Stray `}` in tournament.css fails `npx vite build` `[Model: Haiku]` — [detail](B540-tournament-css-stray-brace-breaks-vite-build.md)

@@ -161,7 +161,7 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   const bodyClass = look === 'home' ? `zen-lobby pshell${signedIn ? '' : ' is-home'}` : signedIn && name === 'room' ? 'arena-room' : signedIn && name === 'tournament-match' ? 'arena-room tmatch-room' : '';
   const page = bodyClass ? html.replace('<body class="pl pshell">', () => `<body class="${bodyClass}">`) : html;
   return page
-    .replace(/<html lang="[a-z]+"/, () => `<html lang="${lang}"`)
+    .replace(/<html lang="[a-z]+"/, () => `<html lang="${lang}"${signedIn ? ' class="gvn-session"' : ''}`)
     .replace('</head>', () => `  ${head}\n</head>`)
     .replace('<div id="app"></div>', () => `<div id="app">${shellHtml(look, lang, manifest.text?.[lang] || {}, app, signedIn)}</div>`);
 }
