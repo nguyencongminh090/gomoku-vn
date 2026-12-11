@@ -639,3 +639,13 @@ describe('Modern control hierarchy & tokens (#504)', () => {
     expect(css).toMatch(/@media \(max-width: 860px\)[\s\S]*\.pz-page \.pz-solve\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
   });
 });
+
+// B617: v2 mounts the board after first paint, so on phones the empty host must already be square or the
+// side panel jumps (CLS 0.37). CSS layout can't run in jsdom; the browser measurement is in the fix-log.
+// 768px = board.js compactScreen(): above it resize() caps the board by viewport height instead.
+describe('B617 phone board box is reserved', () => {
+  test('puzzles.css squares the solve-board host inside max-width: 768px', () => {
+    const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'css', 'puzzles.css'), 'utf8');
+    expect(css).toMatch(/@media \(max-width: 768px\) \{\s*\.pz-page \.pz-solve__board \{ aspect-ratio: 1; \}/);
+  });
+});
