@@ -363,15 +363,19 @@ describe('#623 desktop C2 slides', () => {
     learn: { total: 312, solved: 41 },
     tournaments: [{ tournamentId: 't1', name: 'A', status: 'draft' }, { tournamentId: 't2', name: 'B', status: 'draft' }, { tournamentId: 't3', name: 'C', status: 'active' }],
   });
-  const mockApi = (live = 1) => {
+  const mockApi = (live = 1, opt: { registered?: boolean; myClubs?: number; solved?: number; rated?: boolean } = {}) => {
     const asked: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
       const s = String(url);
       asked.push(s);
-      const body = s === '/api/home' ? HOME(live)
+      const home = HOME(live);
+      if (opt.solved != null) home.learn.solved = opt.solved;
+      if (opt.registered) (home.tournaments[0] as any).registered = true;
+      const body = s === '/api/home' ? home
         : s === '/api/auth/guest' ? { user: { userId: 'g1', displayName: 'guest1', isGuest: true } }
-        : s.startsWith('/api/rankings/me') ? { ratings: { freestyle: { rating: 1532 } } }
+        : s.startsWith('/api/rankings/me') ? { ratings: opt.rated === false ? {} : { freestyle: { rating: 1532 } } }
         : s.startsWith('/api/rankings') ? { category: 'freestyle', players: [{ rating: 2104 }] }
+        : s === '/api/clubs/mine' ? { clubs: Array.from({ length: opt.myClubs ?? 0 }, (_, i) => ({ slug: 'c' + i })) }
         : s.startsWith('/api/clubs') ? { clubs: [], pagination: { total: 7 } }
         : { items: [], unread: 0, messages: [] };
       return { ok: true, json: async () => body } as any;
@@ -396,7 +400,8 @@ describe('#623 desktop C2 slides', () => {
     expect(document.querySelectorAll('[data-testid=home-live-list] .c2-g')).toHaveLength(2);
     expect(document.querySelectorAll('.c2-target')).toHaveLength(1); // the morph lands on the first card only
     const n = [...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent);
-    expect(n).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', '2giải đang mở đăng ký', '7hội đang hoạt động']);
+    // #626: no tournament entry, no club: those two stones are hollow and show the next step.
+    expect(n).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', 'Đăng ký một giải', 'Vào một hội']);
     expect(document.querySelector('[data-testid=resume-my-game]')?.textContent).toContain('Bob');
     expect(document.querySelector('[data-testid=home-news]')?.textContent).toContain('Season 2 live');
     expect(document.querySelector('[data-testid=home-stats]')?.textContent).toContain('ván đang chơi');
@@ -407,6 +412,58 @@ describe('#623 desktop C2 slides', () => {
     document.querySelector<HTMLElement>('[data-testid=c2-play]')!.click();
     await flush();
     expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
+  });
+
+  // ── #626: the five stones show the member's own progress. ──
+  const stonesState = () => [...document.querySelectorAll('.c2-five__col:not(.c2-five__col--me) .c2-five__stone')].map((e) => !e.classList.contains('is-hollow'));
+  const segs = () => [...document.querySelectorAll('.c2-five__col')].map((e) => e.classList.contains('has-seg') ? (e.classList.contains('has-seg--open') ? 'open' : 'seg') : '');
+  const open = async (user: boolean, live: number, opt = {}) => {
+    desktop();
+    h.setStoredUser(user ? MEMBER : null);
+    me.value = user ? MEMBER : null;
+    const asked = mockApi(live, opt);
+    render(<Home />, document.getElementById('app')!);
+    await flush();
+    await flush();
+    return asked;
+  };
+
+  test('#626 member who did nothing: four hollow stones, no line, 0/4 lead', async () => {
+    await open(true, 1, { solved: 0, rated: false });
+    expect(stonesState()).toEqual([false, false, false, false]);
+    expect(segs()).toEqual(['', '', '', '', '']);
+    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['Giải bài đầu tiên', 'Chơi ván xếp hạng đầu tiên', 'Đăng ký một giải', 'Vào một hội']);
+    expect(document.querySelector('#c2-five-h')!.nextElementSibling!.textContent).toBe('Bạn đã đặt 0/4 quân. Quân thứ năm là một ván thật.');
+  });
+
+  test('#626 non-adjacent stones (Học + Giải đấu) draw no segment', async () => {
+    await open(true, 1, { rated: false, registered: true });
+    expect(stonesState()).toEqual([true, false, true, false]);
+    expect(segs()).toEqual(['', '', '', '', '']);
+    expect([...document.querySelectorAll('.c2-five__n')][2]?.textContent).toBe('1giải bạn đã đăng ký');
+    expect(document.querySelectorAll('.c2-five__col .c2-sr')).toHaveLength(2); // placed state is also spoken
+  });
+
+  test('#626 two neighbours (Học + Xếp hạng) draw one segment between them', async () => {
+    await open(true, 1, { rated: true, myClubs: 0 });
+    expect(stonesState()).toEqual([true, true, false, false]);
+    expect(segs()).toEqual(['seg', '', '', '', '']);
+  });
+
+  test('#626 all four placed: the line runs through them, dashed on to stone 5; original lead', async () => {
+    await open(true, 1, { registered: true, myClubs: 2 });
+    expect(stonesState()).toEqual([true, true, true, true]);
+    expect(segs()).toEqual(['seg', 'seg', 'seg', 'open', '']);
+    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', '1giải bạn đã đăng ký', '2hội của bạn']);
+    expect(document.querySelector('#c2-five-h')!.nextElementSibling!.textContent).toBe('Bốn quân đã có sẵn trên Play3CR. Quân thứ năm là của bạn.');
+  });
+
+  test('#626 signed out: all hollow, public numbers, no member-only calls', async () => {
+    const asked = await open(false, 1);
+    expect(stonesState()).toEqual([false, false, false, false]);
+    expect(segs()).toEqual(['', '', '', '', '']);
+    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['312bài puzzle', '2.104Elo cao nhất', '2giải đang mở đăng ký', '7hội đang hoạt động']);
+    expect(asked.some((u) => u.startsWith('/api/rankings/me') || u === '/api/clubs/mine')).toBe(false); // 401 = console error
   });
 
   test('signed out: the landing h1, slide 4 instead of the phone intro, no /rankings/me; Vào chơi = guest, then Phòng', async () => {
