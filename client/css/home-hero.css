@@ -84,6 +84,9 @@
   body.zen-lobby #screen-home .hq-play:focus-visible { outline: 3px solid var(--hh-on-photo); outline-offset: 3px; }
   body.zen-lobby #screen-home .hq-play__disc { width: auto; height: auto; background: none; color: inherit; }
   body.zen-lobby #screen-home .hq-search { background: var(--hh-chip-bg); border-color: var(--hh-amber-2); color: var(--hh-amber-ink); }
+  /* the pill is cream in both colour modes, so its cancel link can't use shell.css's theme ink (light in dark mode) */
+  body.zen-lobby #screen-home #qm-actions .hq-cancel { background: rgba(var(--hh-scrim), .1); color: var(--hh-amber-ink); }
+  body.zen-lobby #screen-home #qm-actions .hq-cancel:hover { background: rgba(var(--hh-scrim), .18); color: var(--hh-amber-ink); }
   body.zen-lobby #screen-home .qm-line { color: var(--hh-on-photo-2); }
   body.zen-lobby #screen-home .qm-line :is(.qm-line__note, .qm-line__lead) { color: inherit; }
   body.zen-lobby #screen-home .qm-line__login { color: var(--hh-amber-1); }

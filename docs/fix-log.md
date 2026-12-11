@@ -505,3 +505,4 @@
 | 2026-12-11 05:38 | #606 phone landing LCP: AVIF hero (121→47 kB, WebP fallback) + deprioritise signed-out landing JS; local LCP 2.30→1.23 s | [detail](fix-log/2026-12-11-f606-landing-avif-head-priority.md) |
 | 2026-12-11 08:25 | B609 v2: phone Back left the room; now blocked while in a room, exit via Leave | [detail](fix-log/2026-12-11-b609-v2-room-back-lock.md) |
 | 2026-12-11 10:09 | B612 lone leaver was told the room auto-closed (idle); v2 notice never hid | [detail](fix-log/2026-12-11-b612-room-auto-closed-notice.md) |
+| 2026-12-11 12:08 | Phone quick match: "Huỷ tìm" was invisible in dark mode (cream pill, theme-coloured link; 1.06:1 → 10.79:1) | [detail](fix-log/2026-12-11-untracked-qm-cancel-contrast.md) |
