@@ -11,7 +11,6 @@ import { markReady } from '../metrics';
 import { navigate, route } from '../router';
 import { me } from '../socket';
 import { Avatar } from '../ui';
-import { LangLink } from '../seed';
 
 const CATEGORIES: RankingCategory[] = ['freestyle', 'standard', 'caro', 'renju'];
 const NO_FLAG_GLYPHS = /Windows/.test(navigator.userAgent); // shows two letters there, like v1
@@ -327,7 +326,6 @@ export default function Rankings() {
             </>
           )}
         </div>
-        {data && <LangLink to="/rankings" />}
       </main>
     </div>
   );

@@ -30,5 +30,5 @@ export function LangLink({ to }: { to: string }) {
 export function SeedSummary() {
   void route.value; // re-check after a client navigation
   if (!seed || seed.at !== location.pathname + location.search) return null;
-  return <div class="seed" data-seed={seed.path}><h1>{seed.title}</h1><p>{seed.text}</p><LangLink to={seed.path} /></div>;
+  return <div class="seed" data-seed={seed.path}><h1>{seed.title}</h1><p>{seed.text}</p></div>;
 }

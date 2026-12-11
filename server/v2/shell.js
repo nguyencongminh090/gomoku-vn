@@ -70,7 +70,7 @@ function shellLang(req) {
 
 /**
  * #615: the crawlable link to the same page in the other language. Same element as client-v2/src/seed.tsx LangLink.
- * `path` is the app path of the page.
+ * `path` is the app path of the page. Only the signed-out landing draws it: on other pages it read as a stray line.
  */
 function langLink(lang, app, path) {
   const [to, label, href] = lang === 'en' ? ['vi', 'Tiếng Việt', `${app}${path}`] : ['en', 'English', `/en${app}${path}`];
@@ -78,8 +78,8 @@ function langLink(lang, app, path) {
 }
 
 /** #615: an entity page's visible text, the same words as its <head> meta. Same elements as seed.tsx SeedSummary. */
-function seedHtml(lang, app, { path, title, text }) {
-  return `<div class="seed" data-seed="${esc(path)}"><h1>${esc(title)}</h1><p>${esc(text)}</p>${langLink(lang, app, path)}</div>`;
+function seedHtml({ path, title, text }) {
+  return `<div class="seed" data-seed="${esc(path)}"><h1>${esc(title)}</h1><p>${esc(text)}</p></div>`;
 }
 
 /**
@@ -143,30 +143,27 @@ function shellHtml(name, lang, text, app = '/v2', signedIn = false, summary = nu
     + `<div id="pl-shell"><header class="pnav"><a class="pnav__brand" href="${pre}/"><span class="pnav__word">Play<b>3CR</b></span></a>`
     + `<nav class="pnav__links" aria-label="${t('shell.nav')}">${links}</nav></header>`
     + `<nav class="ptabbar" aria-label="${t('shell.nav_mobile')}">${tabs}</nav></div>`;
-  // Fixed paths only: renders without a summary are cached per route (serve.js sendPage).
-  const alt = (path) => langLink(lang, app, path);
   const loading = `<p class="pnote">${t('history.loading')}</p>`;
   switch (name) {
-    case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div>${alt('/rankings')}</main></div>`;
+    case 'rankings': return `${nav}<div class="rk-page"><main class="papp"><div class="pintro"><h1 id="rk-h1">${t('rankings.h1')}</h1><p class="muted small"></p></div></main></div>`;
     // The server only sees the cookie: with one, no landing (a signed-in visitor must not see it flash).
-    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre, alt('/'), lang === 'en' ? '/en' : ''));
+    case 'home': return nav + (signedIn ? '<div class="lobby-layout lobby-layout--single"><main class="lobby" role="main" data-testid="rooms-section"></main></div>' : landingHtml(t, pre, langLink(lang, app, '/'), lang === 'en' ? '/en' : ''));
     case 'settings': return `${nav}<main class="papp pset" role="main"><div class="pintro"><h1>${t('settings.page_title')}</h1><p class="pnote" role="status"></p></div></main>`;
     case 'social': return `${nav}<main class="papp sc" role="main"><h1 class="sc-sr">${t('social.chat_title')}</h1></main>`;
     case 'replay': return `${nav}<main id="view-replay" class="rp rp-page" role="main" aria-labelledby="rp-title"><div class="rp-bg rp-bg--panel" aria-hidden="true"></div><div class="rp-bg rp-bg--card" aria-hidden="true"></div><h1 id="rp-title" class="rp-sr">${t('replay.info')}</h1></main>`;
-    case 'puzzles': return `${nav}<div class="pz-page pz-index"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="pz-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="pz-h1">${t('puzzles.path_h1')}</h1><p class="pz-lead">${t('puzzles.path_lead')}</p><p id="pz-total" class="pz-help"></p></div></section>${alt('/puzzles')}</main></div>`;
+    case 'puzzles': return `${nav}<div class="pz-page pz-index"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="pz-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="pz-h1">${t('puzzles.path_h1')}</h1><p class="pz-lead">${t('puzzles.path_lead')}</p><p id="pz-total" class="pz-help"></p></div></section></main></div>`;
     case 'puzzles_mine': return `${nav}<div class="pz-page"><main class="papp" role="main"><section class="pz-hero pz-panel" aria-labelledby="mn-h1"><div><p class="pz-eyebrow">${t('puzzles.eyebrow')}</p><h1 id="mn-h1">${t('puzzles.mine_h1')}</h1><p id="mn-count" class="pz-help"></p></div></section></main></div>`;
     case 'puzzles_editor': return `${nav}<div class="pz-page"><main class="papp" role="main"><p class="pz-back"></p><div class="pintro"><h1 id="ed-h1" class="pz-title">${t('puzzles.editor_h1')}</h1></div></main></div>`;
     case 'lab': return `${nav}<main class="papp v2-home"><h1>${t('v2.lab')}</h1></main>`;
     // The rail of a reader with no clubs yet, then pages/clubs.tsx's own heading.
     case 'clubs': return `${nav}<main class="cl-hq cl-hq--dir" id="cl-app" role="main"><nav class="cl-rail" id="cb-rail" aria-label="${t('clubs.rail')}">`
       + `<a class="cl-rail__btn is-on" aria-label="${t('clubs.discover')}" aria-current="page" href="${pre}/clubs">${icon('ph-regular-magnifying-glass')}</a></nav>`
-      + `<section class="cl-mid"><div class="cl-dir"><div class="cl-dir__in"><h1 class="cl-dir__title">${t('clubs.dir_title')}</h1><p class="cl-lead">${t('clubs.dir_lead')}</p>`
-      + `${alt('/clubs')}</div></div></section></main>`;
+      + `<section class="cl-mid"><div class="cl-dir"><div class="cl-dir__in"><h1 class="cl-dir__title">${t('clubs.dir_title')}</h1><p class="cl-lead">${t('clubs.dir_lead')}</p></div></div></section></main>`;
     // Entity pages: the page's loading state plus the summary (pages/profile, puzzles_play, tournament).
-    case 'profile': return summary ? `${nav}<main class="papp pprofile" role="main">${seedHtml(lang, app, summary)}<p class="pnote" role="status"></p></main>` : nav;
+    case 'profile': return summary ? `${nav}<main class="papp pprofile" role="main">${seedHtml(summary)}<p class="pnote" role="status"></p></main>` : nav;
     case 'puzzles_play': return summary ? `${nav}<div class="pz-page"><main class="papp" role="main"><p class="pz-back"><a class="mback" href="${pre}/puzzles">${icon('ph-regular-arrow-left')}<span>${t('puzzles.back')}</span></a></p>`
-      + `<div id="pz-error" class="pnote" hidden></div>${seedHtml(lang, app, summary)}</main></div>` : nav;
-    case 'tournament': return summary ? `${nav}<div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main">${seedHtml(lang, app, summary)}${loading}</main></div>` : nav;
+      + `<div id="pz-error" class="pnote" hidden></div>${seedHtml(summary)}</main></div>` : nav;
+    case 'tournament': return summary ? `${nav}<div class="lobby-layout lobby-layout--single"><main class="lobby tm4-detail" role="main">${seedHtml(summary)}${loading}</main></div>` : nav;
     default: return nav;
   }
 }
