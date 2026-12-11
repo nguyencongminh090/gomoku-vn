@@ -18,4 +18,4 @@ in the detail file / fix-log).
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - **#610.** v2: the phone's Back button leaves a tournament match room `[Model: Sonnet]` — [detail](docs/todo/B610-v2-phone-back-leaves-tournament-match.md)
 - **#616.** SEO content: bilingual rules/strategy guide pages & GSC keyword review `[Model: Sonnet]` — [detail](docs/todo/F616-seo-rules-guides-content-and-gsc-review.md)
-- **#617.** /puzzle/:id phone layout shift (CLS 0.37) when the board mounts `[Model: Sonnet]` — [detail](docs/todo/B617-puzzle-page-phone-cls.md)
+- **#618.** /puzzle/:id tablet portrait (769–860px) layout shift, CLS 0.61 `[Model: Sonnet]` — [detail](docs/todo/B618-puzzle-page-tablet-cls.md)

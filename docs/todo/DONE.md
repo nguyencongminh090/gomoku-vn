@@ -1,3 +1,4 @@
+- ✅ **#617.** /puzzle/:id phone layout shift (CLS 0.37) when the board mounts `[Model: Sonnet]` — [detail](B617-puzzle-page-phone-cls.md)
 - ✅ **#615.** SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links `[Model: Sonnet]` — [detail](F615-seo-entity-shell-ssr-and-i18n-links.md)
 - ✅ **#614.** SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD `[Model: Sonnet]` — [detail](F614-seo-url-hygiene-noindex-jsonld.md)
 - ✅ **#613.** Redesign signed-out landing to mimic the home page (desktop + phone) `[Model: Opus]` — [detail](F613-landing-mimics-home.md)
