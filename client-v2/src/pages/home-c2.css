@@ -173,20 +173,29 @@
 .c2-s3 { display: flex; flex-direction: column; justify-content: center; gap: 40px; padding: 40px 0; }
 .c2-five { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; --inset: calc((100% - 96px) / 10); }
 /* The board line the stones sit on, and the win line that draws through them once all five are down. */
-.c2-five::before, .c2-five::after { content: ""; position: absolute; top: 22px; left: var(--inset); right: var(--inset); border-radius: 2px; }
+.c2-five { --gap: 24px; }
+.c2-five::before { content: ""; position: absolute; top: 22px; left: var(--inset); right: var(--inset); border-radius: 2px; }
 .c2-five::before { height: 2px; margin-top: -1px; background: var(--c-border); }
-.c2-five::after { height: 6px; margin-top: -3px; background: color-mix(in srgb, var(--c-brand) 70%, transparent); transform: scaleX(0); transform-origin: left; transition: transform 700ms var(--hr-ease) 1100ms; } /* a line drawing itself (mockup-approved), not a UI entrance */
-.c2-five.is-in::after { transform: none; }
+/* #626: one segment per pair of neighbouring placed stones (from this stone's centre to the next one's); a dashed one to stone 5 when all four are placed. */
+.c2-five__col.has-seg::after { content: ""; position: absolute; z-index: -1; top: 19px; left: 50%; width: calc(100% + var(--gap)); height: 6px; border-radius: 2px;
+  background: color-mix(in srgb, var(--c-brand) 70%, transparent); transform: scaleX(0); transform-origin: left;
+  transition: transform 260ms var(--hr-ease) calc(700ms + var(--k) * 180ms); } /* a line drawing itself (mockup-approved), not a UI entrance */
+.c2-five__col.has-seg--open::after { background: repeating-linear-gradient(90deg, var(--c-brand) 0 9px, transparent 9px 16px); }
+.c2-five.is-in .c2-five__col.has-seg::after { transform: none; }
 .c2-five__col { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
 .c2-five__stone { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 12px; border-radius: 50%; background: var(--hr-stone-b-fill); color: var(--hr-stone-w); font-weight: 900; font-size: 17px;
   opacity: 0; transform: translateY(-28px) scale(1.25);
   transition: opacity 240ms ease calc(var(--k) * 200ms), transform 460ms cubic-bezier(.3, 1.45, .5, 1) calc(var(--k) * 200ms); }
 .c2-five.is-in .c2-five__stone { opacity: 1; transform: none; }
+.c2-five__stone.is-hollow { background: var(--c-surface); color: var(--c-ink-2); box-shadow: inset 0 0 0 2px var(--hr-stone-edge); }
+:root[data-mode="dark"] .c2-five__stone:not(.is-hollow):not(.c2-five__stone--me) { box-shadow: 0 0 0 1px var(--hr-stone-edge); }
 .c2-five__stone--me { opacity: 1; transform: none; background: var(--c-surface); color: var(--c-brand-text); box-shadow: inset 0 0 0 2px var(--c-brand); transition: background-color 300ms ease 800ms, color 300ms ease 800ms; }
 .c2-five.is-in .c2-five__stone--me { background: var(--c-brand); color: var(--c-on-brand); }
 .c2-five__img { width: 100%; max-width: 230px; border: 1px solid var(--c-border-light); }
 .c2-main .c2-five__t { margin: 6px 0 0; font-size: 22px; font-weight: 900; color: var(--c-ink); }
 .c2-main .c2-five__d { margin: 0; color: var(--c-ink-2); font-size: 15px; line-height: 1.45; }
+.c2-main .c2-five__n.is-next { color: var(--c-ink); font-weight: 800; font-size: 15px; min-height: 32px; align-items: center; }
+.c2-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .c2-main .c2-five__n { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 2px 0 0; color: var(--c-ink-2); font-weight: 600; font-size: 15px; }
 .c2-five__n b { font-size: 24px; font-weight: 900; color: var(--c-ink); font-variant-numeric: tabular-nums; }
 .c2-five__slot { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 24px 14px; border-radius: 18px; border: 1.5px dashed var(--c-brand); }
@@ -194,7 +203,7 @@
 
 /* 861-1100px: five columns of ~150px. Tighter gaps, a compact fifth button, teasers wrap under their number. */
 @media (max-width: 1100px) {
-  .c2-five { gap: 12px; --inset: calc((100% - 48px) / 10); }
+  .c2-five { gap: 12px; --gap: 12px; --inset: calc((100% - 48px) / 10); }
   .c2-main .c2-five__n { flex-wrap: wrap; }
   .c2-five__slot { padding: 20px 8px; }
   .c2-main .c2-five__slot .hr-play { gap: 8px; min-height: 48px; padding: 0 16px; font-size: 17px; white-space: nowrap; }
@@ -212,6 +221,6 @@
   .c2-main *, .c2-main *::before, .c2-main *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
   .c2-tilt { transition: none; }
   .c2-cue .icon { animation: none !important; }
-  .c2-five__stone, .c2-five::after { transition: none !important; }
+  .c2-five__stone, .c2-five__col::after { transition: none !important; }
   .c2-main a.c2-g:hover { transform: none; }
 }
