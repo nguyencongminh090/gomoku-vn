@@ -1045,3 +1045,19 @@ test('#611: the settings tab switches board look and tap mode live; the Board lo
   localStorage.clear();
   (window as any).BoardPrefs.reset();
 });
+
+// "Leave room" lands on the Rooms page; the match-end "Back to home" button still goes home.
+test('leaving a room opens the Rooms page, the match-end home button opens home', async () => {
+  const left = async (leave: () => void) => {
+    navigate('/'); navigate(roomPath(ID));
+    h.fire('room:joined', joined());
+    await flush();
+    leave();
+    h.fire('room:left');
+    await flush();
+    return [route.value.name, route.value.hash];
+  };
+  expect(await left(() => store.leaveRoom())).toEqual(['home', '#rooms']);
+  expect(await left(() => store.leaveRoom('/'))).toEqual(['home', '']);
+  expect(await left(() => {})).toEqual(['home', '#rooms']); // left by the server (another tab of this user)
+});
