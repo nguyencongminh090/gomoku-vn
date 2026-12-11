@@ -1,5 +1,5 @@
 # B617 — /puzzle/:id on phone shifts (CLS 0.37) when the board mounts
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-11 (branch `fix/puzzle-phone-cls`; 769–860px left to #618)
 **Area:** `client-v2/src/pages/puzzles_play.tsx`, its CSS
 **From:** #615 browser pass, 2026-12-11 (temp DB, 390×844, signed out)   **Depends:** —
 

@@ -134,18 +134,8 @@ export default function PuzzlesPlay() {
         }
         const p = data.puzzle;
 
-        let isMem = isMemberUser(cachedUser);
-        if (!cachedUser) {
-          try {
-            const meRes = await fetch('/api/rankings/me', { credentials: 'same-origin', signal: ac.signal });
-            if (meRes.ok) {
-              const m = await meRes.json().catch(() => ({})) as { userId?: string };
-              isMem = !!m.userId && !String(m.userId).startsWith('guest_');
-            }
-          } catch { isMem = false; }
-        }
-        if (ac.signal.aborted) return;
-
+        // No cached user = signed out: asking /api/rankings/me would only log a 401 (#617).
+        const isMem = isMemberUser(cachedUser);
         const isSolved = !!p.solved;
         setMember(isMem);
         setPuzzle(p);

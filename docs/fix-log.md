@@ -506,3 +506,4 @@
 | 2026-12-11 08:25 | B609 v2: phone Back left the room; now blocked while in a room, exit via Leave | [detail](fix-log/2026-12-11-b609-v2-room-back-lock.md) |
 | 2026-12-11 10:09 | B612 lone leaver was told the room auto-closed (idle); v2 notice never hid | [detail](fix-log/2026-12-11-b612-room-auto-closed-notice.md) |
 | 2026-12-11 12:08 | Phone quick match: "Huỷ tìm" was invisible in dark mode (cream pill, theme-coloured link; 1.06:1 → 10.79:1) | [detail](fix-log/2026-12-11-untracked-qm-cancel-contrast.md) |
+| 2026-12-11 15:22 | #617 /puzzle/:id phone CLS 0.37 → 0 (board box reserved ≤768px); signed-out 401 member probe dropped | [detail](fix-log/2026-12-11-b617-puzzle-phone-cls.md) |
