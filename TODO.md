@@ -17,3 +17,6 @@ in the detail file / fix-log).
 - **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - **#610.** v2: the phone's Back button leaves a tournament match room `[Model: Sonnet]` — [detail](docs/todo/B610-v2-phone-back-leaves-tournament-match.md)
+- **#614.** SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD `[Model: Sonnet]` — [detail](docs/todo/F614-seo-url-hygiene-noindex-jsonld.md)
+- **#615.** SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links `[Model: Sonnet]` — [detail](docs/todo/F615-seo-entity-shell-ssr-and-i18n-links.md)
+- **#616.** SEO content: bilingual rules/strategy guide pages & GSC keyword review `[Model: Sonnet]` — [detail](docs/todo/F616-seo-rules-guides-content-and-gsc-review.md)
