@@ -153,6 +153,22 @@
       + `<div class="rg-sec__body">${pointsHtml(sec, t)}<div class="rg-exs">${sec.examples.map((ex) => exampleHtml(ex, t)).join('')}</div></div></details>`;
   }
 
+  function guideLinksHtml(t) {
+    const isEn = (typeof global.getLanguage === 'function' && global.getLanguage() === 'en')
+      || (typeof document !== 'undefined' && document.documentElement.lang === 'en');
+    const pre = isEn ? '/en' : '';
+    const items = [
+      ['/rules', 'landing.guides_all'],
+      ['/guides/caro-rules', 'landing.guides_caro'],
+      ['/guides/renju', 'landing.guides_renju'],
+      ['/guides/wall-portal', 'landing.guides_wp'],
+    ];
+    return `<nav class="rg-full-links" aria-label="${esc(t('landing.guides_nav'))}">`
+      + `<span>${esc(t('guide.full_pages'))}</span> `
+      + items.map(([to, key]) => `<a href="${pre}${to}">${esc(t(key))}</a>`).join('')
+      + '</nav>';
+  }
+
   function render(container, { t, active = [], badgeKey = 'guide.in_use' }) {
     if (!container) return;
     const prior = new Map([...container.querySelectorAll('details[data-rule]')].map((node) => [node.dataset.rule, node.open]));
@@ -162,7 +178,7 @@
       return `<section class="rg-group" data-group="${g}" aria-labelledby="rg-${g}"><h3 id="rg-${g}" class="rg-group__t">${esc(t(`guide.group_${g}`))}</h3>`
         + '<div class="rg-group__rules">'
         + secs.map((s) => sectionHtml(s, t, active.includes(s.id), prior.get(s.id) ?? active.includes(s.id), badgeKey)).join('') + '</div></section>';
-    }).join('');
+    }).join('') + guideLinksHtml(t);
     if (focusedRule) container.querySelector(`[data-rule="${focusedRule}"] > summary`)?.focus({ preventScroll: true });
   }
 
