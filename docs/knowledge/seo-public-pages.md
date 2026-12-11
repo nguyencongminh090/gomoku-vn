@@ -46,7 +46,11 @@ Don't promise "chơi với máy" until the engine flag is on. English text only 
   with `xhtml:link` (caps halved to stay < 50 000 URLs). noindex pages: no hreflang.
 - Client: `/en` URL wins and is saved; switching language `replaceState`s to the other URL (no reload);
   every `location.pathname` parser must accept `^(?:/en)?`. Trap: nav hrefs in the DOM stay vi
-  (rewritten only on click) → crawlers find en pages via the sitemap. OG card images stay Vietnamese.
+  (rewritten only on click) → crawlers find en pages via the sitemap.
+- #615: OG cards follow the page language (`&lang=en`, hashed into `v`; the vi hash is unchanged). The v2 shell shows
+  the entity's name + meta description; the page redraws it while loading (`client-v2/src/seed.tsx`), because `render()`
+  drops server nodes the first client render doesn't have. On list pages draw the language link only after data, or
+  it is pushed down (CLS 0.17 measured).
 
 ## Sources
 SKILLS_TREE `knowledge/web-development/items/seo-js-rendering.md`, `seo-structured-data-sharing.md`,

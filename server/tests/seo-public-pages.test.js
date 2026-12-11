@@ -24,7 +24,7 @@ const { db } = require('../db/connection');
 require('../db/database');
 const { encodeMoves } = require('../db/moves-codec');
 const { clubVisible, renderEntity,
-  escapeHtml, jsonLdText, injectHead, seoPage, staticSeoPage, metaFor, cardVersion, OPEN, CLOSE, entityTitle, TITLE_MAX, DESC_MAX,
+  escapeHtml, jsonLdText, injectHead, seoPage, staticSeoPage, metaFor, loadCard, cardVersion, OPEN, CLOSE, entityTitle, TITLE_MAX, DESC_MAX,
 } = require('../seo/page-meta');
 const { enPrefix } = require('../seo/lang');
 const { STATIC_EN, GENERIC_EN } = require('../seo/meta-en');
@@ -337,6 +337,30 @@ describe('/og/<kind>/<key>.png', () => {
     for (const r of lines.rows) expect(await measure(r.text, r.size, r.weight)).toBeLessThanOrEqual(r.avail);
     expect(lines.rows[0].text.endsWith('…  ✓')).toBe(true);
     expect(lines.rows[1].text).toBe('Hà Thu');
+  });
+  test('#615: the en card has its own URL, version and cache file; the vi URL is unchanged', async () => {
+    const vi = new URL(metaFor('profile', { username: 'ana' }).image);
+    const en = new URL(metaFor('profile', { username: 'ana' }, 'en').image);
+    expect(vi.searchParams.get('lang')).toBeNull();
+    expect(en.searchParams.get('lang')).toBe('en');
+    expect(en.searchParams.get('v')).not.toBe(vi.searchParams.get('v'));
+    const [a, b] = [await get(vi.pathname + vi.search), await get(en.pathname + en.search)];
+    expect(b.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(isPng(b.raw)).toBe(true);
+    expect(b.raw.equals(a.raw)).toBe(false);
+  });
+  test.each([
+    ['profile', { username: 'ana' }, 'PLAYER', /30|rated games/],
+    ['replay', { id: 'g1' }, 'GAME', /won.*9 moves, Dec 5, 2026/],
+    ['replay', { id: 'tg1', source: 'tournament' }, 'TOURNAMENT GAME', /Chi won on time/],
+    ['puzzle', { id: 'pz-ok' }, 'PUZZLE', /Freestyle rules, 15×15 board/],
+    ['tournament', { id: 't-open' }, 'TOURNAMENT', /Swiss system, 2 players/],
+  ])('#615: en %s card carries English labels only', (kind, params, label, row) => {
+    const lines = cardLines(loadCard(kind, params), 'en');
+    expect(lines.label).toBe(label);
+    const text = lines.rows.map((r) => r.base || r.text).join(' | ');
+    expect(text).toMatch(row);
+    expect(text).not.toMatch(/ván|nước|người chơi|Luật|bàn|bắt đầu|thắng/);
   });
   test('card version changes when drawn fields change', () => {
     const c = { kind: 'profile', username: 'a', name: 'A', rating: 1500 };

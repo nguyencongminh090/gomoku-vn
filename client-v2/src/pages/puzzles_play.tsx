@@ -24,6 +24,7 @@ import { profilePath, puzzlePath, route } from '../router';
 import { me } from '../socket';
 import type { BoardApi, Cell, Color } from '../types';
 import { Avatar, Icon, Link } from '../ui';
+import { SeedSummary } from '../seed';
 import { BoardRenderer } from '../v1';
 
 interface ResultBanner {
@@ -355,6 +356,7 @@ export default function PuzzlesPlay() {
         </p>
 
         <div id="pz-error" class="pnote" hidden={!error}>{error}</div>
+        {!puzzle && <SeedSummary />}
 
         {puzzle && (
           <div id="pz-view" class={`pz-solve${exploring ? ' is-open' : ''}`}>

@@ -1,5 +1,5 @@
 # F615 — SEO crawlability: lightweight server HTML summaries in v2 shell, en OG cards & internal links
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-11 — `feature/seo-entity-shell`, merged to `dev`. Browser pass on a temp DB (desktop + 390px, vi/en): summaries survive first render.
 **Area:** `server/v2/{shell,serve}.js`, `server/seo/{og-image,page-meta}.js`, `client-v2/src/pages/{home,profile,puzzles_play,tournament,clubs}.tsx`, `client-v2/tests/shell.test.tsx`
 **From:** SEO audit 2026-12-11 ("Phân tích SEO." → "okay, TODO")   **Depends:** F614
 
@@ -28,3 +28,11 @@ Reuses existing `loadCard` and `shell.js` hydration path with minimal CPU/RAM ov
 - `curl` (no JS) on `/u/<user>`, `/puzzle/<id>`, `/tournament?id=<id>`, `/clubs` returns `<main>` + `<h1>` + entity summary matching `<head>` meta.
 - `/og/profile/<user>.png?lang=en&v=…` renders English labels; unit tests + `client-v2/tests/shell.test.tsx` + `npm test` pass.
 - Real-browser pass confirms zero hydration flicker / CLS on desktop + phone in vi & en.
+
+## Done notes (2026-12-11)
+- Cards: rooms → `/#rooms` (its text is about rooms), ranked → `/rankings`, puzzles, clubs → `/clubs`; `/tournaments` is linked by the nav only.
+- `/c/:slug` was in Problem but not in Scope: still nav only.
+- `?lang=en` leaves the puzzle prompt (author's Vietnamese) off the card.
+- CLS (phone): profile 0.015 vs 0.001 without the summary (+0.013 from this item, under 0.1); list pages ≤ 0.025.
+  On list pages the server language link disappears on first render and returns after data.
+- SW (`client/sw.js`) fetches documents from the network (offline page only), so no cached summary can be reused.

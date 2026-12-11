@@ -23,6 +23,7 @@ import {
 import { href, puzzlePath, route } from '../router';
 import { me } from '../socket';
 import { Icon, Link } from '../ui';
+import { LangLink } from '../seed';
 
 interface FilterState {
   level: PuzzleLevel | '';
@@ -402,6 +403,7 @@ export default function Puzzles() {
             </>
           )}
         </div>
+        {statusKey !== 'puzzles.loading' && <LangLink to="/puzzles" />}
       </main>
     </div>
   );
