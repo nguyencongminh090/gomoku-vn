@@ -381,3 +381,12 @@ test('Quick match emits match:join, shows searching + cancel, and auto-navigates
   expect(route.value.name).toBe('room');
   expect(route.value.query.get('id')).toBe('#QM7');
 });
+
+// B608: v1's lobby sheets paint every phone page dark unless <html> has gvn-session (v1: landing-gate.js).
+test('html.gvn-session follows the signed-in user', () => {
+  const cls = () => document.documentElement.classList.contains('gvn-session');
+  me.value = MEMBER;
+  expect(cls()).toBe(true);
+  me.value = null;
+  expect(cls()).toBe(false);
+});

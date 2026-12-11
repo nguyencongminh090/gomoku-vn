@@ -9,6 +9,8 @@ import type { User } from './types';
 
 export const me = signal<User | null>(GvnSession.getUser());
 export const online = signal(false);
+// v1's lobby sheets paint the guest landing unless <html> says signed in (v1: landing-gate.js, B608).
+effect(() => { document.documentElement.classList.toggle('gvn-session', !!me.value); });
 let client: SocketClientApi | null = null;
 let stopPageEffect: (() => void) | null = null;
 const binders: Array<(c: SocketClientApi) => void> = [];
