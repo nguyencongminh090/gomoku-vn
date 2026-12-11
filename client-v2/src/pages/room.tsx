@@ -107,7 +107,7 @@ function StartModal({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefin
           <div class="start-modal__divider" />
           {!done && !self!.ready && <button type="button" class="btn-primary" id="start-modal-btn" data-testid="ready" onClick={store.ready}>{matchEnd ? t('match_end.again', { n: played + 1, max }) : t('start_modal.btn_start')}</button>}
           {!done && self!.ready && <div class="start-modal__waiting">{t(matchEnd ? 'match_end.waiting' : 'start_modal.waiting')}</div>}
-          {matchEnd && <button type="button" class="btn-secondary start-modal__home" data-testid="match-home" onClick={store.leaveRoom}>{t('match_end.home')}</button>}
+          {matchEnd && <button type="button" class="btn-secondary start-modal__home" data-testid="match-home" onClick={() => store.leaveRoom('/')}>{t('match_end.home')}</button>}
         </div>
       )}
     </div>
