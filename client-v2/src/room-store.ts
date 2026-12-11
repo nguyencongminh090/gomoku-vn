@@ -64,6 +64,7 @@ export interface ChatLine { sys: boolean; text: string; from?: string; fromId?: 
 export const chat = signal<ChatLine[]>([]);
 /** Shown on every route (a room that closed, a refused create). */
 export const notice = signal('');
+const NOTICE_MS = 5000; // = the shell's info toast
 /** My live game while this tab shows another page: the opponent sees me as absent. */
 export const elsewhere = signal<string | null>(null);
 export const clock = new RoomClock();
@@ -803,6 +804,12 @@ clock.onTick = () => {
 /** Start following the route. After connect(), so a deep link to a room joins at once. */
 export function startRoomStore(): void {
   started = true;
+  // #612: the lobby notice hides by itself; a new one starts the time again.
+  effect(() => {
+    if (!notice.value) return;
+    const hide = setTimeout(() => { notice.value = ''; }, NOTICE_MS);
+    return () => clearTimeout(hide);
+  });
   effect(() => {
     const id = routeRoomId();
     const bare = !id && route.value.name === 'room';

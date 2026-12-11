@@ -1,3 +1,4 @@
+- ✅ **#612.** "Room auto-closed" notice on leaving a room, and never hiding `[Model: Sonnet]` — [detail](B612-room-auto-closed-notice.md)
 - ✅ **#611.** Room settings: quick board style and tap mode, back-to-room from Settings `[Model: Sonnet]` — [detail](F611-room-quick-look-settings.md)
 - ✅ **#606.** Phone landing: preload the hero photo (LCP ~2.4–2.6 s, request starts late) `[Model: Sonnet]` — [detail](F606-landing-hero-preload.md)
 - ✅ **#608.** v2 phone lobby painted with the dark guest background — [detail](B608-v2-phone-lobby-dark-background.md)

@@ -1031,8 +1031,11 @@ class RoomManager extends EventEmitter {
     return s;
   }
 
-  /** Destroy a room: clear references. Timers/listeners cleared by callers. */
-  _destroyRoom(roomId) {
+  /**
+   * Destroy a room: clear references. Timers/listeners cleared by callers.
+   * `reason` is 'idle' for the sweep only: that is the one teardown members are told about (#612).
+   */
+  _destroyRoom(roomId, reason) {
     const room = this.rooms.get(roomId);
     if (!room) return;
 
@@ -1049,7 +1052,7 @@ class RoomManager extends EventEmitter {
     room.gameLog = null;
 
     this.rooms.delete(roomId);
-    this.emit('room_destroyed', roomId);
+    this.emit('room_destroyed', roomId, reason);
   }
 
   /** Periodic cleanup: destroy rooms with no activity for IDLE_TIMEOUT_MS. */
@@ -1060,7 +1063,7 @@ class RoomManager extends EventEmitter {
       if (room.state === 'playing' || room.state === 'interrupted') continue;
       if (now - room.lastActivity >= config.IDLE_TIMEOUT_MS) {
         logger.info(`[RoomManager] Idle cleanup: destroying room ${roomId} (idle ${Math.round((now - room.lastActivity) / 1000)}s)`);
-        this._destroyRoom(roomId);
+        this._destroyRoom(roomId, 'idle');
       }
     }
   }

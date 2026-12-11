@@ -504,3 +504,4 @@
 | 2026-12-11 05:32 | B608 v2: signed-in phone lobby/tournament list painted dark (missing html.gvn-session) | [detail](fix-log/2026-12-11-b608-v2-gvn-session.md) |
 | 2026-12-11 05:38 | #606 phone landing LCP: AVIF hero (121→47 kB, WebP fallback) + deprioritise signed-out landing JS; local LCP 2.30→1.23 s | [detail](fix-log/2026-12-11-f606-landing-avif-head-priority.md) |
 | 2026-12-11 08:25 | B609 v2: phone Back left the room; now blocked while in a room, exit via Leave | [detail](fix-log/2026-12-11-b609-v2-room-back-lock.md) |
+| 2026-12-11 10:09 | B612 lone leaver was told the room auto-closed (idle); v2 notice never hid | [detail](fix-log/2026-12-11-b612-room-auto-closed-notice.md) |
