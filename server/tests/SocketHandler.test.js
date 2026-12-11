@@ -387,6 +387,24 @@ describe('SocketHandler — connection with no surviving room (restart-hang)', (
   /** A connection that replaces an earlier one — the client sets this auth flag. */
   const RECONNECT = { reconnect: true };
 
+  // #612: every teardown path goes through `room_destroyed`; only the idle sweep is an "auto-closed".
+  test.each([
+    ['the last member leaving', undefined, false],
+    ['the idle sweep', 'idle', true],
+  ])('room_destroyed after %s (reason %s) announces auto-close: %s', (_label, reason, announced) => {
+    mockRoomManager.on.mockClear();
+    const io = makeIo();
+    io.in = jest.fn(() => ({ socketsLeave: jest.fn() }));
+    init(io);
+    const [, onDestroyed] = mockRoomManager.on.mock.calls.find(([event]) => event === 'room_destroyed');
+
+    onDestroyed('#612', reason);
+
+    const sent = (io._toEmitted['#612'] || []).filter((e) => e.event === 'room:destroyed');
+    expect(sent.map((e) => e.data.code)).toEqual(announced ? ['ROOM_AUTO_CLOSED'] : []);
+    expect(io.in).toHaveBeenCalledWith('#612'); // the socket.io room is emptied either way
+  });
+
   test('a reconnect whose room no longer exists is told, instead of being left waiting', () => {
     const io = makeIo();
     init(io);

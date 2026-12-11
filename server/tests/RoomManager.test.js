@@ -186,6 +186,23 @@ describe('RoomManager — per-IP room quota', () => {
     expect(roomManager.createRoom(user(IP_A)).room).toBeDefined();
   });
 
+  test('only the idle sweep marks room_destroyed as idle (#612)', () => {
+    const reasons = [];
+    const listener = (_roomId, reason) => reasons.push(reason);
+    roomManager.on('room_destroyed', listener);
+    try {
+      const host = user(IP_A);
+      roomManager.createRoom(host);
+      roomManager.leaveRoom(host.userId);
+      const { room } = roomManager.createRoom(user(IP_A));
+      room.lastActivity = Date.now() - realConfig.IDLE_TIMEOUT_MS - 1;
+      roomManager._idleCleanup();
+    } finally {
+      roomManager.off('room_destroyed', listener);
+    }
+    expect(reasons).toEqual([undefined, 'idle']);
+  });
+
   test('quota is freed by _destroyRoom directly (any future teardown path)', () => {
     const rooms = createN(realConfig.MAX_ROOMS_PER_IP, IP_A);
     expect(roomManager.createRoom(user(IP_A)).error).toBeTruthy();
