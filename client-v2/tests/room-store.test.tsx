@@ -210,6 +210,16 @@ test('room closed while in it → home with the reason', () => {
   expect([route.value.name, store.notice.value, store.room.value]).toEqual(['home', 'closed', null]);
 });
 
+test('the closing reason hides by itself, and a newer one gets its full time (#612)', async () => {
+  h.fire('room:destroyed', { message: 'closed' });
+  await vi.advanceTimersByTimeAsync(4000);
+  store.notice.value = 'newer';
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(store.notice.value).toBe('newer');
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(store.notice.value).toBe('');
+});
+
 test('a join refused by the tab limit is sent again when admitted', () => {
   navigate('/'); navigate(roomPath(ID));
   h.client.enter.mockClear();
