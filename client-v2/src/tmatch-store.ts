@@ -17,6 +17,7 @@ import { RoomClock } from './clock';
 import { movesView, type MovesView } from './room-dom';
 import { stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
+import { getClickMode } from './click-mode';
 import { navigate, route, tournamentMatchPath, tournamentPath } from './router';
 import { pushToast } from './shell-store';
 import { getClient, me, onClient, onDisconnect } from './socket';
@@ -288,11 +289,9 @@ export function mountBoard(host: HTMLElement): () => void {
   wrap.id = 'board-wrap';
   wrap.appendChild(svg);
   host.appendChild(wrap);
-  let clickMode = 'double';
-  try { if (localStorage.getItem('gomoku_click_mode') === 'single') clickMode = 'single'; } catch { /* ignore */ }
   const b = new BoardRenderer(svg, {
     boardSize: gs?.boardSize ?? 15,
-    clickMode,
+    clickMode: getClickMode(),
     displayMode: boardDisplayMode(),
     onCellClick: cellClick,
   });
@@ -300,10 +299,8 @@ export function mountBoard(host: HTMLElement): () => void {
   drawBoard();
   const onResize = () => b.resize();
   const onDisplay = () => drawBoard();
-  const onClickMode = (e: Event) => {
-    const mode = (e as CustomEvent<{ mode?: string }>).detail?.mode;
-    if (mode === 'single' || mode === 'double') (b as any).clickMode = mode;
-  };
+  // A cell already picked in 2-tap mode is dropped, as in casual rooms.
+  const onClickMode = () => { (b as any).clickMode = getClickMode(); b.clearPending(); };
   window.addEventListener('resize', onResize);
   window.addEventListener('displaymodechange', onDisplay);
   window.addEventListener('clickmodechange', onClickMode);

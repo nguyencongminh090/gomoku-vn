@@ -12,9 +12,10 @@ import '@v1/css/tournament.css';
 import '@v1/css/shell.css';
 import '@v1/css/settings-panel.css';
 import '@v1/css/room-arena.css';
+import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { CONFIRM_MS, Face, isPhone, useArmed } from '../room-extras';
+import { CONFIRM_MS, ClickModeButton, Face, isPhone, useArmed } from '../room-extras';
 import { lockBack, navigate, route, tournamentPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
@@ -485,6 +486,7 @@ export default function TournamentMatchPage() {
           <div class="stage" aria-hidden="true" />
           <div class="rdock" id="rdock">
             <ChatInput />
+            {phone && isPlayer() ? <ClickModeButton /> : null}
             <button class="rdock__btn" id="btn-sheet" type="button" data-testid="tmatch-sheet-open" aria-expanded={open} aria-controls="rsheet" title={t('room.sheet_open')} aria-label={t('room.sheet_open')} onClick={() => setSheetOpen(!open)}>
               <Icon name="ph-regular-chat-circle" />{unread > 0 && phone && <span class="rdock__badge" id="sheet-badge">{unread > 9 ? '9+' : unread}</span>}
             </button>
