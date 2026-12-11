@@ -501,4 +501,5 @@
 | 2026-12-10 23:34 | #599 v2 room: post-game engine analysis button removed (prototype leftover; analysis stays on Replay) | [detail](fix-log/2026-12-10-f599-v2-room-engine-button.md) |
 | 2026-12-11 00:01 | #606 phone landing: preload the hero photo; starts earlier, no LCP gain locally or via dev tunnel, not deployed | [detail](fix-log/2026-12-11-f606-landing-hero-preload.md) |
 | 2026-12-11 04:48 | #607 hourly WAL checkpoint fsyncs stalled the game thread (up to 85 ms on prod); now runs in a worker | [detail](fix-log/2026-12-11-b607-wal-checkpoint-worker.md) |
+| 2026-12-11 05:32 | B608 v2: signed-in phone lobby/tournament list painted dark (missing html.gvn-session) | [detail](fix-log/2026-12-11-b608-v2-gvn-session.md) |
 | 2026-12-11 05:38 | #606 phone landing LCP: AVIF hero (121→47 kB, WebP fallback) + deprioritise signed-out landing JS; local LCP 2.30→1.23 s | [detail](fix-log/2026-12-11-f606-landing-avif-head-priority.md) |

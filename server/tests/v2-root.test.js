@@ -321,3 +321,11 @@ describe('rollback: V2_ROOT off', () => {
     expect((await get(s, p)).status).toBe(418);
   });
 });
+
+test('a signed-in shell marks <html> gvn-session, so v1 sheets do not paint the guest background (B608)', () => {
+  const manifest = { routes: {}, i18n: {}, text: { vi: {}, en: {} } };
+  for (const name of ['home', 'tournament']) {
+    expect(renderShell(INDEX, manifest, name, 'vi', { signedIn: true })).toContain('<html lang="vi" class="gvn-session"');
+    expect(renderShell(INDEX, manifest, name, 'vi')).not.toContain('gvn-session');
+  }
+});
