@@ -61,6 +61,7 @@ const fmt = (n: number) => new Intl.NumberFormat(lang.value === 'en' ? 'en-US' :
 function useTeasers(member: boolean) {
   const [elo, setElo] = useState<{ top: number | null; mine: number | null }>({ top: null, mine: null });
   const [clubs, setClubs] = useState<number | null>(null);
+  const [myClubs, setMyClubs] = useState(0); // #626: stone 4 is placed once the member is in a club
   useEffect(() => {
     const ac = new AbortController();
     const get = (u: string) => fetch(u, { credentials: 'same-origin', signal: ac.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -71,10 +72,12 @@ function useTeasers(member: boolean) {
       const mine = cat ? me?.ratings?.[cat]?.rating : undefined;
       setElo({ top: typeof list?.players?.[0]?.rating === 'number' ? list.players[0].rating : null, mine: typeof mine === 'number' ? mine : null });
     });
+    // Guests are not asked for /clubs/mine either: it is member-only (401 = console error).
+    if (member) void get('/api/clubs/mine').then((j) => { if (!ac.signal.aborted && Array.isArray(j?.clubs)) setMyClubs(j.clubs.length); });
     void get('/api/clubs?limit=1').then((j) => { if (!ac.signal.aborted && typeof j?.pagination?.total === 'number') setClubs(j.pagination.total); });
     return () => ac.abort();
   }, [member]);
-  return { elo, clubs };
+  return { elo, clubs, myClubs };
 }
 
 export interface HomeC2Props {
@@ -249,12 +252,22 @@ export function HomeC2(p: HomeC2Props) {
       action: t('home.details'), to: m.state === 'InProgress' ? tournamentMatchPath(m.tournamentId, m.pairingId) : tournamentPath(m.tournamentId) });
   }
 
+  // #626: a stone is placed (solid) once the member has done that thing; guests keep the public numbers on hollow stones.
+  const myTours = (data?.tournaments ?? []).filter((x) => x.registered).length;
+  const placed = p.member ? [(learn?.solved ?? 0) >= 1, teasers.elo.mine != null, myTours > 0, teasers.myClubs > 0] : [false, false, false, false];
+  const nPlaced = placed.filter(Boolean).length;
+  const mineN = (n: number, key: string) => <><b>{fmt(n)}</b><span>{t(key)}</span></>;
   const stones = [
     { key: 'learn', img: learnImg, to: '/puzzles', n: learn?.solved != null && p.member ? <><b>{count(learn.solved)}</b><span>{t('home2.n_solved', { total: count(learn.total) })}</span></> : <><b>{count(learn?.total)}</b><span>{t('home2.n_puzzles')}</span></> },
     { key: 'rank', img: rankImg, to: '/rankings', n: p.member && teasers.elo.mine != null ? <><b>{count(teasers.elo.mine)}</b><span>{t('home2.n_my_elo')}</span></> : <><b>{count(teasers.elo.top)}</b><span>{t('home2.n_top_elo')}</span></> },
     { key: 'tour', img: tourImg, to: '/tournaments', n: <><b>{data ? fmt(openTours) : '–'}</b><span>{t('home2.n_tour')}</span></> },
     { key: 'clubs', img: clubsImg, to: '/clubs', n: <><b>{count(teasers.clubs)}</b><span>{t('home2.n_clubs')}</span></> },
-  ];
+  ].map((s, i) => {
+    if (!p.member) return s;
+    if (!placed[i]) return { ...s, next: true, n: t(`home2.next_${s.key}`) };
+    return s.key === 'tour' ? { ...s, n: mineN(myTours, 'home2.n_tour_mine') } : s.key === 'clubs' ? { ...s, n: mineN(teasers.myClubs, 'home2.n_clubs_mine') } : s;
+  });
+  const fiveLead = !p.member ? t('home2.five_lead_out') : nPlaced < 4 ? t('home2.five_lead_n', { n: nPlaced }) : t('home2.five_lead');
 
   return (
     <div class="c2-root" ref={root as never}>
@@ -342,15 +355,15 @@ export function HomeC2(p: HomeC2Props) {
       </section>
 
       <section class="c2-s c2-s3" aria-labelledby="c2-five-h">
-        <header class="c2-s__head c2-s__head--c"><h2 class="hr-h2" id="c2-five-h">{t('home2.five_h')}</h2><p class="hr-lead">{t('home2.five_lead')}</p></header>
+        <header class="c2-s__head c2-s__head--c"><h2 class="hr-h2" id="c2-five-h">{t('home2.five_h')}</h2><p class="hr-lead">{fiveLead}</p></header>
         <ol class={`c2-five${fiveIn ? ' is-in' : ''}`}>
           {stones.map((s, i) => (
-            <li key={s.key} class="c2-five__col" style={{ '--k': String(i) }}>
-              <span class="c2-five__stone" aria-hidden="true">{i + 1}</span>
+            <li key={s.key} class={`c2-five__col${placed[i] && placed[i + 1] ? ' has-seg' : ''}${i === 3 && nPlaced === 4 ? ' has-seg has-seg--open' : ''}`} style={{ '--k': String(i) }}>
+              <span class={`c2-five__stone${placed[i] ? '' : ' is-hollow'}`} aria-hidden="true">{i + 1}</span>
               <img class="hr-spot c2-five__img" src={s.img} width={960} height={640} alt="" loading="lazy" decoding="async" />
-              <h3 class="c2-five__t">{t(`home2.${s.key}`)}</h3>
+              <h3 class="c2-five__t">{t(`home2.${s.key}`)}{placed[i] && <span class="c2-sr">, {t('home2.done_sr')}</span>}</h3>
               <p class="c2-five__d">{t(`home2.${s.key}_d`)}</p>
-              <p class="c2-five__n">{s.n}</p>
+              <p class={`c2-five__n${'next' in s ? ' is-next' : ''}`}>{s.n}</p>
               <a class="hr-link" href={href(s.to)} onClick={link(s.to)}>{t(`home2.go_${s.key}`)}<Ic name="ph-regular-arrow-right" /></a>
             </li>
           ))}

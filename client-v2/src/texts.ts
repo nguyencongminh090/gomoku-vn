@@ -32,6 +32,9 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'home2.tour': 'Giải đấu', 'home2.tour_d': 'Dự giải Thụy Sĩ, vòng tròn hay loại trực tiếp.', 'home2.go_tour': 'Xem giải đấu',
     'home2.clubs': 'Hội nhóm', 'home2.clubs_d': 'Lập hoặc vào câu lạc bộ để chơi cùng nhóm.', 'home2.go_clubs': 'Tìm hội nhóm',
     'home2.n_solved': '/ {total} bài đã giải', 'home2.n_puzzles': 'bài puzzle', 'home2.n_my_elo': 'điểm Elo của bạn', 'home2.n_top_elo': 'Elo cao nhất',
+    'home2.five_lead_n': 'Bạn đã đặt {n}/4 quân. Quân thứ năm là một ván thật.', 'home2.five_lead_out': 'Bốn quân đang chờ bạn đặt trên Play3CR.', 'home2.done_sr': 'đã hoàn thành',
+    'home2.next_learn': 'Giải bài đầu tiên', 'home2.next_rank': 'Chơi ván xếp hạng đầu tiên', 'home2.next_tour': 'Đăng ký một giải', 'home2.next_clubs': 'Vào một hội',
+    'home2.n_tour_mine': 'giải bạn đã đăng ký', 'home2.n_clubs_mine': 'hội của bạn',
     'home2.n_tour': 'giải đang mở đăng ký', 'home2.n_clubs': 'hội đang hoạt động', 'home2.about': 'Play3CR là gì',
   },
   en: {
@@ -63,6 +66,9 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'home2.tour': 'Tournaments', 'home2.tour_d': 'Swiss, round robin or knockout events.', 'home2.go_tour': 'See tournaments',
     'home2.clubs': 'Clubs', 'home2.clubs_d': 'Start or join a club to play with your group.', 'home2.go_clubs': 'Find a club',
     'home2.n_solved': '/ {total} solved', 'home2.n_puzzles': 'puzzles', 'home2.n_my_elo': 'your Elo', 'home2.n_top_elo': 'top Elo',
+    'home2.five_lead_n': 'You have placed {n} of 4 stones. The fifth is a real game.', 'home2.five_lead_out': 'Four stones are waiting for you on Play3CR.', 'home2.done_sr': 'done',
+    'home2.next_learn': 'Solve your first puzzle', 'home2.next_rank': 'Play your first rated game', 'home2.next_tour': 'Enter a tournament', 'home2.next_clubs': 'Join a club',
+    'home2.n_tour_mine': 'tournaments you entered', 'home2.n_clubs_mine': 'your clubs',
     'home2.n_tour': 'open for entry', 'home2.n_clubs': 'active clubs', 'home2.about': 'About Play3CR',
   },
 };

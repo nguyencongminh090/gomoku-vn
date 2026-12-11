@@ -1,0 +1,12 @@
+/* #626 mockup: five stones as the visitor's own progress. Overrides c2.css slide 3 only. */
+.c2-five::after { display: none; }
+.c2-five__stone.is-hollow { background: var(--c-surface); color: var(--c-ink-2); box-shadow: inset 0 0 0 2px var(--hr-stone-edge); }
+:root[data-mode="dark"] .c2-five__stone:not(.is-hollow):not(.c2-five__stone--me) { box-shadow: 0 0 0 1px var(--hr-stone-edge); }
+/* One segment per neighbouring pair: from this stone's centre to the next one's. */
+.c2-five__col.has-seg::after { content: ""; position: absolute; z-index: -1; top: 19px; left: 50%; width: calc(100% + 24px); height: 6px;
+  background: color-mix(in srgb, var(--c-brand) 70%, transparent); transform: scaleX(0); transform-origin: left;
+  transition: transform 260ms var(--hr-ease) calc(700ms + var(--k) * 180ms); }
+.c2-five__col.has-seg--open::after { background: repeating-linear-gradient(90deg, var(--c-brand) 0 9px, transparent 9px 16px); }
+.c2-five.is-in .c2-five__col.has-seg::after { transform: none; }
+@media (max-width: 1199px) { .c2-five__col.has-seg::after { width: calc(100% + 12px); } }
+.c2-five__n.is-next { color: var(--c-ink); font-weight: 800; min-height: 32px; align-items: center; }
