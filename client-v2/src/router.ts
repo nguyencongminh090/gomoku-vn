@@ -79,6 +79,35 @@ function allowNavigate(to: string): boolean {
   return true;
 }
 
+// #609: while a room is shown, the system Back button / swipe must not leave it. navigate() (menu, Leave) still does.
+let backBlocked: (() => void) | null = null;
+
+/** History state of an entry that has another entry of this app under it. */
+const APP = { app: true };
+
+/**
+ * Block history traversal until the returned release() runs. A page opened straight on this URL (invite link, reload
+ * after one) has nothing under it, so Back would leave the site: put Home there. Done only after a tap or key press —
+ * Chrome's Back skips entries added by a page the user never touched.
+ */
+export function lockBack(onBlocked: () => void): () => void {
+  backBlocked = onBlocked;
+  const events = ['pointerup', 'keydown'] as const;
+  const disarm = () => events.forEach((e) => window.removeEventListener(e, arm, true));
+  const arm = () => {
+    disarm();
+    if (history.state?.app) return;
+    const here = location.pathname + location.search + location.hash;
+    history.replaceState(null, '', href('/'));
+    history.pushState(APP, '', here);
+  };
+  if (!history.state?.app) {
+    if ((navigator as any).userActivation?.hasBeenActive) arm();
+    else events.forEach((e) => window.addEventListener(e, arm, true));
+  }
+  return () => { disarm(); backBlocked = null; };
+}
+
 /** App path ('/rankings?x=1') → real URL, keeping the language prefix of the current one. */
 export function href(to: string): string {
   return (/^\/en(\/|$)/.test(location.pathname) ? '/en' : '') + appBase() + to;
@@ -87,7 +116,8 @@ export function href(to: string): string {
 export function navigate(to: string, opts: { replace?: boolean; force?: boolean } = {}): boolean {
   if (!opts.force && !allowNavigate(to)) return false;
   const target = href(to);
-  history[opts.replace ? 'replaceState' : 'pushState'](null, '', target);
+  if (opts.replace) history.replaceState(history.state, '', target);
+  else history.pushState(APP, '', target);
   lastUrl = location.pathname + location.search + location.hash;
   route.value = parse(location);
   if (!opts.replace) window.scrollTo(0, 0);
@@ -101,8 +131,9 @@ export function startRouter(): void {
   route.value = parse(location);
   window.addEventListener('popstate', () => {
     const next = location.pathname + location.search + location.hash;
-    if (!allowNavigate(next)) {
-      history.pushState(null, '', lastUrl);
+    if (backBlocked || !allowNavigate(next)) {
+      history.pushState(APP, '', lastUrl);
+      backBlocked?.();
       return;
     }
     lastUrl = next;
@@ -112,7 +143,7 @@ export function startRouter(): void {
 
 /** Same route under the other language's prefix (#548: the URL language wins on reload). */
 export function switchPrefix(l: 'vi' | 'en'): void {
-  history.replaceState(null, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search + location.hash);
+  history.replaceState(history.state, '', (l === 'en' ? '/en' : '') + location.pathname.replace(/^\/en(?=\/|$)/, '') + location.search + location.hash);
   lastUrl = location.pathname + location.search + location.hash;
 }
 

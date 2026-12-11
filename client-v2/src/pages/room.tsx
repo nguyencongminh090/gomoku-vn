@@ -13,7 +13,8 @@ import { Bubble, CONFIRM_MS, Face, Moves, Passing, Pills, QrDialog, RulesBody, S
 import { bindRoomKeyboard } from '../room-keyboard';
 import { getClickMode, setClickMode } from '../click-mode';
 import * as store from '../room-store';
-import { href, navigate, roomPath } from '../router';
+import { href, lockBack, navigate, roomPath } from '../router';
+import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
 import { Icon, Link, Seg } from '../ui';
@@ -711,6 +712,14 @@ export default function Room() {
     return () => document.removeEventListener('keydown', key);
   }, [open]);
   const r = store.room.value;
+  // #609: once in a room (seated or watching), only the room's own controls leave it, not the phone's Back button.
+  const joined = !!r;
+  useEffect(() => {
+    if (!joined) return undefined;
+    let hint = '';
+    const release = lockBack(() => { dismissToast(hint); hint = pushToast({ kind: 'info', text: t('v2.back_locked') }); });
+    return () => { release(); dismissToast(hint); };
+  }, [joined]);
   const g = store.game.value;
   const player = !!g?.players.some((p) => p.userId === myId());
   const live = !!g && g.status !== 'finished';
