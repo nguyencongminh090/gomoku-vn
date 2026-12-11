@@ -48,7 +48,7 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
 const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
-const { seoPage, staticSeoPage } = require('./seo/page-meta');
+const { seoPage, staticSeoPage, clubVisible } = require('./seo/page-meta');
 const { enPrefix } = require('./seo/lang');
 const { ogImageRouter } = require('./seo/og-image');
 const { sitemapEntities } = require('./seo/sitemap-entities');
@@ -236,7 +236,7 @@ app.use('/api/dm', dmRouter);
 
 // Public profile page: /u/<username> — same HTML for every name; profile.js reads the path.
 // Club pages: /clubs.html (discover) and /c/<slug> (one club).
-app.get('/c/:slug', staticSeoPage(path.join(clientPath, 'club.html'), 'club', setHtmlHeaders));
+app.get('/c/:slug', staticSeoPage(path.join(clientPath, 'club.html'), 'club', setHtmlHeaders, (req) => !clubVisible(req.params.slug)));
 
 // Puzzles (B203 7a-2): /puzzles (list) and /puzzle/<id> (solve); puzzle.js reads the path.
 app.get('/puzzles', staticSeoPage(path.join(clientPath, 'puzzles.html'), 'puzzles', setHtmlHeaders));

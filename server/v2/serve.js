@@ -25,7 +25,8 @@ const directRoute = require('../socket/direct-route');
 const { geoFromHeaders } = require('../utils/geo');
 const { readSessionIdFromHeader } = require('../utils/session-cookie');
 const { ROUTES, routeFor, shellLang, renderShell } = require('./shell');
-const { v1SeoTags } = require('./seo-head');
+const { v1Seo } = require('./seo-head');
+const { cleanUrls, HTML_TO_CLEAN } = require('../seo/urls');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -186,10 +187,16 @@ function createV2RootPages({ distDir = DIST, clientDir } = {}) {
     }
     const name = routeFor(p);
     if (!name || !dist.exists()) return next();
-    let seo;
-    try { seo = v1SeoTags(name, routeQuery(p, searchOf(req)), req.lang === 'en' ? 'en' : 'vi', clientDir); } catch (err) { return next(err); }
+    // #614: one URL per page. 301 for crawlers, no-store so no browser keeps the hop after a V2_ROOT rollback
+    // (v1AliasRouter sends the clean path back here). Only with a build: without one v1 would bounce it back.
+    if (cleanUrls() && Object.hasOwn(HTML_TO_CLEAN, p)) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.redirect(301, `${req.lang === 'en' ? '/en' : ''}${HTML_TO_CLEAN[p]}${searchOf(req)}`);
+    }
+    let seo; let missing;
+    try { ({ tags: seo, missing } = v1Seo(name, routeQuery(p, searchOf(req)), req.lang === 'en' ? 'en' : 'vi', clientDir)); } catch (err) { return next(err); }
     isolate(res);
-    return sendPage(res, dist.load(), 200, name, shellLang(req), { app: '', seo, signedIn: signedIn(req), list: tournamentList(name, req) });
+    return sendPage(res, dist.load(), missing ? 404 : 200, name, shellLang(req), { app: '', seo, signedIn: signedIn(req), list: tournamentList(name, req) });
   });
 
   /** Sends the SPA's not-found page; false when there is no build (the caller serves v1's). */
