@@ -1,5 +1,5 @@
 # F614 — SEO quick wins: align v2/canonical URLs, missing noindex, robots/sitemap hygiene & JSON-LD
-**Status:** ✅ DONE 2026-12-11 (branch `feature/seo-url-hygiene`; not committed, not deployed)
+**Status:** ✅ DONE 2026-12-11 — merged to `dev` 1b3c7c0d, on prod 2026-12-11 (not `main`); verified on play3cr.win. GSC sitemap resubmit pending.
 **Area:** `server/middleware/seo.js`, `server/seo/{page-meta,meta-en,sitemap-entities}.js`, `server/v2/{seo-head,serve,shell}.js`, `client/{index,social,tournament-match,profile,club}.html`, `client-v2/src/{nav,router,app}.tsx`
 **From:** SEO audit 2026-12-11 ("Phân tích SEO." → "okay, TODO")   **Depends:** F545, F546, F548, F599
 
@@ -36,4 +36,4 @@ Fixes crawl-signal split, index bloat, and brand SERP signals with low-risk edit
 - `/tournaments` signed out: stays noindex and out of the sitemap (no public list to index); nav unchanged.
 - `/c/:slug`: noindex, 404 for unknown/hidden. 404 = what the logged-out API hides; a DB error stays 200.
 - Verified: `npm test` 7098, client-v2 313 + typecheck, cache-bust OK; headless Chromium on a throwaway DB with V2_ROOT on, then off with the same profile.
-- Unchanged: a missing tournament still client-redirects to `/login` (status is now 404). Prod needs server + v2 dist deploy; then recheck GSC.
+- Unchanged: a missing tournament still client-redirects to `/login` (status is now 404). GSC: resubmit the sitemap, recheck canonicals.
