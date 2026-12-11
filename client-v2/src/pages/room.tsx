@@ -11,11 +11,12 @@ import type { Armed } from '../room-extras';
 import { burst } from '../room-dom';
 import { Bubble, CONFIRM_MS, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
 import { bindRoomKeyboard } from '../room-keyboard';
+import { getClickMode, setClickMode } from '../click-mode';
 import * as store from '../room-store';
 import { href, navigate, roomPath } from '../router';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { Icon, Link } from '../ui';
+import { Icon, Link, Seg } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
@@ -476,6 +477,24 @@ function Volumes() {
   );
 }
 
+// The two look/input choices a player changes mid-game; colours and the rest stay in Settings (#611).
+function QuickLook() {
+  const [, bump] = useState(0);
+  const prefs = (window as any).BoardPrefs;
+  const row = (label: string, options: Array<[string, string]>, active: string, onPick: (v: string) => void) => (
+    <div class="setting-row">
+      <span class="setting-label">{label}</span>
+      <Seg label={label} options={options} active={active} onPick={(v) => { onPick(v); bump((n) => n + 1); }} />
+    </div>
+  );
+  return (
+    <>
+      {row(t('board.theme'), [['paper', t('board.theme_paper')], ['stone', t('board.theme_stone')]], prefs.get().theme, (theme) => prefs.set({ theme }))}
+      {row(t('gset.click_mode_default'), [['single', t('settings.click_single')], ['double', t('settings.click_double')]], getClickMode(), setClickMode)}
+    </>
+  );
+}
+
 function Settings({ r }: { r: RoomData }) {
   const host = r.hostId === myId() && r.state !== 'playing';
   const group = (title: string, hint: string, body: preact.ComponentChildren) => (
@@ -490,7 +509,8 @@ function Settings({ r }: { r: RoomData }) {
         {group('settings.group_room', host ? 'settings.group_room_hint_host' : 'settings.group_room_hint_guest',
           host ? <RoomForm r={r} /> : <p class="settings-summary" data-testid="settings-summary">{summary(r.settings)}</p>)}
         {group('settings.group_personal', 'settings.group_personal_hint', <>
-          <Link class="board-look-link" to="/settings#look">
+          <QuickLook />
+          <Link class="board-look-link" to={`/settings?return=${encodeURIComponent(roomPath(r.roomId))}#look`}>
             <span class="board-look-link__t"><b>{t('room.board_look')}</b><small>{t('room.board_look_hint')}</small></span>
             <Icon name="ph-regular-caret-right" />
           </Link>

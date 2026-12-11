@@ -64,7 +64,7 @@ export interface SocketClientApi {
 }
 export interface SocketClientCtor { new(): SocketClientApi; shared(): SocketClientApi; assignmentHandler?: (a: unknown) => boolean }
 export interface BoardApi {
-  svg: SVGSVGElement; boardSize?: number; optimisticStone: (Cell & { color: Color; warning?: boolean }) | null;
+  svg: SVGSVGElement; boardSize?: number; clearPending(): void; optimisticStone: (Cell & { color: Color; warning?: boolean }) | null;
   setState(s: object): void; resize(): void; setOptimisticStone(s: (Cell & { color: Color }) | null): void;
   markOptimisticWarning(): void; destroy(): void;
 }
