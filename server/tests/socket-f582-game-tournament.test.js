@@ -59,7 +59,7 @@ describe('GameHandler non-move events', () => {
   test('hot-path events stay unwrapped', () => {
     const s = mkSocket(); GameHandler.register(io, s);
     expect(typeof s.h['game:move2']).toBe('function');
-    expect(typeof s.h['game:move']).toBe('function');
+    expect(s.h['game:move']).toBeUndefined(); // #634: legacy object form dropped
   });
 
   test.each(NO_PAYLOAD)('%s: any payload / extra args / ack never throws and never answers bad_payload', (ev) => {

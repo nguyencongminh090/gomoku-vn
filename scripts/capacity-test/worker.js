@@ -158,7 +158,7 @@ async function playOneRoom(roomIndex) {
       const errorPromise = once(mover, 'game:error', 4000).then((e) => { throw new Error(e.message); });
 
       const t0 = Date.now();
-      mover.emit('game:move', cell);
+      mover.emit('game:move2', [cell.x, cell.y]);
       let moved;
       try {
         moved = await Promise.race([movedPromise, errorPromise]);

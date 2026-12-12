@@ -272,6 +272,25 @@ describe('presence aggregation (away = all tabs away; offline = last tab gone)',
   });
 });
 
+describe('#634: legacy object-form game:move (dropped, F631 item 5)', () => {
+  test('a cached client\'s game:move is ignored: no ack, no reply, board unchanged, socket stays up; game:move2 still plays', async () => {
+    const { room, engine } = makeLiveGameRoom('a', 'b');
+    const a1 = await openTab('a', { sid: 'sess-a', clientId: 'a1', roomPage: true, roomId: room.roomId });
+    await sync(a1);
+    a1.log.length = 0;
+    const ack = jest.fn();
+    a1.emit('game:move', { x: 7, y: 7, moveId: 'old-1' }, ack);
+    await sync(a1);
+    expect(ack).not.toHaveBeenCalled();
+    expect(a1.log.filter((e) => /^game:(moved2|error)$/.test(e.ev))).toEqual([]);
+    expect(engine.moveCount).toBe(0);
+    expect(a1.connected).toBe(true);
+    const ok = await new Promise((r) => a1.emit('game:move2', [7, 7, 'new-1'], r));
+    expect(ok).toMatchObject({ ok: true });
+    expect(engine.moveCount).toBe(1);
+  });
+});
+
 describe('one controlling tab per room game & no lobby hijack', () => {
   test('tab 1 plays, tab 2 is view-only (NOT_CONTROLLING_TAB), takeover transfers control, view-only leave does not forfeit, close promotes sibling', async () => {
     const { room, engine } = makeLiveGameRoom('a', 'b');
@@ -293,7 +312,7 @@ describe('one controlling tab per room game & no lobby hijack', () => {
     expect(room.users.get('a').presence).toBe('active');
 
     // View-only tab a2 cannot move, resign, offer draw, or request time (server-enforced).
-    const moveAck2 = await new Promise((r) => a2.emit('game:move', { x: 7, y: 7, moveId: 'm1' }, r));
+    const moveAck2 = await new Promise((r) => a2.emit('game:move2', [7, 7, 'm1'], r));
     expect(moveAck2).toMatchObject({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' });
     expect(engine.moveCount).toBe(0);
 
@@ -311,9 +330,9 @@ describe('one controlling tab per room game & no lobby hijack', () => {
     expect(got(a1, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: false });
     expect(got(a2, 'room:control').pop().data).toEqual({ roomId: room.roomId, controlling: true });
 
-    const moveAck1 = await new Promise((r) => a1.emit('game:move', { x: 7, y: 7, moveId: 'm2' }, r));
+    const moveAck1 = await new Promise((r) => a1.emit('game:move2', [7, 7, 'm2'], r));
     expect(moveAck1).toMatchObject({ error: expect.any(String), code: 'NOT_CONTROLLING_TAB' });
-    const moveAck2Ok = await new Promise((r) => a2.emit('game:move', { x: 7, y: 7, moveId: 'm3' }, r));
+    const moveAck2Ok = await new Promise((r) => a2.emit('game:move2', [7, 7, 'm3'], r));
     expect(moveAck2Ok).toMatchObject({ ok: true });
     expect(engine.moveCount).toBe(1);
 
@@ -520,7 +539,7 @@ describe.each(['room', 'rated room', 'tmatch'])('control after the controlling t
       expect(engine.isRated()).toBe(kind === 'rated room');
       place = { roomPage: true, roomId: room.roomId };
       takeControl = (c) => c.emit('room:take_control', { roomId: room.roomId });
-      move = (c) => new Promise((r) => { c.emit('game:move', { x: 7, y: 7, moveId: 'm1' }, r); });
+      move = (c) => new Promise((r) => { c.emit('game:move2', [7, 7, 'm1'], r); });
     } else {
       makeLiveMatch().start();
       place = { roomPage: false, tmatchPairingId: 'p1' };
@@ -848,7 +867,7 @@ describe('the one chosen tab must be a page that handles the event', () => {
     expect(room.users.get('a').presence).toBe('active');
 
     // Moving from this tab is allowed (attached + controlling).
-    const ack = await new Promise((r) => roomTab.emit('game:move', { x: 7, y: 7, moveId: 'm-seated' }, r));
+    const ack = await new Promise((r) => roomTab.emit('game:move2', [7, 7, 'm-seated'], r));
     expect(ack.ok).toBe(true);
   });
 

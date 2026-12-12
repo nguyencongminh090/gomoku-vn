@@ -84,7 +84,7 @@ async function simulateRoom(roomIndex) {
 
   // Play first move in firstMoveZone
   const fmz = gameInit.firstMoveZones[0];
-  s1.emit('game:move', { x: fmz.x, y: fmz.y });
+  s1.emit('game:move2', [fmz.x, fmz.y]);
   await waitFor(s1, 'game:moved2');
   await waitFor(s2, 'game:moved2');
 

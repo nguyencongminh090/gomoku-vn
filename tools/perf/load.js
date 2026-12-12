@@ -94,7 +94,7 @@ let measuring = false;
         const mv = pick(st.board, st.colors[uid]);
         if (!mv) { mover.emit('game:resign'); return; }
         const t0 = performance.now();
-        mover.emit('game:move', { x: mv[0], y: mv[1], moveId: `${t.roomId}-${seq++}` }, (ack) => {
+        mover.emit('game:move2', [mv[0], mv[1], `${t.roomId}-${seq++}`], (ack) => {
           if (ack && ack.error) { errors++; return; }
           if (measuring && stormed.has(mover)) { victimRtts.push(performance.now() - t0); return; } // a stormed socket's own move waits client-side for its reconnect — not server latency
           if (measuring) { const d = performance.now() - t0; rtts.push(d); moves++; if (d > 30) slow.push(((Date.now() - w0g) / 1000).toFixed(2)); }

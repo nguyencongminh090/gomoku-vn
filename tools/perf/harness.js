@@ -135,7 +135,7 @@ function pick(board, c) {
     const before = moveCount;
     if (turn === userB.userId) {
       const [x, y] = pick(board, colorA === 1 ? 2 : 1);
-      sb.emit('game:move', { x, y, moveId: 'b' + moveCount }, () => {});
+      sb.emit('game:move2', [x, y, 'b' + moveCount], () => {});
     } else {
       const [x, y] = pick(board, colorA);
       await page.evaluate(([x, y]) => { const g = document.querySelector('svg').__gboard || [...document.querySelectorAll('svg')].map(s => s.__gboard).find(Boolean); g.onCellClick(x, y); }, [x, y]);

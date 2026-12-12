@@ -5,7 +5,7 @@
  * GameHandler.js — Socket events for the game domain.
  *
  * Events handled:
- *   game:move          — place a stone
+ *   game:move2         — place a stone ([x, y, moveId, crtt?], #522)
  *   game:swap2_place   — place an opening stone during Swap2
  *   game:swap2_choice  — resolve Swap2 color choice
  *   game:resign        — player resigns
@@ -78,9 +78,9 @@ function register(io, socket) {
 
   // ── game:move ────────────────────────────────────────────────────────────
 
-  // #522: `game:move2` is the positional twin ([x, y, moveId, crtt?]); old tabs keep sending `game:move`.
+  // #522: positional `game:move2` ([x, y, moveId, crtt?]). The legacy object-form `game:move` was dropped in #634
+  // (F631 item 5): no shipped page sends it, and a stale tab's emit gets no ack, so its retry ends in game:resync.
   socket.on('game:move2', (arr, ack) => onMove(MovedCodec.decodeMove(arr), ack));
-  socket.on('game:move', (payload, ack) => onMove(payload, ack));
 
   function onMove(payload = {}, ack) {
     if (!socket.ticketVerified) return;
@@ -88,11 +88,10 @@ function register(io, socket) {
     // received, taken before any validation so it reflects arrival, not
     // processing.
     const moveRecvNs = process.hrtime.bigint();
-    // `ack` is undefined for any client still running the pre-#152 bundle —
-    // a bare `emit('game:move', {x,y})` passes no callback, and calling
-    // undefined here would throw inside the handler and break that player's
-    // game. That window stays open for as long as a stale `?v=` is cached,
-    // so this guard is load-bearing, not defensive.
+    // `ack` is undefined whenever the sender passes no callback (any
+    // socket.io client can emit without one); calling undefined here would
+    // throw inside the handler and break that player's game, so this guard
+    // is load-bearing, not defensive.
     const hasAck = typeof ack === 'function';
     // With an ack the rejection travels back on the ack itself; emitting
     // game:error too would show the same refusal twice in the chat log.

@@ -116,7 +116,7 @@ async function run() {
 
   // 8. First move (must be in firstMoveZone due to WALL rule)
   const fmz = gameInit.firstMoveZones[0];
-  s1.emit('game:move', { x: fmz.x, y: fmz.y });
+  s1.emit('game:move2', [fmz.x, fmz.y]);
   const moved1 = await waitFor(s1, 'game:moved2');
   assert(Array.isArray(moved1) && (moved1[3] & 1) === 0, 'First move is BLACK');
   assert(moved1.length >= 7, 'Positional frame');
@@ -139,7 +139,7 @@ async function run() {
   // s2 also receives s1's move broadcast — drain it first
   await waitFor(s2, 'game:moved2');
 
-  s2.emit('game:move', { x: safeX, y: safeY });
+  s2.emit('game:move2', [safeX, safeY]);
 
   // Listen for either game:moved or game:error
   const moved2Result = await Promise.race([
