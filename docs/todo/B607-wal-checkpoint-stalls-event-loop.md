@@ -1,5 +1,5 @@
 # B607 — Hourly WAL checkpoint blocks the event loop (up to 85 ms)
-**Status:** OPEN — on prod 2026-12-11 05:11 VN (e323ea6f, restart, health + websocket OK); 24 h re-measure pending
+**Status:** ✅ DONE 2026-12-13 — on prod (e323ea6f). Closed on 6.3 h of prod evidence, not the 24 h asked; owner accepted
 **Area:** `server/db/connection.js` (`walTimer`), `server/db/slow-query.js`
 **From:** prod performance measurement, 2026-12-10   **Depends:** —
 
