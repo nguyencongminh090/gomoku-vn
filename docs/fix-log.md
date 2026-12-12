@@ -515,3 +515,4 @@
 | 2026-12-11 22:49 | #622 quick match retired (server, v2, v1, lamp); Vào chơi → Phòng; matchmade code left → #629 | [detail](fix-log/2026-12-11-622-retire-quick-match.md) |
 | 2026-12-11 23:47 | B624 sticky restored: nav stays on top (not phone home), Phòng bars stick (body overflow-x: clip, #pl-shell sticky) | [detail](fix-log/2026-12-11-b624-sticky-nav.md) |
 | 2026-12-12 | F629 matchmade session code removed (server, v1, v2, tests); repeat-leaver feed unaffected | [detail](fix-log/2026-12-12-f629-remove-matchmade-code.md) |
+| 2026-12-12 10:33 | #625 Remove unmatched server roots on first App render | [detail](fix-log/2026-12-12-625-shell-roots.md) |

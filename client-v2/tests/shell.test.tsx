@@ -75,6 +75,18 @@ test.each([['/v2', '/v2/rankings'], ['', '/rankings']] as const)('#599: shell li
   expect(hrefs().slice(0, before.length)).toEqual(before);
 });
 
+test('#625: first render removes unmatched shell roots and keeps the heading', async () => {
+  document.body.innerHTML = `<div id="app">${shellHtml('lab', 'vi', text('vi'))}<aside>stale</aside>tail</div>`;
+  const app = document.getElementById('app')!;
+  const heading = app.querySelector('h1')!;
+  navigate('/lab', { replace: true });
+  await Promise.all([setLang('vi'), preloadPage('lab')]);
+  render(<App />, app);
+  expect(app.querySelector('h1')).toBe(heading);
+  expect(app.textContent).not.toContain('stale');
+  expect(app.textContent).not.toContain('tail');
+});
+
 const homeShell = (l: 'vi' | 'en', signedIn: boolean) => {
   document.body.innerHTML = `<div id="app">${(shellHtml as any)('home', l, text(l), '', signedIn)}</div>`;
   return document.getElementById('app')!;
@@ -137,17 +149,18 @@ test.each(['vi', 'en'] as const)('#623: desktop signed-out home keeps the shell\
   } finally { vi.unstubAllGlobals(); }
 });
 
-test('#602: signed-in home shell has no landing, and App keeps its frame', async () => {
+test.each([true, false])('#602/#625: signed-in App keeps the home frame and drops any intro (shell signed in: %s)', async (signedIn) => {
   session.user = me.value = { userId: 'u1', displayName: 'Ana', isGuest: false };
   try {
-    const app = homeShell('vi', true);
-    expect(app.querySelector('[data-testid=public-landing]')).toBeNull();
+    const app = homeShell('vi', signedIn);
+    expect(app.querySelectorAll('[data-testid=public-landing]')).toHaveLength(signedIn ? 0 : 1);
     const main = app.querySelector('main.lobby')!;
     expect(main).not.toBeNull();
     navigate('/', { replace: true });
     await Promise.all([setLang('vi'), preloadPage('home')]);
     render(<App />, app);
     expect(app.querySelector('main.lobby')).toBe(main);
+    expect(app.querySelector('#public-landing')).toBeNull();
   } finally { session.user = me.value = null; }
 });
 
