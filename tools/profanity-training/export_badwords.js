@@ -7,7 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const pf = require('../../client/js/profanity-filter');
+const pf = require('../../client-v2/src/shared/js/profanity-filter');
 
 const forms = new Set();
 pf.VI_BADWORDS.concat(pf.EN_BADWORDS).forEach((w) => {

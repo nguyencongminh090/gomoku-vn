@@ -46,7 +46,7 @@ const attachments = require('../attachments'); // F572
 const gameControl = require('../game-control'); // F573
 const NOT_CTRL_MSG = 'Ván đấu đang được điều khiển ở tab khác.';
 const graceCore = require('../disconnect-grace-core');
-const MovedCodec = require('../../../client/js/moved-codec');
+const MovedCodec = require('../../../client-v2/src/shared/js/moved-codec');
 const database = require('../../db/database');
 const { avatarUrlFor } = require('../../managers/avatar-lookup');
 // Reused as-is (TODO.md #50 step 7 "UI/component reuse" — the SAME rule

@@ -22,8 +22,8 @@ const fs = require('fs');
 const path = require('path');
 
 const CLIENT = path.join(__dirname, '..', '..', 'client');
-const read = (rel) => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
-/** #636: the page itself lives in standalone/; the sprite is still client/assets until stage 4. */
+const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', 'public', rel), 'utf8'); // #638: the sprite lives in public/
+/** #636: the page itself lives in standalone/; the sprite is in public/assets (#638). */
 const readPage = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', rel), 'utf8');
 
 /** Ids the sprite actually defines. */

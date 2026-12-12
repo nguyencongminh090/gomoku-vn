@@ -72,15 +72,16 @@ describe('pwa-install', () => {
 });
 
 describe('pwa wiring', () => {
-  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const PUBLIC = path.join(__dirname, '..', '..', 'public'); // #638: manifest + icons moved out of client/
+  const read = (f) => fs.readFileSync(path.join(fs.existsSync(path.join(__dirname, '..', f)) ? path.join(__dirname, '..') : PUBLIC, f), 'utf8');
   test('index.html links manifest + apple icon; manifest icons exist', () => {
     const html = read('index.html');
     expect(html).toMatch(/rel="manifest" href="manifest\.webmanifest"/);
     expect(html).toMatch(/css\/pwa-banner\.css/);
     const man = JSON.parse(read('manifest.webmanifest'));
     expect(man.display).toBe('standalone');
-    for (const i of man.icons) expect(fs.existsSync(path.join(__dirname, '..', i.src.split('?')[0]))).toBe(true);
-    expect(fs.existsSync(path.join(__dirname, '..', 'assets/pwa/apple-touch-icon.png'))).toBe(true);
+    for (const i of man.icons) expect(fs.existsSync(path.join(PUBLIC, i.src.split('?')[0]))).toBe(true);
+    expect(fs.existsSync(path.join(PUBLIC, 'assets/pwa/apple-touch-icon.png'))).toBe(true);
   });
   // #636: sw.js + offline.html live in standalone/ (same URLs), outside client/.
   const readSa = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', f), 'utf8');

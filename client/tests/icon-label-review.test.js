@@ -19,7 +19,9 @@ const fs = require('fs');
 const path = require('path');
 
 const CLIENT = path.join(__dirname, '..');
-const read = (rel) => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
+// #638: icons/brand moved to public/ (same URLs).
+const resolveRel = (rel) => (fs.existsSync(path.join(CLIENT, rel)) ? path.join(CLIENT, rel) : path.join(CLIENT, '..', 'public', rel));
+const read = (rel) => fs.readFileSync(resolveRel(rel), 'utf8');
 const SPRITE = read('assets/icons/phosphor-sprite.svg');
 const symbols = new Set([...SPRITE.matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]));
 

@@ -23,7 +23,7 @@ function clearCookies() {
 function boot({ member = false } = {}) {
   root().removeAttribute('data-skin');
   root().removeAttribute('data-mode');
-  window.eval(read('skin-preload.js'));
+  window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'skin-preload.js'), 'utf8')); // #638: moved to public/
   window.GvnSession = { getUser: () => (member ? { userId: 'u1', isGuest: false } : null) };
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ uiSkin: 'bento' }) }));
   window.fetch = global.fetch;

@@ -1,5 +1,5 @@
 'use strict';
-const MovedCodec = require('../../client/js/moved-codec');
+const MovedCodec = require('../../client-v2/src/shared/js/moved-codec');
 const { emitMoved, emitMovedTo } = require('../socket/moved-emit');
 const TimerManager = require('../managers/TimerManager');
 

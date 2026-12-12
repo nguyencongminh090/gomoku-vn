@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * profanity-filter.test.js — Unit tests for client/js/profanity-filter.js.
+ * profanity-filter.test.js — Unit tests for client-v2/src/shared/js/profanity-filter.js.
  *
  * The module lives under client/js/ (it's shared with the browser via a
  * side-effect ES-module import) but is a plain UMD/CommonJS-compatible file,
  * so it can be `require()`d directly from a Node test.
  */
 
-const pf = require('../../client/js/profanity-filter');
+const pf = require('../../client-v2/src/shared/js/profanity-filter');
 
 describe('normalizeToken', () => {
   test('strips diacritics and lowercases', () => {

@@ -17,6 +17,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..', 'client');
+// #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker moved out of client/ to public/ (same URLs).
+const PUBLIC = path.resolve(__dirname, '..', 'public');
 const RE = /([A-Za-z0-9_./-]+)\?v=([0-9a-f]+)(?![0-9A-Za-z_$])/g;
 const PLACEHOLDER = '?v=@';
 
@@ -24,14 +26,23 @@ const PLACEHOLDER = '?v=@';
 const MOUNTS = {
   'vendor/socket.io/': path.join(path.dirname(require.resolve('socket.io/package.json')), 'client-dist'),
 };
+// URLs client/ pages (and v2's shell) reference that public/ serves now. Longest-first so a file entry never shadows a dir.
+const PUBLIC_MOUNTS = {
+  'assets/': path.join(PUBLIC, 'assets'),
+  'vendor/fonts/': path.join(PUBLIC, 'vendor', 'fonts'),
+  'vendor/phosphor/': path.join(PUBLIC, 'vendor', 'phosphor'),
+  'js/skin-preload.js': path.join(PUBLIC, 'js', 'skin-preload.js'),
+  'js/engine/engine.worker.js': path.join(PUBLIC, 'js', 'engine', 'engine.worker.js'),
+  'manifest.webmanifest': path.join(PUBLIC, 'manifest.webmanifest'),
+};
 
 // #636: standalone/ (oauth-complete, offline, sw, diagnostic) is a second root served at `/` next to client/. Its pages
 // load v2's shared copies at /shared/ and, until stage 4, the shared icons/brand under /assets from client/.
 const STANDALONE = path.resolve(__dirname, '..', 'standalone');
 const STANDALONE_MOUNTS = {
   ...MOUNTS,
+  ...PUBLIC_MOUNTS,
   'shared/': path.resolve(__dirname, '..', 'client-v2', 'src', 'shared'),
-  'assets/': path.join(ROOT, 'assets'),
 };
 
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
@@ -170,7 +181,7 @@ function run(root, write, mounts = MOUNTS) {
 
 /** Both roots (client/ and standalone/), merged into one result; stale/error paths are prefixed with their root. */
 function runAll(write) {
-  const parts = [[ROOT, MOUNTS, ''], [STANDALONE, STANDALONE_MOUNTS, 'standalone/']]
+  const parts = [[ROOT, { ...MOUNTS, ...PUBLIC_MOUNTS }, ''], [STANDALONE, STANDALONE_MOUNTS, 'standalone/'], [PUBLIC, MOUNTS, 'public/']]
     .map(([root, mounts, tag]) => ({ tag, r: run(root, write, mounts) }));
   return {
     ok: parts.every((p) => p.r.ok),
@@ -179,7 +190,7 @@ function runAll(write) {
   };
 }
 
-module.exports = { computeAll, resolveRef, run, runAll, filePathOf, bareRefs, MOUNTS, STANDALONE, STANDALONE_MOUNTS, RE };
+module.exports = { computeAll, resolveRef, run, runAll, filePathOf, bareRefs, MOUNTS, PUBLIC_MOUNTS, PUBLIC, STANDALONE, STANDALONE_MOUNTS, RE };
 
 if (require.main === module) {
   const arg = process.argv[2];

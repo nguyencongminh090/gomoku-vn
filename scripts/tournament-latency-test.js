@@ -30,7 +30,7 @@
  * Usage: node scripts/tournament-latency-test.js [--url http://localhost:3000] [--moves 20]
  */
 
-const MovedCodec = require('../client/js/moved-codec');
+const MovedCodec = require('../client-v2/src/shared/js/moved-codec');
 const { io: ioClient } = require('socket.io-client');
 const jwt = require('jsonwebtoken');
 const { randomUUID } = require('crypto');

@@ -20,7 +20,7 @@
  */
 
 const { GameEngine, EMPTY, BLACK, WHITE } = require('./GameEngine');
-const Renju = require('../../client/js/renju');
+const Renju = require('../../client-v2/src/shared/js/renju');
 
 /** Total replayed moves per puzzle; answers are uncapped, so past this the rest is `unchecked`. */
 const MAX_STEPS = 200;

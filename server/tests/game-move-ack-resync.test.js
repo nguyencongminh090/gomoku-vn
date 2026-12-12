@@ -37,7 +37,7 @@ const mockState = {
 };
 jest.mock('../socket/state', () => mockState);
 
-const MovedCodec = require('../../client/js/moved-codec');
+const MovedCodec = require('../../client-v2/src/shared/js/moved-codec');
 const GameHandler = require('../socket/handlers/GameHandler');
 
 // The object-form `game:move` was dropped in #634; every case drives the positional `game:move2`.

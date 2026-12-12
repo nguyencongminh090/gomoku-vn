@@ -5,7 +5,7 @@
  *
  * Rate limit: max CHAT_RATE_LIMIT messages per CHAT_RATE_WINDOW_MS per user.
  * Sanitization: escape angle brackets in messages (see `sanitize`).
- * Profanity: VI/EN bad words are masked (see ../../client/js/profanity-filter.js).
+ * Profanity: VI/EN bad words are masked (see ../../client-v2/src/shared/js/profanity-filter.js).
  * This is the authoritative pass — the client also filters optimistically,
  * but only this server-side pass determines what other participants see.
  * Masking is silent by design: no toast, log line, or indicator to anyone.
@@ -25,7 +25,7 @@
 
 const config = require('../config');
 const logger = require('../utils/logger');
-const profanityFilter = require('../../client/js/profanity-filter');
+const profanityFilter = require('../../client-v2/src/shared/js/profanity-filter');
 
 // Per-user sliding window: userId → [timestamp, timestamp, ...]
 const rateLimitMap = new Map();
