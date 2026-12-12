@@ -242,7 +242,8 @@ describe('/v2 in root mode', () => {
 test('#602: the v2 document links the manifest and touch icon with absolute paths (installable from /u/x too)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'client-v2', 'index.html'), 'utf8');
   expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" vite-ignore />');
-  expect(html).toContain('<link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png" vite-ignore />');
+  expect(html).toMatch(/href="\/assets\/brand\/favicon\.svg\?v=[a-f0-9]{8}"/);
+  expect(html).toMatch(/href="\/assets\/pwa\/apple-touch-icon\.png\?v=[a-f0-9]{8}"/);
   expect(html).toContain('<meta name="theme-color" content="#161512" />');
 });
 
