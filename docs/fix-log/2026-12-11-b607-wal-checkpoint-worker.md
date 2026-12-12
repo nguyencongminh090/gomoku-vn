@@ -19,3 +19,6 @@ result logged. `connection.js` keeps `optimize` (depends on that connection's qu
   one, stalls about 40-50 ms (long-lived worker: median 5.5). A saturated server could see that once an hour;
   a long-lived worker is the follow-up if prod shows it.
 - Not verified: prod after deploy (24 h of event-loop delay).
+- Prod check 2026-12-13 (read-only, window 6.3 h since the #636 restart, ~6 hourly runs): no `wal_checkpoint` slow-query
+  line after deploy (477 before); worker runs 17-24 ms, busy=0; `/metrics` event loop p99 1.28 ms, max 17.46 ms
+  (under 20 ms, not attributed to the checkpoint); slo.ok. Only 6.3 h, not 24 h: closed by the owner's decision.
