@@ -518,3 +518,4 @@
 | 2026-12-12 10:33 | #625 Remove unmatched server roots on first App render | [detail](fix-log/2026-12-12-625-shell-roots.md) |
 | 2026-12-12 15:49 | #631 Require single-use socket tickets on CF and direct for players and spectators | [detail](fix-log/2026-12-12-631-socket-ticket.md) |
 | 2026-12-12 16:50 | #633 Centre the Turnstile challenge in a full-width overlay so phones show the whole widget | [detail](fix-log/2026-12-12-633-turnstile-mobile-width.md) |
+| 2026-12-12 17:30 | #632 Forbid guests from registering in tournaments | [detail](fix-log/2026-12-12-632-forbid-guest-tournament-register.md) |

@@ -1,5 +1,5 @@
 # F632 — Forbid guests from registering in tournaments
-**Status:** OPEN
+**Status:** FIXED (not committed)
 **Area:** server/managers/tournament/TournamentManager.js (`registerPlayer`), server/socket/handlers/TournamentHandler.js:354, client/js/tournament-detail.js (register button), client-v2 tournament pages
 **From:** owner 2026-12-12 "Cấm guest đăng ký tournament" (found while researching F631: guests currently CAN register)   **Depends:** — (related: F631)
 

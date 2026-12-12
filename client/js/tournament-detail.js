@@ -722,6 +722,7 @@ function renderPrimary() {
     } else {
       const blocked = registrationBlock();
       if (blocked) primarySlot.innerHTML = `<p class="tm4-sub">${escapeHtml(t(blocked))}</p>`;
+      else if (userInfo.isGuest) primarySlot.innerHTML = `<p class="tm4-sub">${escapeHtml(t('tournaments.guest_login_to_register'))}</p>`;
       else if (userInfo.signedIn) primarySlot.innerHTML = `<div class="tm4-cta"><button class="tm4-btn tm4-btn--primary tm4-btn--lg" type="button" id="btn-register"${busy}>${escapeHtml(t('tournaments.btn_register'))}</button>${seatsHtml()}</div>${closesHtml}`;
     }
   } else if (!myEntry() || tournament.status === 'completed') {
