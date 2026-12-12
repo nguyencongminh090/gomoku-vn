@@ -177,17 +177,6 @@ describe('#589 static shell', () => {
   });
 });
 
-describe('V2_ENABLED', () => {
-  const read = (v) => {
-    const old = process.env.V2_ENABLED;
-    if (v === undefined) delete process.env.V2_ENABLED; else process.env.V2_ENABLED = v;
-    let out; jest.isolateModules(() => { out = require('../config').V2_ENABLED; });
-    if (old === undefined) delete process.env.V2_ENABLED; else process.env.V2_ENABLED = old;
-    return out;
-  };
-  test.each([[undefined, false], ['', false], ['1', false], ['false', false], ['true', true]])('%p → %p', (v, want) => expect(read(v)).toBe(want));
-});
-
 describe('engine access', () => {
   const access = require('../v2/engine-access');
   const EngineHandler = require('../socket/handlers/EngineHandler');

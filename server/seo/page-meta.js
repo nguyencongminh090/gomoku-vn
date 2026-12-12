@@ -25,7 +25,6 @@ const { resolveWinnerSeat } = require('../db/games');
 const { SITE_ORIGIN } = require('../middleware/seo');
 const { langUrl, alternates, setHtmlLang, OG_LOCALE } = require('./lang');
 const { META_EN, GENERIC_EN, STATIC_EN } = require('./meta-en');
-const { pagePath } = require('./urls');
 
 const OPEN = '<!--seo:head-->';
 const CLOSE = '<!--/seo:head-->';
@@ -253,7 +252,7 @@ const PATH_OF = {
   replay: (c) => `/replay/${encodeURIComponent(c.id)}${c.tournament ? '?source=tournament' : ''}`,
   profile: (c) => `/u/${encodeURIComponent(c.username)}`,
   puzzle: (c) => `/puzzle/${encodeURIComponent(c.id)}`,
-  tournament: (c) => `${pagePath('/tournament')}?id=${encodeURIComponent(c.id)}`,
+  tournament: (c) => `${'/tournament'}?id=${encodeURIComponent(c.id)}`,
 };
 
 /** Card data for one entity, or null when it doesn't exist / isn't public. */
@@ -386,7 +385,7 @@ function clubVisible(slug) {
 function staticSeoHtml(file, page, lang) {
   const html = readTemplate(file);
   const def = STATIC_EN[page];
-  const p = def.path && pagePath(def.path);
+  const p = def.path;
   const jsonLd = page === 'home' ? siteJsonLd(lang) : null;
   if (lang === 'en') {
     const m = {
@@ -397,7 +396,7 @@ function staticSeoHtml(file, page, lang) {
     return setHtmlLang(injectHead(html, buildHead(m)), 'en');
   }
   if (!p) return html;
-  // The template's canonical + og:url are the `.html` form; V2_ROOT serves the clean one.
+  // The template's canonical + og:url are the `.html` form; the site serves the clean one.
   const own = p === def.path ? html.split(`"${SITE_ORIGIN}${def.path}.html"`).join(`"${SITE_ORIGIN}${p}"`) : html;
   const extra = [
     ...alternates(p).map((x) => `<link rel="alternate" hreflang="${escapeHtml(x.hreflang)}" href="${escapeHtml(x.href)}" />`),

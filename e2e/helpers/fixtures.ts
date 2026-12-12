@@ -43,7 +43,7 @@ export async function dropConnection(ctx: BrowserContext) {
   await ctx.close();
 }
 
-/** `E2E_UI=v2`: the same specs run against the v2 SPA (server with V2_ROOT=true, #599). Unset: v1. */
+/** `E2E_UI=v2`: the same specs run against the v2 SPA (#599). Unset: v1. */
 export const UI_V2 = process.env.E2E_UI === 'v2';
 
 /** v2 has no window.RoomClient or its onclick shims; they map onto the SocketClient the two UIs share. */

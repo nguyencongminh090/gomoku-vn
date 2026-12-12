@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * seo-head.js — the <head> SEO tags of a v2 page served at `/` (#599, V2_ROOT).
+ * seo-head.js — the <head> SEO tags of a v2 page served at `/` (#599).
  *
  * v1's own page for the same URL is rendered with the same pure functions its routes use (seoHtml / staticSeoHtml in
  * server/seo/page-meta.js), and its SEO tags are copied: title, description, robots, canonical, hreflang, Open Graph,

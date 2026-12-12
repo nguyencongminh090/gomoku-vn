@@ -123,7 +123,7 @@ const GENERIC_EN = {
   tournament: { title: 'Gomoku Tournament — Play3CR', description: 'Online gomoku (caro) tournament on Play3CR: standings, pairings and every game.' },
 };
 
-/** Static pages; `path` = clean app path of an indexable page (canonical + hreflang, urls.pagePath), null = none. */
+/** Static pages; `path` = clean app path of an indexable page (canonical + hreflang), null = none. */
 const STATIC_EN = {
   home: { path: '/', i18n: 'lobby.title', title: 'Play Gomoku Online Free (Caro, Five in a Row) — Play3CR', description: 'Play gomoku (caro, five in a row) online for free on Play3CR: join a room, climb the Elo rankings, solve puzzles, enter tournaments and clubs.' },
   login: { path: '/login', i18n: 'login.title', title: 'Log in to Play Gomoku Online — Play3CR', description: 'Log in to Play3CR to play gomoku (caro) online for free: rated games, puzzles, tournaments, Wall and Portal rules.' },

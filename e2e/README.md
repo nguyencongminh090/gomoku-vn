@@ -24,7 +24,7 @@ Read the `playwright-e2e-safety` skill first. Use a fresh temporary database.
 Known state 2026-12-10: chromium + firefox + webkit, both UIs: v1 186 passed / 6 skipped / 0 failed, v2 the same (skips are
 Chromium-only mechanisms). One-off seen once on v2 firefox: `board-keyboard` guest login exceeded 30 s (not reproduced).
 Seat both players with `sitBoth` (`helpers/room.ts`), not two bare seat clicks.
-The same specs run against v2: build `client-v2` (`npm run build` there), start the server with `V2_ENABLED=true V2_ROOT=true`,
+The same specs run against v2: build `client-v2` (`npm run build` there), start the server with no extra flag (v2 is always served at `/`, #638),
 run Playwright with `E2E_UI=v2` (shims in `helpers/fixtures.ts`).
 
 ## Writing specs
@@ -51,7 +51,7 @@ page load (`authAsGuest/authAsMember` before `goto`); registering through the lo
 
 ## Shoot script (#628): real-app shots + measurements for home
 `node scripts/shoot-home.js [--out DIR] [--live N] [--port P] [--only in|out] [--quick]` starts `server/index.js` itself
-(`V2_ROOT=true`, throwaway `GOMOKU_DB_PATH` in a temp dir, spare port 3123, needs `client-v2/dist` built), seeds N live games,
+(throwaway `GOMOKU_DB_PATH` in a temp dir, spare port 3123, needs `client-v2/dist` built), seeds N live games,
 runs the matrix (in/out × light/dark × widths × vi/en × reduced motion × scroll states, then live 0), writes PNGs +
 `report.json` (overflow, h1 count/lines, slide fit, contrast, running animations, console/network errors), and stops
 the server by PID + deletes the DB. Never touches `server/db/gomoku.db`. `--quick` = 4 runs at 1440 (~1 min).

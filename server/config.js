@@ -269,11 +269,6 @@ const ENGINE_MAX_LEASES       = parseInt(process.env.ENGINE_MAX_LEASES, 10) || 2
 // there (#408). Empty by default: COEP blocks cross-origin subresources such as the Cloudflare beacon.
 const ENGINE_ISOLATED_PAGES   = process.env.ENGINE_ISOLATED_PAGES || '';
 
-// v2 SPA cutover (#599): v2 pages at `/` instead of v1's client/. Reversible: off again = v1 back, same DB.
-// Needs a deployed client-v2/dist (ops/vps/push-v2-dist.sh); turns V2_ENABLED on (files under /v2/assets, engine access).
-const V2_ROOT                 = process.env.V2_ROOT === 'true';
-// v2 SPA prototype under /v2 (F580). OFF by default: test builds on the PC only, unless V2_ROOT.
-const V2_ENABLED              = process.env.V2_ENABLED === 'true' || V2_ROOT;
 
 // e2e only: WebKit applies `upgrade-insecure-requests` + HSTS to http://localhost (Chromium/Firefox exempt loopback),
 // so every asset becomes https://localhost and fails the TLS handshake. Set only on a throwaway local test server.
@@ -377,6 +372,4 @@ module.exports = {
   ENGINE_BUILD_ID,
   ENGINE_MAX_LEASES,
   ENGINE_ISOLATED_PAGES,
-  V2_ENABLED,
-  V2_ROOT,
 };
