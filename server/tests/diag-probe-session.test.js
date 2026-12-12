@@ -15,7 +15,7 @@
 
 const LatencyProbeSession = require('../../standalone/js/diag/latency-probe-session');
 const DiagProbeSession = require('../../standalone/js/diag/diag-probe-session');
-const TimerSyncCore = require('../../client/js/timer-sync-core');
+const TimerSyncCore = require('../../client-v2/src/shared/js/timer-sync-core');
 
 // ---------------------------------------------------------------------------
 // A controllable clock + timer, so a "60 second run" takes no real time.

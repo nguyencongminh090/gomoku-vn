@@ -24,7 +24,6 @@ const { cspDirectives, helmetOptions, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP, par
 const { createEngineFilesRouter } = require('./routes/engine-files');
 const EngineHandler = require('./socket/handlers/EngineHandler');
 const { staticOptions, socketIoClientOptions, setHtmlHeaders, REVALIDATE } = require('./config/staticCache');
-const { indexLinkHints } = require('./config/earlyHints');
 const logger         = require('./utils/logger');
 const authRouter     = require('./routes/auth');
 const gamesRouter    = require('./routes/games');
@@ -48,7 +47,6 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
 const { noindexHosts, seoRouter, isFileLikePath } = require('./middleware/seo');
-const { seoPage, staticSeoPage, clubVisible } = require('./seo/page-meta');
 const { guidesRouter } = require('./seo/guides');
 const { enPrefix } = require('./seo/lang');
 const { ogImageRouter } = require('./seo/og-image');
@@ -137,23 +135,6 @@ app.use('/og', ogImageRouter());
 // #616: crawlable bilingual rules & strategy guide pages (full static HTML, no JS required).
 app.use(guidesRouter(setHtmlHeaders));
 
-// `client/` is what ships, in every environment (TODO.md #109).
-//
-// This used to switch to `dist/` under NODE_ENV=production. The switch was a
-// silent trap: nothing guaranteed `dist/` had been rebuilt, so turning
-// production mode on served whatever the last `vite build` happened to
-// produce. It was measured 4 days stale, missing #103, #104, the whole
-// #95-#102 OAuth work, and then #107/#108/#111 — i.e. enabling it would have
-// *reverted* shipped fixes while looking like a performance improvement.
-// That is exactly how TODO.md #65 shipped a known-vulnerable HTML file to
-// production after the fix had already landed in `client/`.
-//
-// The bundle's remaining advantage was fewer requests, and that has largely
-// been overtaken: #105 gzips every text asset, and #106/#111 make a repeat
-// visit transfer 0 bytes. Removing the branch outright beats adding a build
-// step someone has to remember, because there is no longer a second copy of
-// the client that can drift out of date.
-const clientPath = path.join(__dirname, '..', 'client');
 const publicPath = path.join(__dirname, '..', 'public');
 const { mountStandalone } = require('./standalone'); // #636
 
@@ -203,25 +184,14 @@ if (directCfg.enabled) app.use(directRoute.routeCookieMiddleware(directCfg, sess
 // v2 SPA (#599, rollback switch retired in #638): its pages at `/`, /v2/assets for its files. After the route cookie
 // (v2 pages open the socket too), before express.static and the catch-all; v1's routes below serve whatever it doesn't.
 const v2 = require('./v2/serve');
-app.use('/v2', v2.createV2Router({ directCfg, sessionManager, root: true }));
+app.use('/v2', v2.createV2Router({ directCfg, sessionManager }));
 const v2Root = v2.createV2RootPages();
 app.use(v2Root.router);
 
-// Lobby preload hints as an origin `Link` header, replayed by Cloudflare Early Hints as 103 (#410).
-app.use(indexLinkHints(clientPath));
-// #548: static pages get their <head> in the request language (+ hreflang), so they precede express.static.
-for (const [route, file, page] of [['/', 'index.html', 'home'], ['/index.html', 'index.html', 'home'],
-  ['/login.html', 'login.html', 'login'], ['/rankings.html', 'rankings.html', 'rankings'], ['/clubs.html', 'clubs.html', 'clubs']]) {
-  app.get(route, staticSeoPage(path.join(clientPath, file), page, setHtmlHeaders));
-}
-// #546: tournament detail is a static file URL (?id=), so its meta route must precede express.static.
-app.get('/tournament.html', seoPage(path.join(clientPath, 'tournament.html'), 'tournament',
-  (req) => ({ id: typeof req.query.id === 'string' ? req.query.id : '' }), setHtmlHeaders));
 // #636: oauth-complete, offline + sw.js, diagnostic live in standalone/ (old URLs), with /shared/ for what they load.
 mountStandalone(app);
 // #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker live in public/, URLs unchanged.
 app.use(express.static(publicPath, staticOptions));
-app.use(express.static(clientPath, staticOptions));
 
 // Reject cross-site writes before any /api router (#350).
 app.use('/api', originGuard);
@@ -244,32 +214,7 @@ app.use('/api/challenges', challengesRouter);
 app.use('/api/room-invites', roomInvitesRouter);
 app.use('/api/dm', dmRouter);
 
-// Public profile page: /u/<username> — same HTML for every name; profile.js reads the path.
-// Club pages: /clubs.html (discover) and /c/<slug> (one club).
-app.get('/c/:slug', staticSeoPage(path.join(clientPath, 'club.html'), 'club', setHtmlHeaders, (req) => !clubVisible(req.params.slug)));
-
-// Puzzles (B203 7a-2): /puzzles (list) and /puzzle/<id> (solve); puzzle.js reads the path.
-app.get('/puzzles', staticSeoPage(path.join(clientPath, 'puzzles.html'), 'puzzles', setHtmlHeaders));
-// Authoring pages (7a-3): static paths, so they never collide with /puzzle/:id.
-for (const [route, file] of [['/puzzles/new', 'puzzle-editor.html'], ['/puzzles/mine', 'puzzles-mine.html']]) {
-  app.get(route, (req, res) => {
-    setHtmlHeaders(res);
-    res.sendFile(path.join(clientPath, file));
-  });
-}
-// Staff console (R8 #205): one page, tabs read the hash. The old puzzle review URL redirects into it.
-app.get('/admin', (req, res) => {
-  setHtmlHeaders(res);
-  res.sendFile(path.join(clientPath, 'admin.html'));
-});
 app.get('/puzzles/review', (req, res) => res.redirect(301, '/admin#puzzles'));
-// #546: server-rendered meta (title/OG/canonical/robots) per entity; see server/seo/page-meta.js.
-app.get('/puzzle/:id', seoPage(path.join(clientPath, 'puzzle.html'), 'puzzle', (req) => ({ id: req.params.id }), setHtmlHeaders));
-
-// Replay page (B202): /replay/<gameId> — same HTML for every id; replay.js reads the path.
-app.get('/replay/:id', seoPage(path.join(clientPath, 'replay.html'), 'replay',
-  (req) => ({ id: req.params.id, source: req.query.source === 'tournament' ? 'tournament' : undefined }), setHtmlHeaders));
-
 // Retired global history page (B202): old shared links keep working. `?id=` → the replay;
 // otherwise the visitor's own profile history, or the login page. The file itself is gone, so
 // express.static falls through to this route.
@@ -284,7 +229,6 @@ app.get('/history.html', (req, res) => {
   res.redirect(302, user ? `/u/${encodeURIComponent(user.username)}#games` : '/login.html');
 });
 
-app.get('/u/:username', seoPage(path.join(clientPath, 'profile.html'), 'profile', (req) => ({ username: req.params.username }), setHtmlHeaders));
 app.use('/api', tournamentGamesRouter);
 
 // Catch-all: serve login page for unknown routes (SPA-style fallback)
@@ -298,11 +242,9 @@ app.get('*', (req, res) => {
   }
   if (!req.path.startsWith('/api')) {
     if (v2Root.missing(req, res)) return;
-    // Same policy as express.static gives HTML — this path bypasses its
-    // setHeaders hook, so set it explicitly (TODO.md #106). Browser policy only: this answers
-    // every unknown URL, so letting the edge cache it would fill the cache with junk keys.
+    // No v2 build on disk (the deploy health check catches it): a plain 503, never a stale page.
     res.setHeader('Cache-Control', REVALIDATE);
-    res.sendFile(path.join(clientPath, 'login.html'));
+    res.status(503).type('text/plain').send('v2 is not built');
     return;
   }
   res.status(404).json({ error: 'Not found' });

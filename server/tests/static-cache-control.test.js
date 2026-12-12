@@ -35,21 +35,22 @@ const {
   EDGE_HTML,
 } = require('../config/staticCache');
 
-const clientPath = path.join(__dirname, '..', '..', 'client');
+const { mountStaticRoot } = require('./helpers/static-root');
+let cleanup;
 
 let server;
 let baseUrl;
 
 beforeAll(async () => {
   const app = express();
-  app.use(express.static(path.join(__dirname, '..', '..', 'public'), staticOptions)); // #638 4b: same order as server/index.js
-  app.use(express.static(clientPath, staticOptions));
+  cleanup = mountStaticRoot(app, staticOptions);
   server = http.createServer(app);
   await new Promise(resolve => server.listen(0, resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
 afterAll(async () => {
+  if (cleanup) cleanup();
   if (server) await new Promise(resolve => server.close(resolve));
 });
 

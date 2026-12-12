@@ -3,9 +3,6 @@ paths:
   - "server/managers/TimerManager.js"
   - "server/socket/diag-session.js"
   - "server/socket/diag-namespace.js"
-  - "client/js/room-socket.js"
-  - "client/js/game-ui.js"
-  - "client/js/timer-sync-core.js"
   - "client-v2/src/shared/js/timer-sync-core.js"
   - "client-v2/src/clock.ts"
   - "standalone/js/diag/**"
@@ -25,7 +22,7 @@ three before calling the change done:
 
 ## (a) `timer-sync-core.js` still matches the room
 
-`client/js/timer-sync-core.js` is a **verbatim extraction** of the room's clock maths (half-RTT EMA,
+`client-v2/src/shared/js/timer-sync-core.js` is a **verbatim extraction** of the room's clock maths (half-RTT EMA,
 transit-delay display shave, clock offset) — `room-socket.js` and `game-ui.js` call into it rather
 than keeping their own copy. If your change alters any of those expressions, the core must move with
 it, or the room and the diagnostic page will compute different half-RTTs from the same packets.
@@ -62,7 +59,7 @@ changes, decide deliberately whether `/diag` should follow — and if it should 
 update the header comment to say *why* it now diverges rather than leaving it looking stale.
 
 **#636:** `/diag` now lives in `standalone/` and loads v2's `client-v2/src/shared/js/timer-sync-core.js` (served at
-`/shared/js/`), the copy the live v2 room uses via `clock.ts`; `client/js/timer-sync-core.js` is v1's (identical until stage 4).
+`/shared/js/`), the copy the live v2 room uses via `clock.ts`.
 
 ## Not covered here
 

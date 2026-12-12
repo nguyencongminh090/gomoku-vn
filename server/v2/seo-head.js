@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { renderEntity, staticSeoHtml, clubVisible } = require('../seo/page-meta');
 
-const CLIENT = path.join(__dirname, '..', '..', 'client');
+const CLIENT = path.join(__dirname, '..', 'seo', 'templates');
 
 /** v2 route name → how v1 renders that URL. `raw`: v1 serves the file as is. */
 const V1_PAGE = {
