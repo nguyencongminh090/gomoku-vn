@@ -1,7 +1,7 @@
 'use strict';
 // #427 — Taraguchi-10 and Yamaguchi opening step machines in GameEngine.
 const { GameEngine } = require('../managers/GameEngine');
-const RenjuOpenings = require('../../client/js/renju-openings');
+const RenjuOpenings = require('../../client-v2/src/shared/js/renju-openings');
 
 const P1 = 'p1';
 const P2 = 'p2';

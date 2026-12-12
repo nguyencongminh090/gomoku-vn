@@ -4,7 +4,7 @@
  * mine_confusables.js — Find real words (Vietnamese AND English — this is a
  * bilingual chat) that sit within edit distance of a vendored bad word,
  * using the SAME distance primitives as the production filter
- * (client/js/profanity-filter.js). These are exactly the "suspect zone"
+ * (client-v2/src/shared/js/profanity-filter.js). These are exactly the "suspect zone"
  * cases a lightweight classifier needs to learn to reject (real word) vs
  * confirm (actual obfuscated bad word).
  *
@@ -17,7 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const pf = require('../../client/js/profanity-filter');
+const pf = require('../../client-v2/src/shared/js/profanity-filter');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const WORDLIST_PATHS = [

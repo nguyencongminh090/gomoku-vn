@@ -28,6 +28,7 @@ describe('findClassicScripts on the real client/', () => {
 
   it('every file it returns exists under client/js (so the build copy cannot ENOENT)', () => {
     expect(files.length).toBeGreaterThan(10);
-    for (const f of files) expect(fs.existsSync(path.join(dir, 'js', f))).toBe(true);
+    // #638: skin-preload.js moved to public/js
+    for (const f of files) expect(fs.existsSync(path.join(dir, 'js', f)) || fs.existsSync(path.join(dir, '..', 'public', 'js', f))).toBe(true);
   });
 });

@@ -138,7 +138,7 @@ describe('parseEventArg (pure, Vietnam time)', () => {
 });
 
 describe('vnParts / vnToIso (pure, B480)', () => {
-  const policy = require('../../client/js/club-policy');
+  const policy = require('../../client-v2/src/shared/js/club-policy');
   it.each([
     ['2026-11-30T16:59:00.000Z', { y: 2026, m: 11, d: 30, hh: 23, mi: 59, wd: 1 }],
     ['2026-11-30T17:00:00.000Z', { y: 2026, m: 12, d: 1, hh: 0, mi: 0, wd: 2 }],    // VN midnight = 17:00 UTC the day before

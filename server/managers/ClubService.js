@@ -90,7 +90,7 @@ function roleOf(clubId, userId) {
   return r ? r.role : null;
 }
 
-const policy = require('../../client/js/club-policy');
+const policy = require('../../client-v2/src/shared/js/club-policy');
 const { isStaff } = policy;
 const countMembers = (clubId) =>
   db().prepare("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ? AND role != 'pending'").get(clubId).n;
