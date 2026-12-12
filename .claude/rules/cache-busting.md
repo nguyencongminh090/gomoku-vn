@@ -1,18 +1,14 @@
 ---
 paths:
-  - "client/*.html"
-  - "client/css/**"
-  - "client/js/**"
-  - "client/assets/**"
-  - "client/vendor/**"
+  - "public/**"
   - "standalone/**"
   - "client-v2/src/shared/**"
 ---
 
 # Cache-busting `?v=<hash>` (per-file content hash, #265)
 
-Every `path?v=X` in `client/*.html`, `client/js/**`, `client/css/**` carries X = first 8 hex of sha256 of
-the referenced file. Any edit under `client/`, `standalone/` or `client-v2/src/shared/` → re-run, never hand-edit a hash:
+Every `path?v=X` in `public/**` (manifest, js, css), `standalone/**` and the v2 sources listed in `sourceFiles()` carries X = first 8 hex of sha256 of
+the referenced file. Any edit under `public/`, `standalone/` or `client-v2/src/shared/` → re-run, never hand-edit a hash:
 
 ```
 node scripts/cache-bust.js --write    # rewrite every ?v= to its target's hash (alias --bump)
@@ -26,14 +22,14 @@ node scripts/cache-bust.js            # verify: must print "OK: every ?v= matche
   duplicate-socket / false "logged in on another device" kick twice). The script gives one file one
   hash everywhere; verify fails on any stale ref.
 - Resolution: `./x.js` / `../x.js` → relative to the module; everything else (`js/…`, `/js/…`,
-  `assets/…` in JS strings) → relative to `client/` (pages are all at the root). Unresolvable → FAIL.
+  `assets/…` in JS strings) → relative to `public/`. Unresolvable → FAIL.
 - Import cycles are hashed as one unit (all members share a hash).
-- Files served from outside `client/` are mapped in `MOUNTS` (#437): `/vendor/socket.io/*` →
+- Files served from outside `public/` are mapped in `MOUNTS` (#437): `/vendor/socket.io/*` →
   `node_modules/socket.io/client-dist`. After `npm install` bumps socket.io, verify fails → `--write`.
 - **Second root `standalone/` (#636)**: oauth-complete, offline, sw, diagnostic. Its pages load v2's shared copies at
-  `/shared/` (`STANDALONE_MOUNTS`: `shared/` → `client-v2/src/shared`, `assets/` → `client/assets`). `/shared/**` is
+  `/shared/` (`STANDALONE_MOUNTS`: `shared/` → `client-v2/src/shared`, `assets/` → `public/assets`). `/shared/**` is
   served `immutable`, so an edit to a shared file (e.g. `timer-sync-core.js`) must re-hash `standalone/diagnostic.html`.
-  Some `client-v2/src/shared` files are also extra sources of the client/ run (`sourceFiles`).
+  Some `client-v2/src/shared` files are also extra sources of the public/ run (`sourceFiles`).
 - Frozen, never touched: `*mockup*` pages. `?v=${ASSET_VERSION}` templates and prose are left alone.
 - After a merge/rebase with `?v=` conflicts: take either side, then `--write` — it recomputes from
   content, so there's no counter to get wrong.

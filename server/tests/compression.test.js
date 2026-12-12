@@ -34,7 +34,8 @@ const zlib = require('zlib');
 
 const { staticOptions } = require('../config/staticCache');
 
-const clientPath = path.join(__dirname, '..', '..', 'client');
+const { mountStaticRoot } = require('./helpers/static-root');
+let cleanup;
 
 let server;
 let port;
@@ -43,14 +44,14 @@ beforeAll(async () => {
   const app = express();
   // Same order as server/index.js: compression first, then the static handler.
   app.use(compression());
-  app.use(express.static(path.join(__dirname, '..', '..', 'public'), staticOptions)); // #638 4b: same order as server/index.js
-  app.use(express.static(clientPath, staticOptions));
+  cleanup = mountStaticRoot(app, staticOptions);
   server = http.createServer(app);
   await new Promise(resolve => server.listen(0, resolve));
   port = server.address().port;
 });
 
 afterAll(async () => {
+  if (cleanup) cleanup();
   if (server) await new Promise(resolve => server.close(resolve));
 });
 

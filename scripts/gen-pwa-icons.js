@@ -1,11 +1,11 @@
 'use strict';
-// Generates logo-mark.svg and client/assets/pwa/*.png from the brand icon client/assets/brand/favicon.svg (sharp/librsvg).
+// Generates logo-mark.svg and public/assets/pwa/*.png from the brand icon public/assets/brand/favicon.svg (sharp/librsvg).
 // Usage: node scripts/gen-pwa-icons.js
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 
-const root = path.join(__dirname, '..', 'client', 'assets');
+const root = path.join(__dirname, '..', 'public', 'assets');
 const out = path.join(root, 'pwa');
 const src = fs.readFileSync(path.join(root, 'brand', 'favicon.svg'), 'utf8');
 

@@ -6,7 +6,7 @@
  * names exists in both languages.
  */
 
-const PV = require('../../client/js/presence-view');
+const PV = require('../../client-v2/src/shared/js/presence-view');
 const fs = require('fs');
 const path = require('path');
 
@@ -67,7 +67,7 @@ test('dotHtml escapes the label and carries role/aria-label/title', () => {
 });
 
 test('every key presence-view can return exists in vi and en', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../client/js/i18n.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '../../client-v2/src/shared/js/i18n.js'), 'utf8');
   const keys = ['presence.online', 'presence.away', 'presence.playing_away', 'presence.reconnecting', 'presence.offline',
     'presence.playing', 'presence.watching', 'presence.tournament',
     'room.status_disconnected', 'room.status_away', 'room.status_active', 'room.status_waiting'];

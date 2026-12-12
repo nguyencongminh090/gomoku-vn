@@ -12,7 +12,7 @@
  * clock changed, not just that a helper changed.
  */
 
-const core = require('../../client/js/timer-sync-core');
+const core = require('../../client-v2/src/shared/js/timer-sync-core');
 
 describe('halfRttEma — rolling half round-trip estimate', () => {
   test('the first accepted sample is simply half the round-trip, rounded', () => {

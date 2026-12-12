@@ -1,12 +1,12 @@
 'use strict';
-/** F580: the v2 prototype's server side — isolation headers and routing, and who may use the engine. */
+/** F580: the v2 server side — the /v2 router (built files, direct-route), the static shell at `/`, and who may use the engine. */
 const { EventEmitter } = require('events');
 const express = require('express');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { createV2Router } = require('../v2/serve');
+const { createV2Router, createV2RootPages } = require('../v2/serve');
 
 describe('createV2Router', () => {
   let dir; let server; let base;
@@ -17,7 +17,6 @@ describe('createV2Router', () => {
     fs.writeFileSync(path.join(dir, 'assets', 'a-1.js'), 'x');
     const app = express();
     app.use('/v2', createV2Router({ distDir: dir }));
-    app.use('/empty', createV2Router({ distDir: path.join(dir, 'none') }));
     app.use((req, res) => res.status(418).send('v1'));
     server = http.createServer(app).listen(0);
     await new Promise((r) => server.once('listening', r));
@@ -26,29 +25,15 @@ describe('createV2Router', () => {
   afterAll(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const get = (p) => fetch(base + p, { redirect: 'manual' });
 
-  test.each([
-    ['/v2', 200], ['/v2/', 200], ['/v2/rankings?x=1', 200], ['/v2/rankings/', 200], ['/v2/room?id=%23ABC', 200], ['/v2/login.html', 200],
-    ['/v2/lab', 200], ['/v2/social', 200], ['/v2/settings', 200], ['/v2/u/some_user', 200], ['/v2/profile', 200], ['/v2/replay/g1', 200],
-    ['/v2/tournaments', 200], ['/v2/tournament?id=5', 200], ['/v2/tournament.html?id=5', 200], ['/v2/tournament-match?tournamentId=5&pairingId=p1', 200], ['/v2/tournament-match.html?tournamentId=5&pairingId=p1', 200],
-    ['/v2/admin', 200], ['/v2/admin.html', 200],
-    ['/v2/replay/a/b', 404], ['/v2/u/a/b', 404], ['/v2/nope', 404], ['/v2/assets/a-1.js', 200], ['/v2/assets/gone.js', 404], ['/empty/', 503],
-    ['/v2/puzzles', 200], ['/v2/puzzles/mine', 200], ['/v2/puzzles/new', 200], ['/v2/puzzle/42', 200], ['/v2/puzzle/a/b', 404],
-
-  ])('%s → %i, isolated and not indexed', async (p, status) => {
-    const r = await get(p);
-    expect(r.status).toBe(status);
+  test('/v2 assets are isolated; a page URL there redirects to the root', async () => {
+    const r = await get('/v2/assets/a-1.js');
     expect(r.headers.get('cross-origin-opener-policy')).toBe('same-origin');
     expect(r.headers.get('cross-origin-embedder-policy')).toBe(require('../config/csp').ENGINE_COEP);
-    expect(r.headers.get('x-robots-tag')).toMatch(/noindex/);
-  });
-  test('only hashed assets are cached for long; a missing one is not the SPA page', async () => {
+    expect(r.headers.get('x-robots-tag')).toBeNull();
+    const p = await get('/v2/rankings?x=1');
+    expect([p.status, p.headers.get('location')]).toEqual([302, '/rankings?x=1']);
     expect((await get('/v2/assets/a-1.js')).headers.get('cache-control')).toMatch(/immutable/);
-    expect((await get('/v2/')).headers.get('cache-control')).toBe('no-cache');
     expect(await (await get('/v2/assets/gone.js')).text()).toBe('Not found');
-  });
-  test('a v1 page it does not have opens in v1 with its query', async () => {
-    const r = await get('/v2/club.html?slug=x');
-    expect([r.status, r.headers.get('location')]).toEqual([302, '/club.html?slug=x']);
   });
   test.each(['/api/x', '/socket.io/', '/og/x', '/oauth-complete.html', '/offline.html', '/diagnostic.html', '/v2x'])('%s is not its business', async (p) => {
     expect((await get(p)).status).toBe(418);
@@ -117,7 +102,9 @@ describe('#589 static shell', () => {
     fs.writeFileSync(path.join(dir, 'shell.json'), JSON.stringify(manifest('Bảng <xếp> hạng')));
     const app = express();
     app.use(require('../seo/lang').enPrefix());
-    app.use('/v2', createV2Router({ distDir: dir }));
+    const root = createV2RootPages({ distDir: dir });
+    app.use(root.router);
+    app.use((req, res) => { if (!root.missing(req, res)) res.status(500).end(); });
     server = http.createServer(app).listen(0);
     await new Promise((r) => server.once('listening', r));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -126,7 +113,7 @@ describe('#589 static shell', () => {
   const page = async (p, headers = {}) => { const r = await fetch(base + p, { headers }); return { r, html: await r.text() }; };
 
   test('rankings: heading + nav in #app, route CSS and chunk + dictionary preloaded, escaped, isolated', async () => {
-    const { r, html } = await page('/v2/rankings?category=renju');
+    const { r, html } = await page('/rankings?category=renju');
     expect(r.status).toBe(200);
     expect(r.headers.get('cross-origin-embedder-policy')).toBe(require('../config/csp').ENGINE_COEP);
     expect(r.headers.get('vary')).toMatch(/Cookie/);
@@ -136,31 +123,31 @@ describe('#589 static shell', () => {
     expect(html).toMatch('<link rel="modulepreload" crossorigin href="/v2/assets/vi-1.js">');
     expect(html).not.toMatch('en-1.js');
     expect(html).toMatch('<h1 id="rk-h1">Bảng &#60;xếp&#62; hạng</h1>');
-    expect(html).toMatch('<a class="is-active" aria-current="page" href="/v2/rankings">Xếp hạng</a>');
+    expect(html).toMatch('<a class="is-active" aria-current="page" href="/rankings">Xếp hạng</a>');
     expect(html).not.toMatch(/<script>/); // CSP: no inline script
   });
   test.each([
-    ['/en/v2/rankings', {}, 'en'], ['/v2/rankings', { cookie: 'a=1; play3cr_lang=en' }, 'en'], ['/v2/rankings', { cookie: 'play3cr_lang=xx' }, 'vi'],
+    ['/en/rankings', {}, 'en'], ['/rankings', { cookie: 'a=1; play3cr_lang=en' }, 'en'], ['/rankings', { cookie: 'play3cr_lang=xx' }, 'vi'],
   ])('%s %j → %s', async (p, headers, l) => {
     const { html } = await page(p, headers);
     expect(html).toMatch(`<html lang="${l}"`);
     expect(html).toMatch(`/v2/assets/${l}-1.js`);
-    if (l === 'en') expect(html).toMatch('<a class="is-active" aria-current="page" href="/en/v2/rankings">Rankings</a>');
+    if (l === 'en') expect(html).toMatch('<a class="is-active" aria-current="page" href="/en/rankings">Rankings</a>');
   });
   test('room: no site nav (v1 own bar); unknown route: 404 with the nav', async () => {
-    const room = await page('/v2/room?id=X');
+    const room = await page('/room?id=X');
     expect(room.html).toMatch('/v2/assets/room-1.js');
     expect(room.html).toMatch('class="page-split"'); // signed out: the login shell
     expect(room.html).not.toMatch('class="pnav');
-    const signed = await page('/v2/room?id=X', { cookie: `${require('../config').SESSION_COOKIE_NAME}=abc` });
+    const signed = await page('/room?id=X', { cookie: `${require('../config').SESSION_COOKIE_NAME}=abc` });
     expect(signed.html).not.toMatch('<h1');
     expect(signed.html).not.toMatch('class="pnav');
-    const missing = await page('/v2/nope');
+    const missing = await page('/nope');
     expect(missing.r.status).toBe(404);
     expect(missing.html).toMatch('class="pnav"');
   });
   test('F598 admin: static shell never preloads admin JS/CSS chunks', async () => {
-    const adm = await page('/v2/admin');
+    const adm = await page('/admin');
     expect(adm.r.status).toBe(200);
     expect(adm.html).not.toMatch('admin-1.js');
     expect(adm.html).not.toMatch('admin-1.css');
@@ -170,10 +157,10 @@ describe('#589 static shell', () => {
     fs.writeFileSync(path.join(dir, 'shell.json'), JSON.stringify(manifest('Mới')));
     fs.writeFileSync(path.join(dir, 'index.html'), INDEX.replace('index-1', 'index-2'));
     fs.utimesSync(path.join(dir, 'index.html'), new Date(), new Date(Date.now() + 5000));
-    expect((await page('/v2/rankings')).html).toMatch('<h1 id="rk-h1">Mới</h1>');
+    expect((await page('/rankings')).html).toMatch('<h1 id="rk-h1">Mới</h1>');
     fs.rmSync(path.join(dir, 'shell.json'));
     fs.utimesSync(path.join(dir, 'index.html'), new Date(), new Date(Date.now() + 10000));
-    expect((await page('/v2/rankings')).html).toBe(INDEX.replace('index-1', 'index-2'));
+    expect((await page('/rankings')).html).toBe(INDEX.replace('index-1', 'index-2'));
   });
 });
 

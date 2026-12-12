@@ -34,7 +34,7 @@ const { GUIDE_PATHS } = require('../seo/guides-content');
 const { sitemapEntities } = require('../seo/sitemap-entities');
 const { seoRouter, SITE_ORIGIN } = require('../middleware/seo');
 
-const clientPath = path.join(__dirname, '..', '..', 'client');
+const clientPath = path.join(__dirname, '..', 'seo', 'templates'); // #638 4c: head-only SEO templates
 const NOW = '2026-12-05T03:00:00.000Z';
 const XSS = '"><script>alert(1)</script>';
 const U = { ana: 'u-ana', hid: 'u-hid', new: 'u-new', xss: 'u-xss' };
@@ -176,7 +176,6 @@ describe('replay pages', () => {
     expect(meta(h, 'meta[property="og:image"]')).toMatch(new RegExp(`^${SITE_ORIGIN}/og/replay/g1\\.png\\?v=[0-9a-f]{10}$`));
     expect(h.querySelectorAll('title').length).toBe(1);
     expect(h.querySelectorAll('meta[name="description"]').length).toBe(1);
-    expect(r.body).toMatch(/css\/main\.css\?v=[0-9a-f]{8}/);
   });
   test('legacy winner stored as a player id resolves to the seat', () => {
     expect(metaFor('replay', { id: 'g-legacy' }).description).toMatch(/Hidden One thắng \(hết giờ\)/);
@@ -399,8 +398,8 @@ describe('dynamic sitemap', () => {
 // #548: keyword first, brand last, within Google's display budget.
 describe('keyword titles and descriptions (#548)', () => {
   const PUBLIC_TEMPLATES = ['index', 'login', 'rankings', 'puzzles', 'clubs', 'club', 'puzzle', 'replay', 'profile', 'tournament'];
-  test.each(PUBLIC_TEMPLATES)('client/%s.html: keyword-led vi title ≤ 60, description ≤ 160, og:title matches', (name) => {
-    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'client', `${name}.html`), 'utf8');
+  test.each(PUBLIC_TEMPLATES)('templates/%s.html: keyword-led vi title ≤ 60, description ≤ 160, og:title matches', (name) => {
+    const html = fs.readFileSync(path.join(clientPath, `${name}.html`), 'utf8');
     const h = new JSDOM(html).window.document;
     const title = h.querySelector('title').textContent;
     expect(title).toMatch(/Cờ Caro.* — Play3CR$/);
@@ -527,7 +526,7 @@ describe('English URLs (/en/…)', () => {
   });
 
   test('English page texts: ≤ 60 / ≤ 160, keyword "gomoku", brand last, equal to the client en i18n titles', () => {
-    const src = fs.readFileSync(path.join(clientPath, 'js', 'i18n.js'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'client-v2', 'src', 'shared', 'js', 'i18n.js'), 'utf8');
     const enValue = (key) => { const all = [...src.matchAll(new RegExp(`'${key.replace('.', '\\.')}': '([^']*)'`, 'g'))]; return all[all.length - 1][1]; };
     for (const d of [...Object.values(STATIC_EN), ...Object.values(GENERIC_EN)]) {
       expect(d.title.length).toBeLessThanOrEqual(TITLE_MAX);

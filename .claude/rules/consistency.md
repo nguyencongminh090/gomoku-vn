@@ -1,7 +1,6 @@
 ---
 paths:
-  - "client/js/**"
-  - "client/css/**"
+  - "client-v2/src/**"
   - "server/routes/**"
   - "server/managers/**"
   - "server/socket/**"
@@ -29,7 +28,7 @@ identically on every page and match the database + file store. Never a per-page 
 - Only the `*-store.js` helpers touch image paths. No `fs` image access elsewhere.
 
 ## Before finishing a change touching a shared entity
-1. `grep -rn` the entity's field/URL across `client/js` and `server/` — list every place that shows or builds it.
+1. `grep -rn` the entity's field/URL across `client-v2/src` and `server/` — list every place that shows or builds it.
 2. Every place agrees (same field, same fallback, same size class intent).
 3. Test: one assertion that the DB value and the served/displayed value match.
 

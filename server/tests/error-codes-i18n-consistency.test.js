@@ -8,7 +8,7 @@
  * The functional fix (auth-error-codes.test.js, GameHandler.test.js,
  * LobbyHandler.test.js) proves individual call sites forward `code` correctly.
  * This file guards the other failure mode: a `code` that exists on the server
- * but has no matching key in client/js/i18n.js (or exists in only one of
+ * but has no matching key in client-v2/src/shared/js/i18n.js (or exists in only one of
  * vi/en) — that would make the client's translation fall through to the raw
  * key string instead of translated text, silently reintroducing #45 for that
  * one message. Parses source as text (no server/client module coupling), so
@@ -93,9 +93,9 @@ function allServerCodes() {
   return { errCodes, sysCodes };
 }
 
-/** Load TRANSLATIONS.vi / TRANSLATIONS.en key sets from client/js/i18n.js without executing DOM code. */
+/** Load TRANSLATIONS.vi / TRANSLATIONS.en key sets from client-v2/src/shared/js/i18n.js without executing DOM code. */
 function loadTranslationKeys() {
-  const source = fs.readFileSync(path.join(REPO_ROOT, 'client/js/i18n.js'), 'utf8');
+  const source = fs.readFileSync(path.join(REPO_ROOT, 'client-v2/src/shared/js/i18n.js'), 'utf8');
   const match = source.match(/const TRANSLATIONS = (\{[\s\S]*?\n\});/);
   if (!match) throw new Error('Could not locate TRANSLATIONS object in i18n.js');
   // eslint-disable-next-line no-eval
