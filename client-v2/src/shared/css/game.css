@@ -1,0 +1,706 @@
+/* ==========================================================================
+   game.css — Game UI: turn bar, controls, draw prompts, end overlay
+   ========================================================================== */
+
+/* ─── Turn Bar ──────────────────────────────────────────────────── */
+
+.turn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 100px;
+  border: 1px solid var(--c-border);
+  box-shadow:
+    0 1px 3px rgba(0,0,0,0.04),
+    0 4px 16px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+  margin-bottom: 10px;
+  font-size: 14px;
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Pre-game: take up no layout height at all (was visibility:hidden, which
+   still reserved the bar's full height as dead space above the board). */
+.turn-bar--hidden { display: none; }
+
+.turn-bar__player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.3s;
+  min-width: 0;
+}
+
+.turn-bar__info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.turn-bar__active {
+  background: var(--c-surface);
+  box-shadow: 
+    0 0 0 1px var(--c-brand),
+    0 4px 12px rgba(15,118,110,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+  border-radius: 100px;
+  animation: turnPulse 2.5s 2 cubic-bezier(0.4, 0, 0.2, 1);   /* ui-audit F4: stops after 5s (DEP-AUTO-MOTION) */
+}
+
+@keyframes turnPulse {
+  0%, 100% { box-shadow: 0 0 0 1px var(--c-brand), 0 4px 12px rgba(15,118,110,0.15), inset 0 1px 0 rgba(255,255,255,0.8); }
+  50% { box-shadow: 0 0 0 2px var(--c-brand), 0 4px 16px rgba(15,118,110,0.25), inset 0 1px 0 rgba(255,255,255,0.8); }
+}
+
+.turn-bar__stone {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.turn-bar__stone--black {
+  background: radial-gradient(circle at 30% 30%, #555, #111);
+}
+
+.turn-bar__stone--white {
+  background: radial-gradient(circle at 30% 30%, #fff, #ddd);
+  border: 1px solid rgba(0,0,0,0.1);
+}
+
+.turn-bar__name {
+  font-weight: 600;
+  color: var(--c-text-primary, #2c3e2d);
+  max-width: clamp(60px, 20vw, 100px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-bar__timer {
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--c-ink);
+  min-width: 36px;
+  text-align: center;
+}
+
+.turn-bar__timer--low {
+  color: var(--c-error);   /* ui-audit F1: #c0392b was 2.85:1 on dark surface */
+  animation: timer-pulse 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes timer-pulse {
+  from { opacity: 1; }
+  to   { opacity: 0.4; }
+}
+
+/* ─── Turn Label ────────────────────────────────────────────────── */
+
+.game-info__turn {
+  font-size: 12px;
+  color: var(--c-text-secondary, #777);
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: var(--c-bg, #f0ebe3);
+  white-space: nowrap;
+}
+
+.game-info__turn--mine {
+  background: var(--c-brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ─── Board Area Inner (JS-injected container) ──────────────────── */
+
+.board-area-inner {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  position: relative;
+}
+
+/* ─── Board Canvas Wrap ─────────────────────────────────────────── */
+
+.board-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  overflow: hidden;
+}
+
+.board-canvas-wrap .gboard {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: pan-x pan-y; /* page scrolls under one finger; board.js switches to none when zoomed */
+}
+
+@media (max-width: 768px) {
+  /* .turn-bar's mobile width/margin rule lived here. It is gone rather than
+     kept-but-overridden: the bar is display:none below (see the block near the
+     end of this file), so anything sizing it at this width is dead code. */
+  /* .game-controls's width here used to be dead CSS: the unconditional
+     base rule at ~L177 (width: 100%) sits later in the file and won the
+     cascade regardless of viewport, so the controls silently inherited
+     the full bled width of .board-area-shell's full-bleed hack and
+     overflowed past the viewport on both sides instead of staying inset
+     like the canvas above them. The real override now lives in the
+     mobile block below (~L700), which is declared after the base rule. */
+  /* game.css loads after room.css, so its unconditional 8px padding on
+     .board-area-inner (line 137) otherwise wins over room.css's mobile
+     full-bleed override — re-zero it here to keep the board full-width. */
+  .board-area-inner {
+    padding: 0;
+  }
+}
+
+/* ─── Game Controls ──────────────────────────────────────────────── */
+
+.game-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 10px;
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  min-height: 40px;
+}
+
+.btn-game {
+  flex: 1;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px 10px;
+  border: 1px solid;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font);
+  cursor: pointer;
+  transition:
+    background 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s;
+}
+.btn-game:hover { transform: translateY(-1px); }
+.btn-game:active { transform: scale(0.97) !important; }
+
+.btn-game--resign {
+  border-color: rgba(192,57,43,0.35);
+  color: var(--c-error);   /* ui-audit F1: #c0392b was 2.53:1 on dark surface-2 */
+  background: rgba(192,57,43,0.04);
+}
+.btn-game--resign:hover {
+  background: var(--c-danger-fill);
+  border-color: var(--c-danger-fill);
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+
+.btn-game--draw {
+  border-color: var(--c-border);
+  color: var(--c-ink-2);
+  background: var(--c-surface-2);
+}
+.btn-game--draw:hover {
+  background: var(--c-surface-2);
+  border-color: var(--c-ink-2);
+  color: var(--c-ink);
+}
+
+/* ─── Swap2 Opening ─────────────────────────────────────────────── */
+
+.swap2-hint {
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-ink-2);
+  padding: 10px 8px;
+}
+
+.swap2-choice {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Bare .btn-game (no --resign/--draw modifier) used by the Swap2 choice
+   buttons needs an explicit accent color since border uses currentColor. */
+.swap2-choice .btn-game {
+  border-color: var(--c-brand);
+  color: var(--c-brand-text);
+  background: var(--c-surface-2);
+}
+
+.swap2-choice .btn-game:hover {
+  background: var(--c-brand);
+  color: #fff;
+}
+
+/* Undo is appended after the phase-specific hint/choice above (TODO.md
+   #128) — its own full-width row so it doesn't compete with them for
+   space on #game-controls' non-wrapping desktop flex row. */
+.swap2-undo-row {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+.swap2-undo-row .btn-game--undo {
+  flex: 0 1 200px;
+}
+
+/* ─── Draw Prompt ───────────────────────────────────────────────── */
+
+.draw-prompt {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--c-warning-bg);
+  border: 2px solid var(--c-warning);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+  animation: draw-prompt-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes draw-prompt-in {
+  from { opacity: 0; transform: translate(-50%, -20px) scale(0.9); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.draw-prompt__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-draw-action {
+  padding: 4px 14px;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-draw-accept {
+  background: var(--c-success);
+  color: #fff;
+}
+
+.btn-draw-accept:hover {
+  filter: brightness(0.9);
+}
+
+.btn-draw-decline {
+  background: var(--c-error);
+  color: #fff;
+}
+
+.btn-draw-decline:hover {
+  filter: brightness(0.9);
+}
+
+/* ─── Full-screen overlay (shared) ──────────────────────────────────
+   Only consumer left is #room-entry-overlay ("Đang vào phòng...") — the
+   Start Modal and the old Game-End Overlay used to share this class too,
+   but TODO.md #36 gave Start Modal its own non-blocking .start-modal below
+   and removed the Game-End Overlay entirely. Keep this backdrop-style block
+   only for the loading overlay. ─────────────────────────────────────── */
+
+.game-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  /* Opaque, no backdrop-filter: it only ever covers the empty room chrome, and
+     a full-screen blur stutters on the low-end phones that are on slow links. */
+  background: var(--c-bg);
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+/* The opaque backdrop shows at once (it matches the page background, so it
+   reads as a blank frame and hides the empty room chrome); only the card is
+   delayed 0.5s, so a fast join never flashes the "entering" card. */
+.game-overlay.visible {
+  display: flex;
+}
+
+/* Added by hideEntryOverlay(); .visible is dropped on animationend. */
+.game-overlay.leaving {
+  animation: overlay-fade-out 0.15s ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes overlay-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@keyframes overlay-spin { to { transform: rotate(360deg); } }
+
+.game-overlay__icon svg {
+  animation: overlay-spin 1.2s linear infinite;
+}
+
+/* "Connection is slow" hint: invisible, fades in after 3s of waiting. */
+.game-overlay__slow {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--c-text-muted, inherit);
+  opacity: 0;
+  animation: overlay-fade-in 0.3s ease-out 3s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-overlay__card,
+  .game-overlay.leaving { animation-duration: 0.01s; animation-delay: 0s; }
+  .game-overlay__icon svg { animation: none; }
+  .game-overlay__slow { animation-delay: 3s; animation-duration: 0.01s; }
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.game-overlay__card {
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  padding: 36px 40px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  min-width: 260px;
+  max-width: calc(100vw - 32px);
+  animation: card-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
+}
+
+@keyframes card-slide-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.game-overlay__icon {
+  font-size: 40px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.game-overlay__result {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+  font-family: var(--font);
+}
+
+/* ─── Start Modal (ready window) ──────────────────────────────────
+   Not a full-screen backdrop like .game-overlay above (which stays
+   reserved for #room-entry-overlay) — this is centered over the board and
+   only its card catches clicks, so the seat's stand-up button and chat
+   remain usable while it shows. See instruction.md §B36. ───────────── */
+
+.start-modal {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  padding: 16px;
+}
+
+.start-modal.visible {
+  display: flex;
+  animation: overlay-fade-in 0.25s ease-out;
+}
+
+/* Surface, hairline, radius, shadow, 24px padding and the pill buttons: components.css §10 (#543). */
+.start-modal__card {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: min(320px, calc(100% - 32px));
+  text-align: center;
+  animation: card-slide-in var(--dur-base) var(--ease-out);
+}
+
+.start-modal__icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-brand-text) var(--ctl-tint-pct), var(--c-surface));
+  color: var(--c-brand-text);
+}
+.start-modal__icon .icon { width: 24px; height: 24px; }
+
+.start-modal__title {
+  font-size: calc(20px * var(--fs-scale, 1));
+  font-weight: 800;
+  line-height: 1.25;
+  margin-bottom: 4px;
+  font-family: var(--font);
+}
+
+.start-modal__countdown {
+  font-size: calc(15px * var(--fs-scale, 1));
+  color: var(--c-ink-2);
+  font-family: var(--font);
+}
+
+#start-modal-countdown {
+  font-weight: 800;
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-modal__divider { height: 16px; }   /* spacing only: no rule line (flat, #543) */
+
+#start-modal-btn,
+.start-modal__home { width: 100%; }
+.start-modal__home { margin-top: 8px; }
+
+.start-modal__waiting {
+  color: var(--c-ink-2);
+  font-size: calc(14px * var(--fs-scale, 1));
+  font-family: var(--font);
+  padding: 8px 4px 0;
+}
+
+/* ─── Board Placeholder ─────────────────────────────────────────── */
+
+.board-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  color: var(--c-ink-3);
+}
+
+.board-placeholder__icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+  opacity: 0.4;
+}
+
+.board-placeholder__text {
+  font-size: 14px;
+}
+
+/* ==========================================================================
+   Float Messages — Stacking chat toasts over board
+   ========================================================================== */
+
+.float-messages {
+  position: fixed;
+  bottom: 20px;
+  left: 16px;
+  transform: none;
+  z-index: 550;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  pointer-events: none;
+  max-width: 360px;
+  width: 90%;
+}
+
+.float-msg {
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  backdrop-filter: blur(4px);
+  animation: float-msg-in 0.3s ease-out, float-msg-out 0.4s ease-in forwards;
+  pointer-events: auto;
+  word-break: break-word;
+}
+
+.float-msg--system {
+  background: rgba(72, 135, 95, 0.85);
+  font-style: italic;
+}
+
+.float-msg__name {
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+@keyframes float-msg-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float-msg-out {
+  0%, 80% { opacity: 1; }
+  100%    { opacity: 0; transform: translateY(-10px); }
+}
+
+/* ==========================================================================
+   Xin Time Button
+   ========================================================================== */
+
+.btn-game--time {
+  border-color: var(--c-time);
+  color: var(--c-time);
+  background: var(--c-surface-2);
+}
+
+.btn-game--time:hover {
+  background: var(--c-time-fill);
+  color: #fff;
+}
+
+.btn-game--time:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Undo Button (TODO.md #128)
+   ========================================================================== */
+
+.btn-game--undo {
+  border-color: var(--c-undo);
+  color: var(--c-undo);
+  background: var(--c-surface-2);
+}
+
+.btn-game--undo:hover {
+  background: var(--c-undo-fill);
+  color: #fff;
+}
+
+.btn-game--undo:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Mobile Responsive Layout
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  /* The turn bar does not exist on phones any more. Its three jobs — names,
+     clocks, whose-turn — moved into .players-strip above the board
+     (room.css), which shows them one row per seat instead of mirrored around
+     a centre label. The mirrored layout is what forced .turn-bar__name down
+     to a 48px cap here, i.e. roughly four characters before the ellipsis.
+     Kept intact for desktop, where the bar is unchanged.
+     display:none, not visibility:hidden — board.js reads this element's
+     offsetHeight for the board's height budget and must measure a true 0. */
+  .turn-bar {
+    display: none;
+  }
+
+  /* Row is inset by the same 32px .board-area-shell over-bleeds by, so it
+     lands flush with the true viewport edges — matching the canvas above
+     it — instead of bleeding past the screen like the shell itself does.
+     Buttons no longer wrap to a second row (TODO.md #132): with 4 buttons,
+     wrapping pushed a lone full-width button onto its own row, costing
+     vertical space on short phones. Instead the row scrolls horizontally
+     like a slider, scoped to this element only — the page itself never
+     scrolls. The last button is deliberately left un-shrunk so it clips at
+     the edge when there's overflow, signalling "more to the right" without
+     a separate gradient/affordance element. */
+  .game-controls {
+    width: calc(100% - 32px);
+    max-width: 100%;
+    margin: 10px auto 0 auto;
+    gap: 6px;
+    flex-wrap: nowrap;
+    /* Base rule (desktop) sets justify-content: center — harmless there
+       since it never overflows, but on a scrollable overflowing flex row
+       it centers the flex line and splits the overflow across BOTH ends.
+       scrollLeft can't go negative, so the left half becomes permanently
+       unreachable (first button rendered pre-clipped, no way to scroll to
+       it) — must be flex-start here so scrollLeft: 0 shows the true start
+       and everything is reachable by scrolling right. */
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .game-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .btn-game {
+    flex: 0 0 auto;
+    min-width: 92px;
+    min-height: 44px;
+    font-size: 12px;
+    padding: 10px 10px;
+    letter-spacing: 0.3px;
+    scroll-snap-align: start;
+  }
+
+  /* Chat messages height in mobile panel */
+  .chat-messages {
+    max-height: 180px;
+  }
+
+  /* Smaller float messages */
+  .float-messages {
+    max-width: 280px;
+    bottom: 60px;
+  }
+
+  .float-msg {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+}
+
+/* Quick-match room after its single game: leave button becomes the call to action, label always visible. */
+#btn-leave.is-cta { background: var(--accent, #2f81f7); color: #fff; border-radius: var(--radius, 8px); padding: 8px 14px; }
+#btn-leave.is-cta .hide-on-mobile { display: inline; }

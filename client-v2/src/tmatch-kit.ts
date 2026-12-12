@@ -2,11 +2,11 @@
  * tmatch-kit.ts — lazy v1 modules used by tournament-match.tsx (Renju, openings, sounds, coords, chat decode).
  * Rides in the tournament-match chunk so the entry shell stays small (#589).
  */
-import RenjuModule from '@v1/js/renju.js';
-import RenjuOpeningUIModule from '@v1/js/renju-opening-ui.js';
-import EscapeUtilsModule from '@v1/js/escape-utils.js';
-import AudioManagerModule from '@v1/js/audio-manager.js';
-import CoordsModule from '@v1/js/coords.js';
+import RenjuModule from '@shared/js/renju.js';
+import RenjuOpeningUIModule from '@shared/js/renju-opening-ui.js';
+import EscapeUtilsModule from '@shared/js/escape-utils.js';
+import AudioManagerModule from '@shared/js/audio-manager.js';
+import CoordsModule from '@shared/js/coords.js';
 import { installTMatchKit } from './tmatch-store';
 import type { AudioApi, RenjuApi, RenjuOpeningUIApi } from './types';
 

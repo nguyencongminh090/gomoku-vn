@@ -4,11 +4,11 @@
  * a bare one leaves them unevaluated in a production build (see client/js/room-entry.js).
  */
 import { io } from 'socket.io-client';
-import '@v1/js/session.js';
-import '@v1/js/socket-client.js';
-import '@v1/js/board.js';
-import MovedCodecModule from '@v1/js/moved-codec.js';
-import TimerSyncCoreModule from '@v1/js/timer-sync-core.js';
+import '@shared/js/session.js';
+import '@shared/js/socket-client.js';
+import '@shared/js/board.js';
+import MovedCodecModule from '@shared/js/moved-codec.js';
+import TimerSyncCoreModule from '@shared/js/timer-sync-core.js';
 import type { BoardApi, MovedCodecApi, SessionApi, SocketClientApi, SocketClientCtor, TimerSyncCoreApi, User } from './types';
 
 const w = window as any;

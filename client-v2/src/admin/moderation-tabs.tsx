@@ -1,6 +1,6 @@
 /** moderation-tabs.tsx — Reports, Cheat, Clubs, and News tabs (F598). */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import EscapeUtilsModule from '@v1/js/escape-utils.js';
+import EscapeUtilsModule from '@shared/js/escape-utils.js';
 import { t } from '../i18n';
 import { href, replayPath } from '../router';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';

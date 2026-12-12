@@ -4,7 +4,7 @@
  * Pulls in puzzles.css, admin-integrity-viz.js, puzzle-board.js, coords.js, escape-utils.js, and
  * virtual:i18n-admin/* exclusively into this chunk so non-admin bundles carry zero admin code.
  */
-import '@v1/css/puzzles.css';
+import '@shared/css/puzzles.css';
 import './admin.css';
 import { useEffect, useState } from 'preact/hooks';
 import { lang, registerDictLoader, t, type Lang } from '../i18n';

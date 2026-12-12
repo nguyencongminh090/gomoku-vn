@@ -4,11 +4,11 @@
  * in-room panel (ui-mode.js cookie/localStorage, BoardPrefs, AudioManager, `gomoku_click_mode`), so a change here
  * is the same change there. Language also updates the play3cr_lang cookie and the URL prefix without a reload.
  */
-import '@v1/css/settings-panel.css';
+import '@shared/css/settings-panel.css';
 import { myChip } from '../nav';
-import '@v1/js/ui-mode.js';
-import '@v1/js/settings-board.js';
-import '@v1/js/avatar-crop.js';
+import '@shared/js/ui-mode.js';
+import '@shared/js/settings-board.js';
+import '@shared/js/avatar-crop.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
 import { navigate, profilePath, route, switchPrefix } from '../router';
@@ -92,7 +92,7 @@ function GameTab() {
   const [loaded, setLoaded] = useState(!!audioManager());
   useEffect(() => {
     if (audioManager()) return;
-    void import('@v1/js/audio-manager.js').then((m: any) => {
+    void import('@shared/js/audio-manager.js').then((m: any) => {
       const C = m.default ?? w.audioManager?.constructor;
       if (C && typeof C.MOVE_SAMPLE_URL === 'string' && !C.MOVE_SAMPLE_URL.startsWith('/')) C.MOVE_SAMPLE_URL = '/' + C.MOVE_SAMPLE_URL;
       setLoaded(true);

@@ -1,11 +1,11 @@
 import { render } from 'preact';
-import '@v1/css/main.css';
-import '@v1/css/tokens.css';
-import '@v1/css/components.css';
-import '@v1/css/platform-shell.css';
-import '@v1/css/platform.css';
+import '@shared/css/main.css';
+import '@shared/css/tokens.css';
+import '@shared/css/components.css';
+import '@shared/css/platform-shell.css';
+import '@shared/css/platform.css';
 import './app.css';
-import '@v1/js/ui-mode.js';
+import '@shared/js/ui-mode.js';
 import { App, preloadPage } from './app';
 import './engine';
 import { initialLang, setLang } from './i18n';
