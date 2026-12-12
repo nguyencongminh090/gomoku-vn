@@ -175,6 +175,32 @@ describe('F631 ticket lifecycle', () => {
     client.destroy();
   });
 
+  // #633: a fixed box at left:50% is shrink-to-fit into half the viewport, so a phone (< 600 px)
+  // squeezed the 300 px widget to ~180-195 px and its checkbox could not be seen or tapped.
+  test('the challenge overlay spans the full viewport width and centres the widget', async () => {
+    window.turnstile = { render: jest.fn(() => 'widget'), remove: jest.fn() };
+    window.fetch = jest.fn()
+      .mockResolvedValueOnce({ status: 403, json: async () => ({ sitekey: 'public', action: 'socket_ticket' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ticket: 'one' }) });
+    const { client } = setup();
+    await jest.advanceTimersByTimeAsync(0);
+    const [box, options] = window.turnstile.render.mock.calls[0];
+    const overlay = box.parentElement;
+    expect(overlay.parentElement).toBe(document.body);
+    expect(overlay.style.position).toBe('fixed');
+    expect(overlay.style.left).toBe('0px');
+    expect(overlay.style.right).toBe('0px');
+    expect(overlay.style.display).toBe('flex');
+    expect(overlay.style.justifyContent).toBe('center');
+    expect(overlay.style.transform).toBe('');
+    expect(overlay.style.pointerEvents).toBe('none');
+    expect(box.style.pointerEvents).toBe('auto');
+    options.callback('proof');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(overlay.isConnected).toBe(false);
+    client.destroy();
+  });
+
   test('outage never opens a socket, destruction cancels the pending retry', async () => {
     window.fetch = jest.fn().mockResolvedValue({ status: 503, ok: false });
     const { sock, client } = setup();
