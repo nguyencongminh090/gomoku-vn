@@ -57,10 +57,10 @@ describe('#636 standalone pages work without client/', () => {
     expect(fs.existsSync(path.join(STANDALONE_DIR, 'js', 'timer-sync-core.js'))).toBe(false);
   });
 
-  test('server/index.js mounts standalone before client/ static', () => {
+  test('server/index.js mounts standalone before public/ static', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
     const mount = src.indexOf('mountStandalone(app)');
     expect(mount).toBeGreaterThan(-1);
-    expect(mount).toBeLessThan(src.indexOf('app.use(express.static(clientPath'));
+    expect(mount).toBeLessThan(src.indexOf('app.use(express.static(publicPath'));
   });
 });

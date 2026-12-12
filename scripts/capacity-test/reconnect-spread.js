@@ -3,7 +3,7 @@
  * #527 — measure how spread out client reconnects are after a server restart.
  *
  * Starts a bare socket.io server (same version as production), connects N
- * clients with the *same* reconnect options as client/js/socket-client.js,
+ * clients with the *same* reconnect options as client-v2/src/shared/js/socket-client.js,
  * stops the server for --downMs, restarts it on the same port and records when
  * each client reconnects. No app/DB involved: this measures only the client
  * backoff+jitter distribution, i.e. the shape of the herd the real server sees.

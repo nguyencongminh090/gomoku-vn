@@ -25,7 +25,7 @@ const BASE = {
 };
 
 describe('resolveRef', () => {
-  it('resolves ./ and ../ against the module, everything else against client/', () => {
+  it('resolves ./ and ../ against the module, everything else against the root', () => {
     expect(resolveRef('js/diag/x.js', '../i18n.js')).toBe('js/i18n.js');
     expect(resolveRef('js/x.js', './y.js')).toBe('js/y.js');
     expect(resolveRef('js/x.js', 'assets/s.svg')).toBe('assets/s.svg');
@@ -73,7 +73,7 @@ describe('computeAll', () => {
 });
 
 describe('#437 mounted refs (/vendor/socket.io → node_modules)', () => {
-  it('maps vendor/socket.io/* to socket.io client-dist, everything else to client/', () => {
+  it('maps vendor/socket.io/* to socket.io client-dist, everything else to the root', () => {
     const dist = path.join(path.dirname(require.resolve('socket.io/package.json')), 'client-dist');
     expect(filePathOf('/c', 'vendor/socket.io/socket.io.min.js')).toBe(path.join(dist, 'socket.io.min.js'));
     expect(filePathOf('/c', 'vendor/fonts/nunito/style.css')).toBe(path.join('/c', 'vendor/fonts/nunito/style.css'));
@@ -106,8 +106,8 @@ describe('#437 mounted refs (/vendor/socket.io → node_modules)', () => {
   });
 });
 
-describe('the real client/ + standalone/ trees', () => {
-  it('are up to date (run `node scripts/cache-bust.js --write` after editing client/, standalone/ or a shared file)', () => {
+describe('the real public/ + standalone/ trees', () => {
+  it('are up to date (run `node scripts/cache-bust.js --write` after editing public/, standalone/ or a shared file)', () => {
     const r = runAll(false);
     expect(r.errors).toEqual([]);
     expect(r.stale).toEqual([]);

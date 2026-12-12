@@ -72,7 +72,7 @@ describe('index.js wiring', () => {
     const at = src.indexOf('app.use(createHealthRouter(');
     expect(at).toBeGreaterThan(-1);
     expect(at).toBeLessThan(src.indexOf('app.use(accessLog)'));
-    expect(at).toBeLessThan(src.indexOf('app.use(express.static(clientPath'));
+    expect(at).toBeLessThan(src.indexOf('app.use(express.static(publicPath'));
     expect(at).toBeLessThan(src.indexOf("app.get('*'"));
   });
   test('metrics are not mounted on the public app', () => {

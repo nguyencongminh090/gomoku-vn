@@ -180,7 +180,7 @@ def main():
     # itself) rather than .json, so it works as a plain `require()` on the
     # server and a side-effect `<script type=module>` import in the browser
     # without needing import-assertion syntax for JSON.
-    out_path = HERE.parent.parent / "client" / "js" / "profanity-classifier-model.js"
+    out_path = HERE.parent.parent / "client-v2" / "src" / "shared" / "js" / "profanity-classifier-model.js"
     model_json = json.dumps(model, ensure_ascii=False)
     js = (
         "'use strict';\n\n"

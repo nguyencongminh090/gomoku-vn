@@ -5,7 +5,7 @@
  *
  *   node scripts/build-v2.js [--expect <git-ref>]
  *
- * Refuses unless the WHOLE tree is clean (tracked and untracked: the build reads client/, client-v2/ and
+ * Refuses unless the WHOLE tree is clean (tracked and untracked: the build reads public/, client-v2/ and
  * server/v2/shell.js), and with --expect unless HEAD is exactly that ref (e.g. origin/dev, what the VPS pulls).
  * Writes client-v2/dist/BUILD_COMMIT = the full commit hash; ops/vps/update-gomoku.sh refuses a build whose stamp is
  * not the commit it deploys, and the server sends it as the X-V2-Build header.

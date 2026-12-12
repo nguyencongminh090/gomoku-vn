@@ -1,5 +1,5 @@
 # F638 — Retire v1 stage 4: drop V2_ROOT rollback, then delete client/
-**Status:** IN PROGRESS — 4a on prod (202e0cc0); 4b on dev (not deployed); 4c OPEN = next session. Owner OK 2026-12-13.
+**Status:** 4c DONE on feature/retire-v1-4c (uncommitted); deploy: sync VPS ~/update-gomoku.sh, drop V2_ROOT from VPS .env, real-browser pass first.
 **Area:** server/index.js, server/v2/{serve,seo-head}.js, server/seo/{urls,guides,page-meta}.js, server/config.js, ops/vps/v2-switch.sh, client/, client/tests, ~30 server tests
 **From:** user "clean up v1", #634 stage 4   **Depends:** #634, #635, #636 (done)
 
@@ -11,7 +11,7 @@ SEO templates (v2 copies v1's `<head>`); `guides.js` reads `client/css/*`; `inde
 ## Scope (3 branches, one deploy each)
 - 4a ✅ Drop rollback (V2_ROOT/V2_ENABLED flags, v1AliasRouter, cleanUrls/pagePath, v2-switch.sh; v1 page routes in index.js stay until 4b/4c; createV2Router prototype mode left for 4c): `V2_ROOT` always on, remove `v1AliasRouter`, `V1_ALIASES`, `HTML_TO_CLEAN`/`cleanUrls()`, `v2-switch.sh`, v1 routes in index.js.
 - 4b ✅ (dev) Moved to `public/` (same URLs, served before `client/`): `assets/`, `vendor/{fonts,phosphor}`, `manifest.webmanifest`, `js/skin-preload.js`, `js/engine/engine.worker.js`, `css/guides.css`. Server/scripts/tools `require` the 6 UMD modules from `client-v2/src/shared/js` (added `renju-openings.js`). Guides CSS now `/shared/css/*`. `cache-bust.js` has a 3rd root (`public/`) + `PUBLIC_MOUNTS`. NOT moved (4c): SEO page templates.
-- 4c Delete v1 pages, `client/js`, `client/tests` (~158 jsdom), root `vite.config.js`; prune tests with the code.
+- 4c ✅ (dev branch feature/retire-v1-4c, not merged/deployed) SEO head templates -> server/seo/templates/, client/, v1 routes, createV2Router prototype mode, vite.config.js, earlyHints, ~156 jsdom tests deleted (diag-i18n + pwa ported to standalone/tests); cache-bust root = public/
 
 ## Don't
 - Don't change page titles/canonicals/noindex Google already knows (seo-head parity).

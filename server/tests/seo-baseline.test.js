@@ -15,7 +15,7 @@ const {
   SITE_ORIGIN, sitemapPaths, buildRobotsTxt, buildSitemapXml, isFileLikePath, noindexHosts, seoRouter,
 } = require('../middleware/seo');
 
-const clientPath = path.join(__dirname, '..', '..', 'client');
+const clientPath = path.join(__dirname, '..', 'seo', 'templates'); // #638 4c: head-only SEO templates
 
 function listen(app) {
   return new Promise((resolve) => {

@@ -2,7 +2,7 @@
 
 /** TODO.md #502 — pure replay helpers (client/js/replay-core.js): think times, deep link. */
 
-const RC = require('../../client/js/replay-core');
+const RC = require('../../client-v2/src/shared/js/replay-core');
 
 describe('moveTimes / durationMs / formatClock', () => {
   it('think time = gap to the previous move; move 1 has none', () => {

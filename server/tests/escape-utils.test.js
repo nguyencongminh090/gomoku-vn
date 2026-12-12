@@ -9,7 +9,7 @@
  * module from the server-side Jest suite.
  */
 
-const { escapeAttr, escapeJsString, decodeChatText } = require('../../client/js/escape-utils');
+const { escapeAttr, escapeJsString, decodeChatText } = require('../../client-v2/src/shared/js/escape-utils');
 
 describe('escapeAttr — HTML attribute context', () => {
   test('a double quote can no longer terminate the attribute it sits in', () => {

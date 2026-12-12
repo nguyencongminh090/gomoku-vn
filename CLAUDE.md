@@ -1,7 +1,6 @@
 # gomoku-vn — agent rules
 
-Node/Express + socket.io + SQLite server (`server/`), vanilla ES-module client (`client/`, Vite build →
-`dist/`). Loaded by Claude Code and by Codex/Antigravity through `AGENTS.md`, so this file holds **hard rules
+Node/Express + socket.io + SQLite server (`server/`), client (`client-v2/` React SPA, Vite build → `client-v2/dist`; `public/` static assets). Loaded by Claude Code and by Codex/Antigravity through `AGENTS.md`, so this file holds **hard rules
 and pointers only**. Claude Code loads path-scoped rules from `.claude/rules/`. In Codex and Antigravity, check
 the rule files' `paths` frontmatter and read the matching rules before editing. Load skills on demand.
 
@@ -19,7 +18,7 @@ Environments: **production = `play3cr.win` on the VPS** (real DB). `dev.play3cr.
    Don't, Traps); if the fix deviates, say why in the fix-log. `track.js` also prints any legacy `docs/instruction/` file.
 3. **Every bug fix = root cause first, a kept regression test, and one fix-log entry** — scope strictly
    what was reported. → `.claude/rules/testing.md`
-4. **Any edit under `client/`, `standalone/` or `client-v2/src/shared/` → `node scripts/cache-bust.js --write`** (per-file content
+4. **Any edit under `public/`, `standalone/` or `client-v2/src/shared/` → `node scripts/cache-bust.js --write`** (per-file content
    hash `?v=`; never hand-edit), verified by `node scripts/cache-bust.js` (must print OK). → `.claude/rules/cache-busting.md`
 5. **Tracking files are small indexes + one detail file per item; fix-log is append-only.** Never Read an
    index whole; use `track.js`. → `.claude/rules/tracking-files.md`

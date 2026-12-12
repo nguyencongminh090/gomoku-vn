@@ -33,7 +33,8 @@ const {
   contentHash,
 } = require('../config/staticCache');
 
-const clientPath = path.join(__dirname, '..', '..', 'client');
+const { mountStaticRoot } = require('./helpers/static-root');
+let cleanup;
 const socketIoClientPath = path.join(
   path.dirname(require.resolve('socket.io/package.json')),
   'client-dist'
@@ -47,7 +48,7 @@ beforeAll(async () => {
   const app = express();
   // Same wiring/order as server/index.js.
   app.use('/vendor/socket.io', express.static(socketIoClientPath, socketIoClientOptions));
-  app.use(express.static(clientPath, staticOptions));
+  cleanup = mountStaticRoot(app, staticOptions);
   server = http.createServer(app);
   io = new Server(server);
   await new Promise(resolve => server.listen(0, resolve));
@@ -55,6 +56,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (cleanup) cleanup();
   if (io) io.close();
   if (server) await new Promise(resolve => server.close(resolve));
 });
@@ -160,10 +162,10 @@ describe('engine.io owns the /socket.io/ prefix', () => {
 // Wiring: the pages and the server must agree, or the site loads no socket
 // --------------------------------------------------------------------------
 describe('wiring', () => {
-  const pages = ['index.html', 'room.html', 'tournament.html', 'tournament-match.html', 'diagnostic.html'];
+  const pages = ['diagnostic.html']; // the v2 pages bundle their socket client (#638 4c)
 
   test.each(pages)('%s loads the client from the cacheable path, versioned with the bundle hash (#437)', (page) => {
-    const html = fs.readFileSync(path.join(page === 'diagnostic.html' ? path.join(clientPath, '..', 'standalone') : clientPath, page), 'utf8'); // #636
+    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', page), 'utf8'); // #636
     const h = contentHash(path.join(socketIoClientPath, 'socket.io.min.js'));
 
     expect(html).toContain(`src="/vendor/socket.io/socket.io.min.js?v=${h}"`);
@@ -183,17 +185,16 @@ describe('wiring', () => {
     expect(source).toMatch(/socketIoClientOptions/);
   });
 
-  test('the mount is not shadowed by the client/ static handler', () => {
-    // client/vendor/ exists (phosphor, fonts). If someone ever adds a real
-    // client/vendor/socket.io/ directory, or reorders the two mounts, the
-    // node_modules copy would stop being what is served.
-    expect(fs.existsSync(path.join(clientPath, 'vendor', 'socket.io'))).toBe(false);
+  test('the mount is not shadowed by the public/ static handler', () => {
+    // public/vendor/ exists (phosphor, fonts). A real public/vendor/socket.io/ directory, or reordering the two
+    // mounts, would stop the node_modules copy being what is served.
+    expect(fs.existsSync(path.join(__dirname, '..', '..', 'public', 'vendor', 'socket.io'))).toBe(false);
 
     const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
     const vendorAt = source.indexOf("app.use('/vendor/socket.io'");
-    const clientAt = source.indexOf('app.use(express.static(clientPath');
+    const staticAt = source.indexOf('app.use(express.static(publicPath');
     expect(vendorAt).toBeGreaterThan(-1);
-    expect(clientAt).toBeGreaterThan(-1);
-    expect(vendorAt).toBeLessThan(clientAt);
+    expect(staticAt).toBeGreaterThan(-1);
+    expect(vendorAt).toBeLessThan(staticAt);
   });
 });

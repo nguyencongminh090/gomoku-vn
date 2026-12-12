@@ -1,7 +1,7 @@
 ---
 paths:
   - "server/**"
-  - "client/**"
+  - "client-v2/**"
   - "e2e/**"
 ---
 
@@ -20,10 +20,9 @@ paths:
   `docs/todo/*` "Ngoài phạm vi" section already ruled it out; a documented tradeoff is closed, not filed.
 
 ## Tests (both suites run under `npm test`; whole run ≈ 11 s)
-- `server/tests/**` — node Jest; also pure DOM-free `client/js` modules (UMD-wrapped: `escape-utils`,
-  `profanity-filter`, `timer-sync-core`). `client/tests/**` — jsdom Jest (`@jest-environment jsdom`),
-  loads real module source with `readFileSync` + `window.eval` against stubbed `RoomState`/socket.
-- "Client code can't be unit-tested" is **false** here. Check `client/tests/` for a suite that already
+- `server/tests/**` — node Jest; also pure DOM-free `client-v2/src/shared/js` modules (UMD-wrapped: `escape-utils`,
+  `profanity-filter`, `timer-sync-core`). `client-v2/tests/**` (vitest) and `standalone/tests/**` (jsdom Jest) load real module source
+- "Client code can't be unit-tested" is **false** here. Check `client-v2/tests/` for a suite that already
   loads your module and extend it. Only canvas pixels, real network timing and CSS layout resist both —
   say so explicitly instead of skipping silently.
 - A module newly `eval`'d by a suite must be added to that suite's load order (same order as `*.html`).
@@ -42,4 +41,4 @@ paths:
    tests and spawned four client bugs.)
 2. Every control the design calls for exists in the DOM; settings configured elsewhere carry through.
 3. Flow complexity checked (`ux-audit` skill or desktop+mobile walkthrough).
-4. Only then mark its `docs/todo/<CODE>` ✅ when it has a `client/` surface.
+4. Only then mark its `docs/todo/<CODE>` ✅ when it has a UI surface.
