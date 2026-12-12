@@ -11,7 +11,7 @@
  * (a home:live push) never wipes them.
  */
 import './home-c2.css';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import learnImg from '../assets/home/learn.webp';
 import rankImg from '../assets/home/rankings.webp';
 import tourImg from '../assets/home/tournaments.webp';
@@ -20,7 +20,7 @@ import { lang, t } from '../i18n';
 import { href, navigate, roomPath, tournamentMatchPath, tournamentPath } from '../router';
 import { LangLink } from '../seed';
 import { BoardRenderer } from '../v1';
-import { MiniBoard, type HomePayload, type HomeThumb } from './home-screen';
+import { MiniBoard, type HomeLiveGame, type HomePayload, type HomeThumb } from './home-screen';
 
 const SPRITE = '/assets/icons/phosphor-sprite.svg';
 const Ic = ({ name }: { name: string }) => <svg class="icon" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
@@ -93,6 +93,43 @@ export interface HomeC2Props {
   error?: string;
 }
 
+const FX_MS = 1300;
+const OUT_MS = 450;
+type LiveFx = { pulse: ReadonlySet<string>; enter: ReadonlySet<string>; gone: ReadonlyArray<{ g: HomeLiveGame; at: number }> };
+const NO_FX: LiveFx = { pulse: new Set(), enter: new Set(), gone: [] };
+
+/**
+ * #627: what changed between two home:live pushes. The feed replaces the whole array, so games are matched by roomId:
+ * a changed `thumb.last`/`moves` pulses that card's last-move ring once, a new roomId fades in, a vanished one stays
+ * (faded out, in its old slot) for OUT_MS so the strip never jumps. `still` (reduced motion) skips all of it.
+ */
+function useLiveFx(live: HomeLiveGame[], src: unknown, ready: boolean, still: boolean): { rows: Array<{ g: HomeLiveGame; out: boolean }>; fx: LiveFx } {
+  const prev = useRef<HomeLiveGame[] | null>(null);
+  const [fx, setFx] = useState<LiveFx>(NO_FX);
+  useLayoutEffect(() => {
+    if (!ready) return undefined;
+    const before = prev.current;
+    prev.current = live;
+    if (still || !before) return undefined;
+    const old = new Map(before.map((g) => [g.roomId, g]));
+    const now = new Set(live.map((g) => g.roomId));
+    const pulse = new Set<string>(); const enter = new Set<string>();
+    for (const g of live) {
+      const o = old.get(g.roomId);
+      if (!o) enter.add(g.roomId);
+      else if (o.thumb?.last !== g.thumb?.last || o.moves !== g.moves) pulse.add(g.roomId);
+    }
+    const gone = before.flatMap((g, at) => (now.has(g.roomId) ? [] : [{ g, at }]));
+    if (!pulse.size && !enter.size && !gone.length) return undefined;
+    setFx({ pulse, enter, gone });
+    const timer = setTimeout(() => setFx(NO_FX), gone.length ? OUT_MS : FX_MS);
+    return () => clearTimeout(timer);
+  }, [src, ready, still]); // `src` = the pushed array (stable between renders); `live` is re-filtered every render
+  const rows = live.map((g) => ({ g, out: false }));
+  for (const { g, at } of fx.gone) rows.splice(Math.min(at, rows.length), 0, { g, out: true });
+  return { rows, fx };
+}
+
 export function HomeC2(p: HomeC2Props) {
   const { data } = p;
   const root = useRef<HTMLElement>(null);
@@ -102,6 +139,7 @@ export function HomeC2(p: HomeC2Props) {
 
   const st = data?.stats;
   const live = (data?.live ?? []).filter((g) => g?.black && g?.white).slice(0, 3);
+  const { rows, fx } = useLiveFx(live, data?.live, !!data, still);
   const news = (data?.news ?? []).filter((n) => n?.body).slice(0, 1);
   const g = data?.myGame;
   const matches = data?.myMatches ?? [];
@@ -329,10 +367,10 @@ export function HomeC2(p: HomeC2Props) {
         </header>
         {hasLive ? (
           <ul class="c2-live__list" data-testid="home-live-list">
-            {live.map((x, i) => (
-              <li key={x.roomId}>
-                <a class="c2-g" href={href(roomPath(x.roomId))} aria-label={t('home2.live_aria', { black: x.black, white: x.white, n: x.viewers || 0 })} onClick={go(roomPath(x.roomId))}>
-                  <span class={`c2-g__b${i === 0 ? ' c2-target' : ''}`}><MiniBoard th={x.thumb} i={i} /></span>
+            {rows.map(({ g: x, out }, i) => (
+              <li key={x.roomId} class={out ? 'c2-out' : fx.enter.has(x.roomId) ? 'c2-in' : undefined}>
+                <a class={`c2-g${fx.pulse.has(x.roomId) ? ' c2-pulse' : ''}`} href={href(roomPath(x.roomId))} aria-label={t('home2.live_aria', { black: x.black, white: x.white, n: x.viewers || 0 })} onClick={go(roomPath(x.roomId))} tabIndex={out ? -1 : undefined}>
+                  <span class={`c2-g__b${i === rows.findIndex((r) => !r.out) ? ' c2-target' : ''}`}><MiniBoard th={x.thumb} i={i} /></span>
                   <span class="c2-g__t">
                     <span class="c2-g__p"><i class="c2-st c2-st--b" aria-hidden="true" /><span class="hr-name c2-g__n">{x.black}</span></span>
                     <span class="c2-g__p"><i class="c2-st c2-st--w" aria-hidden="true" /><span class="hr-name c2-g__n">{x.white}</span></span>
