@@ -2,9 +2,9 @@
  * puzzle-kit.ts — shared puzzle types, constants, and v1 UMD bindings (Coords, PuzzleBoard) for the lazy puzzle pages (F595).
  * Only imported by pages/puzzles*.tsx so puzzle CSS/helpers stay out of the main shell entry chunk.
  */
-import '@v1/css/puzzles.css';
-import CoordsMod from '@v1/js/coords.js';
-import PuzzleBoardMod from '@v1/js/puzzle-board.js';
+import '@shared/css/puzzles.css';
+import CoordsMod from '@shared/js/coords.js';
+import PuzzleBoardMod from '@shared/js/puzzle-board.js';
 import type { Cell, Color, User } from './types';
 
 export const PUZZLE_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const;

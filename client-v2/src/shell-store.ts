@@ -125,7 +125,7 @@ function playMessageChime(): void {
     try { w.audioManager.playMessageSound(); } catch { /* autoplay blocked */ }
     return;
   }
-  audioLoading ??= import('@v1/js/audio-manager.js').then((m: any) => {
+  audioLoading ??= import('@shared/js/audio-manager.js').then((m: any) => {
     const AudioCtor = m.default ?? w.audioManager?.constructor;
     if (AudioCtor && typeof AudioCtor.MOVE_SAMPLE_URL === 'string' && !AudioCtor.MOVE_SAMPLE_URL.startsWith('/')) {
       AudioCtor.MOVE_SAMPLE_URL = '/' + AudioCtor.MOVE_SAMPLE_URL;
@@ -137,7 +137,7 @@ function playMessageChime(): void {
 
 export function warmDmProfanity(): void {
   if (profanity) return;
-  profanityLoading ??= import('@v1/js/profanity-filter.js').then((m: any) => {
+  profanityLoading ??= import('@shared/js/profanity-filter.js').then((m: any) => {
     const f = m.default ?? (window as any).ProfanityFilter;
     profanity = typeof f?.filterMessage === 'function' ? f : null;
     return profanity;

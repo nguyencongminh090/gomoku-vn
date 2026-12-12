@@ -1,0 +1,901 @@
+/* =============================================================================
+   room.css — Play3CR Room Page
+   2-Column Layout: [Board 1fr] [Right Panel 320px]
+   Panel contains: Players section (always visible) + Tabs (Chat/Spectators/Settings)
+   ============================================================================= */
+
+/* ── Room Grid: 2-Column ───────────────────────────────────────────────────────────── */
+.room {
+  width: 100%;
+  max-width: 1400px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding-inline: clamp(6px, 2.5vw, 16px);
+  padding-top: 12px;
+  padding-bottom: 16px;
+  display: grid;
+  grid-template-columns: 1fr clamp(320px, 28vw, 420px);
+  gap: 16px;
+  align-items: start;
+}
+
+/* Entry animations */
+.board-area-shell {
+  animation: fadeUp 0.7s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation-delay: 0.05s;
+}
+.panel-right-shell {
+  animation: fadeUp 0.7s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation-delay: 0.12s;
+}
+
+@keyframes fadeUp {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Board Area ───────────────────────────────────────────────────────────── */
+.board-area-shell {
+  /* Anchors #start-modal (position:absolute; inset:0), which must center over
+     the board without becoming a child of #board-area — see room.html. */
+  position: relative;
+  height: calc(100vh - 76px);
+  height: calc(100dvh - 76px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Subtle radial ambient light — gives the empty space visual interest */
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 50%,
+    rgba(15, 118, 110, 0.04) 0%,
+    transparent 70%
+  );
+}
+
+/* Board card — Double-Bezel outer shell */
+.board-area {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-hover);
+  border: 1px solid var(--c-border);
+  border-radius: 2rem;
+  padding: 6px;
+  box-shadow:
+    0 2px 2px rgba(0,0,0,0.02),
+    0 8px 24px -4px rgba(0,0,0,0.07),
+    0 32px 64px -16px rgba(0,0,0,0.06);
+  transition: box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.board-area:hover {
+  box-shadow:
+    0 2px 2px rgba(0,0,0,0.02),
+    0 12px 32px -4px rgba(0,0,0,0.1),
+    0 40px 80px -16px rgba(0,0,0,0.08);
+}
+
+/* Double-Bezel inner core */
+.board-area-inner {
+  background: var(--c-surface);
+  border-radius: calc(var(--radius-xl) - 6px);
+  box-shadow: var(--shadow-glass-inset);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Right Panel ───────────────────────────────────────────────────────────── */
+.panel-right-shell {
+  height: calc(100vh - 76px);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 80px;
+  /* Outer shell */
+  background: var(--c-hover);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  padding: 6px;
+  box-shadow:
+    0 2px 2px rgba(0,0,0,0.01),
+    0 8px 24px -4px rgba(0,0,0,0.03);
+}
+.panel-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Inner core */
+  background: var(--c-surface);
+  border-radius: calc(var(--radius-xl) - 6px);
+  box-shadow: var(--shadow-glass-inset);
+  border: 1px solid var(--c-border);
+}
+
+/* ── Players Section ───────────────────────────────────────────────────────── */
+.panel-players {
+  padding: 14px;
+  border-bottom: 1px solid var(--c-border-light);
+  flex-shrink: 0;
+  background: linear-gradient(to bottom, rgba(15,118,110,0.03) 0%, transparent 100%);
+  border-radius: calc(2rem - 6px) calc(2rem - 6px) 0 0;
+}
+
+.players-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.players-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--c-ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  align-self: center;
+  background: var(--c-surface-2);
+  border-radius: 50%;
+  border: 1px solid var(--c-border);
+  box-shadow: 
+    0 2px 4px rgba(0,0,0,0.02),
+    inset 0 1px 0 rgba(255,255,255,0.5);
+}
+
+/* ── Player Slot Cards ───────────────────────────────────────────────────────── */
+.slot-card {
+  flex: 1;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border-light);
+  border-radius: var(--radius-lg);
+  padding: 10px;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  min-width: 0;
+}
+.slot-card--active {
+  background: var(--c-surface);
+  border-color: rgba(15, 118, 110, 0.25);
+  box-shadow:
+    0 0 0 1.5px var(--c-brand),
+    0 4px 16px rgba(15, 118, 110, 0.12),
+    0 1px 3px rgba(0,0,0,0.04);
+}
+
+.slot-card__label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--c-ink-3);
+  margin-bottom: 4px;
+}
+
+.slot-card__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-ink);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.slot-card__empty {
+  color: var(--c-ink-3);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.slot-card__clickable {
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  border-radius: 6px;
+  padding: 8px 0;
+}
+
+.slot-card__clickable:hover {
+  background: rgba(42, 107, 95, 0.1);
+  color: var(--c-brand-text);
+}
+
+.slot-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.slot-card__stand {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--c-ink-3);
+  padding: 3px 5px;
+  /* TODO.md #143: kept inline with the name (user preference — the corner
+     position: absolute placement read as visually disjointed) but shrunk
+     from 32px to the WCAG 2.2 AA "target size (minimum)" floor of 24px, to
+     give the name back some of the width the button was eating. Verified
+     with a real touch tap (Playwright touch-enabled mobile emulation) that
+     standing up still fires reliably at this size — don't shrink further,
+     24px is the accessibility floor, not an arbitrary number. */
+  min-height: 24px;
+  min-width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.slot-card__stand .icon { width: 16px; height: 16px; }   /* #214: sprite x replaces the ✕ glyph */
+.slot-card__stand:hover {
+  color: var(--c-error);   /* ui-audit F1 */
+  background: rgba(192, 57, 43, 0.1);
+}
+
+.slot-card__status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+/* Sole status indicator (no text label), 9px. Colour and shape come from the shared .pres-dot (main.css,
+   #491): playing green filled, waiting grey, away amber half, disconnected red ring with a gap. */
+.ready-dot {
+  --pd: 9px;
+}
+
+.slot-card__role {
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.slot-card__role--host {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+}
+.slot-card__role--guest-badge {
+  background: var(--c-fill);
+  color: var(--c-ink-3);
+}
+
+/* ── Action Buttons (horizontal row) ─────────────────────────────────────── */
+.slot-actions {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+}
+
+.btn-slot {
+  flex: 1;
+  padding: 10px 0;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-spring);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+.btn-slot:hover {
+  background: var(--c-brand-light);
+  border-color: var(--c-brand);
+  color: var(--c-brand-text);
+  transform: translateY(-1px);
+}
+.btn-slot:active {
+  transform: translateY(0) scale(0.96) !important;
+}
+.btn-slot--stand {
+  background: var(--c-surface);
+  color: var(--c-ink-3);
+  border-color: var(--c-border);
+}
+.btn-slot--stand:hover {
+  color: var(--c-error);
+  border-color: var(--c-error);
+  background: var(--c-error-bg);
+}
+/* ── Score Panel ───────────────────────────────────────────────────────────
+   Base rule (border-top/margin-top) still serves tournament-match.html,
+   where .score-panel remains inline inside .panel-players — see
+   client/tournament-match.html. room.html's copy now lives in its own tab
+   (#tab-score, B116) instead, so it gets its own padding/no-border override
+   below rather than changing the shared base rule. */
+.score-panel {
+  border-top: 1px solid var(--c-border-light);
+  padding-top: 8px;
+  margin-top: 8px;
+}
+
+#tab-score .score-panel {
+  border-top: none;
+  margin-top: 0;
+  padding: 10px 14px 14px;
+}
+
+.score-panel__title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--c-ink-3);
+  margin-bottom: 6px;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.score-table th {
+  text-align: center;
+  font-weight: 600;
+  font-size: 10px;
+  color: var(--c-ink-3);
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--c-border-light);
+}
+.score-table th:first-child { text-align: left; }
+.score-table td {
+  padding: 3px 8px;
+  text-align: center;
+}
+.score-table td:first-child { text-align: left; font-weight: 500; }
+/* Column gridlines only — no outer border (border-collapse would otherwise
+   render the first/last edge as a frame, hence :not(:last-child)). */
+.score-table th:not(:last-child),
+.score-table td:not(:last-child) { border-right: 1px solid var(--c-border-light); }
+
+/* ── Tabs ─────────────────────────────────────────────────────────────── */
+/* #516: folder tabs (components.css .ui-tabs--folder); the selected tab merges into the panel surface below. */
+.sidebar-tabs.ui-tabs--folder { --ftab-panel: var(--c-surface); flex-shrink: 0; }
+.tab-btn { flex: 1; }
+
+.tab-content {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.tab-content--active {
+  display: flex;
+}
+
+/* ── Settings Panel ───────────────────────────────────────────────────────── */
+.settings-panel {
+  overflow-y: auto;
+  height: 100%;
+}
+
+.settings-panel__body {
+  padding: 14px;
+}
+
+.settings-panel .setting-row { margin-bottom: 12px; }
+.settings-panel .setting-row:last-child { margin-bottom: 0; }
+.settings-panel .pseg__opt { min-height: var(--ctl-h-md); }   /* #611: the narrow rail wraps the chips; a wrapped row keeps full height */
+.settings-panel .setting-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-ink-3);
+  margin-bottom: 5px;
+  display: block;
+}
+
+.settings-panel .setting-select {
+  width: 100%;
+  font: inherit; font-size: var(--text-sm); font-weight: 600;
+  color: var(--c-ink);
+  background-color: var(--c-field);
+  border: var(--ctl-bw) solid var(--c-border-strong);
+  border-radius: var(--ctl-r);
+  padding: 0 36px 0 var(--ctl-px-sm);
+  min-height: var(--ctl-h-md);
+  cursor: pointer;
+}
+.settings-panel .setting-select:focus-visible { border-color: var(--c-focus); outline: var(--focus-w) solid var(--c-focus); outline-offset: 1px; }
+
+/* Settings sections: room-wide config vs. personal preferences */
+.settings-group + .settings-group {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+}
+
+.settings-group__head {
+  margin-bottom: 10px;
+}
+
+.settings-group__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.settings-group__hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--c-ink-3);
+}
+
+/* Rows already carry their own padding when rendered as an info list */
+.settings-group .settings-info { padding: 0; }
+
+/* Lite guest view: board/rules/timer as one plain sentence */
+.settings-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-ink-2);
+}
+
+.settings-info {
+  padding: 14px;
+}
+.settings-info__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.settings-info__label { color: var(--c-ink-3); font-size: 12px; }
+.settings-info__value { font-weight: 600; }
+
+/* ── Chat Panel ─────────────────────────────────────────────────────────────── */
+.chat-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-msg {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+  word-break: break-word;
+}
+
+.chat-msg--system {
+  align-items: center;
+  color: var(--c-ink-2);   /* ui-audit R5 */
+  font-size: 12px;
+  font-style: italic;
+  padding: 6px 0;
+  margin-bottom: 4px;
+}
+
+.chat-msg--self {
+  align-items: flex-end;
+}
+
+.chat-msg--other {
+  align-items: flex-start;
+}
+
+.chat-msg__bubble {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  position: relative;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.chat-msg--self .chat-msg__bubble {
+  background: var(--c-brand);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-msg--other .chat-msg__bubble {
+  background: var(--c-surface-2);
+  color: var(--c-ink);
+  border: 1px solid var(--c-border-light);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-msg__name {
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-bottom: 2px;
+  opacity: 0.7;
+}
+
+.chat-msg--other .chat-msg__name {
+  color: var(--c-brand-text);
+}
+
+.chat-msg__text {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.chat-input {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--c-border-light);
+  flex-shrink: 0;
+  padding: 6px 8px;
+  gap: 6px;
+  background: var(--c-surface-2);
+  border-radius: 0 0 calc(2rem - 6px) calc(2rem - 6px);
+}
+.chat-input input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: var(--font);
+  color: var(--c-ink);
+  background: var(--c-surface);
+  outline: none;
+  min-width: 0;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.chat-input input:focus {
+  border-color: var(--c-brand);
+  box-shadow: 0 0 0 3px var(--c-brand-light);   /* ui-audit F8: .08 ring was invisible */
+}
+.chat-input input::placeholder { color: var(--c-ink-3); }
+.chat-input button {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font);
+  color: #fff;
+  background: var(--c-brand);
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-spring);
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+.chat-input button:hover {
+  background: var(--c-brand-dark);
+  transform: translateY(-1px);
+}
+.chat-input button:active {
+  transform: scale(0.96) !important;
+}
+
+/* ── Users List (Spectators Tab) ─────────────────────────────────────────── */
+.users-panel {
+  padding: 10px 14px;
+}
+
+.users-list {
+  list-style: none;
+  font-size: 13px;
+}
+.users-list li {
+  padding: 3px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.users-list li .user-name { font-weight: 500; }
+.users-list li .user-name-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.btn-kick {
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font);
+  color: var(--c-error);
+  background: var(--c-error-bg);
+  border: 1px solid var(--c-error);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-spring);
+}
+.btn-kick:hover {
+  background: var(--c-error);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.btn-kick:active {
+  transform: scale(0.95) !important;
+}
+
+/* ── Compact players strip ────────────────────────────────────────────────
+   Mobile-only: on desktop both slot cards already sit beside the board. */
+.players-strip { display: none; }
+
+/* ── Responsive: Single Column on Mobile (≤768px) ────────────────────────── */
+@media (max-width: 768px) {
+  .room {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 0;
+  }
+
+  .players-strip {
+    display: flex;
+    order: 0;               /* above .board-area-shell (order: 1) */
+    flex-direction: column;
+    gap: 2px;
+    margin: 8px 12px 0;
+    padding: 6px 10px;
+    border: 1px solid var(--c-border);
+    border-radius: 12px;
+    background: var(--c-surface);
+    font-size: 13px;
+
+    /* Derived from the palette rather than hard-coded so both themes and the
+       zen skin's monochrome override (room-zen.css) follow automatically. */
+    --strip-track:    var(--c-border);
+    --strip-fill:     var(--c-brand);
+    --strip-fill-low: var(--c-error);
+  }
+  .players-strip--hidden { display: none; }
+
+  .players-strip__slot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .players-strip__num {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Stone the player is holding. Fixed 12px box in all three states so the
+     row's geometry does not shift when Swap2 finally assigns colours and
+     '--none' flips to '--black'/'--white'. */
+  .players-strip__stone {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
+  .players-strip__stone--none {
+    border: 1px dashed var(--c-ink-3);
+    background: none;
+  }
+  .players-strip__stone--black {
+    background: radial-gradient(circle at 30% 30%, #555, #111);
+  }
+  .players-strip__stone--white {
+    background: radial-gradient(circle at 30% 30%, #fff, #ddd);
+    border: 1px solid rgba(0,0,0,0.18);
+  }
+
+  /* Whose turn it is. visibility (not display) so the hidden copy still holds
+     its 9px column open — otherwise the waiting player's name would sit 9px
+     left of the active player's and the pair would jitter on every turn. */
+  .players-strip__turn {
+    flex: 0 0 auto;
+    width: 9px;
+    font-size: 9px;
+    line-height: 1;
+    color: var(--c-brand-text);
+    visibility: hidden;
+  }
+  .players-strip__slot--turn .players-strip__turn { visibility: visible; }
+
+  .players-strip__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--c-ink);
+  }
+
+  .players-strip__slot--empty .players-strip__name {
+    font-weight: 400;
+    color: var(--c-ink-3);
+  }
+
+  /* tabular-nums is load-bearing: the name beside this is flex:1, so digits of
+     unequal width would resize this column and nudge the name every second. */
+  .players-strip__time {
+    flex: 0 0 auto;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--c-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .players-strip__time--low {
+    color: var(--strip-fill-low);
+    animation: strip-timer-pulse 0.6s ease-in-out infinite alternate;
+  }
+  @keyframes strip-timer-pulse {
+    from { opacity: 1; }
+    to   { opacity: 0.4; }
+  }
+
+  /* Remaining-time bar. Only rendered while a game is running, so the strip
+     keeps its pre-game height exactly as it was and the board loses nothing
+     before the match starts. */
+  /* Geometry here is a measured budget, not taste. Measured on iPhone SE
+     (375x667), where the board is height-bound rather than width-bound: every
+     pixel this strip takes comes straight off the canvas. At 3px tall with
+     3px/5px margins the strip ran 82px in-game and the board fell 318 -> 300.
+     Trimmed to 2px with a single 1px top margin (the strip's own 2px flex gap
+     supplies the separation below), which is what brings the board back.
+     Re-measure before growing any of these three numbers again. */
+  .players-strip__track {
+    height: 2px;
+    margin: 1px 0 0;
+    border-radius: 2px;
+    background: var(--strip-track);
+    overflow: hidden;
+  }
+
+  .players-strip__fill {
+    display: block;
+    height: 100%;
+    width: calc(var(--pct, 0) * 1%);
+    background: var(--strip-fill);
+    border-radius: inherit;
+    /* Not for smoothing the 1s tick (a stepped bar is the agreed behaviour) —
+       it is so a blitz increment slides the bar back out instead of snapping. */
+    transition: width 1s linear;
+  }
+  .players-strip__fill--low { background: var(--strip-fill-low); }
+
+  /* Only one clock actually runs; dimming the other stops the pair from
+     reading as two live countdowns. */
+  .players-strip__track--idle .players-strip__fill { opacity: 0.35; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .players-strip__fill { transition: none; }
+    .players-strip__time--low { animation: none; }
+  }
+
+  .board-area-shell {
+    order: 1;
+    height: auto;
+    min-width: 0; 
+    width: calc(100% + 32px);
+    margin-left: -16px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .board-area {
+    height: auto;
+    width: 100%;
+    min-height: auto;
+    min-width: 0; 
+    padding: 0;
+  }
+
+  .board-area-inner {
+    border-radius: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .panel-right-shell {
+    order: 2;
+    height: auto;
+    min-width: 0;
+    position: static;
+    padding: 0 12px 12px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .panel-right {
+    max-height: none;
+    min-width: 0;
+  }
+
+  .panel-players {
+    padding: 8px;
+  }
+
+  .players-row {
+    gap: 6px;
+  }
+
+  .slot-card {
+    padding: 8px;
+  }
+
+  .slot-card__name {
+    font-size: 12px;
+  }
+
+  .slot-card__empty {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .slot-card__label { font-size: 10px; }
+  .score-table { font-size: 10px; }
+  .score-table th, .score-table td { padding: 2px 2px; }
+}
+
+/* Earlier pairs of the room (current pair is the table above) */
+.score-history { margin-top: 12px; }
+.score-history__list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.85rem; color: var(--text-muted, inherit); }
+.score-history__list li { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; padding: 3px 0; }
+.score-history__list li span:last-child { text-align: right; }
+.score-history__list b { font-variant-numeric: tabular-nums; }
+
+/* Host invite picker (F443, room-invite.js). Base .modal-overlay/.modal from lobby.css. */
+.rinv { max-width: 420px; padding: 22px 24px 24px; gap: 12px; }   /* surface + phone sheet: components.css §10 (#543) */
+.rinv__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rinv__title { margin: 0; font-size: calc(20px * var(--fs-scale, 1)); font-weight: 800; line-height: 1.25; color: var(--c-ink); }
+.rinv__x { flex: none; width: 40px; height: 40px; margin: -6px -8px 0 0; border: 0; border-radius: var(--ctl-r-pill); background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); font-size: 22px; line-height: 1; color: var(--c-ink-2); cursor: pointer; }   /* = .modal__close */
+.rinv__x:hover, .rinv__x:focus-visible { background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-ink); }
+.rinv__search { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 14px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background: var(--c-field); color: var(--c-ink); font: inherit; }
+.rinv__status { min-height: 1.25em; margin: 0; font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-ink-3); }
+.rinv__err { margin: 0; font-size: calc(13px * var(--fs-scale, 1)); color: var(--c-error); }
+.rinv__err:empty { display: none; }
+.rinv__list { list-style: none; margin: 0; padding: 0; max-height: 50vh; max-height: 50dvh; overflow-y: auto; }
+.rinv__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 4px; border-bottom: 1px solid var(--c-border); }
+.rinv__row:last-child { border-bottom: 0; }
+.rinv__who { display: flex; flex-direction: column; min-width: 0; }
+.rinv__dn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--c-ink); }
+.rinv__un { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px * var(--fs-scale, 1)); color: var(--c-ink-3); }
+.rinv__btn { flex: none; min-height: 40px; padding: 6px 16px; }
+.rinv__btn:disabled { opacity: .6; cursor: default; }
+.rinv__hint { margin: 0; font-size: calc(12px * var(--fs-scale, 1)); color: var(--c-ink-3); }
+@media (max-width: 860px) { .rinv { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); } .rinv__x { width: 44px; height: 44px; } }

@@ -6,7 +6,7 @@
  */
 import { createPortal } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import PresenceViewModule from '@v1/js/presence-view.js';
+import PresenceViewModule from '@shared/js/presence-view.js';
 import { serverMessage, t } from './i18n';
 import type { Coded } from './types';
 import { Avatar } from './ui';

@@ -3,8 +3,8 @@
  * head-to-head → days → games, puzzles, clubs, friend / challenge / message actions). `/profile` alone resolves to the
  * viewer's own page (v1's bare /profile.html went to the lobby).
  */
-import '@v1/css/settings-panel.css';
-import '@v1/css/profile.css';
+import '@shared/css/settings-panel.css';
+import '@shared/css/profile.css';
 import { useEffect, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
 import { countryName } from '../countries';

@@ -5,13 +5,13 @@
  * Board stones, clock ticks, move list appends, and series absence countdowns all run imperatively
  * outside Preact so normal moves and 1s clock ticks trigger 0 component re-renders.
  */
-import '@v1/css/lobby.css';
-import '@v1/css/room.css';
-import '@v1/css/game.css';
-import '@v1/css/tournament.css';
-import '@v1/css/shell.css';
-import '@v1/css/settings-panel.css';
-import '@v1/css/room-arena.css';
+import '@shared/css/lobby.css';
+import '@shared/css/room.css';
+import '@shared/css/game.css';
+import '@shared/css/tournament.css';
+import '@shared/css/shell.css';
+import '@shared/css/settings-panel.css';
+import '@shared/css/room-arena.css';
 import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';

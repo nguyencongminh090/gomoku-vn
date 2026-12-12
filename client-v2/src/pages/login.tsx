@@ -3,7 +3,7 @@
  * class names, v1's login.css (#604).
  * Preserves /oauth-complete.html full-page OAuth callback, #415 direct-route cookie refresh, and GvnSession parity.
  */
-import css from '@v1/css/login.css?inline';
+import css from '@shared/css/login.css?inline';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
 import { navigate, roomPath, route, switchPrefix } from '../router';

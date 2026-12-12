@@ -1,7 +1,7 @@
 /** puzzles-tab.tsx — "Duyệt puzzle" tab (perm puzzle.review), parity with client/js/puzzles-review.js. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import PuzzleBoardModule from '@v1/js/puzzle-board.js';
-import CoordsModule from '@v1/js/coords.js';
+import PuzzleBoardModule from '@shared/js/puzzle-board.js';
+import CoordsModule from '@shared/js/coords.js';
 import { t } from '../i18n';
 import { BoardRenderer } from '../v1';
 import type { BoardApi, Cell } from '../types';
