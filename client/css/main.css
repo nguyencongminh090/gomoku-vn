@@ -399,45 +399,58 @@ p, li {
   margin-left: 8px;
 }
 
-/* ── Toast Stack ────────────────────────────────────────────────────────── */
-.toast-stack {
+/* ── Toast (one look: v1 .toast, v2 .v2-toast, replay, tournament undo) ───────
+   Card on --c-surface with a 3px accent on the left; the accent names the tone. */
+.toast-stack,
+.v2-toasts {
   position: fixed;
-  top: 32px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 68px;
+  right: 16px;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   pointer-events: none;
-  width: max-content;
-  max-width: min(90vw, 420px);
+  width: min(360px, calc(100vw - 24px));
 }
-.toast {
+.toast,
+.v2-toast,
+.v2-tourn-toast,
+.rp-toast {
+  --toast-accent: var(--c-brand);
   pointer-events: auto;
-  padding: 14px 24px;
-  border-radius: 9999px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid var(--toast-accent);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-pop, var(--shadow-lg));
   font-size: calc(14px * var(--fs-scale, 1));
   font-weight: 600;
-  color: var(--c-on-ink);
-  background: var(--c-ink);
-  box-shadow: var(--shadow-lg);
-  text-align: center;
   word-break: break-word;
+}
+.toast {
   animation: toast-in var(--duration-normal) var(--ease-spring), toast-out var(--duration-normal) var(--ease-out) forwards;
   animation-delay: 0s, 3s;
 }
-.toast--error   { background: var(--c-error); }
-.toast--success { background: var(--c-success); }
-.toast--info    { background: var(--c-brand); }
+.rp-toast { position: fixed; top: 68px; right: 16px; z-index: var(--z-toast); width: min(360px, calc(100vw - 24px)); margin: 0; }
+.rp-toast[hidden] { display: none; }
+.toast--error   { --toast-accent: var(--c-error); }
+.toast--success { --toast-accent: var(--c-success); }
+.toast--info    { --toast-accent: var(--c-brand); }
+@media (max-width: 768px) {
+  .toast-stack, .v2-toasts, .rp-toast { right: 8px; left: 8px; width: auto; }
+}
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(-24px) scale(0.95); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 @keyframes toast-out {
-  0%   { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(-16px) scale(0.95); }
+  0%   { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(16px); }
 }
 
 /* ── Accessibility & Global UX ───────────────────────────────────────────── */

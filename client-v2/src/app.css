@@ -50,12 +50,8 @@ body.zen-lobby.is-home #pl-shell + :is(.v2-return, .v2-notice) { position: relat
   background: var(--c-field); border: 1px solid var(--c-border-strong); border-radius: var(--ctl-r); }
 
 /* Persistent shell toast stack */
-.v2-toasts { position: fixed; right: 16px; top: 68px; z-index: 45; display: flex; flex-direction: column; gap: 8px;
-  width: min(360px, calc(100vw - 24px)); pointer-events: none; }
-.v2-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 12px; background: var(--c-surface);
-  color: var(--c-ink); border: 1px solid var(--c-border); border-left: 3px solid var(--c-brand); border-radius: var(--radius-lg, 12px);
-  box-shadow: var(--shadow-pop); }
-.v2-toast--challenge, .v2-toast--room_invite { border-left-color: var(--c-accent); }
+.v2-toast { display: flex; align-items: flex-start; gap: 8px; }   /* look: client/css/main.css "Toast" */
+.v2-toast--challenge, .v2-toast--room_invite { --toast-accent: var(--c-accent); }
 .v2-toast__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .v2-toast__text { margin: 0; font-size: var(--text-sm); font-weight: 600; }
 .v2-toast__sub { margin: 0; font-size: var(--text-xs); color: var(--c-ink-3); }
@@ -65,7 +61,6 @@ body.zen-lobby.is-home #pl-shell + :is(.v2-return, .v2-notice) { position: relat
 
 @media (max-width: 768px) {
   .v2-dm { right: 8px; left: 8px; bottom: 72px; width: auto; height: min(70vh, 480px); }
-  .v2-toasts { right: 8px; left: 8px; width: auto; }
 }
 .v2-err { color: var(--c-danger-fill); }
 /* Preact wrappers that must not become a box of their own inside v1's flex and grid layouts (#604). */

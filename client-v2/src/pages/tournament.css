@@ -3,18 +3,12 @@
 
 .v2-tourn-toast {
   position: fixed;
-  left: 50%;
+  right: 16px;
   bottom: 20px;
-  transform: translateX(-50%);
   z-index: 60;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
-  border-radius: 10px;
-  background: var(--c-ink);
-  color: var(--c-paper);
-  box-shadow: var(--shadow-lg);
 }
 
 .v2-tourn-toast button {
