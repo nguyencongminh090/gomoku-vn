@@ -36,6 +36,7 @@ const { WINNING_RULES, applyOpeningRule } = require('../rules');
 const logger = require('../../utils/logger');
 const database = require('../../db/database');
 const clubService = require('../ClubService');
+const { isGuestUser } = require('../../middleware/guest-guard');
 const EventEmitter = require('events');
 
 const PairingLifecycle = require('./PairingLifecycle');
@@ -476,6 +477,10 @@ class TournamentManager extends EventEmitter {
    * @returns {{ tournament: object, entryId: string } | { error: string, code: string }}
    */
   registerPlayer(userInfo, tournamentId) {
+    // #632: guests play neither rated nor tournament games; server enforces, UI only reflects.
+    if (isGuestUser(userInfo)) {
+      return { error: 'Khách không đăng ký được giải đấu. Hãy đăng nhập.', code: 'GUEST_FORBIDDEN' };
+    }
     const tournament = this.tournaments.get(tournamentId);
     if (!tournament) {
       return { error: 'Giải đấu không tồn tại.', code: 'TOURNAMENT_NOT_FOUND' };

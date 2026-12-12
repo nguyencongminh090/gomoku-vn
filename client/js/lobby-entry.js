@@ -5,6 +5,6 @@
 // checks document.readyState.
 import './lobby.js?v=d5db7da1';
 import './private-chat.js?v=ff18f2d5';
-import './tournaments.js?v=f08810e6';
+import './tournaments.js?v=a804ff5d';
 import './room-rules-guide.js?v=5f849a0a';
 import './lobby-home.js?v=3ecfe30e';
