@@ -1,7 +1,7 @@
 /** The component kit: one markup per role (class contract with the shared CSS) + the behaviours screens rely on. */
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Badge, Button, Chip, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile } from '../src/kit';
+import { Badge, Button, Chip, DialogButton, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile } from '../src/kit';
 
 const host = () => document.getElementById('app')!;
 const show = (v: preact.VNode) => render(v, host());
@@ -134,4 +134,29 @@ test('Modal: dialog roles, focus goes in then back, Escape / scrim / X close, cl
   await vi.waitFor(() => expect(document.activeElement).toBe(opener));
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   expect(onClose).toHaveBeenCalledTimes(3); // listener removed on unmount
+});
+
+test('DialogButton keeps the modal skin: kind picks the class, submit type passes through', () => {
+  show(<><DialogButton kind="cancel">A</DialogButton><DialogButton type="submit">B</DialogButton><DialogButton kind="danger" disabled>C</DialogButton></>);
+  const b = [...host().querySelectorAll('button')];
+  expect(b.map((x) => x.className)).toEqual(['btn btn-cancel', 'btn btn-confirm', 'btn btn-danger']);
+  expect([b[0]!.type, b[1]!.type, b[2]!.disabled]).toEqual(['button', 'submit', true]);
+});
+
+test('Modal with onSubmit is a form: submit calls back once, ids/classes land where CSS and tests look', () => {
+  const onSubmit = vi.fn();
+  show(<Modal id="m" testid="t" class="x" overlayClass="o" bodyClass="b" title="T" closeLabel="C" onClose={() => {}} onSubmit={onSubmit}>body</Modal>);
+  const ov = host().querySelector('.modal-overlay')!;
+  expect([ov.id, ov.getAttribute('data-testid'), ov.classList.contains('o')]).toEqual(['m', 't', true]);
+  const f = ov.querySelector('form.modal.x')!;
+  expect(host().querySelector('.modal__body.b')!.textContent).toBe('body');
+  f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  expect(onSubmit).toHaveBeenCalledOnce();
+});
+
+test('Modal leaves focus alone when the content already took it', async () => {
+  const Inner = () => <><input id="a" /><button id="b" ref={(el) => el?.focus()}>b</button></>;
+  show(<Modal title="T" closeLabel="C" onClose={() => {}}><Inner /></Modal>);
+  await new Promise((r) => setTimeout(r, 30));
+  expect(document.activeElement!.id).toBe('b');
 });

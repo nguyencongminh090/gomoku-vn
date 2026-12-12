@@ -8,7 +8,7 @@ import {
   describePickedTime, partsToDate, quickTimes, toDateTimeParts,
   type TournamentFormat, type TournamentRuleSet,
 } from './tournament-core';
-import { Icon } from './ui';
+import { DialogButton, Icon, Modal } from './ui';
 
 export interface CreateTournamentPayload {
   name?: string;
@@ -56,10 +56,7 @@ export function CreateTournamentModal({
   useEffect(() => {
     if (!open) return;
     setErr('');
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -140,13 +137,7 @@ export function CreateTournamentModal({
   };
 
   return (
-    <div id="modal-create-tournament" class="modal-overlay modal-overlay--form visible" role="dialog" aria-modal="true" aria-labelledby="modal-create-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form class="modal" onSubmit={submit}>
-        <div class="modal__header">
-          <h2 class="modal__title" id="modal-create-title">{t('tournaments.modal_title')}</h2>
-          <button type="button" class="modal__close" aria-label={t('modal.close')} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body">
+    <Modal id="modal-create-tournament" title={t('tournaments.modal_title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit}>
           {clubSlug && <p class="dispute-notice" id="tournament-club-note">{t('tournaments.club_note', { slug: clubSlug })}</p>}
           {err && <p class="v2-err" role="alert">{err}</p>}
 
@@ -328,12 +319,10 @@ export function CreateTournamentModal({
           </div>
 
           <div class="modal__actions">
-            <button type="button" class="btn btn-cancel" id="modal-tournament-cancel" onClick={onClose}>{t('modal.btn_cancel')}</button>
-            <button type="submit" class="btn btn-confirm" id="modal-tournament-confirm">{t('tournaments.btn_create')}</button>
+            <DialogButton kind="cancel" id="modal-tournament-cancel" onClick={onClose}>{t('modal.btn_cancel')}</DialogButton>
+            <DialogButton type="submit" id="modal-tournament-confirm">{t('tournaments.btn_create')}</DialogButton>
           </div>
-        </div>
-      </form>
-    </div>
+    </Modal>
   );
 }
 
@@ -364,9 +353,6 @@ export function TimePickerModal({
     setDate('');
     setTime('');
     setMissingErr(false);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -400,13 +386,7 @@ export function TimePickerModal({
   ];
 
   return (
-    <div class="modal-overlay modal-overlay--form visible" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal">
-        <div class="modal__header">
-          <h2 class="modal__title">{title}</h2>
-          <button type="button" class="modal__close" aria-label={t('modal.close')} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body">
+    <Modal title={title} closeLabel={t('modal.close')} onClose={onClose}>
           {hint && <p style={{ fontSize: '13px', color: 'var(--c-ink-2)', margin: '0 0 12px' }}>{hint}</p>}
           <div class={`setting-row sched${missingErr ? ' sched--error' : ''}${info?.past ? ' sched--past' : ''}`} data-sched>
             <span class="setting-label">{label}</span>
@@ -448,12 +428,10 @@ export function TimePickerModal({
             </p>
           </div>
           <div class="modal__actions">
-            <button type="button" class="btn btn-cancel" onClick={onClose}>{t('modal.btn_cancel')}</button>
-            <button type="button" class="btn btn-confirm" data-testid="time-modal-confirm" onClick={submit}>{confirmLabel}</button>
+            <DialogButton kind="cancel" onClick={onClose}>{t('modal.btn_cancel')}</DialogButton>
+            <DialogButton data-testid="time-modal-confirm" onClick={submit}>{confirmLabel}</DialogButton>
           </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -482,21 +460,12 @@ export function ReasonModal({
   useEffect(() => {
     if (!open) return;
     setReason('');
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div class="modal-overlay modal-overlay--form visible" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal">
-        <div class="modal__header">
-          <h2 class="modal__title">{title}</h2>
-          <button type="button" class="modal__close" aria-label={t('modal.close')} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body">
+    <Modal title={title} closeLabel={t('modal.close')} onClose={onClose}>
           <div class="dispute-notice"><Icon name="ph-regular-warning" /><span>{notice}</span></div>
           {withReason && (
             <div class="setting-row">
@@ -507,13 +476,11 @@ export function ReasonModal({
             </div>
           )}
           <div class="modal__actions">
-            <button type="button" class="btn btn-cancel" onClick={onClose}>{t('modal.btn_cancel')}</button>
-            <button type="button" class={`btn ${danger ? 'btn-danger' : 'btn-confirm'}`} data-testid="reason-modal-confirm" onClick={() => { onSubmit(reason.trim() || undefined); onClose(); }}>
+            <DialogButton kind="cancel" onClick={onClose}>{t('modal.btn_cancel')}</DialogButton>
+            <DialogButton kind={danger ? 'danger' : 'confirm'} data-testid="reason-modal-confirm" onClick={() => { onSubmit(reason.trim() || undefined); onClose(); }}>
               {confirmLabel}
-            </button>
+            </DialogButton>
           </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

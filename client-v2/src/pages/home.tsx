@@ -14,7 +14,7 @@ import { createRoom, elsewhere } from '../room-store';
 import { navigate, route } from '../router';
 import { connect, me, onClient, refreshDirectRoute } from '../socket';
 import type { RoomSettings, User } from '../types';
-import { Icon, Link } from '../ui';
+import { DialogButton, Icon, Link, Modal } from '../ui';
 import { LangLink } from '../seed';
 import { GvnSession } from '../v1';
 
@@ -100,12 +100,6 @@ function CreateRoomModal({
     return () => ac.abort();
   }, [isGuest, initialRule]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const renju15 = form.winningRule === 'renju' && form.boardSize === 15;
   const effectiveOpen = !renju15 && RENJU_OPENINGS.includes(form.openRule) ? 'none' : form.openRule;
   const plainOpening = effectiveOpen === 'swap2' || RENJU_OPENINGS.includes(effectiveOpen);
@@ -154,14 +148,7 @@ function CreateRoomModal({
 
   return (
     // v1's #modal-create markup (client/index.html) and its hint logic (client/js/lobby.js), #604 mimic (b).
-    <div id="modal-create" class="modal-overlay visible" role="dialog" aria-modal="true" aria-labelledby="modal-title" data-testid="modal-create-room"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form class="modal" onSubmit={submit}>
-        <div class="modal__header">
-          <h2 id="modal-title" class="modal__title">{t('modal.title')}</h2>
-          <button id="modal-close" class="modal__close" type="button" aria-label={t('modal.close')} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body">
+    <Modal id="modal-create" testid="modal-create-room" title={t('modal.title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit}>
           <div class="setting-row">
             <label class="setting-label" for="room-name">{t('modal.room_name')}</label>
             <div class="timer-input timer-input--block">
@@ -272,12 +259,10 @@ function CreateRoomModal({
           </div>
 
           <div class="modal__actions">
-            <button id="modal-cancel" class="btn btn-cancel" type="button" onClick={onClose}>{t('modal.btn_cancel')}</button>
-            <button id="modal-confirm" class="btn btn-confirm" type="submit" data-testid="modal-create-submit">{t('modal.btn_confirm')}</button>
+            <DialogButton kind="cancel" id="modal-cancel" onClick={onClose}>{t('modal.btn_cancel')}</DialogButton>
+            <DialogButton type="submit" id="modal-confirm" data-testid="modal-create-submit">{t('modal.btn_confirm')}</DialogButton>
           </div>
-        </div>
-      </form>
-    </div>
+    </Modal>
   );
 }
 

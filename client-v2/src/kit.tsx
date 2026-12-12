@@ -162,36 +162,54 @@ export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string
 
 // ── Modal ───────────────────────────────────────────────────────────────────
 
+/** Dialog button on the `.modal .btn` skin: confirm = the one fill, cancel = neutral, danger = tonal error. */
+export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, onClick, children, ...rest }: {
+  kind?: 'confirm' | 'cancel' | 'danger'; type?: 'button' | 'submit'; id?: string; disabled?: boolean; onClick?: (e: MouseEvent) => void;
+  children: ComponentChildren; 'data-testid'?: string;
+}) {
+  return <button {...rest} id={id} type={type} class={`btn btn-${kind}`} disabled={disabled} onClick={onClick}>{children}</button>;
+}
+
 /**
  * Dialog on the shared `.modal-overlay` (role=dialog, aria-modal). Escape and a click on the scrim close it; focus moves
- * into the dialog on open and returns to the opener on close. Put buttons in `actions`.
+ * into the dialog on open (unless the content already took it) and returns to the opener on close.
+ * `actions` sit at the end of the body (sticky footer). With `onSubmit` the box is a <form>.
+ * `id`, `testid`, `class`, `overlayClass`, `bodyClass` are for markup that tests or CSS already address.
  */
-export function Modal({ title, onClose, closeLabel, children, actions }: {
+export function Modal({ title, onClose, closeLabel, children, actions, onSubmit, id, testid, class: boxClass, overlayClass, bodyClass }: {
   title: string; onClose: () => void; closeLabel: string; children: ComponentChildren; actions?: ComponentChildren;
+  onSubmit?: (e: Event) => void; id?: string; testid?: string; class?: string; overlayClass?: string; bodyClass?: string;
 }) {
-  const id = useId();
-  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const box = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    const first = box.current?.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)');
-    (first ?? box.current)?.focus();
+    const el = box.current;
+    if (el && !el.contains(document.activeElement)) {
+      (el.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)') ?? el).focus();
+    }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); } };
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('keydown', key); opener?.focus?.(); };
   }, []);
-  return (
-    <div class="modal-overlay modal-overlay--form visible" role="dialog" aria-modal="true" aria-labelledby={id}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal" ref={box} tabIndex={-1}>
-        <div class="modal__header">
-          <h2 class="modal__title" id={id}>{title}</h2>
-          <button type="button" class="modal__close" aria-label={closeLabel} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body">{children}</div>
-        {actions && <div class="modal__actions">{actions}</div>}
+  const inner = (
+    <>
+      <div class="modal__header">
+        <h2 class="modal__title" id={titleId}>{title}</h2>
+        <button type="button" class="modal__close" aria-label={closeLabel} onClick={onClose}><Icon name="ph-bold-x" /></button>
       </div>
+      <div class={cx('modal__body', bodyClass)}>{children}{actions && <div class="modal__actions">{actions}</div>}</div>
+    </>
+  );
+  const cls = cx('modal', boxClass);
+  return (
+    <div id={id} data-testid={testid} class={cx('modal-overlay visible', overlayClass)} role="dialog" aria-modal="true" aria-labelledby={titleId}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {onSubmit
+        ? <form class={cls} ref={box as preact.RefObject<HTMLFormElement>} tabIndex={-1} onSubmit={(e) => { e.preventDefault(); onSubmit(e); }}>{inner}</form>
+        : <div class={cls} ref={box as preact.RefObject<HTMLDivElement>} tabIndex={-1}>{inner}</div>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /** kit-gallery.tsx — every kit component in every state, on /lab. Plain English on purpose: a dev page, not shipped copy. */
 import { useState } from 'preact/hooks';
-import { Badge, Button, Chip, EmptyState, IconButton, Modal, Notice, Row, SelectField, Seg, Stat, Switch, Tabs, Tag, TextArea, TextField, Tile } from '../ui';
+import { Badge, Button, Chip, DialogButton, EmptyState, IconButton, Modal, Notice, Row, SelectField, Seg, Stat, Switch, Tabs, Tag, TextArea, TextField, Tile } from '../ui';
 
 export function KitGallery() {
   const [tab, setTab] = useState('a');
@@ -47,7 +47,7 @@ export function KitGallery() {
         <Notice>A neutral note.</Notice><Notice tone="error">Something went wrong.</Notice>
         <EmptyState title="Nothing here yet" hint="Create the first one" action={<Button variant="primary" onClick={() => setOpen(true)}>Open modal</Button>} />
       </Tile>
-      {open && <Modal title="Example" closeLabel="Close" onClose={() => setOpen(false)} actions={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="primary" onClick={() => setOpen(false)}>OK</Button></>}><p>Escape, the scrim and the X all close this.</p></Modal>}
+      {open && <Modal title="Example" closeLabel="Close" onClose={() => setOpen(false)} actions={<><DialogButton kind="cancel" onClick={() => setOpen(false)}>Cancel</DialogButton><DialogButton onClick={() => setOpen(false)}>OK</DialogButton></>}><p>Escape, the scrim and the X all close this.</p></Modal>}
     </section>
   );
 }

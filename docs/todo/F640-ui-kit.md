@@ -8,7 +8,8 @@ Same UI role is written with different classes per screen (pbtn 94x, mtbtn, tm4-
 ## Scope
 1. Done: kit wraps the existing shared CSS (components.css/platform.css) in typed components: Button, IconButton, Chip, Tag, Badge, Stat, Tile, Row, Notice, EmptyState, Switch, Field/TextField/SelectField/TextArea/Form, Tabs, Modal. Gallery on /lab. Tests: tests/kit.test.tsx.
 2. Done: Settings uses Row/Tile/Switch/Button from the kit.
-3. Open: migrate the 6 dialogs to `Modal`; mtbtn/tm4-btn/btn call sites to `Button`; setting-row/setting-select forms to Field. One screen per commit.
+3. Done: Modal + DialogButton used by create-room (home), user card, create-tournament, time picker, reason modal. Open (own header/layout, would change look): QR (room-extras), invite (room), challenge-dialog, match-result overlay.
+4. Open: mtbtn/tm4-btn/btn call sites to `Button`; setting-row/setting-select forms to Field. One screen per commit.
 ## Don't
 - No new CSS in the kit; add a variant to the shared CSS first if one is missing (IconButton has no square style yet).
 ## Traps
