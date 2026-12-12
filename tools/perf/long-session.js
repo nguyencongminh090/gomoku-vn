@@ -64,7 +64,7 @@ function pick(board, c) { for (let tries = 0; tries < 5000; tries++) { const r =
     const t0 = Date.now();
     while (moveCount < +MOVES && !ended) {
       const before = moveCount;
-      if (turn === userB.userId) { const [x, y] = pick(board, colorA === 1 ? 2 : 1); sb.emit('game:move', { x, y, moveId: 'b' + g + '_' + moveCount }, () => {}); }
+      if (turn === userB.userId) { const [x, y] = pick(board, colorA === 1 ? 2 : 1); sb.emit('game:move2', [x, y, 'b' + g + '_' + moveCount], () => {}); }
       else { const [x, y] = pick(board, colorA); await page.evaluate(([x, y]) => { const g = [...document.querySelectorAll('svg')].map(s => s.__gboard).find(Boolean); g.onCellClick(x, y); }, [x, y]); }
       for (let i = 0; i < 400 && moveCount === before && !ended; i++) await sleep(5);
       await sleep(30);

@@ -45,7 +45,7 @@ const HOOK = () => {
     if (!init) throw new Error('game did not start');
     // two stones: whoever is to move first, then the other
     const play = async (who, x, y) => { const moved = new Promise(ok => bot.s.once('game:moved', ok));
-      if (who === 'bot') bot.s.emit('game:move', { x, y, moveId: `m${x}` }); else await page.evaluate(([x, y]) => window.RoomClient.emit('game:move', { x, y, moveId: 'm' + x }), [x, y]);
+      if (who === 'bot') bot.s.emit('game:move2', [x, y, `m${x}`]); else await page.evaluate(([x, y]) => window.RoomClient.emit('game:move2', [x, y, 'm' + x]), [x, y]);
       await Promise.race([moved, sleep(4000)]); };
     const botFirst = init.currentTurn === bot.user.userId;
     await play(botFirst ? 'bot' : 'page', 7, 7); await play(botFirst ? 'page' : 'bot', 8, 8);
@@ -76,7 +76,7 @@ const HOOK = () => {
     const moved = new Promise(ok => bot.s.once('game:moved', ok));
     await page.evaluate(() => window.RoomClient.emit('game:resync')); await sleep(300);
     const turnIsBot = await new Promise(ok => { bot.s.once('room:joined', d => ok(d.gameState && d.gameState.currentTurn === bot.user.userId)); bot.s.emit('game:resync'); setTimeout(() => ok(null), 3000); });
-    if (turnIsBot) bot.s.emit('game:move', { x: 9, y: 9, moveId: 'm9' }); else await page.evaluate(() => window.RoomClient.emit('game:move', { x: 9, y: 9, moveId: 'm9' }));
+    if (turnIsBot) bot.s.emit('game:move2', [9, 9, 'm9']); else await page.evaluate(() => window.RoomClient.emit('game:move2', [9, 9, 'm9']));
     r.moveAfterReload = !!(await Promise.race([moved, sleep(4000).then(() => null)]));
     if (i === 0) await page.screenshot({ path: `${process.env.OUT}/${process.env.LABEL}-reload.png` });
     out.runs.push(r);

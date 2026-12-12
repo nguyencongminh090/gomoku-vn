@@ -11,7 +11,7 @@ A headless `socket.io-client` with only a session cookie (from `/api/auth/*`) ca
 2. Require the ticket for every new socket on BOTH paths: CF (`verifySocketToken` cookie branch) and direct (`engineMiddleware`, incl. `gvn_dt` cookie reconnects); fresh ticket per reconnect (time-limited challenge grant).
 3. Gate board-bearing events too: `game:init`, `tmatch:init`, `game:resync`, `room:joined`, `game:swap2_state`, spectator join.
 4. Move gate inside each shared `onMove` (GameHandler, TournamentMatchHandler) + `game:swap2_place`, so legacy `game:move`/`tmatch:move` are covered.
-5. Hygiene: drop legacy `game:move`/`tmatch:move` once no client sends them; retire the legacy `auth.token` JWT branch; log (not block) handshakes missing `roomPage`.
+5. Hygiene: drop legacy `game:move`/`tmatch:move` once no client sends them; retire the legacy `auth.token` JWT branch; log (not block) handshakes missing `roomPage`. → done 2026-12-12 under #634 stage 1 (`game:move` dropped; the rest was already done).
 6. Optional later: per-turn opaque token consumed with the move (replay protection); rotating WASM proof only if raw bots persist.
 
 ## Don't

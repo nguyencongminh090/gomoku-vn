@@ -81,8 +81,8 @@ async function guest() {
   if (init) { // the side to move plays one stone; both sides must see it
     const browserUid = await page.evaluate(() => window.RoomState && (window.RoomState.myUserId || (window.RoomState.user && window.RoomState.user.userId)));
     const moved = new Promise(ok => bot.s.once('game:moved', ok));
-    if (init.currentTurn === bot.user.userId) bot.s.emit('game:move', { x: 7, y: 7, moveId: 'rc-1' });
-    else await page.evaluate(() => window.RoomClient.emit('game:move', { x: 7, y: 7, moveId: 'rc-1' }));
+    if (init.currentTurn === bot.user.userId) bot.s.emit('game:move2', [7, 7, 'rc-1']);
+    else await page.evaluate(() => window.RoomClient.emit('game:move2', [7, 7, 'rc-1']));
     rc.moveAfterReconnect = !!(await Promise.race([moved, sleep(5000).then(() => null)]));
     rc.browserUid = browserUid;
   }

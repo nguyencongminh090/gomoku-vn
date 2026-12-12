@@ -32,7 +32,7 @@ async function makeGuest(browser: any, actor: string) {
 async function emitMove(page: Page, x: number, y: number) {
   return page.evaluate(([mx, my]) => {
     return new Promise((resolve) => {
-      (window as any).RoomClient.emitAck('game:move', { x: mx, y: my }, 5000, (err: any, res: any) => {
+      (window as any).RoomClient.emitAck('game:move2', [mx, my], 5000, (err: any, res: any) => {
         if (err) resolve({ timedOut: true });
         else if (res && res.error) resolve({ error: res.error });
         else resolve({ moved: res });

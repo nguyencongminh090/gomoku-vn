@@ -1,5 +1,5 @@
 # F634 — Retire v1 code (inventory first, staged deletion)
-**Status:** OPEN — inventory only (2026-12-12); nothing deleted
+**Status:** OPEN — stage 1 done 2026-12-12 (branch `feature/drop-legacy-game-move`, not merged); stages 2-3 = #635/#636; stage 4 = owner's call
 **Area:** client/ (331 files, ~88k lines), server/v2/serve.js, server/v2/shell.js, server/index.js, server/config.js, server/seo/*, client/tests
 **From:** user "dọn dẹp code v1", v2 live at / since 2026-12-10   **Depends:** F599 (rollback window), F631 item 5
 
@@ -23,6 +23,10 @@ v1 (`client/`, 20 html pages, 86 js, 28 css) is still served and tested next to 
 
 ## Scope (staged, each stage its own item/branch)
 1. Server legacy wire (F631 item 5): after confirming no client sends `game:move`/`tmatch:move`/`auth.token`.
+   ✅ 2026-12-12: only `game:move` was left (the rest predates #634): handler + rate-limit entry dropped; tests, e2e, tools
+   moved to `game:move2`; kept test "game:move not registered". v1 never takes its no-codec branch (room.html loads
+   moved-codec first), so V2_ROOT-off rollback still works; `client/` untouched. Stale pre-#522 tab: no ack → retry → resync.
+   Pre-existing, not fixed: `scripts/shoot-home.js:82` syntax error; 4 tools/e2e still wait for `game:moved` (gone since #522).
 2. Move the 25 shared js + css + i18n into `client-v2`, repoint `@v1`; v1 untouched. Biggest, safest prerequisite.
 3. Port or drop `diagnostic`, `oauth-complete`, `offline` (check `diagnostic-page-sync` rule: clock work couples to /diag).
 4. After ≥1-2 stable weeks (owner's call): drop `V2_ROOT`, `v1AliasRouter`, `v2-switch.sh off`, delete v1 pages + their jsdom tests.
