@@ -1,5 +1,5 @@
 'use strict';
-// Generates client/assets/pwa/*.png from the brand icon client/assets/brand/favicon.svg (sharp/librsvg).
+// Generates logo-mark.svg and client/assets/pwa/*.png from the brand icon client/assets/brand/favicon.svg (sharp/librsvg).
 // Usage: node scripts/gen-pwa-icons.js
 const fs = require('fs');
 const path = require('path');
@@ -10,16 +10,17 @@ const out = path.join(root, 'pwa');
 const src = fs.readFileSync(path.join(root, 'brand', 'favicon.svg'), 'utf8');
 
 // Square, full-bleed background (no rounded corners): iOS and maskable launchers apply their own mask.
-const square = src.replace(/(<rect x="68" y="16" width="576" height="576") rx="113"/, '$1');
-// Maskable: art shrunk about the icon centre (356,304) so it stays inside the 80% safe circle.
-const maskable = square.replace(/(<g id="gomoku-board")/, '<g transform="translate(356 304) scale(0.8) translate(-356 -304)">$1')
-  .replace(/<\/svg>\s*$/, '</g></svg>');
+const square = src.replace(' rx="14"', '');
+// Keep the mark inside the central 80% safe circle.
+const maskable = square.replace('<g id="mark"', '<g id="mark" transform="translate(32 32) scale(0.8) translate(-32 -32)"');
 if (square === src || !maskable.includes('scale(0.8)')) throw new Error('favicon.svg layout changed; update gen-pwa-icons.js');
 
-const render = (svg, size, file) => sharp(Buffer.from(svg), { density: 72 * size / 576 * 4 })
+const render = (svg, size, file) => sharp(Buffer.from(svg), { density: 72 * size / 64 * 4 })
   .resize(size, size).png({ compressionLevel: 9 }).toFile(path.join(out, file));
 
 (async () => {
+  // Preserve the public logo URL used by login and Organization metadata.
+  fs.writeFileSync(path.join(root, 'brand', 'logo-mark.svg'), src);
   fs.mkdirSync(out, { recursive: true });
   await render(src, 192, 'icon-192.png');
   await render(src, 512, 'icon-512.png');
