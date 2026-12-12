@@ -138,11 +138,14 @@ describe('client page head tags', () => {
   const DYNAMIC_NOINDEX = ['club.html', 'profile.html', 'tournament-match.html', 'social.html'];
   const NOINDEX = ['admin.html', 'settings.html', 'offline.html', 'puzzle-editor.html',
     'puzzles-mine.html', 'room.html', 'diagnostic.html', 'oauth-complete.html'];
-  const head = (f) => new JSDOM(fs.readFileSync(path.join(clientPath, f), 'utf8')).window.document.head;
+  // #636: these three live in standalone/ (served at the same URLs), outside client/.
+  const STANDALONE = ['offline.html', 'diagnostic.html', 'oauth-complete.html'];
+  const standalonePath = path.join(__dirname, '..', '..', 'standalone');
+  const head = (f) => new JSDOM(fs.readFileSync(path.join(STANDALONE.includes(f) ? standalonePath : clientPath, f), 'utf8')).window.document.head;
   const meta = (h, sel) => h.querySelector(sel)?.getAttribute('content');
 
   test('every client page is classified', () => {
-    const all = fs.readdirSync(clientPath).filter((f) => f.endsWith('.html') && !f.includes('mockup')).sort();
+    const all = [...fs.readdirSync(clientPath), ...fs.readdirSync(standalonePath)].filter((f) => f.endsWith('.html') && !f.includes('mockup')).sort();
     expect([...Object.keys(CANONICAL), ...DYNAMIC, ...NOINDEX].sort()).toEqual(all);
   });
 

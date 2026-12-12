@@ -163,7 +163,7 @@ describe('wiring', () => {
   const pages = ['index.html', 'room.html', 'tournament.html', 'tournament-match.html', 'diagnostic.html'];
 
   test.each(pages)('%s loads the client from the cacheable path, versioned with the bundle hash (#437)', (page) => {
-    const html = fs.readFileSync(path.join(clientPath, page), 'utf8');
+    const html = fs.readFileSync(path.join(page === 'diagnostic.html' ? path.join(clientPath, '..', 'standalone') : clientPath, page), 'utf8'); // #636
     const h = contentHash(path.join(socketIoClientPath, 'socket.io.min.js'));
 
     expect(html).toContain(`src="/vendor/socket.io/socket.io.min.js?v=${h}"`);

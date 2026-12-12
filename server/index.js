@@ -154,6 +154,7 @@ app.use(guidesRouter(setHtmlHeaders));
 // step someone has to remember, because there is no longer a second copy of
 // the client that can drift out of date.
 const clientPath = path.join(__dirname, '..', 'client');
+const { mountStandalone } = require('./standalone'); // #636
 
 // Serve the socket.io browser client ourselves (TODO.md #111).
 //
@@ -215,6 +216,8 @@ for (const [route, file, page] of [['/', 'index.html', 'home'], ['/index.html', 
 // #546: tournament detail is a static file URL (?id=), so its meta route must precede express.static.
 app.get('/tournament.html', seoPage(path.join(clientPath, 'tournament.html'), 'tournament',
   (req) => ({ id: typeof req.query.id === 'string' ? req.query.id : '' }), setHtmlHeaders));
+// #636: oauth-complete, offline + sw.js, diagnostic live in standalone/ (old URLs), with /shared/ for what they load.
+mountStandalone(app);
 app.use(express.static(clientPath, staticOptions));
 
 // Reject cross-site writes before any /api router (#350).

@@ -23,14 +23,15 @@
 const fs = require('fs');
 const path = require('path');
 
-const CLIENT = path.join(__dirname, '..');
+// #636: the diagnostic page moved to standalone/; it loads v2's shared i18n.js (/shared/js).
+const CLIENT = path.join(__dirname, '..', '..', 'standalone');
 const read = (rel) => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
 
-const DiagReport = require('../js/diag/diag-report');
+const DiagReport = require('../../standalone/js/diag/diag-report');
 
 /** Load i18n.js for real — jsdom supplies the document/localStorage it wants. */
 function loadI18n() {
-  window.eval(read('js/i18n.js'));
+  window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'client-v2', 'src', 'shared', 'js', 'i18n.js'), 'utf8'));
   return window;
 }
 

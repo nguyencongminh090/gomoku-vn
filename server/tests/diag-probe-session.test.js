@@ -13,8 +13,8 @@
  * would describe a clock nobody runs.
  */
 
-const LatencyProbeSession = require('../../client/js/diag/latency-probe-session');
-const DiagProbeSession = require('../../client/js/diag/diag-probe-session');
+const LatencyProbeSession = require('../../standalone/js/diag/latency-probe-session');
+const DiagProbeSession = require('../../standalone/js/diag/diag-probe-session');
 const TimerSyncCore = require('../../client/js/timer-sync-core');
 
 // ---------------------------------------------------------------------------

@@ -31,8 +31,8 @@ function copyClassicScripts() {
       const destDir = resolve(__dirname, 'dist/js');
       mkdirSync(destDir, { recursive: true });
       for (const file of findClassicScripts()) {
-        // `file` may contain a subdirectory (e.g. `diag/diag-entry.js` — see
-        // client/diagnostic.html). cpSync does NOT create missing parents, so
+        // `file` may contain a subdirectory (e.g. `diag/diag-entry.js`, the
+        // #168 page before #636 moved it to standalone/). cpSync does NOT create missing parents, so
         // without this the copy throws for anything below js/ and the page
         // 404s in production only — the same dev/prod split as TODO.md #65.
         const dest = resolve(destDir, file);
@@ -63,9 +63,7 @@ export default defineConfig({
         club: resolve(__dirname, 'client/club.html'),
         tournament: resolve(__dirname, 'client/tournament.html'),
         tournamentMatch: resolve(__dirname, 'client/tournament-match.html'),
-        // Unlisted diagnostic page (TODO.md #168). Listed here only so the
-        // build emits it — nothing links to it (user_story.md R7).
-        diagnostic: resolve(__dirname, 'client/diagnostic.html')
+        // The unlisted diagnostic page (#168) moved to standalone/ (#636): served as-is, not built.
       }
     }
   },
