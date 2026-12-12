@@ -35,8 +35,10 @@ No new commits = exits after the backup with no restart. On any failure it stops
 
 ## 3. Verify (prod, public URL — not just localhost)
 - `curl -s -o /dev/null -w '%{http_code}' https://play3cr.win/` = 200; `POST /api/auth/guest` = 200.
-- Websocket, the thing curl cannot see: `node .claude/skills/vps-deploy/ws-check.js https://play3cr.win https://play3cr.win` → `SOCKET CONNECTED`;
-  with `https://evil.example` it must fail `AUTH_ORIGIN`. (A plain polling curl is NOT proof: the origin check runs on connect.)
+- Websocket gate, the thing curl cannot see: `node .claude/skills/vps-deploy/ws-check.js https://play3cr.win https://play3cr.win` → `PASS … AUTH_TICKET`
+  (#631: a script has no Turnstile ticket, so refusal is correct; `ticket 503` = `TURNSTILE_*` missing = every browser refused);
+  with `https://evil.example` → `PASS … AUTH_ORIGIN`. (A plain polling curl is NOT proof: the origin check runs on connect.)
+- Real connect = browser: open `/`, `POST /api/socket-ticket` 200, pm2 out log shows `[Socket] Connected` for that IP.
 - `pm2 logs gomoku --err --lines 20 --nostream`: no new "bad origin"/crash lines for our own origins.
 - Redirect check if touched: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Sec-Fetch-Dest: document' https://play3cr.dpdns.org/` → 302 to play3cr.win.
 - Say what was NOT verified (real-browser game, Google login, installed PWA) instead of "all good".
