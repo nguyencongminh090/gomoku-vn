@@ -1,0 +1,197 @@
+/**
+ * kit.tsx — the v2 component kit. One typed component per UI role; each emits the markup of the shared CSS
+ * (components.css / platform.css) and nothing else, so screens stop inventing classes (pbtn / mtbtn / tm4-btn …).
+ * Rules: no new CSS here; a variant is a prop, not a class string; labels come from the caller (i18n stays outside).
+ * Re-exported by ui.tsx. Gallery: pages/kit-gallery.tsx (on /lab).
+ */
+import type { ComponentChildren } from 'preact';
+import { useEffect, useId, useRef } from 'preact/hooks';
+import { Icon, Link } from './ui-base';
+
+const cx = (...p: Array<string | false | null | undefined>) => p.filter(Boolean).join(' ');
+const ph = (name: string) => <Icon name={`ph-regular-${name}`} />;
+
+// ── Button ──────────────────────────────────────────────────────────────────
+
+export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'danger';
+interface ButtonBase { variant?: ButtonVariant; small?: boolean; icon?: string; loading?: boolean; class?: string; children?: ComponentChildren; 'data-testid'?: string }
+type ButtonProps = ButtonBase & { type?: 'button' | 'submit' | 'reset'; disabled?: boolean; title?: string; 'aria-label'?: string; 'aria-pressed'?: boolean; onClick?: (e: MouseEvent) => void } & { to?: undefined };
+type ButtonLinkProps = ButtonBase & { to: string; title?: string; 'aria-label'?: string };
+
+/** Button, or an in-app link that looks like one when `to` is given. Icon names are Phosphor regular names ("sign-out"). */
+export function Button(props: ButtonProps | ButtonLinkProps) {
+  const { variant = 'default', small, icon, loading, class: extra, children, ...rest } = props;
+  const cls = cx('pbtn', variant !== 'default' && `pbtn--${variant}`, small && 'pbtn--sm', loading && 'is-loading', extra);
+  const body = <>{icon && ph(icon)}{children !== undefined && <span>{children}</span>}</>;
+  if ('to' in rest && rest.to) return <Link {...(rest as ButtonLinkProps)} class={cls}>{body}</Link>;
+  const b = rest as ButtonProps;
+  return <button type="button" {...b} class={cls} disabled={b.disabled || loading} aria-busy={loading || undefined}>{body}</button>;
+}
+
+/** Icon-only button; `label` is required because it is the only accessible name. */
+export function IconButton({ icon, label, variant = 'ghost', onClick, disabled, class: extra, ...rest }: {
+  icon: string; label: string; variant?: ButtonVariant; onClick?: (e: MouseEvent) => void; disabled?: boolean; class?: string; 'data-testid'?: string;
+}) {
+  return (
+    <button type="button" {...rest} class={cx('pbtn', variant !== 'default' && `pbtn--${variant}`, extra)}
+      aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ph(icon)}</button>
+  );
+}
+
+// ── Chip / Tag / Badge ──────────────────────────────────────────────────────
+
+/** Toggle chip (filters). */
+export function Chip({ active, onToggle, children, disabled }: { active: boolean; onToggle: (next: boolean) => void; children: ComponentChildren; disabled?: boolean }) {
+  return <button type="button" class="pchip" aria-pressed={active} disabled={disabled} onClick={() => onToggle(!active)}>{children}</button>;
+}
+
+export type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'error';
+/** Small status pill. */
+export function Tag({ tone = 'neutral', children }: { tone?: Tone; children: ComponentChildren }) {
+  return <span class={cx('ui-tag', tone !== 'neutral' && `ui-tag--${tone}`)}>{children}</span>;
+}
+/** Bordered label with an optional icon (counts, roles). */
+export function Badge({ icon, children }: { icon?: string; children: ComponentChildren }) {
+  return <span class="pbadge">{icon && ph(icon)}{children}</span>;
+}
+
+// ── Surfaces ────────────────────────────────────────────────────────────────
+
+/** Number card: small caption, big value, optional note (.pcard). */
+export function Stat({ label, value, note }: { label: string; value: ComponentChildren; note?: string }) {
+  return <div class="pcard"><span>{label}</span><b>{value}</b>{note && <small>{note}</small>}</div>;
+}
+
+export type TileSpan = 'wide' | 'half';
+/** Titled settings/dashboard group (.ptile). */
+export function Tile({ icon, title, span = 'half', children }: { icon: string; title: string; span?: TileSpan; children: ComponentChildren }) {
+  return <section class={`ptile ptile--${span}`}><h2 class="ptile__h">{ph(icon)}<span>{title}</span></h2>{children}</section>;
+}
+
+/** One labelled row with the control on the right (.psrow). */
+export function Row({ icon, label, hint, children }: { icon: string; label: ComponentChildren; hint?: string; children?: ComponentChildren }) {
+  return <div class="psrow">{ph(icon)}<div class="psrow__t"><span>{label}</span>{hint && <small>{hint}</small>}</div>{children}</div>;
+}
+
+/** Message block: neutral note, or an error with role=alert. Renders nothing when `children` is empty. */
+export function Notice({ tone = 'neutral', children }: { tone?: 'neutral' | 'error'; children?: ComponentChildren }) {
+  if (children === undefined || children === null || children === '' || children === false) return null;
+  return tone === 'error' ? <p class="pnote pnote--error" role="alert">{children}</p> : <p class="pnote">{children}</p>;
+}
+
+/** Nothing-here placeholder. */
+export function EmptyState({ icon = 'tray', title, hint, action }: { icon?: string; title: string; hint?: string; action?: ComponentChildren }) {
+  return <div class="pnote" style={{ display: 'grid', justifyItems: 'center', gap: '8px', textAlign: 'center', padding: '24px 12px' }}>
+    {ph(icon)}<b>{title}</b>{hint && <small>{hint}</small>}{action}
+  </div>;
+}
+
+// ── Form controls ───────────────────────────────────────────────────────────
+
+/** On/off switch. The label is the accessible name. */
+export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <label class="pswitch"><input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} /><span /></label>;
+}
+
+/** Label + control + hint/error wired together with ids (.pfield). Pass the control as a function to get its id and aria props. */
+export function Field({ label, hint, error, children }: {
+  label: string; hint?: string; error?: string;
+  children: (p: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ComponentChildren;
+}) {
+  const id = useId();
+  const note = error ? `${id}-e` : hint ? `${id}-h` : undefined;
+  return (
+    <div class="pfield">
+      <label for={id} class="pform__label">{label}</label>
+      {children({ id, 'aria-describedby': note, 'aria-invalid': error ? true : undefined })}
+      {error ? <p id={note} class="pnote pnote--error" role="alert">{error}</p> : hint ? <small id={note} class="pform__hint">{hint}</small> : null}
+    </div>
+  );
+}
+
+/** Text input that lives in a `.pform` (or `.pfield`) so the shared control styling applies. */
+export function TextField({ label, hint, error, value, onValue, type = 'text', ...rest }: {
+  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void;
+  type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'number'; maxLength?: number; placeholder?: string; disabled?: boolean; autoComplete?: string; 'data-testid'?: string;
+}) {
+  return <Field label={label} hint={hint} error={error}>{(p) => <input {...p} {...rest} type={type as 'text'} value={value} onInput={(e) => onValue(e.currentTarget.value)} />}</Field>;
+}
+
+export function SelectField({ label, hint, error, value, onValue, options, disabled }: {
+  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void; options: Array<[string, string]>; disabled?: boolean;
+}) {
+  return <Field label={label} hint={hint} error={error}>{(p) => (
+    <select {...p} value={value} disabled={disabled} onChange={(e) => onValue(e.currentTarget.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
+  )}</Field>;
+}
+
+export function TextArea({ label, hint, error, value, onValue, rows = 4, maxLength }: {
+  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void; rows?: number; maxLength?: number;
+}) {
+  return <Field label={label} hint={hint} error={error}>{(p) => <textarea {...p} rows={rows} maxLength={maxLength} value={value} onInput={(e) => onValue(e.currentTarget.value)} />}</Field>;
+}
+
+/** Row of `.pform` fields; wrap forms in it so inputs get the shared look. */
+export function Form({ onSubmit, children }: { onSubmit?: (e: Event) => void; children: ComponentChildren }) {
+  return <form class="pform" onSubmit={(e) => { e.preventDefault(); onSubmit?.(e); }}>{children}</form>;
+}
+
+// ── Tabs ────────────────────────────────────────────────────────────────────
+
+/** Tab strip (role=tablist, arrow keys move). Panels are the caller's: give each `id` and use aria-labelledby={`tab-${id}`}. */
+export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string; label: string; icon?: string }>; active: string; onPick: (id: string) => void; label: string }) {
+  const move = (e: KeyboardEvent, i: number) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = tabs[(i + d + tabs.length) % tabs.length]!;
+    onPick(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  };
+  return (
+    <div class="ptabs" role="tablist" aria-label={label}>
+      {tabs.map((tab, i) => (
+        <button key={tab.id} id={`tab-${tab.id}`} type="button" role="tab" class="ptab" aria-selected={tab.id === active}
+          tabIndex={tab.id === active ? 0 : -1} onKeyDown={(e) => move(e, i)} onClick={() => onPick(tab.id)}>
+          {tab.icon && ph(tab.icon)}<span>{tab.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Modal ───────────────────────────────────────────────────────────────────
+
+/**
+ * Dialog on the shared `.modal-overlay` (role=dialog, aria-modal). Escape and a click on the scrim close it; focus moves
+ * into the dialog on open and returns to the opener on close. Put buttons in `actions`.
+ */
+export function Modal({ title, onClose, closeLabel, children, actions }: {
+  title: string; onClose: () => void; closeLabel: string; children: ComponentChildren; actions?: ComponentChildren;
+}) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const first = box.current?.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)');
+    (first ?? box.current)?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); } };
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('keydown', key); opener?.focus?.(); };
+  }, []);
+  return (
+    <div class="modal-overlay modal-overlay--form visible" role="dialog" aria-modal="true" aria-labelledby={id}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div class="modal" ref={box} tabIndex={-1}>
+        <div class="modal__header">
+          <h2 class="modal__title" id={id}>{title}</h2>
+          <button type="button" class="modal__close" aria-label={closeLabel} onClick={onClose}><Icon name="ph-bold-x" /></button>
+        </div>
+        <div class="modal__body">{children}</div>
+        {actions && <div class="modal__actions">{actions}</div>}
+      </div>
+    </div>
+  );
+}

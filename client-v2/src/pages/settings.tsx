@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
 import { navigate, profilePath, route, switchPrefix } from '../router';
 import { logout, me } from '../socket';
-import { Avatar, Icon, Link, Seg } from '../ui';
+import { Avatar, Button, Icon, Link, Row, Seg, Switch, Tile } from '../ui';
 import { getClickMode, setClickMode } from '../click-mode';
 import { GvnSession } from '../v1';
 import { COUNTRIES, countryOptions } from '../countries';
@@ -28,18 +28,6 @@ const ROOM_RETURN = /^\/room(\.html)?(\?[^#\\\s]*)?$/;
 
 interface Privacy { country?: string; city?: string; hideHistory?: boolean; hideBio?: boolean; hideOnline?: boolean; [k: string]: unknown }
 interface OwnProfile { username: string; displayName: string; avatarUrl: string | null; bio?: string | null; privacy?: Privacy }
-
-function Row({ icon, label, hint, children }: { icon: string; label: preact.ComponentChildren; hint?: string; children: preact.ComponentChildren }) {
-  return <div class="psrow">{ic(icon)}<div class="psrow__t"><span>{label}</span>{hint && <small>{hint}</small>}</div>{children}</div>;
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return <label class="pswitch"><input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} /><span /></label>;
-}
-
-function Tile({ icon, title, span, children }: { icon: string; title: string; span: string; children: preact.ComponentChildren }) {
-  return <section class={`ptile ptile--${span}`}><h2 class="ptile__h">{ic(icon)}<span>{title}</span></h2>{children}</section>;
-}
 
 // ── Giao diện ───────────────────────────────────────────────────────────────
 
@@ -109,7 +97,7 @@ function GameTab() {
       </Tile>
       <Tile icon="speaker-high" title={t('settings.sound')} span="half">
         <Row icon="speaker-high" label={t('settings.sound')}>
-          <Toggle label={t('settings.sound')} checked={!(am && am.isMuted)} onChange={(on) => { am?.setMute(!on); bump((n) => n + 1); }} />
+          <Switch label={t('settings.sound')} checked={!(am && am.isMuted)} onChange={(on) => { am?.setMute(!on); bump((n) => n + 1); }} />
         </Row>
         {loaded && am && VOLUMES.map(([ch, key]) => {
           const pct = Math.round(am.getChannelVolume(ch) * 100);
@@ -145,20 +133,20 @@ function AccountTab() {
     <Tile icon="user-gear" title={t('settings.tab_account')} span="half">
       {!user && (
         <Row icon="user-circle" label={t('settings.login_hint')}>
-          <Link to="/login" class="pbtn pbtn--primary">{ic('user-plus')}<span>{t('shell.login')}</span></Link>
+          <Button to="/login" variant="primary" icon="user-plus">{t('shell.login')}</Button>
         </Row>
       )}
       {user?.isGuest && (
         <Row icon="user-circle" hint={t('gset.guest_hint')}
           label={<span class="psrow__who"><span>{user.displayName}</span><span class="ptag">{t('nav.guest_badge')}</span></span>}>
-          <Link to="/login?tab=register" class="pbtn pbtn--primary">{ic('user-plus')}<span>{t('gset.btn_create_account')}</span></Link>
+          <Button to="/login?tab=register" variant="primary" icon="user-plus">{t('gset.btn_create_account')}</Button>
         </Row>
       )}
       {user && !user.isGuest && (
         <Row icon="user-circle" label={t('settings.signed_in_as', { name: user.displayName })}>
-          <button type="button" class="pbtn pbtn--danger" disabled={busy} data-testid="st-logout" onClick={() => void out()}>
-            {ic('sign-out')}<span>{failed ? t('gset.btn_logout_failed') : t('gset.btn_logout')}</span>
-          </button>
+          <Button variant="danger" icon="sign-out" disabled={busy} data-testid="st-logout" onClick={() => void out()}>
+            {failed ? t('gset.btn_logout_failed') : t('gset.btn_logout')}
+          </Button>
         </Row>
       )}
     </Tile>
@@ -243,7 +231,7 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
         <div class="pbento__btns">
           <label class="pbtn pbtn--primary" for="st-file">{ic('camera')}<span>{t('profile.avatar_upload')}</span></label>
           <input type="file" id="st-file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void upload(e)} />
-          <button type="button" class="pbtn pbtn--ghost" data-testid="st-avatar-remove" onClick={() => void removeAvatar()}>{ic('trash')}<span>{t('profile.avatar_remove')}</span></button>
+          <Button variant="ghost" icon="trash" data-testid="st-avatar-remove" onClick={() => void removeAvatar()}>{t('profile.avatar_remove')}</Button>
         </div>
         <p class="pnote">{t('profile.avatar_hint')}</p>
       </div>
@@ -284,9 +272,9 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
         ))}
       </div>
       <div class="pform__row pset__save">
-        <button type="submit" class="pbtn pbtn--primary" data-testid="st-save">{ic('check')}<span>{t('profile.save')}</span></button>
-        <button type="button" class="pbtn pbtn--ghost" onClick={() => { fill(p); setSaved(''); }}>{ic('arrow-counter-clockwise')}<span>{t('settings.cancel')}</span></button>
-        <Link to={profilePath(p.username)} class="pbtn pbtn--ghost">{ic('eye')}<span>{t('settings.view_profile')}</span></Link>
+        <Button type="submit" variant="primary" icon="check" data-testid="st-save">{t('profile.save')}</Button>
+        <Button variant="ghost" icon="arrow-counter-clockwise" onClick={() => { fill(p); setSaved(''); }}>{t('settings.cancel')}</Button>
+        <Button to={profilePath(p.username)} variant="ghost" icon="eye">{t('settings.view_profile')}</Button>
         <span class="pnote" role="status">{saved}</span>
       </div>
     </form>
