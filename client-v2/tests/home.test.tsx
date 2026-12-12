@@ -422,6 +422,7 @@ describe('#623 desktop C2 slides', () => {
     h.setStoredUser(user ? MEMBER : null);
     me.value = user ? MEMBER : null;
     const asked = mockApi(live, opt);
+    connect();
     render(<Home />, document.getElementById('app')!);
     await flush();
     await flush();
@@ -502,5 +503,30 @@ describe('#623 desktop C2 slides', () => {
     expect(c2Frame(C2_STILL).board.flat().filter(Boolean)).toHaveLength(17);
     expect(c2Frame(C2_GAME.length).winLine).toHaveLength(5);
     expect(c2Frame(C2_GAME.length - 1).winLine).toBeNull();
+  });
+  // ── #627: pulse the newest move, fade games in/out. ──
+  const G = (id: string, last: number, moves: number) => ({ roomId: id, black: 'A' + id, white: 'B' + id, viewers: 1, moves, thumb: { cols: 3, rows: 3, cells: '....b..w.', last } });
+  test('#627 a changed last move pulses that card only; the first card node survives (morph target)', async () => {
+    await open(true, 2);
+    const cards = () => [...document.querySelectorAll<HTMLElement>('[data-testid=home-live-list] .c2-g')];
+    const first = cards()[0]!;
+    expect(cards().some((c) => c.classList.contains('c2-pulse'))).toBe(false); // first load: nothing pulses
+    h.fire('home:live', [G('#LV1', 4, 12), G('#LV2', 5, 5)]); // LV2 moved, LV1 did not
+    await flush();
+    expect(cards().map((c) => c.classList.contains('c2-pulse'))).toEqual([false, true]);
+    expect(cards()[0]).toBe(first);
+    expect(document.querySelectorAll('.c2-target')).toHaveLength(1);
+  });
+  test('#627 a new game fades in, a finished one fades out in place then goes', async () => {
+    await open(true, 2);
+    vi.useFakeTimers();
+    try {
+      h.fire('home:live', [G('#LV1', 4, 12), G('#LV3', 1, 1)]); // LV2 left, LV3 arrived
+      await vi.advanceTimersByTimeAsync(50);
+      const li = () => [...document.querySelectorAll('[data-testid=home-live-list] > li')];
+      expect(li().map((e) => e.className)).toEqual(['', 'c2-out', 'c2-in']);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(li().map((e) => e.className)).toEqual(['', '']);
+    } finally { vi.useRealTimers(); }
   });
 });
