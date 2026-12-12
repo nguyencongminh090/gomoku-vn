@@ -152,6 +152,13 @@
 @media (hover: hover) { .c2-main a.c2-g:hover { transform: translateY(-3px); box-shadow: var(--hr-shadow); } }
 .c2-g__b { display: block; max-height: calc(100svh - var(--nav) - 330px); aspect-ratio: 9 / 7; }
 .c2-g__b .hh-mini { height: 100%; width: auto; max-width: 100%; margin: 0 auto; }
+/* #627: a move on a live card rings its last stone once; a new game fades in, a finished one fades out in place. */
+.c2-pulse .hh-mini--real .is-last { transform-box: fill-box; transform-origin: center; animation: c2-ring 1.1s var(--hr-ease) 1; }
+@keyframes c2-ring { 0% { transform: scale(1); } 40% { transform: scale(1.9); stroke-opacity: .35; } 100% { transform: scale(1); } }
+.c2-live__list > .c2-in { animation: c2-fade-in .45s var(--hr-ease) 1 backwards; }
+.c2-live__list > .c2-out { animation: c2-fade-out .45s var(--hr-ease) 1 forwards; pointer-events: none; }
+@keyframes c2-fade-in { from { opacity: 0; } }
+@keyframes c2-fade-out { to { opacity: 0; } }
 /* The card the slab lands on: a faint ghost until the slab crossfades into it (home-c2.tsx sets --ghost on .c2-s2). */
 .c2-target { opacity: var(--ghost, 1); }
 .c2-g__t { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; min-width: 0; padding: 0 4px; }
@@ -223,4 +230,5 @@
   .c2-cue .icon { animation: none !important; }
   .c2-five__stone, .c2-five__col::after { transition: none !important; }
   .c2-main a.c2-g:hover { transform: none; }
+  .c2-pulse .hh-mini--real .is-last, .c2-live__list > :is(.c2-in, .c2-out) { animation: none !important; }
 }
