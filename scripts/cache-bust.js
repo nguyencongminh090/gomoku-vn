@@ -25,6 +25,15 @@ const MOUNTS = {
   'vendor/socket.io/': path.join(path.dirname(require.resolve('socket.io/package.json')), 'client-dist'),
 };
 
+// #636: standalone/ (oauth-complete, offline, sw, diagnostic) is a second root served at `/` next to client/. Its pages
+// load v2's shared copies at /shared/ and, until stage 4, the shared icons/brand under /assets from client/.
+const STANDALONE = path.resolve(__dirname, '..', 'standalone');
+const STANDALONE_MOUNTS = {
+  ...MOUNTS,
+  'shared/': path.resolve(__dirname, '..', 'client-v2', 'src', 'shared'),
+  'assets/': path.join(ROOT, 'assets'),
+};
+
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
 
 function sourceFiles(root) {
@@ -159,7 +168,18 @@ function run(root, write, mounts = MOUNTS) {
   return { ok: write || stale.length === 0, errors, stale };
 }
 
-module.exports = { computeAll, resolveRef, run, filePathOf, bareRefs, MOUNTS, RE };
+/** Both roots (client/ and standalone/), merged into one result; stale/error paths are prefixed with their root. */
+function runAll(write) {
+  const parts = [[ROOT, MOUNTS, ''], [STANDALONE, STANDALONE_MOUNTS, 'standalone/']]
+    .map(([root, mounts, tag]) => ({ tag, r: run(root, write, mounts) }));
+  return {
+    ok: parts.every((p) => p.r.ok),
+    errors: parts.flatMap((p) => p.r.errors.map((e) => p.tag + e)),
+    stale: parts.flatMap((p) => p.r.stale.map((f) => p.tag + f)),
+  };
+}
+
+module.exports = { computeAll, resolveRef, run, runAll, filePathOf, bareRefs, MOUNTS, STANDALONE, STANDALONE_MOUNTS, RE };
 
 if (require.main === module) {
   const arg = process.argv[2];
@@ -168,10 +188,10 @@ if (require.main === module) {
     process.exit(2);
   }
   const write = arg === '--write' || arg === '--bump';
-  const r = run(ROOT, write);
+  const r = runAll(write);
   if (r.errors.length) { console.log(`FAIL: ${r.errors.length} unresolvable/bare ref(s):\n  ${r.errors.join('\n  ')}`); process.exit(1); }
   if (write) console.log(`rewrote ${r.stale.length} file(s)${r.stale.length ? ': ' + r.stale.join(', ') : ''}`);
-  const v = write ? run(ROOT, false) : r;
+  const v = write ? runAll(false) : r;
   if (v.ok) console.log('OK: every ?v= matches its file\'s content hash');
   else { console.log(`FAIL: ${v.stale.length} file(s) with stale ?v= (run --write): ${v.stale.join(', ')}`); process.exit(1); }
 }

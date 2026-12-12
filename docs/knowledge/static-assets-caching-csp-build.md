@@ -24,7 +24,7 @@ CSP hardening (#65) silently broke inline handlers (#72) and a stale `dist/` mad
 8. `scriptSrcAttr: ["'none'"]` blocks every inline `onclick=`/`onchange=` attribute. Use `data-action`/`data-arg` handled by `client/js/action-delegate.js` (click and change listeners). No inline `<script>`; theme/ui-mode preloads are files in `client/js/`.
 9. Icons are self-hosted under `client/vendor/phosphor/`; no third-party script tags.
 10. Cloudflare drops the `ETag` of HTML when it recompresses (#125, dashboard setting "Respect Strong ETags", not code). `If-Modified-Since` still yields 304. `index.html` showing `cf-cache-status: DYNAMIC` is by design.
-11. Every module under `client/js/` (incl. `client/js/diag/`) imports siblings with the same `?v=N`; a stale one makes a second module instance run top-level code again. Guard listener binding with a flag (`document.body.dataset.roomTabsBound` in `room.js`).
+11. Every module under `client/js/` (and `standalone/js/diag/`, #636) imports siblings with the same `?v=N`; a stale one makes a second module instance run top-level code again. Guard listener binding with a flag (`document.body.dataset.roomTabsBound` in `room.js`).
 
 ## Symptom -> real cause -> fix
 | Symptom | Real cause | Fix |

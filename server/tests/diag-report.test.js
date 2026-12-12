@@ -16,7 +16,7 @@
  * the boundary cases below.
  */
 
-const DiagReport = require('../../client/js/diag/diag-report');
+const DiagReport = require('../../standalone/js/diag/diag-report');
 
 const T = DiagReport.THRESHOLDS;
 
