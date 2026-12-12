@@ -380,6 +380,7 @@ function TournamentListView() {
               return <span class="tm4-sub">{t(full ? 'tournaments.status_full' : 'tournaments.status_reg_closed')}</span>;
             }
             if (!user) return null;
+            if (user.isGuest) return <span class="tm4-sub">{t('tournaments.guest_login_to_register')}</span>;
             const isPrimary = primaryLeft > 0;
             if (isPrimary) primaryLeft--;
             const busy = pending.get(x.tournamentId) === 'register';
@@ -1297,6 +1298,8 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
               </>
             ) : regBlock ? (
               <p class="tm4-sub">{t(regBlock)}</p>
+            ) : user?.isGuest ? (
+              <p class="tm4-sub">{t('tournaments.guest_login_to_register')}</p>
             ) : user ? (
               <>
                 <div class="tm4-cta">
