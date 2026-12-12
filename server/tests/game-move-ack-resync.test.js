@@ -60,7 +60,7 @@ function makeIo() {
 function makeSocket(userId, displayName = userId) {
   const handlers = {};
   return {
-    user: { userId, displayName },
+    ticketVerified: true, user: { userId, displayName },
     handlers,
     _emitted: [],
     on: jest.fn((event, cb) => { handlers[event] = cb; }),
@@ -119,6 +119,16 @@ function connect(io, userId) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockState.timerMap.clear();
+});
+
+test('unverified socket cannot move, place an opening stone or request a board', () => {
+  const socket = connect(makeIo(), 'p1');
+  delete socket.ticketVerified;
+  for (const event of ['game:move', 'game:move2', 'game:swap2_place', 'game:resync']) {
+    socket.handlers[event](event === 'game:move2' ? [7, 7, 'm1'] : { x: 7, y: 7 });
+  }
+  expect(mockRoomManager.getRoomByUser).not.toHaveBeenCalled();
+  expect(socket.emit).not.toHaveBeenCalled();
 });
 
 describe('game:move — ack contract', () => {

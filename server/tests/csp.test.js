@@ -115,7 +115,7 @@ describe('CSP — Cloudflare Web Analytics allowance (TODO.md #112)', () => {
   });
 
   test('exact script-src and connect-src contents are pinned', () => {
-    expect(cspDirectives.scriptSrc).toEqual(["'self'", CF_INSIGHTS_SCRIPT]);
+    expect(cspDirectives.scriptSrc).toEqual(["'self'", CF_INSIGHTS_SCRIPT, 'https://challenges.cloudflare.com']);
     expect(cspDirectives.connectSrc).toEqual(["'self'", CF_INSIGHTS_REPORT]);
   });
 });

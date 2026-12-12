@@ -35,7 +35,7 @@ const BUCKETS = Object.freeze({
 });
 
 const EVENT_BUCKET = Object.freeze({
-  'game:move': 'move', 'game:move2': 'move', 'tmatch:move': 'move', 'tmatch:move2': 'move',
+  'game:move': 'move', 'game:move2': 'move', 'tmatch:move2': 'move',
   'game:swap2_place': 'move', 'game:swap2_choice': 'move',
   'tmatch:swap2_place': 'move', 'tmatch:swap2_choice': 'move',
   'game:draw_offer': 'offer', 'game:undo_request': 'offer', 'game:request_time': 'offer',

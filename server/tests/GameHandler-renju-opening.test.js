@@ -24,7 +24,7 @@ function makeIo() {
 }
 function makeSocket(userId) {
   const handlers = {};
-  return { user: { userId, displayName: userId }, handlers, emitted: [], on: (e, cb) => { handlers[e] = cb; }, emit(event, data) { this.emitted.push({ event, data }); } };
+  return { ticketVerified: true, user: { userId, displayName: userId }, handlers, emitted: [], on: (e, cb) => { handlers[e] = cb; }, emit(event, data) { this.emitted.push({ event, data }); } };
 }
 function setup(openingRule, realTimer = null) {
   const io = makeIo();

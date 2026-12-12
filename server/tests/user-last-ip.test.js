@@ -198,6 +198,7 @@ describe('verifySocketToken IP recording', () => {
     const next = jest.fn();
     verifySocketToken({
       handshake: {
+        query: { gvn_t: require('../socket/socket-ticket').issueTicket(userSess.id, 'cf') },
         address: '127.0.0.1',
         headers: {
           cookie: `gvn_session=${userSess.id}`,
@@ -216,6 +217,7 @@ describe('verifySocketToken IP recording', () => {
     const guestNext = jest.fn();
     verifySocketToken({
       handshake: {
+        query: { gvn_t: require('../socket/socket-ticket').issueTicket(guestSess.id, 'cf') },
         address: '127.0.0.1',
         headers: {
           cookie: `gvn_session=${guestSess.id}`,

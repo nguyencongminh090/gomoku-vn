@@ -462,6 +462,9 @@ function init(io) {
   }
 
   io.use((socket, next) => {
+    // F631: admit only verified sockets before automatic room restores, spectator
+    // subscriptions or broadcasts (including room:joined, init and Swap2 frames).
+    if (!socket.ticketVerified) return next(new Error('AUTH_TICKET'));
     // B577: Namespace._add awaits _createSocket before running middlewares; refuse an already-closed
     // conn up front so it neither probes siblings nor leaks a flood ref on the unprobed path.
     if (socket.conn && socket.conn.readyState !== 'open') return next(new Error('CLIENT_CLOSED'));

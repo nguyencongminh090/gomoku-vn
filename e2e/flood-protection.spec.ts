@@ -1,7 +1,6 @@
 import { test, expect } from './helpers/fixtures';
 import { io as ioClient, Socket } from 'socket.io-client';
-import jwt from 'jsonwebtoken';
-import { v4 as uuidv4 } from 'uuid';
+import { guestSocketOptions } from './helpers/socket-ticket';
 
 /**
  * TEST-MATRIX.md row 23 + TODO.md item 24 — socket flood protection
@@ -15,32 +14,16 @@ import { v4 as uuidv4 } from 'uuid';
  * violating windows -> `socket.disconnect(true)` with no extra warning
  * first. A single clean window hard-resets the streak.
  *
- * No browser/page needed — this drives raw socket.io-client connections
- * directly, the same pattern as the "outsider" probe in
- * security-boundary.spec.ts. Identities are JWTs signed directly with the
- * server's own secret (same shape as server/routes/auth.js signToken())
- * rather than minted via POST /api/auth/guest, since check B alone needs
- * hundreds of distinct connections — far beyond the 20-req/15min guest-auth
- * rate limit from one test-runner IP. This is a test-only bypass against the
- * local server, not a path exposed to real users, and doesn't validate the
- * guest-auth endpoint itself (that's rows 20/22).
+ * Each socket uses a distinct guest session and a fresh ticket.
  */
 
 const SERVER_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
 const config = require('../server/config.js');
 
-function mintToken(displayName: string) {
-  const userId = 'flood_' + uuidv4().slice(0, 8);
-  return jwt.sign(
-    { userId, username: userId, displayName, isGuest: true },
-    config.JWT_SECRET,
-    { expiresIn: config.JWT_GUEST_EXPIRY }
-  );
-}
-
-function connect(token: string): Promise<Socket> {
+async function connect(): Promise<Socket> {
+  const opts = await guestSocketOptions(SERVER_URL);
   return new Promise((resolve, reject) => {
-    const s = ioClient(SERVER_URL, { auth: { token }, reconnection: false, timeout: 10000 });
+    const s = ioClient(SERVER_URL, { ...opts, reconnection: false, timeout: 10000 });
     const to = setTimeout(() => { s.close(); reject(new Error('connect timeout')); }, 10000);
     s.on('connect', () => { clearTimeout(to); resolve(s); });
     s.on('connect_error', (err) => { clearTimeout(to); reject(err); });
@@ -51,7 +34,7 @@ test.describe('Socket flood protection', () => {
   test('a single socket flooding past the per-second cap gets warned then force-disconnected', async () => {
     test.setTimeout(20_000);
 
-    const socket = await connect(mintToken('Flooder'));
+    const socket = await connect();
 
     let warnings = 0;
     let disconnected = false;
@@ -97,7 +80,7 @@ test.describe('Socket flood protection', () => {
     const PER_SOCKET_RATE_HZ = 40;
     const DURATION_MS = 6000;
 
-    const sockets = await Promise.all(Array.from({ length: N }, () => connect(mintToken('Quiet'))));
+    const sockets = await Promise.all(Array.from({ length: N }, () => connect()));
 
     const falseWarnings: { idx: number; message: string }[] = [];
     const falseDisconnects: { idx: number; reason: string }[] = [];
