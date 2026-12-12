@@ -1,5 +1,5 @@
 # F626 — Desktop home slide 3: five stones as the visitor's own progress
-**Status:** ✅ BUILT 2026-12-12 (branch ui/626-five-stones-progress, committed, not merged; real-browser pass pending). Owner picked the mockup c2-s3-progress.html; tournaments counted from /api/home only (5 open, no new endpoint).
+**Status:** ✅ DONE 2026-12-12, merged to dev 15fdc2d6 (not pushed/prod). Real-browser pass OK (Chromium 1440×900, vi, light+dark; signed out, new member 0/4, partial 2/4, 3/4, 4/4): placements match the data, 0 console errors, no hscroll, slide fits, hollow stone contrast 6.5:1 light / 7.5:1 dark. Unverified: Firefox/WebKit, other widths.
 **Area:** client-v2/src/pages/home-c2.{tsx,css}, texts.ts (home2.*), maybe server/routes/home.js (flags only)
 **From:** idea after #623, owner approved recording 2026-12-11   **Depends:** #623 (merged)
 
