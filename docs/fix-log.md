@@ -517,3 +517,4 @@
 | 2026-12-12 | F629 matchmade session code removed (server, v1, v2, tests); repeat-leaver feed unaffected | [detail](fix-log/2026-12-12-f629-remove-matchmade-code.md) |
 | 2026-12-12 10:33 | #625 Remove unmatched server roots on first App render | [detail](fix-log/2026-12-12-625-shell-roots.md) |
 | 2026-12-12 15:49 | #631 Require single-use socket tickets on CF and direct for players and spectators | [detail](fix-log/2026-12-12-631-socket-ticket.md) |
+| 2026-12-12 16:50 | #633 Centre the Turnstile challenge in a full-width overlay so phones show the whole widget | [detail](fix-log/2026-12-12-633-turnstile-mobile-width.md) |

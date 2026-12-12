@@ -1,3 +1,4 @@
+- ✅ **#633.** Turnstile challenge squeezed to half width on phones `[Model: Sonnet]` — [detail](B633-turnstile-mobile-width.md)
 - ✅ **#631.** Wire-level gate against auto-play bots: Turnstile socket ticket, gated move and board events `[Model: Opus]` — [detail](F631-socket-bot-gate.md)
 - ✅ **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - ✅ **#625.** First render leaves extra server root nodes in #app `[Model: Opus]` — [detail](B625-preact-root-leftover-ssr-nodes.md)

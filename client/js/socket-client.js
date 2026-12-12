@@ -343,9 +343,15 @@ class SocketClient {
       });
     }
     // Keep an interactive challenge above the connection overlay, including on phones.
+    // Full-width flex overlay (#633): a fixed box at left:50% shrinks to half the viewport and
+    // squeezed the 300 px widget on phones. The overlay passes clicks through; only the widget takes them.
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;'
+      + 'justify-content:center;pointer-events:none;z-index:2147483647';
     const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483647';
-    document.body.appendChild(box);
+    box.style.pointerEvents = 'auto';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
     let widget, timer;
     try {
       return await new Promise((resolve, reject) => {
@@ -359,7 +365,7 @@ class SocketClient {
     } finally {
       clearTimeout(timer);
       if (widget !== undefined) window.turnstile.remove(widget);
-      box.remove();
+      overlay.remove();
     }
   }
 
