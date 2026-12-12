@@ -1,3 +1,4 @@
+- ✅ **#627.** Desktop home live cards: pulse the newest move `[Model: Sonnet]` — [detail](F627-home-live-thumb-pulse.md)
 - ✅ **#624.** Sticky nav dead on pages whose body is not `.pl` `[Model: Sonnet]` — [detail](B624-sticky-nav-dead-without-body-pl.md)
 - ✅ **#623.** Desktop home C2 slides: 3D replay board, morph, five-in-a-row `[Model: Opus]` — [detail](F623-home-desktop-c2-slides.md)
 - ✅ **#622.** Retire quick match: phone home, guest flow, lamp, server queue, tests `[Model: Sonnet]` — [detail](docs/todo/F622-retire-quick-match.md)
