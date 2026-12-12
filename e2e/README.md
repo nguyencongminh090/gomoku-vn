@@ -52,3 +52,12 @@ Chromium, isolated server (`PORT=3102`, `GOMOKU_DB_PATH=/tmp/…`, `CORS_ORIGIN`
 56 specs: **56 pass** (6.0 min). Specs reach room actions via `goto('/index.html#rooms')` (`helpers/room.ts`
 `ROOM_URL_WITH_ID`/`createRoom`/`joinRoom`/`sit`), `helpers/board.ts` `cellPosition`, `helpers/actions.ts` `act`/`confirmAct`, and `helpers/fixtures.ts` (auto-leaves rooms and closes any unclosed contexts on teardown). Sign in with a FRESH
 page load (`authAsGuest/authAsMember` before `goto`); registering through the login UI and then `goto('#rooms')` on mobile stayed on home.
+
+## Shoot script (#628): real-app shots + measurements for home
+`node scripts/shoot-home.js [--out DIR] [--live N] [--port P] [--only in|out] [--quick]` starts `server/index.js` itself
+(`V2_ROOT=true`, throwaway `GOMOKU_DB_PATH` in a temp dir, spare port 3123, needs `client-v2/dist` built), seeds N live games,
+runs the matrix (in/out × light/dark × widths × vi/en × reduced motion × scroll states, then live 0), writes PNGs +
+`report.json` (overflow, h1 count/lines, slide fit, contrast, running animations, console/network errors), and stops
+the server by PID + deletes the DB. Never touches `server/db/gomoku.db`. `--quick` = 4 runs at 1440 (~1 min).
+Seeded sockets send no `room:presence`, so their games end after ~2 min (cause not confirmed); the script re-seeds ≥45 s
+apart (grace-room cap per IP). Other pages: add a matrix + measure fn beside `scripts/lib/measure-page.js`.

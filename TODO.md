@@ -19,5 +19,4 @@ in the detail file / fix-log).
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#625.** First render leaves extra server root nodes in #app `[Model: Opus]` — [detail](docs/todo/B625-preact-root-leftover-ssr-nodes.md)
 - **#626.** Desktop home slide 3: five stones as personal progress `[Model: Sonnet]` — [detail](docs/todo/F626-home-five-stones-progress.md)
-- **#628.** Repo script for real-app UI shots and measurements `[Model: Sonnet]` — [detail](docs/todo/F628-shoot-home-regression-script.md)
 - **#629.** Remove dead matchmade-session room code left by quick match `[Model: Sonnet]` — [detail](docs/todo/F629-remove-matchmade-room-code.md)

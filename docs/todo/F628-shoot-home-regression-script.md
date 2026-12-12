@@ -1,5 +1,5 @@
 # F628 — Repo script: real-app UI shots + measurements for home (and later other pages)
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-12 scripts/shoot-home.js + scripts/lib/measure-page.js; full matrix 28 runs 73 s, 0 console errors, 0 contrast fails, real DB untouched (ls diff). V2_ROOT=true needed (home is the v2 SPA); ctx.request.post (not fetch) for the signed-in cookie; networkidle never settles there, use load + selector. ~2 min seed end cause unconfirmed. Page-agnostic version for other pages left undone.
 **Area:** scripts/shoot-home.js (new), from features/home-redesign-v2/tools/{shoot-real,seed-live,extra,flow,measure.inc}.js
 **From:** #623 tooling, owner approved recording 2026-12-11   **Depends:** —
 
