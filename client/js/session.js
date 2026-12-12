@@ -139,12 +139,8 @@
    * is removed whether the exchange succeeds or fails, so a permanently
    * rejected token cannot make every page load retry forever.
    *
-   * Runs in the background rather than blocking page setup: the socket
-   * connects synchronously and, while a legacy token is still present, passes
-   * it as the handshake fallback the server accepts during the window (see
-   * socket-client.js). So this exchange only has to land before the NEXT page
-   * load or reconnect — whichever comes first — and the current connection is
-   * never interrupted by it.
+   * The socket waits for this exchange before asking for a ticket. Only
+   * the HTTP upgrade endpoint accepts legacy tokens.
    *
    * Time-boxed along with the server endpoint — delete both once the window
    * closes (features/jwt-httponly-cookie/planning.md step 12).
@@ -296,5 +292,5 @@
   // Kick the migration off as a side effect of loading, on every page that
   // pulls this module in. It self-cancels when there is no legacy token, which
   // is the case for every browser after the first post-deploy load.
-  migrateLegacyToken();
+  global.GvnSession.migration = migrateLegacyToken();
 })(window);

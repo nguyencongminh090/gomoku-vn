@@ -103,7 +103,7 @@ describe('real Socket.IO path (SocketHandler wrapper + onValidated)', () => {
     io = new Server(server);
     io.use((s, next) => {
       const a = s.handshake.auth || {};
-      s.user = { userId: a.uid, displayName: String(a.uid).toUpperCase(), isGuest: !!a.isGuest };
+      s.ticketVerified = true; s.user = { userId: a.uid, displayName: String(a.uid).toUpperCase(), isGuest: !!a.isGuest };
       s.sessionId = a.sid;
       next();
     });

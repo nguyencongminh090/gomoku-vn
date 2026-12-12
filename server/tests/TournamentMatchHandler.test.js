@@ -92,7 +92,7 @@ function makeSocket(io, userId, displayName, auth) {
   const handlers = {};
   const socket = {
     id,
-    user: { userId, displayName, isGuest: false },
+    ticketVerified: true, user: { userId, displayName, isGuest: false },
     handshake: { auth: auth || {} },
     rooms: new Set(),
     _emitted: [],
@@ -369,7 +369,7 @@ describe('TournamentMatchHandler — tmatch:move', () => {
     const outsider = makeSocket(io, 'spectator1', 'Spectator');
     TournamentMatchHandler.register(io, outsider);
 
-    fire(outsider, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 0, y: 0 });
+    fire(outsider, 'tmatch:move2', [0, 0, null, 'p1']);
 
     expect(sockEmit(outsider, 'tmatch:error').data.code).toBe('NO_ACTIVE_MATCH');
   });
@@ -382,7 +382,7 @@ describe('TournamentMatchHandler — tmatch:move', () => {
     const p2socket = makeSocket(io, entry2.userId, 'Player Two');
     TournamentMatchHandler.register(io, p2socket);
 
-    fire(p2socket, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 0, y: 0 });
+    fire(p2socket, 'tmatch:move2', [0, 0, null, 'p1']);
 
     expect(sockEmit(p2socket, 'tmatch:error').data.code).toBe('NOT_YOUR_TURN');
   });
@@ -397,7 +397,7 @@ describe('TournamentMatchHandler — tmatch:move', () => {
     TournamentMatchHandler.register(io, p1socket);
     TournamentMatchHandler.register(io, p2socket);
 
-    const move = (socket, x, y) => fire(socket, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x, y });
+    const move = (socket, x, y) => fire(socket, 'tmatch:move2', [x, y, null, 'p1']);
 
     // Black (entry1) builds a horizontal five; White (entry2) plays elsewhere.
     move(p1socket, 0, 0); move(p2socket, 0, 1);
@@ -445,7 +445,7 @@ describe('TournamentMatchHandler — tmatch:move', () => {
     for (const [x, y] of cells) {
       const before = tournamentState.tournamentGameMap.get('p1');
       if (!before) break; // match already ended
-      fire(turn, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x, y });
+      fire(turn, 'tmatch:move2', [x, y, null, 'p1']);
       turn = turn === p1socket ? p2socket : p1socket;
     }
 
@@ -480,7 +480,7 @@ describe('TournamentMatchHandler — tournament games history (_endMatch persist
     TournamentMatchHandler.register(io, p1socket);
     TournamentMatchHandler.register(io, p2socket);
 
-    const move = (socket, x, y) => fire(socket, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x, y });
+    const move = (socket, x, y) => fire(socket, 'tmatch:move2', [x, y, null, 'p1']);
     move(p1socket, 0, 0); move(p2socket, 0, 1);
     move(p1socket, 1, 0); move(p2socket, 1, 1);
     move(p1socket, 2, 0); move(p2socket, 2, 1);
@@ -530,7 +530,7 @@ describe('TournamentMatchHandler — tournament games history (_endMatch persist
     let turn = p1socket;
     for (const [x, y] of cells) {
       if (!tournamentState.tournamentGameMap.get('p1')) break;
-      fire(turn, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x, y });
+      fire(turn, 'tmatch:move2', [x, y, null, 'p1']);
       turn = turn === p1socket ? p2socket : p1socket;
     }
 
@@ -1710,9 +1710,9 @@ describe('TournamentMatchHandler — tmatch:move2 / tmatch:moved2 (#560)', () =>
     expect(ack).toHaveBeenCalledWith(expect.objectContaining({ code: 'NO_ACTIVE_MATCH' }));
   });
 
-  test('the legacy object `tmatch:move` (stale tab, no ack) still plays and broadcasts moved2', () => {
+  test('a positional move without an ack still plays and broadcasts moved2', () => {
     const { p1, moved2 } = boot();
-    fire(p1, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 1, y: 1 });
+    fire(p1, 'tmatch:move2', [1, 1, null, 'p1']);
     expect(moved2()).toHaveLength(1);
   });
 
@@ -1750,7 +1750,7 @@ describe('TournamentMatchHandler — clock slots follow stone colour (#565)', ()
 
     const p2 = makeSocket(io, entry2.userId, 'Player Two');
     TournamentMatchHandler.register(io, p2);
-    fire(p2, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 3 });
+    fire(p2, 'tmatch:move2', [3, 3, null, 'p1']);
     expect(timer.getSync().activeColor).toBe('white'); // player1 (WHITE) is now on the clock
 
     // timeout of the white slot loses player1, not player2
@@ -2116,7 +2116,7 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
   });
 
   // #568: server-side enforcement — no moves or opening actions while any seated player is in grace.
-  test('rejects tmatch:move2 and tmatch:move with MATCH_INTERRUPTED while opponent is away, then allows once back (#568)', () => {
+  test('rejects tmatch:move2 with and without ack with MATCH_INTERRUPTED while opponent is away, then allows once back (#568)', () => {
     const { io, s1, s2 } = setup();
     const match = tournamentState.tournamentGameMap.get('p1');
 
@@ -2128,13 +2128,13 @@ describe('TournamentMatchHandler — disconnect grace (#566)', () => {
     // u1 drops while it is u2's turn -> grace starts.
     fire(s1, 'disconnect');
 
-    // u2 tries to move via tmatch:move2 (ack) and legacy tmatch:move (no ack): both rejected.
+    // u2 tries to move via tmatch:move2 (ack) and tmatch:move2 (no ack): both rejected.
     const ackDuring = jest.fn();
     fire(s2, 'tmatch:move2', [3, 4, 'm2', 'p1'], ackDuring);
     expect(ackDuring).toHaveBeenCalledWith(expect.objectContaining({ code: 'MATCH_INTERRUPTED' }));
     expect(match.engine.moveCount).toBe(1);
 
-    fire(s2, 'tmatch:move', { tournamentId: 't1', pairingId: 'p1', x: 3, y: 4 });
+    fire(s2, 'tmatch:move2', [3, 4, null, 'p1']);
     expect(sockEmit(s2, 'tmatch:error').data).toMatchObject({ code: 'MATCH_INTERRUPTED' });
     expect(match.engine.moveCount).toBe(1);
 

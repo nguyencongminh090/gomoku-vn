@@ -1,5 +1,5 @@
 # F631 — Wire-level gate against auto-play bots (socket move emit + board reads)
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-12 — [verification](../fix-log/2026-12-12-631-socket-ticket.md). Live Turnstile configuration required before deployment.
 **Area:** server/socket/direct-route.js, server/middleware/auth.js, server/socket/SocketHandler.js, server/socket/handlers/{GameHandler,TournamentMatchHandler}.js, server/routes/auth.js (new `POST /api/socket-ticket`), client/js/socket-client.js, client-v2 socket layer
 **From:** owner 2026-12-12 "chống bot thực hiện nước đi tự động và đọc dữ liệu bàn cờ từ socket"; research in features/anti-bot/ (research.md §6-8, planning.md)   **Depends:** — (behavioural layers L4-L7 are out of scope)
 

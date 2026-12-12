@@ -1,3 +1,4 @@
+import { guestSocketOptions } from './helpers/socket-ticket';
 import { test, expect, Page } from './helpers/fixtures';
 import { io as ioClient } from 'socket.io-client';
 import { authAsGuest } from './helpers/auth';
@@ -45,22 +46,9 @@ test.describe('Security boundary', () => {
     await expect(B.page.locator('#room-id-nav')).not.toHaveText('', { timeout: 15000 });
     const bUserId = await B.page.evaluate(() => (window as any).RoomState.myUser.userId);
 
-    // Outsider: authenticated, but never joined any room. Deliberately a raw
-    // socket.io-client connection (not a second browser page) — creating a
-    // second SocketClient() on an already-connected page evicts that page's
-    // own primary session (single-session-per-user, SocketHandler.js) and
-    // bounces it to login.html via the 'session:kicked' handler, destroying
-    // the evaluate() context mid-flight. A real attacker wouldn't necessarily
-    // go through this app's browser UI at all, so this is also the more
-    // realistic shape for the probe.
-    // Auth is the session cookie (#68), which a non-browser client carries by
-    // hand: take it off the guest response's Set-Cookie and send it as a header.
-    const outsiderRes = await fetch(new URL(A.page.url()).origin + '/api/auth/guest', { method: 'POST' });
-    expect(outsiderRes.ok).toBeTruthy();
-    const outsiderCookie = (outsiderRes.headers.getSetCookie?.() ?? [])
-      .map((c) => c.split(';')[0]).join('; ');
-    expect(outsiderCookie, 'guest auth sets a session cookie').toBeTruthy();
-    const outsiderSocket = ioClient(new URL(A.page.url()).origin, { extraHeaders: { cookie: outsiderCookie } });
+    // A separate authenticated guest with a ticket and no room membership.
+    const origin = new URL(A.page.url()).origin;
+    const outsiderSocket = ioClient(origin, await guestSocketOptions(origin));
     await new Promise<void>((resolve, reject) => {
       outsiderSocket.on('connect', () => resolve());
       outsiderSocket.on('connect_error', reject);

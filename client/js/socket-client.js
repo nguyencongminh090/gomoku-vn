@@ -88,18 +88,7 @@ class SocketClient {
       return;
     }
 
-    // The session cookie authenticates this handshake and the browser attaches
-    // it on its own — there is nothing to read or pass here, which is the
-    // point of #68. `withCredentials` keeps that true if the client is ever
-    // served from a different origin than the server.
-    //
-    // `auth.token` is populated ONLY while a pre-#68 token is still sitting in
-    // localStorage, as the migration fallback the server accepts during the
-    // transition window. It is not read once migration has run, and both sides
-    // of the fallback get deleted together (planning.md step 12).
-    const legacy = window.GvnSession.legacyToken();
-    const auth = legacy ? { token: legacy } : {};
-    auth.clientId = this._clientId;
+    const auth = { clientId: this._clientId };
     // #422: tells the server whether this page shows the room board. A player who pressed Back
     // mid-game lands on another page; the server then keeps the game paused and sends that page
     // room:joined (lobby.js navigates back into the room) instead of resuming it there.
@@ -144,10 +133,8 @@ class SocketClient {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       tryAllTransports: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
+      autoConnect: false,
+      reconnection: false, // _retry awaits a fresh ticket before each attempt
       // How long one connection *attempt* may hang before it is abandoned and
       // the reconnect loop above takes over. socket.io's default is 20 000 ms,
       // which is the entire user-visible cost when the first attempt dies:
@@ -192,6 +179,10 @@ class SocketClient {
 
     // ── Connection lifecycle ──────────────────────────────────────────
     this.socket.on('connect', () => {
+      clearTimeout(this._retryTimer);
+      this._retryTimer = null;
+      this._attempt = 0;
+      this._wasConnected = true;
       // B576: during a tab_limit retry, wait for `session:me` before clearing the banner
       // or treating the socket as admitted (server emits `session:tab_limit` right after connect).
       if (this._tabLimit) return;
@@ -232,19 +223,7 @@ class SocketClient {
         return;
       }
       this._setStatus('disconnected', reason);
-      // #227: socket.io never auto-retries `io server disconnect` (the server
-      // called disconnect(), e.g. gracefulShutdown on a deploy restart), so
-      // reconnect by hand after a jittered delay to avoid a boot stampede.
-      // session:kicked calls destroy() first (this.socket === null), so a
-      // kick/lock never reaches this retry.
-      if (reason === 'io server disconnect' && this.socket) {
-        const sock = this.socket;
-        setTimeout(() => {
-          if (this.socket !== sock || sock.connected || this._tabLimit) return;
-          sock.auth = Object.assign({}, sock.auth, { reconnect: true });
-          sock.connect();
-        }, 1000 + Math.random() * 4000);
-      }
+      if (reason !== 'io client disconnect') this._retry(reason === 'io server disconnect');
     });
 
     // F525: a deploy restart that keeps live games (graceful drain). Show the banner at once, not after
@@ -256,27 +235,6 @@ class SocketClient {
       this._bannerTimer = null;
       this._renderBanner();
       this._statusEl.classList.add('visible');
-    });
-
-    // Socket.io v4 emits 'reconnect_attempt'/'reconnect'/'reconnect_error' on
-    // the Manager (`socket.io`), not on the Socket itself — `socket.on(...)`
-    // for these never fires. Both listeners below (status banner + the
-    // reconnect auth flag) target the Manager for that reason.
-    this.socket.io.on('reconnect_attempt', (attempt) => {
-      if (this._tabLimit) return;
-      this._setStatus('reconnecting', attempt);
-      // Flag every attempt after the first connect as a reconnect, in the
-      // auth payload the server reads on connection. The server needs this
-      // to tell "this page just opened and is about to send
-      // room:create/room:join" from "this client already believed it was in
-      // a room and the socket dropped" — only the second case means a
-      // missing room is actually a lost room.
-      this.socket.auth = Object.assign({}, this.socket.auth, { reconnect: true });
-    });
-
-    this.socket.io.on('reconnect', () => {
-      if (this._tabLimit) return;
-      this._setStatus('connected');
     });
 
     // Auth failure → back to login.
@@ -296,9 +254,8 @@ class SocketClient {
       }
       // B576: a transport failure during a tab_limit retry must stay on the bounded schedule
       // rather than falling back into socket.io's unbounded reconnect loop.
-      if (this._tabLimit && msg !== 'AUTH_TICKET') {
-        this._scheduleTabLimitRetry();
-      }
+      if (this._tabLimit) this._scheduleTabLimitRetry();
+      else if (msg !== 'AUTH_ORIGIN') this._retry();
     });
 
     // Server forced this session out (same account connected elsewhere) →
@@ -370,6 +327,92 @@ class SocketClient {
       }
       this._scheduleTabLimitRetry();
     });
+    this._openWithTicket();
+  }
+
+  static async _challenge({ sitekey, action }) {
+    if (!document.body) await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    if (!window.turnstile) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { script.remove(); reject(new Error('Turnstile timeout')); }, 15000);
+        script.onload = () => { clearTimeout(timer); resolve(); };
+        script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error('Turnstile unavailable')); };
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        document.head.appendChild(script);
+      });
+    }
+    // Keep an interactive challenge above the connection overlay, including on phones.
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147483647';
+    document.body.appendChild(box);
+    let widget, timer;
+    try {
+      return await new Promise((resolve, reject) => {
+        const fail = () => reject(new Error('Turnstile failed'));
+        timer = setTimeout(fail, 120000);
+        widget = window.turnstile.render(box, {
+          sitekey, action, appearance: 'interaction-only', retry: 'never',
+          callback: resolve, 'error-callback': fail, 'timeout-callback': fail,
+        });
+      });
+    } finally {
+      clearTimeout(timer);
+      if (widget !== undefined) window.turnstile.remove(widget);
+      box.remove();
+    }
+  }
+
+  static async _ticket(route) {
+    if (window.GvnSession.migration) await window.GvnSession.migration;
+    const post = response => fetch('/api/socket-ticket', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ route, response }), signal: AbortSignal.timeout?.(12000),
+    });
+    let res = await post();
+    if (res.status === 403) res = await post(await SocketClient._challenge(await res.json()));
+    if (res.status === 401) throw new Error('AUTH_REQUIRED');
+    if (!res.ok) throw new Error('Ticket unavailable');
+    const { ticket } = await res.json();
+    if (!ticket) throw new Error('Missing ticket');
+    return ticket;
+  }
+
+  async _openWithTicket() {
+    const sock = this.socket;
+    if (!sock || sock.connected || this._issuing) return;
+    this._issuing = true;
+    try {
+      const ticket = await SocketClient._ticket(this._route || 'cf');
+      if (this.socket !== sock) return;
+      const opts = sock.io.opts;
+      opts.query = { ...opts.query, gvn_t: ticket };
+      sock.connect();
+    } catch (err) {
+      if (this.socket !== sock) return;
+      if (err.message === 'AUTH_REQUIRED') {
+        window.GvnSession.clearUser();
+        window.location.replace('login.html');
+      } else if (this._tabLimit) this._scheduleTabLimitRetry();
+      else this._retry();
+    } finally {
+      this._issuing = false;
+    }
+  }
+
+  // Manager reconnect_attempt is synchronous. Own the backoff so that every
+  // transport opens only after issuance, with the same Socket and send buffer.
+  _retry(restart = false) {
+    if (!this.socket || this._retryTimer || this._tabLimit) return;
+    const attempt = this._attempt = (this._attempt || 0) + 1;
+    const delay = restart ? 1000 + Math.random() * 4000 : Math.min(5000, 1000 * 2 ** (attempt - 1) + Math.random() * 500);
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      if (!this.socket || this.socket.connected || this._tabLimit) return;
+      this._setStatus('reconnecting', attempt);
+      if (this._wasConnected) this.socket.auth.reconnect = true;
+      this._openWithTicket();
+    }, delay);
   }
 
   _bindTabLimitVisibility() {
@@ -420,7 +463,7 @@ class SocketClient {
       delete nextAuth.reconnect;
       sock.auth = nextAuth;
     }
-    sock.connect();
+    this._openWithTicket();
   }
 
   /**
@@ -507,8 +550,6 @@ class SocketClient {
       // next page load brings a fresh nonce. A path
       // failure: remember for DIRECT_OFF_MS so this tab's next pages don't each wait it out again.
       this._fallbackToCf(!ticketRefused);
-      // A middleware refusal is not retried by socket.io's reconnect loop; transport errors are.
-      if (ticketRefused && this.socket) this.socket.connect();
     });
     this._route = 'direct';
   }
@@ -680,6 +721,7 @@ class SocketClient {
 
   /** Remove all registered listeners and disconnect. */
   destroy() {
+    clearTimeout(this._retryTimer);
     clearTimeout(this._tabLimitTimer);
     this._tabLimitTimer = null;
     this._tabLimitDeferred = false;

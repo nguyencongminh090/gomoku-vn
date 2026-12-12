@@ -37,7 +37,7 @@ let server; let io; let url; let clients; let room; let timer;
 beforeAll((done) => {
   server = http.createServer();
   io = new Server(server);
-  io.use((s, next) => { s.user = { userId: s.handshake.auth.uid, displayName: s.handshake.auth.uid.toUpperCase(), isGuest: false }; next(); });
+  io.use((s, next) => { s.ticketVerified = true; s.user = { userId: s.handshake.auth.uid, displayName: s.handshake.auth.uid.toUpperCase(), isGuest: false }; next(); });
   init(io);
   server.listen(0, '127.0.0.1', () => { url = `http://127.0.0.1:${server.address().port}`; done(); });
 });

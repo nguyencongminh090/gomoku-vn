@@ -58,6 +58,9 @@ describe('F573 SocketClient multi-tab lifecycle', () => {
     window.eval(SESSION_SRC);
     window.GvnSession.setUser({ userId: 'u1', displayName: 'Alice', isGuest: false });
     window.eval(SOCKET_CLIENT_SRC);
+    window.SocketClient.prototype._openWithTicket = function () {
+      if (!this.socket.connected) this.socket.connect();
+    };
   });
 
   test('in-memory clientId is distinct per tab instance and preserved across reconnect_attempt', () => {
@@ -78,7 +81,12 @@ describe('F573 SocketClient multi-tab lifecycle', () => {
     expect(auths[0].clientId).not.toBe(auths[1].clientId);
 
     // Same-tab reconnect preserves its clientId and adds reconnect: true.
-    socks[0].fireIo('reconnect_attempt', 1);
+    jest.useFakeTimers();
+    socks[0].fire('connect');
+    socks[0].connected = false;
+    socks[0].fire('disconnect', 'transport close');
+    jest.advanceTimersByTime(1500);
+    jest.useRealTimers();
     expect(socks[0].auth.clientId).toBe(auths[0].clientId);
     expect(socks[0].auth.reconnect).toBe(true);
     c1.destroy();
@@ -341,6 +349,9 @@ describe('F573 handshake names the page type', () => {
     window.eval(SESSION_SRC);
     window.GvnSession.setUser({ userId: 'u1', displayName: 'Alice', isGuest: false });
     window.eval(SOCKET_CLIENT_SRC);
+    window.SocketClient.prototype._openWithTicket = function () {
+      if (!this.socket.connected) this.socket.connect();
+    };
     window.io = (opts) => { auth = opts.auth; return makeMockSocket(); };
     const c = new window.SocketClient();
     expect(auth.page).toBe(page);

@@ -40,7 +40,8 @@ const CF_INSIGHTS_REPORT = 'https://cloudflareinsights.com';
 
 const cspDirectives = {
   defaultSrc: ["'self'"],
-  scriptSrc: ["'self'", CF_INSIGHTS_SCRIPT],
+  scriptSrc: ["'self'", CF_INSIGHTS_SCRIPT, 'https://challenges.cloudflare.com'],
+  frameSrc: ["'self'", 'https://challenges.cloudflare.com'],
   scriptSrcAttr: ["'none'"],
   styleSrc: ["'self'", "'unsafe-inline'"],
   fontSrc: ["'self'", 'data:'],
