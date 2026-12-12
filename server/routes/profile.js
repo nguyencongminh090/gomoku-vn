@@ -365,7 +365,7 @@ router.get('/:username', (req, res, next) => {
     }
 
     // Rated-games streak + badges (#199). Win-based parts follow hide_history; rank badges are public.
-    const ranks = ratings.map((r) => r.rank).filter((r) => r != null);
+    const ranks = ratings.filter((r) => !r.provisional).map((r) => r.rank).filter((r) => r != null);
     const bestRank = ranks.length ? Math.min(...ranks) : null;
     const streak = showHistory ? achievements.streaks(database.getUserRankedResults(user.id, achievements.STREAK_WINDOW)) : null;
     const badges = achievements.badges(

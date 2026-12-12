@@ -1,0 +1,10 @@
+.pav.rank-frame {
+  outline: 2px solid var(--rim, var(--c-border-strong));
+  outline-offset: 2px;
+}
+.rank-frame--1 { --rim: rgb(224 168 0); --halo: var(--c-medal-gold); }
+.rank-frame--2 { --rim: rgb(154 165 180); --halo: var(--c-medal-silver); }
+.rank-frame--3 { --rim: rgb(184 115 58); --halo: var(--c-medal-bronze); }
+.pav:is(.rank-frame--1, .rank-frame--2, .rank-frame--3) { box-shadow: 0 0 0 7px var(--halo); }
+.rank-frame--10 { --rim: var(--c-brand); }
+.pav.rank-frame--100 { outline-width: 1px; }

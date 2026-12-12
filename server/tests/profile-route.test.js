@@ -350,6 +350,13 @@ describe('streak + badges from rated games (#199)', () => {
     game('BLACK', { ended: false });           // unfinished is ignored
   });
 
+  it('keeps placement visible without awarding a top-tier badge in a small pool', async () => {
+    database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'renju', 1820, 190, 0.06, 3, ?)").run(CAROL, NOW);
+    const p = await profile();
+    expect(p.ratings).toContainEqual(expect.objectContaining({ rank: 1, provisional: true }));
+    expect(p.badges).toEqual(['first_win']);
+  });
+
   it('counts only finished rated games: current 3, best 3, first_win badge', async () => {
     const p = await profile();
     expect(p.streak).toEqual({ current: 3, best: 3 });

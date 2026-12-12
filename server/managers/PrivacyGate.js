@@ -17,10 +17,12 @@ function allowed(fromId, toId, action) {
   if (!col) throw new Error(`PrivacyGate: unknown action ${action}`);
   const target = database.getProfileById(toId);
   const setting = target ? target[col] : 'everyone';
-  if (setting === 'nobody') return false;
-  // Lazy: FriendService itself requires this module (circular otherwise).
-  if (setting === 'friends') return require('./FriendService').statusBetween(fromId, toId) === 'friends';
-  return true;
+  return allowsAudience(setting, () => require('./FriendService').statusBetween(fromId, toId) === 'friends');
 }
 
-module.exports = { allowed };
+// List endpoints already have the audience and can load the viewer's friends once.
+function allowsAudience(setting, isFriend) {
+  return setting !== 'nobody' && (setting !== 'friends' || isFriend());
+}
+
+module.exports = { allowed, allowsAudience };
