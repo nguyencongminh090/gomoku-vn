@@ -3,10 +3,9 @@
 /**
  * serve.js — the v2 SPA (F580, features/v2-architecture).
  *
- * Two modes, one build (Vite base '/v2/': the files always live under /v2/assets):
- * - prototype (V2_ENABLED): pages under /v2 and /en/v2, noindex.
- * - root (V2_ROOT, #599): pages at `/` with v1's SEO <head> (seo-head.js); /v2/<page> redirects there. v1 (`client/`)
- *   stays on disk and comes back by turning V2_ROOT off (ops/vps/v2-switch.sh).
+ * Pages at `/` with v1's SEO <head> (seo-head.js); /v2/<page> redirects there (#599). The Vite base is '/v2/': the build's
+ * files always live under /v2/assets. The rollback to v1 (V2_ROOT, v2-switch.sh) was retired in #638. createV2Router's
+ * prototype mode (root:false, pages under /v2, noindex) is only exercised by tests.
  *
  * Only paths in shell.js ROUTES are pages, so /api, /socket.io, /og, /engine, /vendor, robots/sitemap, health probes,
  * oauth-complete, offline, diagnostic (standalone/, #636) and every other v1 file never reach the SPA. enPrefix() strips /en first.
@@ -26,7 +25,7 @@ const { geoFromHeaders } = require('../utils/geo');
 const { readSessionIdFromHeader } = require('../utils/session-cookie');
 const { ROUTES, routeFor, shellLang, renderShell } = require('./shell');
 const { v1Seo } = require('./seo-head');
-const { cleanUrls, HTML_TO_CLEAN } = require('../seo/urls');
+const { HTML_TO_CLEAN } = require('../seo/urls');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
@@ -147,7 +146,7 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
   router.get('*', (req, res) => {
     const p = trim(req.path);
     const lang = req.lang === 'en' ? '/en' : '';
-    // Root mode: the pages moved to `/`. 302, not 301: turning V2_ROOT off must not leave browsers on a cached hop.
+    // Root mode: the pages moved to `/`. 302: a temporary hop, never cached as permanent.
     if (root) {
       res.setHeader('Cache-Control', 'no-cache');
       // B603: `//host` or `/\host` would leave the site, so the path starts with exactly one `/`.
@@ -187,9 +186,9 @@ function createV2RootPages({ distDir = DIST, clientDir } = {}) {
     }
     const name = routeFor(p);
     if (!name || !dist.exists()) return next();
-    // #614: one URL per page. 301 for crawlers, no-store so no browser keeps the hop after a V2_ROOT rollback
-    // (v1AliasRouter sends the clean path back here). Only with a build: without one v1 would bounce it back.
-    if (cleanUrls() && Object.hasOwn(HTML_TO_CLEAN, p)) {
+    // #614: one URL per page. 301 for crawlers; no-store kept so a stale hop never sticks in a browser.
+    // Only with a build: without one v1 would bounce it back.
+    if (Object.hasOwn(HTML_TO_CLEAN, p)) {
       res.setHeader('Cache-Control', 'no-store');
       return res.redirect(301, `${req.lang === 'en' ? '/en' : ''}${HTML_TO_CLEAN[p]}${searchOf(req)}`);
     }
@@ -210,24 +209,4 @@ function createV2RootPages({ distDir = DIST, clientDir } = {}) {
   return { router, missing };
 }
 
-/**
- * Rollback safety (#599): with V2_ROOT off, v1 owns `/` again, but links v2 handed out (room invites `/room?id=`,
- * `/rankings`, `/tournaments` …) must still open the matching v1 page instead of the login fallback.
- */
-const V1_ALIASES = {
-  '/room': '/room.html', '/login': '/login.html', '/rankings': '/rankings.html', '/social': '/social.html',
-  '/settings': '/settings.html', '/profile': '/profile.html', '/clubs': '/clubs.html', '/tournaments': '/tournament.html',
-  '/tournament': '/tournament.html', '/tournament-match': '/tournament-match.html', '/replay': '/replay.html', '/lab': '/',
-};
-
-function v1AliasRouter() {
-  // Case-sensitive like the V1_ALIASES lookup and shell.js ROUTES: `/Room` must not match and redirect to `undefined`.
-  const router = express.Router({ caseSensitive: true });
-  router.get(Object.keys(V1_ALIASES), (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
-    res.redirect(302, `${req.lang === 'en' ? '/en' : ''}${V1_ALIASES[trim(req.path)]}${searchOf(req)}`);
-  });
-  return router;
-}
-
-module.exports = { createV2Router, createV2RootPages, v1AliasRouter, V1_ALIASES, SPA_ROUTES, STAMP_FILE, STAMP_HEADER, routeQuery };
+module.exports = { createV2Router, createV2RootPages, SPA_ROUTES, STAMP_FILE, STAMP_HEADER, routeQuery };

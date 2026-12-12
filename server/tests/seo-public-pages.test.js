@@ -266,11 +266,11 @@ describe('tournament pages (#547: indexable, page renders logged-out)', () => {
     expect(h.querySelector('title').textContent).toBe('Cúp Mùa Đông — Giải đấu Cờ Caro — Play3CR');
     expect(meta(h, 'meta[name="description"]')).toMatch(/Hệ Thụy Sĩ, 2 người chơi, đang diễn ra/); // withdrawn e3 not counted
     expect(robots(h)).toBeUndefined();
-    expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/tournament.html?id=t-open`);
+    expect(h.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}/tournament?id=t-open`);
     expect(meta(h, 'meta[property="og:image"]')).toMatch(/\/og\/tournament\/t-open\.png\?v=/);
     const ld = JSON.parse(h.querySelector('script[type="application/ld+json"]').textContent);
     expect(ld).toMatchObject({
-      '@type': 'Event', name: 'Cúp Mùa Đông', url: `${SITE_ORIGIN}/tournament.html?id=t-open`, startDate: NOW,
+      '@type': 'Event', name: 'Cúp Mùa Đông', url: `${SITE_ORIGIN}/tournament?id=t-open`, startDate: NOW,
       eventStatus: 'https://schema.org/EventScheduled',
       eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
       location: { '@type': 'VirtualLocation' }, organizer: { '@type': 'Person', name: 'Org' },
@@ -377,7 +377,7 @@ describe('dynamic sitemap', () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual(expect.arrayContaining([
       `${SITE_ORIGIN}/`, `${SITE_ORIGIN}/puzzle/pz-ok`,
-      `${SITE_ORIGIN}/u/ana`, `${SITE_ORIGIN}/u/xss`, `${SITE_ORIGIN}/tournament.html?id=t-open`,
+      `${SITE_ORIGIN}/u/ana`, `${SITE_ORIGIN}/u/xss`, `${SITE_ORIGIN}/tournament?id=t-open`,
     ]));
     for (const bad of ['pz-pending', 't-draft', 't-club', '/u/hidden', '/u/newbie', '/replay/']) {
       expect(xml).not.toContain(bad);
@@ -489,9 +489,9 @@ describe('English URLs (/en/…)', () => {
     expect(canon(p)).toBe(`${SITE_ORIGIN}/en/puzzle/pz-ok`);
     const t = head((await get('/en/tournament.html?id=t-open')).body);
     expect(t.querySelector('title').textContent).toBe('Cúp Mùa Đông — Gomoku Tournament — Play3CR');
-    expect(canon(t)).toBe(`${SITE_ORIGIN}/en/tournament.html?id=t-open`);
-    expect(alts(t)).toEqual(set('/tournament.html?id=t-open'));
-    expect(JSON.parse(t.querySelector('script[type="application/ld+json"]').textContent).url).toBe(`${SITE_ORIGIN}/en/tournament.html?id=t-open`);
+    expect(canon(t)).toBe(`${SITE_ORIGIN}/en/tournament?id=t-open`);
+    expect(alts(t)).toEqual(set('/tournament?id=t-open'));
+    expect(JSON.parse(t.querySelector('script[type="application/ld+json"]').textContent).url).toBe(`${SITE_ORIGIN}/en/tournament?id=t-open`);
   });
 
   test('hostile name stays escaped in English tags', async () => {
@@ -505,16 +505,17 @@ describe('English URLs (/en/…)', () => {
       const vi = await get(p);
       const hv = head(vi.body);
       expect(hv.querySelector('title').textContent).toMatch(/Cờ Caro/);
-      expect(canon(hv)).toBe(SITE_ORIGIN + p);
-      expect(alts(hv)).toEqual(set(p));
+      const cp = p.replace(/\.html$/, ''); // the template is requested as .html; its canonical is the clean path (#638)
+      expect(canon(hv)).toBe(SITE_ORIGIN + cp);
+      expect(alts(hv)).toEqual(set(cp));
       const en = await get('/en' + (p === '/' ? '/' : p));
       const he = head(en.body);
       expect(htmlLang(en.body)).toBe('en');
       expect(he.querySelector('title').textContent).toBe(STATIC_EN[key].title);
       expect(he.querySelectorAll('title').length).toBe(1);
       expect(meta(he, 'meta[name="description"]')).toBe(STATIC_EN[key].description);
-      expect(canon(he)).toBe(SITE_ORIGIN + '/en' + p);
-      expect(alts(he)).toEqual(set(p));
+      expect(canon(he)).toBe(SITE_ORIGIN + '/en' + cp);
+      expect(alts(he)).toEqual(set(cp));
     });
 
   test('club page (no canonical): English text, no canonical/hreflang', async () => {
@@ -543,7 +544,7 @@ describe('English URLs (/en/…)', () => {
     const urls = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
     const locs = urls.map((u) => /<loc>([^<]+)<\/loc>/.exec(u)[1]);
     expect(locs).toEqual(expect.arrayContaining([`${SITE_ORIGIN}/en/`, `${SITE_ORIGIN}/en/u/ana`, `${SITE_ORIGIN}/en/puzzle/pz-ok`,
-      `${SITE_ORIGIN}/en/tournament.html?id=t-open`.replace('&', '&amp;')]));
+      `${SITE_ORIGIN}/en/tournament?id=t-open`.replace('&', '&amp;')]));
     expect(locs.filter((l) => l.startsWith(SITE_ORIGIN + '/en')).length).toBe(locs.length / 2);
     for (const u of urls) expect((u.match(/<xhtml:link rel="alternate" hreflang="(vi|en|x-default)"/g) || []).length).toBe(3);
     expect(xml).not.toContain('/en/replay/');
@@ -578,16 +579,11 @@ describe('#614: site JSON-LD, club status, entity lookup failure', () => {
   });
 });
 
-test('#614: with V2_ROOT on, a tournament is /tournament?id= in canonical, JSON-LD, hreflang and sitemap', () => {
-  const config = require('../config');
-  const was = config.V2_ROOT;
-  config.V2_ROOT = true;
-  try {
-    const url = `${SITE_ORIGIN}/tournament?id=t-open`;
-    const m = metaFor('tournament', { id: 't-open' }, 'vi');
-    expect([m.url, m.jsonLd.url, m.alternates[0].href]).toEqual([url, url, url]);
-    expect(sitemapEntities().map((e) => e.path)).toContain('/tournament?id=t-open');
-  } finally { config.V2_ROOT = was; }
+test('#614: a tournament is /tournament?id= in canonical, JSON-LD, hreflang and sitemap', () => {
+  const url = `${SITE_ORIGIN}/tournament?id=t-open`;
+  const m = metaFor('tournament', { id: 't-open' }, 'vi');
+  expect([m.url, m.jsonLd.url, m.alternates[0].href]).toEqual([url, url, url]);
+  expect(sitemapEntities().map((e) => e.path)).toContain('/tournament?id=t-open');
 });
 
 describe('#616: bilingual static rules/strategy guides & vi home title', () => {

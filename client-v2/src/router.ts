@@ -1,6 +1,6 @@
 /**
  * router.ts — routes on the History API. `/x` and `/en/x` are the same route in two languages. The SPA lives at `/v2`
- * (prototype) or at `/` (V2_ROOT, #599): the same build serves both, so the base is read from the URL the page opened on.
+ * (prototype) or at `/` (#599): the same build serves both, so the base is read from the URL the page opened on.
  */
 import { signal } from '@preact/signals';
 

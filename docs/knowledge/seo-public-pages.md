@@ -12,7 +12,7 @@ Adding or changing `<title>`/`og:*`/canonical/robots/JSON-LD, sitemap entries, o
 - OG requires `og:title`, `og:type`, `og:image` (absolute https), `og:url` (= canonical).
 - JSON-LD only for content visible on the page, built from the same row as the meta.
 - Per-entity OG PNG: `sharp` SVG→PNG, disk cache, URL carries a content hash `v` (FB/Zalo cache per URL).
-- One canonical form per page (#614, `server/seo/urls.js`): clean paths while `V2_ROOT` is on, `.html` off; link
+- One canonical form per page (#614, `server/seo/urls.js`): clean paths only (#638 retired the `V2_ROOT` switch; `.html` 301s to them); link
   new canonicals through `pagePath()`. Redirects tied to a flag are `no-store`.
 - A missing or logged-out-hidden entity answers 404; a DB error does not.
 - Escape every injected value; test with `"><script>` names.
