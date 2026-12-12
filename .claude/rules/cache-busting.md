@@ -5,12 +5,14 @@ paths:
   - "client/js/**"
   - "client/assets/**"
   - "client/vendor/**"
+  - "standalone/**"
+  - "client-v2/src/shared/**"
 ---
 
 # Cache-busting `?v=<hash>` (per-file content hash, #265)
 
 Every `path?v=X` in `client/*.html`, `client/js/**`, `client/css/**` carries X = first 8 hex of sha256 of
-the referenced file. Any edit under `client/` → re-run, never hand-edit a hash:
+the referenced file. Any edit under `client/`, `standalone/` or `client-v2/src/shared/` → re-run, never hand-edit a hash:
 
 ```
 node scripts/cache-bust.js --write    # rewrite every ?v= to its target's hash (alias --bump)
@@ -28,6 +30,10 @@ node scripts/cache-bust.js            # verify: must print "OK: every ?v= matche
 - Import cycles are hashed as one unit (all members share a hash).
 - Files served from outside `client/` are mapped in `MOUNTS` (#437): `/vendor/socket.io/*` →
   `node_modules/socket.io/client-dist`. After `npm install` bumps socket.io, verify fails → `--write`.
+- **Second root `standalone/` (#636)**: oauth-complete, offline, sw, diagnostic. Its pages load v2's shared copies at
+  `/shared/` (`STANDALONE_MOUNTS`: `shared/` → `client-v2/src/shared`, `assets/` → `client/assets`). `/shared/**` is
+  served `immutable`, so an edit to a shared file (e.g. `timer-sync-core.js`) must re-hash `standalone/diagnostic.html`.
+  Some `client-v2/src/shared` files are also extra sources of the client/ run (`sourceFiles`).
 - Frozen, never touched: `*mockup*` pages. `?v=${ASSET_VERSION}` templates and prose are left alone.
 - After a merge/rebase with `?v=` conflicts: take either side, then `--write` — it recomputes from
   content, so there's no counter to get wrong.
