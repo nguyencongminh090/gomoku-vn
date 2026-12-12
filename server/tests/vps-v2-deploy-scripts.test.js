@@ -1,5 +1,5 @@
 'use strict';
-// #599 review 2026-12-10: the v2 deploy scripts (ops/vps/v2-switch.sh, push-v2-dist.sh, update-gomoku.sh) run
+// #599 review 2026-12-10: the v2 deploy scripts (ops/vps/push-v2-dist.sh, update-gomoku.sh) run
 // against throwaway git repos with pm2/curl/ssh stubbed. Nothing leaves this machine: HOME is a temp dir (so
 // push-v2-dist.sh never sources the real ~/.config/gomoku-vps.env) and SSH is a local fake.
 // One file on purpose: the scripts share the /tmp/update-gomoku.lock flock, parallel Jest files would collide.
@@ -19,7 +19,7 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, stdio: ['ign
 const write = (f, s, mode) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); if (mode) fs.chmodSync(f, mode); };
 const run = (script, args, extra = {}) => spawnSync('bash', [script, ...args], { env: { ...env, ...extra }, encoding: 'utf8' });
 
-/** origin.git (bare) + `vps` clone tracking origin/dev, one commit. Stubs pm2 + curl (curl reports `sha` as the live v2 build). */
+/** origin.git (bare) + `vps` clone tracking origin/dev, one commit. Stubs pm2 + curl (curl reports the checkout's HEAD as the live v2 build). */
 function fixture() {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gomoku-v2deploy-'));
   const bin = path.join(dir, 'bin');
@@ -29,9 +29,9 @@ function fixture() {
   };
   fs.mkdirSync(env.HOME);
   write(path.join(bin, 'pm2'), '#!/bin/sh\nexit 0\n', 0o755);
-  // -w '%{http_code}' -> 200; -D - -> a header block carrying X-V2-Build from $FAKE_BUILD.
+  // -w '%{http_code}' -> 200; -D - -> a header block carrying X-V2-Build: $FAKE_BUILD, default the checkout's HEAD (a healthy deploy).
   write(path.join(bin, 'curl'), '#!/bin/bash\nfor a in "$@"; do [ "$a" = -w ] && { printf 200; exit 0; }; done\n'
-    + 'printf "HTTP/1.1 200 OK\\r\\nX-V2-Build: %s\\r\\n\\r\\n" "${FAKE_BUILD:-}"\n', 0o755);
+    + 'printf "HTTP/1.1 200 OK\\r\\nX-V2-Build: %s\\r\\n\\r\\n" "${FAKE_BUILD-$(git -C "$APP" rev-parse HEAD)}"\n', 0o755);
   const seed = path.join(dir, 'seed');
   fs.mkdirSync(seed);
   git(seed, 'init', '-q', '-b', 'dev');
@@ -43,34 +43,6 @@ function fixture() {
   return path.join(dir, 'vps');
 }
 afterEach(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); dir = null; });
-
-(ok ? describe : describe.skip)('v2-switch.sh (#599 review 1)', () => {
-  test('.env without a final newline: V2_ROOT gets its own line, a rerun keeps a clean backup', () => {
-    const app = fixture();
-    const head = git(app, 'rev-parse', 'HEAD');
-    write(path.join(app, 'client-v2/dist/BUILD_COMMIT'), `${head}\n`);
-    write(path.join(app, '.env'), 'PORT=3000\nGRACEFUL_DRAIN=1'); // no trailing newline
-    const opts = { APP: app, FAKE_BUILD: head };
-    for (let i = 0; i < 2; i++) {
-      const r = run(path.join(OPS, 'v2-switch.sh'), ['on', '-y'], opts);
-      expect([r.status, r.stderr]).toEqual([0, '']);
-    }
-    expect(fs.readFileSync(path.join(app, '.env'), 'utf8').split('\n').filter(Boolean)).toEqual(['PORT=3000', 'GRACEFUL_DRAIN=1', 'V2_ROOT=true']);
-    expect(fs.readFileSync(path.join(app, '.env.bak-v2-switch'), 'utf8')).not.toMatch(/GRACEFUL_DRAIN=1V2_ROOT/);
-  });
-
-  test('off after on rewrites the line in place and backs up the "on" .env', () => {
-    const app = fixture();
-    const head = git(app, 'rev-parse', 'HEAD');
-    write(path.join(app, 'client-v2/dist/BUILD_COMMIT'), `${head}\n`);
-    write(path.join(app, '.env'), 'PORT=3000\n');
-    expect(run(path.join(OPS, 'v2-switch.sh'), ['on', '-y'], { APP: app, FAKE_BUILD: head }).status).toBe(0);
-    const r = run(path.join(OPS, 'v2-switch.sh'), ['off', '-y'], { APP: app, FAKE_BUILD: '' });
-    expect([r.status, r.stderr]).toEqual([0, '']);
-    expect(fs.readFileSync(path.join(app, '.env'), 'utf8')).toBe('PORT=3000\nV2_ROOT=false\n');
-    expect(fs.readFileSync(path.join(app, '.env.bak-v2-switch'), 'utf8')).toBe('PORT=3000\nV2_ROOT=true\n');
-  });
-});
 
 (ok ? describe : describe.skip)('push-v2-dist.sh (#599 review 2)', () => {
   test('uploads into a VPS checkout that has no client-v2/ yet', () => {

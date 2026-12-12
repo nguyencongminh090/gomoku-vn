@@ -13,7 +13,7 @@ async function boot({ port, leases = false, db = null, origin = null }) {
   const url = origin || `http://localhost:${port}`;
   if (db) fs.copyFileSync(db, path.join(tmp, 'check.db'));
   Object.assign(process.env, {
-    PORT: String(port), GOMOKU_DB_PATH: path.join(tmp, 'check.db'), V2_ENABLED: 'true',
+    PORT: String(port), GOMOKU_DB_PATH: path.join(tmp, 'check.db'),
     ENGINE_LEASES_ENABLED: leases ? 'true' : 'false', ENGINE_ISOLATED_PAGES: '', CORS_ORIGIN: url, METRICS_PORT: '0',
     MAX_ROOMS_PER_IP: '50', JWT_SECRET: crypto.randomBytes(32).toString('base64url'), LOG_LEVEL: process.env.LOG_LEVEL || 'error',
   });

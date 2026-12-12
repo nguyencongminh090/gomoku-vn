@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Screenshots of today's v2 pages (Home, Phòng, Giải đấu, Xếp hạng) as the style reference for this round.
- * Needs an isolated server: PORT=3107 GOMOKU_DB_PATH=<scratch>.db JWT_SECRET=x V2_ROOT=true node server/index.js
+ * Needs an isolated server: PORT=3107 GOMOKU_DB_PATH=<scratch>.db JWT_SECRET=x node server/index.js
  * Usage: node features/home-redesign-v2/tools/shoot-current.js [outDir] */
 const fs = require('fs');
 const path = require('path');
