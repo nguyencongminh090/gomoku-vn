@@ -154,6 +154,7 @@ app.use(guidesRouter(setHtmlHeaders));
 // step someone has to remember, because there is no longer a second copy of
 // the client that can drift out of date.
 const clientPath = path.join(__dirname, '..', 'client');
+const publicPath = path.join(__dirname, '..', 'public');
 const { mountStandalone } = require('./standalone'); // #636
 
 // Serve the socket.io browser client ourselves (TODO.md #111).
@@ -218,6 +219,8 @@ app.get('/tournament.html', seoPage(path.join(clientPath, 'tournament.html'), 't
   (req) => ({ id: typeof req.query.id === 'string' ? req.query.id : '' }), setHtmlHeaders));
 // #636: oauth-complete, offline + sw.js, diagnostic live in standalone/ (old URLs), with /shared/ for what they load.
 mountStandalone(app);
+// #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker live in public/, URLs unchanged.
+app.use(express.static(publicPath, staticOptions));
 app.use(express.static(clientPath, staticOptions));
 
 // Reject cross-site writes before any /api router (#350).

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve, dirname } from 'path';
-import { cpSync, mkdirSync } from 'fs';
+import { cpSync, existsSync, mkdirSync } from 'fs';
 import { findClassicScripts as scanClassicScripts } from './scripts/classic-scripts.js';
 
 // Vite's HTML transform only bundles <script type="module"> and
@@ -37,7 +37,9 @@ function copyClassicScripts() {
         // 404s in production only — the same dev/prod split as TODO.md #65.
         const dest = resolve(destDir, file);
         mkdirSync(dirname(dest), { recursive: true });
-        cpSync(resolve(__dirname, 'client/js', file), dest);
+        // #638: skin-preload.js lives in public/js now.
+        const src = [resolve(__dirname, 'client/js', file), resolve(__dirname, 'public/js', file)].find(existsSync);
+        cpSync(src, dest);
       }
     },
   };

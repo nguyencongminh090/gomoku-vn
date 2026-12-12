@@ -16,24 +16,26 @@ const { SITE_ORIGIN } = require('../middleware/seo');
 const { langUrl, alternates } = require('./lang');
 const { DIAGRAMS, UI, GUIDE_BY_PATH, GUIDES } = require('./guides-content');
 
-const CLIENT_DIR = path.join(__dirname, '..', '..', 'client');
+// #638 4b: `assets/`, `css/guides.css` come from public/, `shared/css/*` from v2's shared copies (both served by server/index.js).
+const PUBLIC_DIR = path.join(__dirname, '..', '..', 'public');
+const SHARED_DIR = path.join(__dirname, '..', '..', 'client-v2', 'src');
 const DEFAULT_IMAGE = `${SITE_ORIGIN}/assets/brand/og-default.png`;
 const VALID_MODES = new Set(['dark', 'light']);
 const VALID_SKINS = new Set(['arena', 'zen', 'bento']);
 
 const CSS_FILES = [
-  'css/main.css',
-  'css/tokens.css',
-  'css/components.css',
-  'css/platform-shell.css',
-  'css/platform.css',
-  'css/rules-guide.css',
+  'shared/css/main.css',
+  'shared/css/tokens.css',
+  'shared/css/components.css',
+  'shared/css/platform-shell.css',
+  'shared/css/platform.css',
+  'shared/css/rules-guide.css',
   'css/guides.css',
 ];
 
 const hashCache = new Map();
 function assetUrl(rel) {
-  const full = path.join(CLIENT_DIR, rel);
+  const full = path.join(rel.startsWith('shared/') ? SHARED_DIR : PUBLIC_DIR, rel);
   try {
     const st = fs.statSync(full);
     const hit = hashCache.get(rel);

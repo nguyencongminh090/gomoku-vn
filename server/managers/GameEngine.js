@@ -34,8 +34,8 @@
 const { v4: uuidv4 } = require('uuid');
 const logger = require('../utils/logger');
 const { isRatedSetup } = require('./RatingService');
-const Renju = require('../../client/js/renju');
-const RenjuOpenings = require('../../client/js/renju-openings');
+const Renju = require('../../client-v2/src/shared/js/renju');
+const RenjuOpenings = require('../../client-v2/src/shared/js/renju-openings');
 const RenjuOpening = require('./RenjuOpening');
 
 // Board cell constants

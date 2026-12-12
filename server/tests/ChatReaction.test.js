@@ -5,7 +5,7 @@
  * Whitelisted kinds only, own sliding-window rate limit (separate from chat), sender excluded (it plays locally).
  */
 
-jest.mock('../../client/js/profanity-filter', () => ({ filterMessage: jest.fn((t) => t) }));
+jest.mock('../../client-v2/src/shared/js/profanity-filter', () => ({ filterMessage: jest.fn((t) => t) }));
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 
 const { handleReaction, cleanupUser, REACTION_KINDS, REACT_RATE_LIMIT } = require('../managers/ChatHandler');

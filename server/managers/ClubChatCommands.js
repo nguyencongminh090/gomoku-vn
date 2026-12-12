@@ -20,7 +20,7 @@ const CHAT_DEFAULTS = Object.freeze({
 });
 const CHAT_KEYS = Object.keys(CHAT_DEFAULTS);
 
-const policy = require('../../client/js/club-policy');
+const policy = require('../../client-v2/src/shared/js/club-policy');
 
 /** /binhchon limits (B449): raw lengths, before DmText.clean escapes anything. */
 const POLL = Object.freeze({ MIN_OPTIONS: 2, MAX_OPTIONS: 6, QUESTION_MAX: 140, OPTION_MAX: 50 });

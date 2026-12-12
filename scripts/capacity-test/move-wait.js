@@ -6,7 +6,7 @@
  * `socket` and decodes it back to the object form ({color, nextTurn, gameOver, …})
  * using the seat list from `game:init` (`players`: [{userId, color}]).
  */
-const MovedCodec = require('../../client/js/moved-codec');
+const MovedCodec = require('../../client-v2/src/shared/js/moved-codec');
 
 const MOVED_EVENT = 'game:moved2';
 

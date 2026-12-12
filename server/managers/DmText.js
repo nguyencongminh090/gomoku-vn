@@ -7,7 +7,7 @@
 
 const config = require('../config');
 const { sanitize } = require('./ChatHandler');
-const profanityFilter = require('../../client/js/profanity-filter');
+const profanityFilter = require('../../client-v2/src/shared/js/profanity-filter');
 
 const MAX_MESSAGE_LENGTH = 500;
 

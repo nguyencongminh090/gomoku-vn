@@ -115,9 +115,9 @@ describe('the real client/ + standalone/ trees', () => {
 });
 
 describe('#636 standalone/ root', () => {
-  it('maps /shared/ to v2\'s shared copies and assets/ to client/assets', () => {
+  it('maps /shared/ to v2\'s shared copies and assets/ to public/assets', () => {
     expect(STANDALONE_MOUNTS['shared/']).toBe(path.join(__dirname, '..', '..', 'client-v2', 'src', 'shared'));
-    expect(STANDALONE_MOUNTS['assets/']).toBe(path.join(__dirname, '..', '..', 'client', 'assets'));
+    expect(STANDALONE_MOUNTS['assets/']).toBe(path.join(__dirname, '..', '..', 'public', 'assets'));
     expect(path.basename(STANDALONE)).toBe('standalone');
   });
 

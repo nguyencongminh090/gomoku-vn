@@ -178,7 +178,7 @@ describe('client page head tags', () => {
   });
 
   test('og image exists and is 1200x630', () => {
-    const buf = fs.readFileSync(path.join(clientPath, 'assets', 'brand', 'og-default.png'));
+    const buf = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'assets', 'brand', 'og-default.png'));
     expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 });

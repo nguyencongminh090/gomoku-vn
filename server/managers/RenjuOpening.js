@@ -17,7 +17,7 @@
  * Rules: docs/knowledge/renju-rif-rules.md (renju.net/rule/25, /rule/5).
  */
 
-const RenjuOpenings = require('../../client/js/renju-openings');
+const RenjuOpenings = require('../../client-v2/src/shared/js/renju-openings');
 
 const B = 'BLACK';
 const W = 'WHITE';

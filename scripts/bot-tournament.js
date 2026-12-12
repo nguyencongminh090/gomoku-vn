@@ -23,7 +23,7 @@ const { io: ioClient } = require('socket.io-client');
 const jwt = require('jsonwebtoken');
 const { randomUUID } = require('crypto');
 const config = require('../server/config.js');
-const MovedCodec = require('../client/js/moved-codec'); // #560: moves travel as tmatch:move2 / tmatch:moved2
+const MovedCodec = require('../client-v2/src/shared/js/moved-codec'); // #560: moves travel as tmatch:move2 / tmatch:moved2
 
 const argv = process.argv.slice(2);
 const arg = (f, d) => { const i = argv.indexOf(f); return i !== -1 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
