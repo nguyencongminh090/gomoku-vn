@@ -1,5 +1,5 @@
 # F630 — Reuse ranking avatar frames on profiles and replays
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-12 — profile + replay avatars use RankAvatar; replay uses the current rank (tooltip says so). On prod 580aefe0. Real-browser phone/desktop pass not run.
 **Area:** client-v2 profile and replay pages
 **From:** Rankings redesign, 2026-12-12
 

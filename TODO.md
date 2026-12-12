@@ -17,4 +17,3 @@ in the detail file / fix-log).
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#632.** Forbid guests from registering in tournaments `[Model: Sonnet]` — [detail](docs/todo/F632-forbid-guest-tournament-register.md)
-- **#630.** Reuse ranking avatar frames on profiles and replays `[Model: Sonnet]` — [detail](docs/todo/F630-rank-frames.md)
