@@ -16,5 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
-- **#634.** Retire v1 code: inventory done, staged deletion (shared modules move first) `[Model: Opus]` — [detail](docs/todo/F634-retire-v1-client.md)
 - **#636.** Retire v1 stage 3: port/drop diagnostic, oauth-complete, offline pages `[Model: Opus]` — [detail](docs/todo/F636-v1-only-pages-diag-oauth-offline.md)
