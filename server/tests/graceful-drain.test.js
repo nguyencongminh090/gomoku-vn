@@ -14,7 +14,7 @@ jest.mock('../utils/logger', () => ({ info: jest.fn(), debug: jest.fn(), warn: j
 jest.mock('../socket/home-feed', () => ({ scheduleHomeUpdate: jest.fn(), register: jest.fn() }));
 jest.mock('../managers/rank-cache', () => ({ standingOf: () => null, ratingsOf: () => ({}), onChange: () => {} }));
 jest.mock('../db/database', () => ({ saveGame: jest.fn() }));
-jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: jest.fn((id, base) => base), cooldownLeftMs: jest.fn(() => 0) }));
+jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: jest.fn((id, base) => base) }));
 jest.mock('../managers/RatingService', () => ({ ...jest.requireActual('../managers/RatingService'), recordGame: jest.fn(() => true) }));
 
 const fs = require('fs');
@@ -360,7 +360,7 @@ describe('drain → restart → restore', () => {
   });
 
   describe('games started by the real startGame are saved and play on', () => {
-    function realGame({ ranked = true, series = false, matchmade = false } = {}) {
+    function realGame({ ranked = true, series = false } = {}) {
       const io = makeIo();
       const settings = { timerMode: 'per_game', timerSeconds: 600, ranked };
       const room = roomManager.createRoom({ userId: 'a', displayName: 'A', isGuest: false }, settings).room;
@@ -368,7 +368,6 @@ describe('drain → restart → restore', () => {
       roomManager.sitDown('a', 1);
       roomManager.sitDown('b', 2);
       if (series) room.series = ChallengeSeries.create({ players: ['a', 'b'], total: 3, stake: 'swap', rated: true, category: 'freestyle' });
-      if (matchmade) Object.assign(room, { matchmade: true, matchMax: 3, matchGames: 0, matchPlayers: ['a', 'b'] });
       startGame(io, room);
       const g = room.gameState;
       const first = g.currentTurn;
@@ -378,7 +377,6 @@ describe('drain → restart → restore', () => {
     test.each([
       ['ranked', {}],
       ['ranked challenge series', { series: true }],
-      ['matchmade', { matchmade: true }],
       ['casual', { ranked: false }],
     ])('%s', (_l, opts) => {
       const logger = require('../utils/logger');
@@ -392,7 +390,6 @@ describe('drain → restart → restore', () => {
       expect(r.gameState.gameId).toBe(g.gameId);
       expect(r.gameState.ranked).toBe(g.ranked);
       expect(!!r.series).toBe(!!opts.series);
-      expect(!!r.matchmade).toBe(!!opts.matchmade);
       const second = r.gameState.players.find((p) => p.userId !== first).userId;
       expect(r.gameState.makeMove(second, 8, 8).error).toBeUndefined();
     });

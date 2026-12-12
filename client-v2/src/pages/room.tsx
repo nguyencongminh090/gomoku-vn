@@ -46,8 +46,8 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
   useLayoutEffect(() => (side ? store.clock.bind(side, { text: text.current!, card: card.current!, turnClass: 'seatcard--turn', lowClass: 'seatcard--low' }) : undefined), [side]);
   const cls = `seatcard seatcard--${top ? 'top' : 'bottom'}`;
   if (!user) {
-    // #365: a quick-match pair is fixed; F453: a club room says whether this viewer may sit.
-    const canSit = !self?.slot && r.state !== 'playing' && !r.matchmade;
+    // F453: a club room says whether this viewer may sit.
+    const canSit = !self?.slot && r.state !== 'playing';
     return (
       <div key="empty" class={`${cls} seatcard--empty`} id={`seatcard-${top ? 'top' : 'bottom'}`} data-slot={slot}>
         {canSit && self?.canSit === false && <button type="button" class="seatcard__sit seatcard__sit--locked" disabled title={t('err.seat_club_only')}><Icon name="ph-regular-lock" /><span>{t('room.seat_club_only')}</span><span class="seatcard__no" aria-hidden="true">#{slot}</span></button>}
@@ -69,7 +69,7 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
         <div class="seatcard__name" title={user.displayName}>{user.displayName}</div>
         <div class="seatcard__meta"><span class={`ready-dot ready-dot${mod} pres-dot pres-dot--${tone} pres-dot--${glyph}`} role="img" aria-label={t(key)} title={t(key)} /></div>
       </div>
-      {isMe && r.state !== 'playing' && !r.matchmade && <button type="button" class="seatcard__stand" data-testid="stand" title={t('room.stand_up')} aria-label={t('room.stand_up')} onClick={store.stand}><Icon name="ph-regular-x" /></button>}
+      {isMe && r.state !== 'playing' && <button type="button" class="seatcard__stand" data-testid="stand" title={t('room.stand_up')} aria-label={t('room.stand_up')} onClick={store.stand}><Icon name="ph-regular-x" /></button>}
       {side && <div ref={text} class="seatcard__clock" data-testid={`clock-${side}`} />}
     </div>
   );
@@ -88,27 +88,20 @@ function StartModal({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefin
     return () => clearInterval(id);
   });
   const self = r.users.find((u) => u.userId === myId());
-  const played = r.matchGames ?? 0;
-  // Quick match (#365): the first game readies itself (room-store autoReady); after each game the window turns into
-  // "play again" + "home".
   // The room's own state can trail game:init: a running game closes the window by itself.
   const g = store.game.value;
   const idle = r.state !== 'playing' && (!g || g.status === 'finished');
-  const matchEnd = !!r.matchmade && !!self?.slot && idle && (played > 0 || g?.status === 'finished');
-  const visible = r.matchmade ? matchEnd : !!self?.slot && !!seats[0] && !!seats[1] && idle;
-  const max = r.matchMax || 1;
-  const done = matchEnd && played >= max;
+  const visible = !!self?.slot && !!seats[0] && !!seats[1] && idle;
   return (
     <div class={`start-modal${visible ? ' visible' : ''}`} id="start-modal">
       {visible && (
-        <div class="start-modal__card" data-testid={matchEnd ? 'match-end' : undefined}>
+        <div class="start-modal__card">
           <div class="start-modal__icon"><Icon name="ph-bold-play-circle" /></div>
-          <div class="start-modal__title" id="start-modal-title">{matchEnd ? (done ? t('match_end.done_title', { max }) : t('match_end.title', { n: played, max })) : t('start_modal.title')}</div>
-          {deadline && <div class="start-modal__countdown"><span>{t(matchEnd ? 'match_end.countdown_label' : 'start_modal.countdown_label')}</span> <span ref={left} />s</div>}
+          <div class="start-modal__title" id="start-modal-title">{t('start_modal.title')}</div>
+          {deadline && <div class="start-modal__countdown"><span>{t('start_modal.countdown_label')}</span> <span ref={left} />s</div>}
           <div class="start-modal__divider" />
-          {!done && !self!.ready && <button type="button" class="btn-primary" id="start-modal-btn" data-testid="ready" onClick={store.ready}>{matchEnd ? t('match_end.again', { n: played + 1, max }) : t('start_modal.btn_start')}</button>}
-          {!done && self!.ready && <div class="start-modal__waiting">{t(matchEnd ? 'match_end.waiting' : 'start_modal.waiting')}</div>}
-          {matchEnd && <button type="button" class="btn-secondary start-modal__home" data-testid="match-home" onClick={() => store.leaveRoom('/')}>{t('match_end.home')}</button>}
+          {!self!.ready && <button type="button" class="btn-primary" id="start-modal-btn" data-testid="ready" onClick={store.ready}>{t('start_modal.btn_start')}</button>}
+          {self!.ready && <div class="start-modal__waiting">{t('start_modal.waiting')}</div>}
         </div>
       )}
     </div>

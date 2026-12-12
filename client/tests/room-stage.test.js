@@ -511,13 +511,6 @@ describe('Tỉ số tab (score hero)', () => {
     expect(CSS).toMatch(/\.score-games td:nth-child\(1\) \{ position: sticky; left: 0;/);
     expect(CSS).toMatch(/\.score-games td:nth-child\(2\) \{ position: sticky; left: 28px;/);
   });
-  test('quick-match session: empty dots for the games still to play', () => {
-    load();
-    Object.assign(window.RoomState.roomData, { matchMax: 3, gameLog: [g(1, 'u-opp')] });
-    window.RoomStage.renderScores();
-    expect($('score-hero').querySelectorAll('.score-dot')).toHaveLength(3);
-    expect($('score-hero').querySelectorAll('.score-dot--l')).toHaveLength(1);
-  });
   test('names are escaped', () => {
     load({ users: [{ ...ME, slot: 1 }, { ...OPP, displayName: '<img src=x>' }] });
     window.RoomState.roomData.gameLog = [g(1, 'u-me')];
