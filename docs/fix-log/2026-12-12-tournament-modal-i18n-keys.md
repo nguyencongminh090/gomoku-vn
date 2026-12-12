@@ -9,3 +9,6 @@
 **Test:** `client-v2/tests/i18n-keys.test.ts` — every literal `t('…')` in tournament-modals.tsx must be defined; fails on the old file (12 keys), passes now.
 
 **Not verified:** real-browser pass of the modal (vitest only).
+
+## Follow-up: component design synced with v1
+Controls rendered as bare browser defaults (screenshot after the i18n fix). Root cause: the v2 modal omitted the v1 classes the shared `components.css` styles. Now: `select.setting-select`; text/number/date inputs wrapped in `.timer-input` (`--block`), seconds/increment/hours with a `.unit` span; start date+time in `.setting-row--pair`; wall/portal as `.toggle-row` + `.toggle-switch` under a "Luật đặc biệt" label. No CSS change. Not verified in a real browser.
