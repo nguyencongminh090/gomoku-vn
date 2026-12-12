@@ -1,3 +1,4 @@
+- ✅ **#630.** Reuse ranking avatar frames on profiles and replays `[Model: Sonnet]` — [detail](docs/todo/F630-rank-frames.md)
 - ✅ **#633.** Turnstile challenge squeezed to half width on phones `[Model: Sonnet]` — [detail](B633-turnstile-mobile-width.md)
 - ✅ **#631.** Wire-level gate against auto-play bots: Turnstile socket ticket, gated move and board events `[Model: Opus]` — [detail](F631-socket-bot-gate.md)
 - ✅ **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
