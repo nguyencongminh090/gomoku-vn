@@ -1,4 +1,10 @@
-<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Play3CR">
-  <rect x="1" y="1" width="38" height="38" rx="10" fill="var(--c-ink, #0F172A)"/>
-  <text x="20" y="27.5" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="var(--c-bg, #FFFFFF)">P</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Play3CR — Đan thế">
+  <rect width="64" height="64" rx="14" fill="#09554F"/>
+  <g id="mark" fill="#FFF5DF">
+    <path d="M8 19H19V8H26V19H35V26H8Z"/>
+    <path transform="rotate(90 32 32)" d="M8 19H19V8H26V19H35V26H8Z"/>
+    <path transform="rotate(180 32 32)" d="M8 19H19V8H26V19H35V26H8Z"/>
+    <path transform="rotate(270 32 32)" d="M8 19H19V8H26V19H35V26H8Z"/>
+    <circle cx="32" cy="32" r="4.6" fill="#F9BD56"/>
+  </g>
 </svg>

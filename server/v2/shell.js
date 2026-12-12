@@ -151,7 +151,7 @@ function shellHtml(name, lang, text, app = '/v2', signedIn = false, summary = nu
   // Login has no nav (client/login.html); app.css keeps it hidden until its stylesheet is on the page.
   if (name === 'login' || ((name === 'room' || name === 'tournament-match') && !signedIn)) {
     return `${banner}<div class="page-split"><aside class="split-left"><div class="brand-content">`
-      + '<img src="/assets/brand/logo-mark.svg" alt="" width="48" height="48" class="brand-logo anim-entry delay-100">'
+      + '<img src="/assets/brand/logo-mark.svg?v=fbb8e8f7" alt="" width="48" height="48" class="brand-logo anim-entry delay-100">'
       + '<div class="brand-eyebrow anim-entry delay-100">Phiên bản Web</div><h1 class="brand-title anim-entry delay-200">Play3CR</h1></div></aside></div>';
   }
   // The room and the tournament match have v1's own bar, built by their page: only the banner is static.

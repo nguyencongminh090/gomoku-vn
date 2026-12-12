@@ -234,7 +234,7 @@ export function Login() {
     <div class="page-split">
       <aside class="split-left">
         <div class="brand-content">
-          <img src="/assets/brand/logo-mark.svg" alt="" width="48" height="48" class="brand-logo anim-entry delay-100" />
+          <img src="/assets/brand/logo-mark.svg?v=fbb8e8f7" alt="" width="48" height="48" class="brand-logo anim-entry delay-100" />
           <div class="brand-eyebrow anim-entry delay-100">Phiên bản Web</div>
           <h1 class="brand-title anim-entry delay-200">Play3CR</h1>
           <p class="brand-subtitle anim-entry delay-300">{t('login.subtitle')}</p>

@@ -41,6 +41,8 @@ function sourceFiles(root) {
       }
     })(dir);
   }
+  // The v2 shell and hydrated login use the same immutable icons as v1.
+  if (root === ROOT) out.push("../client-v2/index.html", "../client-v2/src/pages/login.tsx", "../server/v2/shell.js");
   return out.sort();
 }
 
@@ -147,7 +149,7 @@ function run(root, write, mounts = MOUNTS) {
   };
   const readRaw = (rel) => fs.readFileSync(filePathOf(root, rel, mounts));
   const { out, errors } = computeAll(sources, read, readRaw);
-  for (const f of sources) if (f.endsWith('.html')) for (const ref of bareRefs(read(f))) errors.push(`${f}: bare local ref ${ref} (add ?v=0, then --write)`);
+  for (const f of sources) if (f.endsWith('.html') && !f.startsWith('../')) for (const ref of bareRefs(read(f))) errors.push(`${f}: bare local ref ${ref} (add ?v=0, then --write)`);
   if (errors.length) return { ok: false, errors, stale: [] };
   const stale = sources.filter((f) => out.get(f) !== read(f));
   if (write) for (const f of stale) fs.writeFileSync(path.join(root, f), out.get(f));
