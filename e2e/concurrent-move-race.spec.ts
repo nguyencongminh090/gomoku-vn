@@ -49,7 +49,7 @@ function attemptMove(page: Page, coord: { x: number; y: number }) {
       function onError(d: any) { cleanup(); resolve({ error: d.message }); }
       function cleanup() { s.off('game:error', onError); }
       s.on('game:error', onError);
-      s.emit('game:move', { x: c.x, y: c.y });
+      s.emit('game:move2', [c.x, c.y]);
       setTimeout(() => { cleanup(); resolve({ moved: true }); }, 3000);
     });
   }, coord);

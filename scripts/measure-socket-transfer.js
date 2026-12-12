@@ -113,7 +113,7 @@ function report(title) {
     const res = await Promise.race([
       waitFor(mover, 'game:moved').then(d => ({ ok: true, d })),
       waitFor(mover, 'game:error').then(d => ({ ok: false, d })),
-      new Promise(r => { mover.emit('game:move', { x, y }); }),
+      new Promise(r => { mover.emit('game:move2', [x, y]); }),
     ]);
     used.add(key);
     if (res.ok) { made++; turn = res.d.nextTurn; if (res.d.gameOver) ended = true; }

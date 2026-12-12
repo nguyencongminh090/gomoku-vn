@@ -42,7 +42,7 @@ describe('createEventLimiter (token bucket)', () => {
   const clock = () => { let t = 1e6; const now = () => t; now.advance = (ms) => { t += ms; }; return now; };
 
   test.each(Object.entries(BUCKETS))('bucket %s: exactly `capacity` at once, then refused', (name, { capacity }) => {
-    const event = { move: 'game:move', offer: 'game:draw_offer', create: 'room:create', detach: 'room:detach', default: 'room:sit' }[name];
+    const event = { move: 'game:move2', offer: 'game:draw_offer', create: 'room:create', detach: 'room:detach', default: 'room:sit' }[name];
     const lim = createEventLimiter({ now: clock() });
     for (let i = 0; i < capacity; i++) expect(lim.take(event)).toBeNull();
     expect(lim.take(event)).toBe(name);
@@ -51,13 +51,13 @@ describe('createEventLimiter (token bucket)', () => {
   test('refills at perSec: one token comes back after 1000/perSec ms, not before', () => {
     const now = clock();
     const lim = createEventLimiter({ now });
-    for (let i = 0; i < BUCKETS.move.capacity; i++) lim.take('game:move');
+    for (let i = 0; i < BUCKETS.move.capacity; i++) lim.take('game:move2');
     const step = 1000 / BUCKETS.move.perSec;
     now.advance(step - 1);
-    expect(lim.take('game:move')).toBe('move');
+    expect(lim.take('game:move2')).toBe('move');
     now.advance(1);
-    expect(lim.take('game:move')).toBeNull();
-    expect(lim.take('game:move')).toBe('move');
+    expect(lim.take('game:move2')).toBeNull();
+    expect(lim.take('game:move2')).toBe('move');
   });
 
   test('refill is capped at capacity after a long idle', () => {
@@ -69,9 +69,9 @@ describe('createEventLimiter (token bucket)', () => {
     expect(ok).toBe(BUCKETS.default.capacity);
   });
 
-  test('game:move, game:move2 and tmatch:move2 share one bucket (alternating cannot double it)', () => {
+  test('game:move2, tmatch:move2 and swap2 placements share one bucket (alternating cannot double it)', () => {
     const lim = createEventLimiter({ now: clock() });
-    const evs = ['game:move', 'game:move2', 'tmatch:move2']; // #560: tmatch:move2 was 'default'
+    const evs = ['game:move2', 'tmatch:move2', 'game:swap2_place', 'tmatch:swap2_place']; // #560: tmatch:move2 was 'default'
     let ok = 0;
     for (let i = 0; i < 100 && lim.take(evs[i % evs.length]) === null; i++) ok++;
     expect(ok).toBe(BUCKETS.move.capacity);
@@ -80,7 +80,7 @@ describe('createEventLimiter (token bucket)', () => {
   test('buckets are independent: exhausting offers leaves moves untouched', () => {
     const lim = createEventLimiter({ now: clock() });
     while (lim.take('game:draw_offer') === null);
-    expect(lim.take('game:move')).toBeNull();
+    expect(lim.take('game:move2')).toBeNull();
   });
 
   test.each([
@@ -151,9 +151,9 @@ afterEach(() => jest.useRealTimers());
 describe('wrappedOn rate limit (#528)', () => {
   test('a move burst is cut: past capacity the handler is not called and the ack gets RATE_LIMITED', () => {
     const socket = connect(io);
-    const { handler, fire } = listen(socket, 'game:move');
+    const { handler, fire } = listen(socket, 'game:move2');
     const acks = [];
-    for (let i = 0; i < BUCKETS.move.capacity + 5; i++) fire({ x: i, y: 0, moveId: `m${i}` }, (r) => acks.push(r));
+    for (let i = 0; i < BUCKETS.move.capacity + 5; i++) fire([i, 0, `m${i}`], (r) => acks.push(r));
     expect(handler).toHaveBeenCalledTimes(BUCKETS.move.capacity);
     expect(acks).toHaveLength(5);
     for (const a of acks) expect(a).toMatchObject({ ok: false, code: 'RATE_LIMITED', error: expect.any(String) });
@@ -184,11 +184,11 @@ describe('wrappedOn rate limit (#528)', () => {
 
   test('a same-moveId retry after the 5 s client ack timeout passes even right after a burst', () => {
     const socket = connect(io);
-    const { handler, fire } = listen(socket, 'game:move');
-    for (let i = 0; i < BUCKETS.move.capacity; i++) fire({ x: i, y: 1, moveId: `b${i}` }, jest.fn());
+    const { handler, fire } = listen(socket, 'game:move2');
+    for (let i = 0; i < BUCKETS.move.capacity; i++) fire([i, 1, `b${i}`], jest.fn());
     jest.advanceTimersByTime(5000);
     const ack = jest.fn();
-    fire({ x: 9, y: 9, moveId: 'b9' }, ack);
+    fire([9, 9, 'b9'], ack);
     expect(handler).toHaveBeenCalledTimes(BUCKETS.move.capacity + 1);
     expect(ack).not.toHaveBeenCalled();
   });

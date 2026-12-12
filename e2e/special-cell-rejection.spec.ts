@@ -35,7 +35,7 @@ async function emitMove(page: Page, x: number, y: number) {
       }
       client.on('game:error', onError);
       client.on('game:moved', onMoved);
-      client.emit('game:move', { x: mx, y: my });
+      client.emit('game:move2', [mx, my]);
       setTimeout(() => { cleanup(); resolve({ timedOut: true }); }, 5000);
     });
   }, [x, y]);

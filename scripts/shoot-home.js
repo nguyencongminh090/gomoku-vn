@@ -61,7 +61,7 @@ async function seedBatch(n) {
     const mv = MOVES.slice(0, Math.max(3, 12 - i * 3));
     for (let k = 0; k < mv.length; k++) {
       const [x, y] = mv[k];
-      await new Promise((r) => { (k % 2 ? b : a).emit('game:move', { x, y }, r); setTimeout(r, 2000); });
+      await new Promise((r) => { (k % 2 ? b : a).emit('game:move2', [x, y], r); setTimeout(r, 2000); });
     }
   }
 }

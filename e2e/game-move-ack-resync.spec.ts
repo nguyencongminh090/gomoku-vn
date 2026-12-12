@@ -29,10 +29,10 @@ import { ROOM_URL_WITH_ID, sitBoth } from './helpers/room';
 type Player = { ctx: BrowserContext; page: Page; actor: string; displayName: string };
 
 /**
- * Drop the next `count` outgoing move packets at the wire layer. Matches both the
- * positional `game:move2` the room page emits since #522 and the legacy `game:move`.
+ * Drop the next `count` outgoing move packets at the wire layer: the positional `game:move2`
+ * (#522; the legacy object-form `game:move` has no server handler since #634).
  */
-const MOVE_EVENTS = ['game:move2', 'game:move'];
+const MOVE_EVENTS = ['game:move2'];
 async function dropOutgoing(page: Page, count: number) {
   await page.evaluate(([evs, n]) => {
     const s: any = (window as any).RoomClient.socket;
@@ -75,7 +75,7 @@ async function chatText(page: Page) {
   return page.locator('#chat-messages').innerText();
 }
 
-test.describe('game:move ack / retry / resync (TODO.md #152)', () => {
+test.describe('game:move2 ack / retry / resync (TODO.md #152)', () => {
   test('a dropped move packet recovers instead of freezing the board', async ({ browser }) => {
     test.setTimeout(180_000);
 

@@ -9,8 +9,8 @@
  * the client gets an ack error (or one `room:error` per bucket per second when it sent no ack). Never
  * a disconnect: that stays the flood middleware's job.
  *
- * Budgets are by bucket, not by event name, so alternating `game:move` / `game:move2` / `tmatch:move` /
- * `tmatch:move2` cannot double a budget. State lives in the connection closure (one limiter per socket), so nothing
+ * Budgets are by bucket, not by event name, so alternating `game:move2` / `tmatch:move2` / swap2
+ * placements cannot double a budget. State lives in the connection closure (one limiter per socket), so nothing
  * needs cleanup on disconnect. Kept out of config.js on purpose: tests mock ../config with a few keys.
  *
  * Exempt: socket.io lifecycle events, `net:ping` (liveness), `engine:*` (EngineHandler has its own
@@ -35,7 +35,7 @@ const BUCKETS = Object.freeze({
 });
 
 const EVENT_BUCKET = Object.freeze({
-  'game:move': 'move', 'game:move2': 'move', 'tmatch:move2': 'move',
+  'game:move2': 'move', 'tmatch:move2': 'move',
   'game:swap2_place': 'move', 'game:swap2_choice': 'move',
   'tmatch:swap2_place': 'move', 'tmatch:swap2_choice': 'move',
   'game:draw_offer': 'offer', 'game:undo_request': 'offer', 'game:request_time': 'offer',
