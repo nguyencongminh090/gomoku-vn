@@ -1,3 +1,4 @@
+- ✅ **#636.** Retire v1 stage 3: port/drop diagnostic, oauth-complete, offline pages `[Model: Opus]` — [detail](docs/todo/F636-v1-only-pages-diag-oauth-offline.md)
 - ✅ **#634.** Retire v1 code: inventory done, staged deletion (shared modules move first) `[Model: Opus]` — [detail](docs/todo/F634-retire-v1-client.md)
 - ✅ **#635.** Retire v1 stage 2: move shared v1 modules into client-v2, drop `@v1` `[Model: Opus]` — [detail](docs/todo/F635-v2-own-shared-v1-modules.md)
 - ✅ **#632.** Forbid guests from registering in tournaments `[Model: Sonnet]` — [detail](F632-forbid-guest-tournament-register.md)

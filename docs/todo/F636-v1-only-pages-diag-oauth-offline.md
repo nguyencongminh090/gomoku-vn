@@ -1,5 +1,5 @@
 # F636 — Port or drop v1-only pages: diagnostic, oauth-complete, offline (retire-v1 stage 3)
-**Status:** OPEN — on dev + prod 2026-12-12 (73476e8a, not main); left: a real Google login check (prod or dev.play3cr.win)
+**Status:** ✅ DONE 2026-12-12 — on dev + prod (73476e8a, not main); real Google login on prod confirmed OK by the owner
 **Area:** client/diagnostic.html, client/oauth-complete.html, client/offline.html, client/js/diag/**, server/v2/serve.js:12, service worker
 **From:** #634 stage 3, 2026-12-12   **Depends:** #634 (independent of #635)
 
