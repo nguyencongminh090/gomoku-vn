@@ -177,6 +177,21 @@ test('Profile: CV sheet shows rating, stats, hidden lower badge tier, clubs and 
   expect(document.title).toContain('Bob');
 });
 
+test('Profile (#630): avatar frame follows the main rule — settled gets a tier, placement and unranked get none', async () => {
+  const frame = async (ratings: object[]) => {
+    render(null, app());
+    mockFetch(profileApi({ ratings }));
+    navigate('/u/bob');
+    render(<Profile />, app());
+    await flush();
+    return app().querySelector('.pf-id .pav')!.className;
+  };
+  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 12, provisional: false }])).toContain('rank-frame--100');
+  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 2, provisional: true }])).not.toContain('rank-frame');
+  expect(await frame([{ category: 'caro', rating: 1500, games: 3, rank: null, provisional: false }])).not.toContain('rank-frame');
+  expect(await frame([])).not.toContain('rank-frame');
+});
+
 test('Profile: friend actions use the friends API and refresh the state', async () => {
   let friendship = 'none';
   const calls = mockFetch((url, init) => {
