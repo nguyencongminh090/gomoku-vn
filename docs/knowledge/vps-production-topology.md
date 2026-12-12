@@ -35,7 +35,7 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 
 ## Traps (each hit once)
 - **`CORS_ORIGIN` is read twice** (socket handshake `isAllowedOrigin`, `origin-guard`); a missing origin shows as "Socket handshake rejected: bad origin" while REST still works. Env is read at start → restart with `--update-env`.
-- A polling `curl` to `/socket.io` returns 200 even with a bad origin; only a real websocket connect (with Origin + session cookie) proves it. Use `.claude/skills/vps-deploy/ws-check.js`.
+- A polling `curl` to `/socket.io` returns 200 even with a bad origin; only a real websocket connect (with Origin + session cookie) proves it. Use `.claude/skills/vps-deploy/ws-check.js` (since #631 it passes on `AUTH_TICKET`: scripts get no ticket; a real connect needs a browser).
 - Moving a hostname between tunnels: the old tunnel's ingress still had it → part of requests hit the PC cloudflared with no app → ~25 % 502 until the stale ingress line was removed.
 - Installed PWAs are bound to their origin; users of the old domain are moved by `server/middleware/legacy-host-redirect.js` (F411): 302 for document navigations only, never `/api`, `/socket.io`, `/oauth-complete.html`.
 - Different `JWT_SECRET` on the VPS → everyone re-logs once after a move. Never copy secrets without the user doing/approving it.
