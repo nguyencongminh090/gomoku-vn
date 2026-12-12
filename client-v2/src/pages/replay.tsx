@@ -14,7 +14,8 @@ import { MoveNode, MoveTree, type MoveColor, type PortalPair, type WallCell } fr
 import { navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
 import type { BoardApi } from '../types';
-import { Avatar, Icon, Link } from '../ui';
+import { Icon, Link } from '../ui';
+import { RankAvatar } from '../rank-avatar';
 import { BoardRenderer } from '../v1';
 
 interface ReplayCoreApi {
@@ -33,6 +34,8 @@ interface SeatInfo {
   username: string;
   avatarUrl: string | null;
   rating: number | null;
+  rank?: number | null;
+  provisional?: boolean;
 }
 
 interface ReplayMove {
@@ -161,7 +164,9 @@ function PlayerRow({ id, name, seat, winnerSeat, info }: {
       {info?.username ? (
         <>
           <span class="rp-av">
-            <Avatar url={info.avatarUrl} name={label} cls="pav--rp" />
+            <span title={info.rank && !info.provisional ? t('replay.rank_now', { rank: info.rank }) : undefined}>
+              <RankAvatar player={{ avatarUrl: info.avatarUrl, displayName: label, rank: info.rank ?? null, provisional: info.provisional ?? false }} small={false} cls="pav--rp" />
+            </span>
             <span class={`${stoneCls} rp-stone--badge`} aria-hidden="true">{glyph}</span>
           </span>
           <Link to={profilePath(info.username)} class="rp-name">{label}</Link>
