@@ -1,32 +1,32 @@
 #!/usr/bin/env node
 'use strict';
-// Per-file content-hash cache-busting (#265): every `path?v=X` in client/*.html, client/manifest.webmanifest, client/js/**, client/css/**
+// Per-file content-hash cache-busting (#265): every `path?v=X` in public/ (manifest, js, css), standalone/ and the v2 sources listed in sourceFiles()
 // gets X = first 8 hex of sha256 of the referenced file's bytes, so a changed file gets a new URL and an
 // unchanged one keeps its cached copy.
 //   cache-bust.js            verify: rewriting would change nothing (exit 1 + list of stale files if not)
 //   cache-bust.js --write    rewrite every ?v= to its target's hash (alias: --bump)
 // A file that references others is hashed AFTER its own refs are rewritten (Merkle order), so a module whose
 // import changes gets a new URL too. Import cycles are hashed as one unit (every member shares the hash).
-// Resolution: HTML refs and non-relative JS strings (`/js/x.js`, `assets/…svg`) resolve against client/ (the
+// Resolution: HTML refs and non-relative JS strings (`/js/x.js`, `assets/…svg`) resolve against public/ (the
 // page URL); `./x.js` / `../x.js` resolve against the referencing module's own directory.
-// Mounted refs (#437): URLs served from outside client/ (e.g. /vendor/socket.io/* → node_modules/socket.io/client-dist)
+// Mounted refs (#437): URLs served from outside public/ (e.g. /vendor/socket.io/* → node_modules/socket.io/client-dist)
 // are mapped explicitly via MOUNTS, so a package bump changes the hash and verify fails until --write.
 // Mockups are frozen and skipped. Only hex `?v=` is touched, so `?v=${ASSET_VERSION}` and prose are left alone.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const ROOT = path.resolve(__dirname, '..', 'client');
-// #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker moved out of client/ to public/ (same URLs).
+// #638: icons, brand, fonts, manifest, skin-preload and the engine worker live in public/ (client/ is gone, 4c).
 const PUBLIC = path.resolve(__dirname, '..', 'public');
+const ROOT = PUBLIC;
 const RE = /([A-Za-z0-9_./-]+)\?v=([0-9a-f]+)(?![0-9A-Za-z_$])/g;
 const PLACEHOLDER = '?v=@';
 
-// URL prefix (relative to client/, as resolveRef returns it) → absolute directory it is served from (server/index.js).
+// URL prefix (relative to public/, as resolveRef returns it) → absolute directory it is served from (server/index.js).
 const MOUNTS = {
   'vendor/socket.io/': path.join(path.dirname(require.resolve('socket.io/package.json')), 'client-dist'),
 };
-// URLs client/ pages (and v2's shell) reference that public/ serves now. Longest-first so a file entry never shadows a dir.
+// URLs v2's shell and the standalone pages reference that public/ serves. Longest-first so a file entry never shadows a dir.
 const PUBLIC_MOUNTS = {
   'assets/': path.join(PUBLIC, 'assets'),
   'vendor/fonts/': path.join(PUBLIC, 'vendor', 'fonts'),
@@ -36,8 +36,8 @@ const PUBLIC_MOUNTS = {
   'manifest.webmanifest': path.join(PUBLIC, 'manifest.webmanifest'),
 };
 
-// #636: standalone/ (oauth-complete, offline, sw, diagnostic) is a second root served at `/` next to client/. Its pages
-// load v2's shared copies at /shared/ and, until stage 4, the shared icons/brand under /assets from client/.
+// #636: standalone/ (oauth-complete, offline, sw, diagnostic) is a second root served at `/`. Its pages
+// load v2's shared copies at /shared/ and the icons/brand under /assets from public/.
 const STANDALONE = path.resolve(__dirname, '..', 'standalone');
 const STANDALONE_MOUNTS = {
   ...MOUNTS,
@@ -61,9 +61,9 @@ function sourceFiles(root) {
       }
     })(dir);
   }
-  // The v2 shell and hydrated login use the same immutable icons as v1.
+  // The v2 shell and hydrated login use the same immutable icons.
   if (root === ROOT) out.push("../client-v2/index.html", "../client-v2/src/pages/login.tsx", "../server/v2/shell.js");
-  // v2's copies of v1 modules (F635) that carry ?v= refs: keep their hashes in step with client/ until stage 4.
+  // v2's shared modules that carry ?v= refs.
   if (root === ROOT) out.push("../client-v2/src/shared/css/home-hero.css", "../client-v2/src/shared/js/audio-manager.js",
     "../client-v2/src/shared/js/engine/engine-host.js", "../client-v2/src/shared/js/settings-panel.js");
   return out.sort();
@@ -88,7 +88,7 @@ function computeAll(sources, read, readRaw = read) {
     const deps = new Set();
     for (const m of s.matchAll(RE)) {
       const t = resolveRef(f, m[1]);
-      if (read(t) == null) errors.push(`${f}: unresolvable ${m[1]}?v=${m[2]} (→ client/${t})`);
+      if (read(t) == null) errors.push(`${f}: unresolvable ${m[1]}?v=${m[2]} (→ ${t})`);
       else deps.add(t);
     }
     refsOf.set(f, deps);
@@ -158,7 +158,7 @@ function bareRefs(html) {
   return out;
 }
 
-/** Absolute path a resolved ref is read from: a MOUNTS entry wins over client/. */
+/** Absolute path a resolved ref is read from: a MOUNTS entry wins over the root. */
 function filePathOf(root, rel, mounts = MOUNTS) {
   for (const [prefix, dir] of Object.entries(mounts)) if (rel.startsWith(prefix)) return path.join(dir, rel.slice(prefix.length));
   return path.join(root, rel);
@@ -179,9 +179,9 @@ function run(root, write, mounts = MOUNTS) {
   return { ok: write || stale.length === 0, errors, stale };
 }
 
-/** Both roots (client/ and standalone/), merged into one result; stale/error paths are prefixed with their root. */
+/** Both roots (public/ and standalone/), merged into one result; stale/error paths are prefixed with their root. */
 function runAll(write) {
-  const parts = [[ROOT, { ...MOUNTS, ...PUBLIC_MOUNTS }, ''], [STANDALONE, STANDALONE_MOUNTS, 'standalone/'], [PUBLIC, MOUNTS, 'public/']]
+  const parts = [[ROOT, { ...MOUNTS, ...PUBLIC_MOUNTS }, 'public/'], [STANDALONE, STANDALONE_MOUNTS, 'standalone/']]
     .map(([root, mounts, tag]) => ({ tag, r: run(root, write, mounts) }));
   return {
     ok: parts.every((p) => p.r.ok),

@@ -4,8 +4,8 @@
  * serve.js — the v2 SPA (F580, features/v2-architecture).
  *
  * Pages at `/` with v1's SEO <head> (seo-head.js); /v2/<page> redirects there (#599). The Vite base is '/v2/': the build's
- * files always live under /v2/assets. The rollback to v1 (V2_ROOT, v2-switch.sh) was retired in #638. createV2Router's
- * prototype mode (root:false, pages under /v2, noindex) is only exercised by tests.
+ * files always live under /v2/assets. The rollback to v1 (V2_ROOT) and prototype mode (pages under /v2) were retired in #638;
+ * the SEO <head> comes from server/seo/templates/.
  *
  * Only paths in shell.js ROUTES are pages, so /api, /socket.io, /og, /engine, /vendor, robots/sitemap, health probes,
  * oauth-complete, offline, diagnostic (standalone/, #636) and every other v1 file never reach the SPA. enPrefix() strips /en first.
@@ -103,16 +103,15 @@ function sendPage(res, b, status, name, lang, opts) {
 }
 
 /**
- * Router mounted at /v2: built files, the #415 route-cookie refresh and, in prototype mode, the pages.
- * @param {{ distDir?: string, directCfg?: object|null, sessionManager?: object|null, root?: boolean }} [opts]
+ * Router mounted at /v2: built files, the #415 route-cookie refresh, and a redirect of old /v2/<page> URLs to `/`.
+ * @param {{ distDir?: string, directCfg?: object|null, sessionManager?: object|null }} [opts]
  */
-function createV2Router({ distDir = DIST, directCfg = null, sessionManager = null, root = false } = {}) {
+function createV2Router({ distDir = DIST, directCfg = null, sessionManager = null } = {}) {
   const router = express.Router();
   const dist = distReader(distDir);
 
   router.use((req, res, next) => {
     isolate(res);
-    if (!root) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     next();
   });
 
@@ -146,27 +145,17 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
   router.get('*', (req, res) => {
     const p = trim(req.path);
     const lang = req.lang === 'en' ? '/en' : '';
-    // Root mode: the pages moved to `/`. 302: a temporary hop, never cached as permanent.
-    if (root) {
-      res.setHeader('Cache-Control', 'no-cache');
-      // B603: `//host` or `/\host` would leave the site, so the path starts with exactly one `/`.
-      return res.redirect(302, `${lang}${p.replace(/^[/\\]+/, '/')}${searchOf(req)}`);
-    }
-    // A v1 page v2 does not have (club.html …): the v1 page opens.
-    if (!routeFor(p) && /^\/[a-z-]+\.html$/.test(p)) return res.redirect(302, lang + p + searchOf(req));
-    if (!dist.exists()) {
-      res.setHeader('Cache-Control', 'no-cache');
-      return res.status(503).type('text/plain').send('v2 is not built: npm --prefix client-v2 run build');
-    }
-    const name = routeFor(p) || 'missing';
-    return sendPage(res, dist.load(), routeFor(p) ? 200 : 404, name, shellLang(req), { app: '/v2', signedIn: signedIn(req), list: tournamentList(name, req) });
+    // The pages live at `/`. 302: a temporary hop, never cached as permanent.
+    res.setHeader('Cache-Control', 'no-cache');
+    // B603: `//host` or `/\host` would leave the site, so the path starts with exactly one `/`.
+    return res.redirect(302, `${lang}${p.replace(/^[/\\]+/, '/')}${searchOf(req)}`);
   });
 
   return router;
 }
 
 /**
- * Root mode (#599): the v2 pages at `/`. `router` answers only shell.js ROUTES (anything else falls through to v1);
+ * The v2 pages at `/` (#599). `router` answers only shell.js ROUTES (anything else falls through to v1);
  * `missing` is the 404 page for the server's last catch-all. Without a build both step aside and v1 serves `/`:
  * the deploy health check (X-V2-Build = the deployed commit) is what catches that.
  * @param {{ distDir?: string, clientDir?: string }} [opts]

@@ -26,7 +26,7 @@ const { createV2Router, createV2RootPages, STAMP_HEADER } = require('../v2/serve
 const { renderShell } = require('../v2/shell');
 const { ENGINE_COEP } = require('../config/csp');
 
-const CLIENT = path.join(__dirname, '..', '..', 'client');
+const CLIENT = path.join(__dirname, '..', 'seo', 'templates');
 const SHA = 'a'.repeat(40);
 const INDEX = '<!DOCTYPE html>\n<html lang="vi">\n<head>\n  <meta charset="UTF-8" />\n  <meta name="robots" content="noindex" />\n'
   + '  <title>Play3CR v2</title>\n  <script type="module" src="/v2/assets/index-1.js"></script>\n</head>\n<body class="pl">\n  <div id="app"></div>\n</body>\n</html>';
@@ -64,7 +64,7 @@ beforeAll(async () => {
   // The server's order: enPrefix → /v2 → root pages → v1 (here a 418 stub) → catch-all with the SPA's 404.
   const a = express();
   a.use(enPrefix());
-  a.use('/v2', createV2Router({ distDir: dist, root: true }));
+  a.use('/v2', createV2Router({ distDir: dist }));
   const root = createV2RootPages({ distDir: dist });
   a.use(root.router);
   a.get('/nope', (req, res) => { if (!root.missing(req, res)) res.status(500).end(); });
@@ -177,17 +177,6 @@ describe('#602: the landing is in the HTML of / for visitors without a session',
     const html = await res.text();
     expect(html).not.toContain('public-landing');
     expect(html).toContain('data-testid="rooms-section"'); // #604: v1's lobby box, no v2 heading
-  });
-  test('prototype mode: the page cache keeps the two variants apart', async () => {
-    const a = express();
-    a.use('/v2', createV2Router({ distDir: dist }));
-    const s = await listen(a);
-    try {
-      const body = async (headers) => (await get(s, '/v2/', headers)).text();
-      expect(await body()).toContain('public-landing');
-      expect(await body({ cookie })).not.toContain('public-landing');
-      expect(await body()).toContain('public-landing');
-    } finally { s.server.close(); }
   });
 });
 

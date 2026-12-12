@@ -1,5 +1,5 @@
 'use strict';
-// Builds client/assets/brand/og-default.png (1200×630 link-preview image, #545). Rerun after a rebrand.
+// Builds public/assets/brand/og-default.png (1200×630 link-preview image, #545). Rerun after a rebrand.
 // Usage: node tools/build-og-image.js
 const path = require('path');
 const sharp = require('sharp');
@@ -25,5 +25,5 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
 </svg>`;
 
 sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true })
-  .toFile(path.join(__dirname, '..', 'client', 'assets', 'brand', 'og-default.png'))
+  .toFile(path.join(__dirname, '..', 'public', 'assets', 'brand', 'og-default.png'))
   .then((info) => console.log('og-default.png', info.width + 'x' + info.height, info.size + ' B'));
