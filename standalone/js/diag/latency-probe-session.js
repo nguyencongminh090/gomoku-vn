@@ -37,7 +37,7 @@
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('../timer-sync-core'));
+    module.exports = factory(require('../../../client-v2/src/shared/js/timer-sync-core'));
   } else {
     root.LatencyProbeSession = factory(root.TimerSyncCore);
   }

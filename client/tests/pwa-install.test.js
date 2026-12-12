@@ -82,13 +82,15 @@ describe('pwa wiring', () => {
     for (const i of man.icons) expect(fs.existsSync(path.join(__dirname, '..', i.src.split('?')[0]))).toBe(true);
     expect(fs.existsSync(path.join(__dirname, '..', 'assets/pwa/apple-touch-icon.png'))).toBe(true);
   });
+  // #636: sw.js + offline.html live in standalone/ (same URLs), outside client/.
+  const readSa = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', f), 'utf8');
   test('service worker offline page exists and is the one precached', () => {
-    expect(read('sw.js')).toMatch(/OFFLINE_URL = 'offline\.html'/);
-    expect(fs.existsSync(path.join(__dirname, '..', 'offline.html'))).toBe(true);
+    expect(readSa('sw.js')).toMatch(/OFFLINE_URL = 'offline\.html'/);
+    expect(fs.existsSync(path.join(__dirname, '..', '..', 'standalone', 'offline.html'))).toBe(true);
   });
   // #605: the app's CSP (script-src-attr 'none') drops inline handlers, so the retry works with no script at all.
   test('offline page retry needs no script: a link back to the URL that failed', () => {
-    const doc = new DOMParser().parseFromString(read('offline.html'), 'text/html');
+    const doc = new DOMParser().parseFromString(readSa('offline.html'), 'text/html');
     const inline = [...doc.querySelectorAll('*')].flatMap((el) => el.getAttributeNames().filter((n) => n.startsWith('on')));
     expect(inline).toEqual([]);
     expect(doc.querySelector('script')).toBeNull();
@@ -97,6 +99,6 @@ describe('pwa wiring', () => {
   });
   test('#605: the cache name moved on, so installed workers fetch the fixed page', () => {
     // offline.html is cached at install only; without a changed sw.js, installed users keep the old copy.
-    expect(read('sw.js')).not.toMatch(/'play3cr-offline-v1'/);
+    expect(readSa('sw.js')).not.toMatch(/'play3cr-offline-v1'/);
   });
 });
