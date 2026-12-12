@@ -279,3 +279,45 @@ describe('query validation (F579)', () => {
     expect(clamped.body.q).toBe('x'.repeat(30));
   });
 });
+
+describe('placement and competition context', () => {
+  beforeAll(() => {
+    addPlayer('u1', 'Alice', 'renju', 1600, 35, 110);
+    addPlayer('u2', 'Bob', 'renju', 2100, 1, 280);
+    addPlayer('u3', 'Cara', 'renju', 1600, 50, 65);
+    database.db.exec("UPDATE users SET country='VN' WHERE id='u2'; UPDATE users SET who_can_challenge='nobody' WHERE id='u1'");
+    database.db.prepare(`INSERT INTO rating_history (user_id, category, game_id, opponent_id, score, rating_before, rating_after, rd_before, rd_after, created_at)
+      VALUES ('u2','renju','g','u1',1,1900,2100,350,280,?)`).run(new Date().toISOString());
+  });
+
+  it('shares the same order across public helpers and the lobby, breaking settled ties by id', () => {
+    const expected = ['u1', 'u3', 'u2'];
+    for (const rows of [database.getRankings('renju', 3, 0), database.getRankingsAmong('renju', expected, 3, 0)]) {
+      expect(rows.map(r => r.user_id)).toEqual(expected);
+    }
+    expect(database.searchRankings('renju', 'bob', 1, 0)[0].rank).toBe(3);
+    expect(database.getUserRanking('u2', 'renju').rank).toBe(3);
+  });
+
+  it.each([['all', 3], ['vn', 2], ['club', 2], ['friends', 1]])('keeps %s ranks through search, pagination and me', async (scope, rank) => {
+    const headers = { 'x-test-viewer': 'u2', 'x-test-user': 'u2' };
+    const path = '/api/rankings?category=renju&context=1&scope=' + scope;
+    const list = (await get(path + '&limit=1&page=' + rank, headers)).body;
+    const search = (await get(path + '&q=bob', headers)).body;
+    const mine = (await get('/api/rankings/me?scope=' + scope, headers)).body;
+    expect(list.players[0]).toMatchObject({ rank, userId: 'u2', rating: 2100, provisional: true, canChallenge: false });
+    expect(search.players).toEqual(list.players);
+    expect(search.pagination.total).toBe(1);
+    expect(mine.ratings.renju.rank).toBe(rank);
+    expect(list.nearby.at(-1).rank).toBe(rank);
+  });
+
+  it('keeps rivals and weekly leaders outside the filtered page without leaking viewer state', async () => {
+    const path = '/api/rankings?category=renju&context=1&q=alice';
+    const { body } = await get(path, { 'x-test-viewer': 'u3' });
+    expect(body.nearby.map(p => p.rank)).toEqual([1, 2, 3]);
+    expect(body.players[0].canChallenge).toBe(false);
+    expect(body.movers[0]).toMatchObject({ userId: 'u2', delta7: 200, canChallenge: true });
+    expect((await get(path)).body.nearby).toEqual([]);
+  });
+});

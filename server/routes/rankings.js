@@ -6,10 +6,11 @@
  *
  * GET /api/rankings?category=&page=&limit=&q=  — public, paginated, cached ~30 s; q = name search
  *                                                (rows keep their true rank), rows carry delta7 + club
- *   scope=vn      → only members whose country is VN (public, cached like `all`; `q` is ignored)
+ *   scope=vn      → only members whose country is VN (public, cached like `all`)
  *   scope=friends → only the caller's friends + the caller (private, never cached; 401 when logged out)
  *   scope=club    → only members of the caller's clubs (private like friends; no club → empty list)
- * GET /api/rankings/me                      — the caller's rank in every category
+ *   context=1     → uncached player neighborhood and scoped weekly movers, independent of search
+ * GET /api/rankings/me?scope=               — the caller's rank in every category
  *
  * Categories are RatingService.CATEGORIES (the winning rule); ratings are
  * per rule, not per time control.
@@ -19,6 +20,7 @@ const express = require('express');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
+const privacyGate = require('../managers/PrivacyGate');
 const friendService = require('../managers/FriendService');
 const { optionalUserId } = require('../utils/optional-user');
 const { verifyToken } = require('../middleware/auth');
@@ -60,65 +62,69 @@ function cacheSet(key, body) {
   cache.set(key, { at: Date.now(), body });
 }
 
+/** @param {string} scope @param {string} viewer */
+function circleFor(scope, viewer) {
+  if (scope === 'friends') return { userIds: [viewer, ...friendService.friendIds(viewer)] };
+  if (scope === 'club') return { clubViewer: viewer };
+  if (scope === 'vn') return { country: 'VN' };
+  return undefined;
+}
+
+// Cache public aggregates only. A query or page never limits the weekly competition.
+const weekly = new Map();
+/** @param {string} category @param {string} scope @param {string[]} ids */
+function changesFor(category, scope, ids) {
+  const hit = weekly.get(category);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.deltas;
+  const deltas = database.getRatingDeltas7(category, ids);
+  if (scope === 'all') weekly.set(category, { at: Date.now(), deltas });
+  return deltas;
+}
+
 router.get('/', validateQuery(rankingsQuerySchema), (req, res, next) => {
   try {
     const { category, page, limit, q, scope } = /** @type {import('../contracts/rankings').RankingsQuery} */ (/** @type {import('../contracts/http').ValidatedRequest} */ (req).validatedQuery);
-    const friendsScope = scope === 'friends';
-    const countryScope = scope === 'vn' ? 'VN' : null;
-    const clubScope = scope === 'club';
-    const privateScope = friendsScope || clubScope;
-    const viewerId = privateScope ? optionalUserId(req) : null;
-    if (privateScope && !viewerId) return res.status(401).json({ error: 'Cần đăng nhập.', code: 'AUTH_REQUIRED' });
-    const key = `${category}:${page}:${limit}:${q}:${countryScope || ''}`;
+    const context = req.query.context === '1';
+    const restricted = scope === 'friends' || scope === 'club';
+    const viewerId = restricted || context ? optionalUserId(req) : null;
+    if (restricted && !viewerId) return res.status(401).json({ error: 'Cần đăng nhập.', code: 'AUTH_REQUIRED' });
+    const personal = restricted || context;
+    if (personal) res.set('Cache-Control', 'private, no-store');
+    const key = JSON.stringify([category, page, limit, q, scope]);
+    const hit = !personal && cacheGet(key);
+    if (hit) return res.json(hit);
 
-    let body = privateScope ? null : cacheGet(key);
-    if (!body) {
-      const offset = (page - 1) * limit;
-      const circle = friendsScope ? [viewerId, ...friendService.friendIds(viewerId)] : null;
-      let total;
-      let rows;
-      if (countryScope) {
-        total = database.countRankingsByCountry(category, countryScope);
-        rows = database.getRankingsByCountry(category, countryScope, limit, offset).map((r, i) => ({ ...r, rank: offset + i + 1 }));
-      } else if (clubScope) {
-        total = database.countRankingsInMyClubs(category, viewerId);
-        rows = database.getRankingsInMyClubs(category, viewerId, limit, offset).map((r, i) => ({ ...r, rank: offset + i + 1 }));
-      } else if (friendsScope) {
-        total = database.countRankingsAmong(category, circle);
-        rows = database.getRankingsAmong(category, circle, limit, offset).map((r, i) => ({ ...r, rank: offset + i + 1 }));
-      } else {
-        total = q ? database.countSearchRankings(category, q) : database.getRankingCount(category);
-        rows = q
-          ? database.searchRankings(category, q, limit, offset)
-          : database.getRankings(category, limit, offset).map((r, i) => ({ ...r, rank: offset + i + 1 }));
-      }
-      const ids = rows.map((r) => r.user_id);
-      const deltas = database.getRatingDeltas7(category, ids);
-      const clubs = database.getPrimaryClubs(ids);
-      const players = rows.map((r) => ({
-        rank: r.rank,
-        userId: r.user_id,
-        username: r.username,
-        avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
-        displayName: r.display_name,
-        rating: Math.round(r.rating),
-        games: r.games,
-        provisional: r.rd > PROVISIONAL_RD,
-        delta7: Math.round(deltas.get(r.user_id) || 0),
-        club: clubs.get(r.user_id) || null,
-        country: r.country || '',
-        city: r.city || '',
-      }));
-      body = {
-        category,
-        q,
-        scope,
-        minGames: database.RANKING_MIN_GAMES,
-        players,
-        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-      };
-      if (!privateScope) cacheSet(key, body);
-    }
+    const circle = circleFor(scope, viewerId || '');
+    const { rows, total, nearby, movers, deltas: weeklyDeltas } = database.rankingPage(category, circle, q, limit,
+      (page - 1) * limit, context && viewerId,
+      context ? (/** @type {string[]} */ ids) => changesFor(category, scope, ids) : undefined);
+    const ids = [...new Set([...rows, ...nearby, ...movers].map(r => r.user_id))];
+    const deltas = weeklyDeltas ?? database.getRatingDeltas7(category, ids);
+    const clubs = database.getPrimaryClubs(ids);
+    const friends = context && viewerId ? new Set(circle?.userIds || friendService.friendIds(viewerId)) : null;
+    /** @param {typeof rows[number]} r */
+    const player = (r) => ({
+      rank: r.rank,
+      userId: r.user_id,
+      username: r.username,
+      avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
+      displayName: r.display_name,
+      rating: Math.round(r.rating),
+      games: r.games,
+      provisional: r.rd > PROVISIONAL_RD,
+      delta7: Math.round(deltas.get(r.user_id) || 0),
+      club: clubs.get(r.user_id) || null,
+      country: r.country || '',
+      city: r.city || '',
+      ...(friends && { canChallenge: viewerId !== r.user_id && privacyGate.allowsAudience(r.who_can_challenge, () => friends.has(r.user_id)) }),
+    });
+    const body = {
+      category, q, scope, minGames: database.RANKING_MIN_GAMES,
+      players: rows.map(player),
+      ...(context && { nearby: nearby.map(player), movers: movers.map(player) }),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+    if (!personal) cacheSet(key, body);
     res.json(body);
   } catch (err) {
     return next(err);
@@ -130,19 +136,20 @@ router.get('/', validateQuery(rankingsQuerySchema), (req, res, next) => {
  * @param {string | null | undefined} userId
  * @returns {import('../contracts/rankings').RankingsMeResponse}
  */
-function buildMe(userId) {
+function buildMe(userId, scope = 'all') {
+  const circle = userId ? circleFor(scope, userId) : undefined;
   /** @type {Record<string, import('../contracts/rankings').RankingsMeCategory>} */
   const mine = {};
   if (userId) {
     for (const category of CATEGORIES) {
-      const r = database.getUserRanking(userId, category);
+      const r = database.getUserRanking(userId, category, circle);
       if (r) {
         mine[category] = {
           rank: r.rank,
           rating: Math.round(r.rating),
           games: r.games,
           provisional: r.rd > PROVISIONAL_RD,
-          total: database.getRankingCount(category),
+          total: r.total ?? database.getRankingCount(category),
         };
       }
     }
@@ -156,14 +163,14 @@ router.get('/me', verifyToken, (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
     const user = /** @type {import('../contracts/http').ValidatedRequest} */ (req).user;
-    res.json(buildMe(user && user.userId));
+    res.json(buildMe(user && user.userId, rankingsQuerySchema.parse(req.query).scope));
   } catch (err) {
     return next(err);
   }
 });
 
 // Test hook — the cache is module-level state.
-router._clearCache = () => cache.clear();
+router._clearCache = () => { cache.clear(); weekly.clear(); };
 router.buildMe = buildMe;
 
 module.exports = router;

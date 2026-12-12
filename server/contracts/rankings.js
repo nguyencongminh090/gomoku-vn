@@ -59,6 +59,7 @@ const rankingPlayerSchema = z.object({
   club: rankingClubSchema.nullable(),
   country: z.string(),
   city: z.string(),
+  canChallenge: z.boolean().optional(),
 });
 
 const rankingsResponseSchema = z.object({
@@ -67,6 +68,8 @@ const rankingsResponseSchema = z.object({
   scope: rankingsScopeSchema,
   minGames: z.number().int(),
   players: z.array(rankingPlayerSchema),
+  nearby: z.array(rankingPlayerSchema).optional(),
+  movers: z.array(rankingPlayerSchema).optional(),
   pagination: z.object({
     page: z.number().int(),
     limit: z.number().int(),
