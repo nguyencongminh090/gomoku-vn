@@ -40,6 +40,9 @@ jest.mock('../socket/state', () => mockState);
 const MovedCodec = require('../../client/js/moved-codec');
 const GameHandler = require('../socket/handlers/GameHandler');
 
+// The object-form `game:move` was dropped in #634; every case drives the positional `game:move2`.
+const mv = (socket, m, ack) => socket.handlers['game:move2'](MovedCodec.encodeMove(m), ack);
+
 function makeIo() {
   const io = {
     _toEmitted: {},
@@ -124,14 +127,22 @@ beforeEach(() => {
 test('unverified socket cannot move, place an opening stone or request a board', () => {
   const socket = connect(makeIo(), 'p1');
   delete socket.ticketVerified;
-  for (const event of ['game:move', 'game:move2', 'game:swap2_place', 'game:resync']) {
+  for (const event of ['game:move2', 'game:swap2_place', 'game:resync']) {
     socket.handlers[event](event === 'game:move2' ? [7, 7, 'm1'] : { x: 7, y: 7 });
   }
   expect(mockRoomManager.getRoomByUser).not.toHaveBeenCalled();
   expect(socket.emit).not.toHaveBeenCalled();
 });
 
-describe('game:move — ack contract', () => {
+// #634 (F631 item 5): the legacy object-form `game:move` has no handler. A stale tab's emit is
+// ignored by socket.io (no ack, no board change); its client retry then falls back to game:resync.
+test('legacy game:move is not registered; game:move2 is', () => {
+  const socket = connect(makeIo(), 'p1');
+  expect(socket.handlers['game:move']).toBeUndefined();
+  expect(typeof socket.handlers['game:move2']).toBe('function');
+});
+
+describe('game:move2 — ack contract', () => {
   test('valid move acks { ok, moveCount } and still broadcasts game:moved', () => {
     const io = makeIo();
     const room = makeRoom();
@@ -139,7 +150,7 @@ describe('game:move — ack contract', () => {
     const socket = connect(io, 'p1');
 
     const ack = jest.fn();
-    socket.handlers['game:move']({ x: 7, y: 7, moveId: 'mv-1' }, ack);
+    mv(socket, { x: 7, y: 7, moveId: 'mv-1' }, ack);
 
     expect(ack).toHaveBeenCalledWith({ ok: true, moveCount: 1 });
     const moved = io.broadcastsOf('room1', 'game:moved2').map((a) => MovedCodec.decode(a, room.gameState.players));
@@ -160,7 +171,7 @@ describe('game:move — ack contract', () => {
       switchTurn: jest.fn(),
     });
     const socket = connect(io, 'p1');
-    socket.handlers['game:move']({ x: 7, y: 7, moveId: 'mv-t' }, jest.fn());
+    mv(socket, { x: 7, y: 7, moveId: 'mv-t' }, jest.fn());
     const [moved] = io.broadcastsOf('room1', 'game:moved2').map((a) => MovedCodec.decode(a, room.gameState.players));
     expect(moved.timerSync).toMatchObject({ black: 50, white: 60, activeColor: 'white' });
     expect(moved).not.toHaveProperty('timer');
@@ -174,7 +185,7 @@ describe('game:move — ack contract', () => {
 
     const order = [];
     io.to = jest.fn(() => ({ emit: jest.fn(() => order.push('broadcast')) }));
-    socket.handlers['game:move']({ x: 1, y: 1, moveId: 'mv-1' }, () => order.push('ack'));
+    mv(socket, { x: 1, y: 1, moveId: 'mv-1' }, () => order.push('ack'));
 
     expect(order).toEqual(['broadcast', 'ack']);
   });
@@ -191,7 +202,7 @@ describe('game:move — ack contract', () => {
     const socket = connect(io, code === 'NOT_YOUR_TURN' ? 'p2' : 'p1');
 
     const ack = jest.fn();
-    socket.handlers['game:move']({ ...coords, moveId: 'mv-x' }, ack);
+    mv(socket, { ...coords, moveId: 'mv-x' }, ack);
 
     expect(ack).toHaveBeenCalledTimes(1);
     expect(ack.mock.calls[0][0]).toMatchObject({ code });
@@ -205,20 +216,20 @@ describe('game:move — ack contract', () => {
     mockRoomManager.getRoomByUser.mockReturnValue(room);
     const socket = connect(io, 'p2');
 
-    socket.handlers['game:move']({ x: 1, y: 1, moveId: 'mv-x' }, jest.fn());
+    mv(socket, { x: 1, y: 1, moveId: 'mv-x' }, jest.fn());
 
     expect(socket.emittedOf('game:error')).toHaveLength(0);
   });
 });
 
-describe('game:move — old clients that pass no ack', () => {
+describe('game:move2 — senders that pass no ack', () => {
   test('valid move does not throw and still broadcasts', () => {
     const io = makeIo();
     const room = makeRoom();
     mockRoomManager.getRoomByUser.mockReturnValue(room);
     const socket = connect(io, 'p1');
 
-    expect(() => socket.handlers['game:move']({ x: 3, y: 3 })).not.toThrow();
+    expect(() => mv(socket, { x: 3, y: 3 })).not.toThrow();
     expect(io.broadcastsOf('room1', 'game:moved2')).toHaveLength(1);
   });
 
@@ -228,14 +239,14 @@ describe('game:move — old clients that pass no ack', () => {
     mockRoomManager.getRoomByUser.mockReturnValue(room);
     const socket = connect(io, 'p2');
 
-    socket.handlers['game:move']({ x: 1, y: 1 });
+    mv(socket, { x: 1, y: 1 });
 
     expect(socket.emittedOf('game:error')[0]).toMatchObject({ code: 'NOT_YOUR_TURN' });
   });
 });
 
 describe('game:move2 — positional upstream (#522)', () => {
-  test('[x, y, moveId, crtt] is applied, acked and broadcast like the object form', () => {
+  test('[x, y, moveId, crtt] is applied, acked and broadcast', () => {
     const io = makeIo();
     const room = makeRoom();
     mockRoomManager.getRoomByUser.mockReturnValue(room);
@@ -269,7 +280,7 @@ describe('game:move2 — positional upstream (#522)', () => {
   });
 });
 
-describe('game:move — moveId idempotency', () => {
+describe('game:move2 — moveId idempotency', () => {
   test('resending the same moveId replays the stored payload instead of erroring', () => {
     const io = makeIo();
     const room = makeRoom();
@@ -277,9 +288,9 @@ describe('game:move — moveId idempotency', () => {
     const socket = connect(io, 'p1');
 
     const ack1 = jest.fn();
-    socket.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-1' }, ack1);
+    mv(socket, { x: 5, y: 5, moveId: 'mv-1' }, ack1);
     const ack2 = jest.fn();
-    socket.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-1' }, ack2);
+    mv(socket, { x: 5, y: 5, moveId: 'mv-1' }, ack2);
 
     expect(ack2).toHaveBeenCalledWith({ ok: true, moveCount: 1, duplicate: true });
     // moveCount must not advance a second time, and the turn must not flip back.
@@ -301,11 +312,11 @@ describe('game:move — moveId idempotency', () => {
     const p1 = connect(io, 'p1');
     const p2 = connect(io, 'p2');
 
-    p1.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-A' }, jest.fn());
-    p2.handlers['game:move']({ x: 6, y: 6, moveId: 'mv-B' }, jest.fn());
+    mv(p1, { x: 5, y: 5, moveId: 'mv-A' }, jest.fn());
+    mv(p2, { x: 6, y: 6, moveId: 'mv-B' }, jest.fn());
 
     const retry = jest.fn();
-    p1.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-A' }, retry);
+    mv(p1, { x: 5, y: 5, moveId: 'mv-A' }, retry);
 
     expect(retry).toHaveBeenCalledWith({ ok: true, moveCount: 1, duplicate: true });
     expect(room.gameState.moveCount).toBe(2);
@@ -320,10 +331,10 @@ describe('game:move — moveId idempotency', () => {
     const p1 = connect(io, 'p1');
     const p2 = connect(io, 'p2');
 
-    p1.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-A' }, jest.fn());
+    mv(p1, { x: 5, y: 5, moveId: 'mv-A' }, jest.fn());
 
     const ack = jest.fn();
-    p2.handlers['game:move']({ x: 5, y: 5, moveId: 'mv-DIFFERENT' }, ack);
+    mv(p2, { x: 5, y: 5, moveId: 'mv-DIFFERENT' }, ack);
 
     expect(ack.mock.calls[0][0]).toMatchObject({ code: 'CELL_OCCUPIED' });
   });
@@ -334,7 +345,7 @@ describe('game:move — moveId idempotency', () => {
     mockRoomManager.getRoomByUser.mockReturnValue(room);
     const socket = connect(io, 'p1');
 
-    socket.handlers['game:move']({ x: 2, y: 2 }, jest.fn());
+    mv(socket, { x: 2, y: 2 }, jest.fn());
 
     expect(room._moveAcks).toBeFalsy();
   });
@@ -345,7 +356,7 @@ describe('game:move — moveId idempotency', () => {
     mockRoomManager.getRoomByUser.mockReturnValue(room);
     const socket = connect(io, 'p1');
 
-    socket.handlers['game:move']({ x: 4, y: 4, moveId: 'mv-1' }, jest.fn());
+    mv(socket, { x: 4, y: 4, moveId: 'mv-1' }, jest.fn());
     expect(room._moveAcks.has('mv-1')).toBe(true);
 
     GameHandler.handleGameEnd(io, room);
@@ -395,7 +406,7 @@ describe('game:resync', () => {
 describe('#526 metrics — move handler feeds the SLO window', () => {
   const { metrics } = require('../utils/metrics');
 
-  test('accepted move (both wire forms) is counted with a latency sample; rejection and dedupe replay are not', () => {
+  test('accepted move is counted with a latency sample; rejection and dedupe replay are not', () => {
     const io = makeIo();
     const room = makeRoom();
     mockRoomManager.getRoomByUser.mockReturnValue(room);
@@ -403,10 +414,10 @@ describe('#526 metrics — move handler feeds the SLO window', () => {
     const p2 = connect(io, 'p2');
     const before = metrics.snapshot();
 
-    p1.handlers['game:move']({ x: 7, y: 7, moveId: 'm1' }, jest.fn());
+    mv(p1, { x: 7, y: 7, moveId: 'm1' }, jest.fn());
     p2.handlers['game:move2']([8, 8, 'm2'], jest.fn());
-    p1.handlers['game:move']({ x: 7, y: 7, moveId: 'm1' }, jest.fn()); // dedupe replay
-    p2.handlers['game:move']({ x: 1, y: 1 }, jest.fn());               // NOT_YOUR_TURN
+    mv(p1, { x: 7, y: 7, moveId: 'm1' }, jest.fn()); // dedupe replay
+    mv(p2, { x: 1, y: 1 }, jest.fn());               // NOT_YOUR_TURN
 
     const after = metrics.snapshot();
     expect(after.movesAccepted - before.movesAccepted).toBe(2);
