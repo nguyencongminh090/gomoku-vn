@@ -1,5 +1,5 @@
 # F632 — Forbid guests from registering in tournaments
-**Status:** FIXED (not committed)
+**Status:** ✅ FIXED 2026-12-12 — server rejects guests (`GUEST_FORBIDDEN`), UI shows log-in state; merged to dev 22f042e7. Closed by owner; real-browser pass and prod count of existing guest entries not verified. [fix-log](../fix-log/2026-12-12-632-forbid-guest-tournament-register.md)
 **Area:** server/managers/tournament/TournamentManager.js (`registerPlayer`), server/socket/handlers/TournamentHandler.js:354, client/js/tournament-detail.js (register button), client-v2 tournament pages
 **From:** owner 2026-12-12 "Cấm guest đăng ký tournament" (found while researching F631: guests currently CAN register)   **Depends:** — (related: F631)
 
