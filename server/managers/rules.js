@@ -7,9 +7,6 @@
 /** Every rule a room / tournament / challenge / rating pool can use. */
 const WINNING_RULES = Object.freeze(['freestyle', 'standard', 'caro', 'renju']);
 
-/** Rules offered by quick-match (Renju is not: its Black restrictions are not for random pairing yet). */
-const QUICK_RULES = Object.freeze(['freestyle', 'standard', 'caro']);
-
 /** Renju opening procedures (#427); null = free opening. */
 const OPENING_RULES = Object.freeze(['taraguchi10', 'yamaguchi']);
 
@@ -27,4 +24,4 @@ function applyOpeningRule(s, raw) {
 /** Rules a puzzle can be authored for. */
 const PUZZLE_RULES = WINNING_RULES;
 
-module.exports = { WINNING_RULES, QUICK_RULES, PUZZLE_RULES, OPENING_RULES, applyOpeningRule };
+module.exports = { WINNING_RULES, PUZZLE_RULES, OPENING_RULES, applyOpeningRule };

@@ -17,14 +17,14 @@
 // them as classic <head> scripts so socket-early.js can open the socket while
 // the page parses. Importing them too would evaluate both a second time — the
 // #51 duplicate-socket bug.
-import './i18n.js?v=f3255e57';
+import './i18n.js?v=4ceec095';
 import './ui-mode.js?v=3e1ff171';
 import './settings-panel.js?v=4f7ecd46';
 import './board.js?v=91667397';
 import './room.js?v=2a3b3315';
 import './chat-ui.js?v=48746649';
 import './room-invite.js?v=9d126390';
-import './room-ui.js?v=0ee6f08e';
-import './room-stage.js?v=dc01fa02';
+import './room-ui.js?v=2b2f2414';
+import './room-stage.js?v=efde2f30';
 import './game-ui.js?v=b838ece8';
-import './room-socket.js?v=d72baed7';
+import './room-socket.js?v=a57cdda7';

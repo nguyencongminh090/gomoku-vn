@@ -50,15 +50,6 @@ test('budget halved for a repeat leaver, never below 15 s', () => {
   expect(A.budgetFor('m2', 20_000, T0 + 10)).toBe(20_000);
 });
 
-test('quick-match cooldown: 10 minutes after the latest event, only for a repeat leaver', () => {
-  for (let i = 0; i < 3; i++) A.record('m1', 'g' + i, 'abandon', T0 + i * MIN);
-  const last = T0 + 2 * MIN;
-  expect(A.cooldownLeftMs('m1', last + MIN)).toBe(9 * MIN);
-  expect(A.cooldownLeftMs('m1', last + 10 * MIN)).toBe(0);
-  A.record('m2', 'x', 'abandon', T0);
-  expect(A.cooldownLeftMs('m2', T0 + MIN)).toBe(0);
-});
-
 test('events older than 24 h stop counting; prune drops rows older than 7 days', () => {
   for (let i = 0; i < 3; i++) A.record('m1', 'g' + i, 'abandon', T0 + i);
   expect(A.isRepeatLeaver('m1', T0 + 25 * HOUR)).toBe(false);

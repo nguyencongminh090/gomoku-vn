@@ -41,10 +41,9 @@ describe('lobby.js roomHref', () => {
 
 describe('room-socket.js exitUrl', () => {
   it.each([
-    ['?id=%23A3F&from=rooms', { matchmade: false }, 'index.html#rooms'],
-    ['?id=%23A3F', { matchmade: false }, 'index.html'],
+    ['?id=%23A3F&from=rooms', {}, 'index.html#rooms'],
+    ['?id=%23A3F', {}, 'index.html'],
     ['?id=%23A3F&from=evil', {}, 'index.html'],
-    ['?id=%23A3F&from=rooms', { matchmade: true }, 'index.html'],
     ['?from=rooms', null, 'index.html#rooms'],
   ])('%s %j → %s', (search, roomData, want) => expect(exitUrl(search, roomData)).toBe(want));
 });

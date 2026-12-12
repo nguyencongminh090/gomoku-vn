@@ -37,7 +37,7 @@ export interface ScorePair { players: Array<ScoreEntry | undefined> }
 export interface ChatMsg { from?: string; fromId?: string; text?: string; isSystem?: boolean; code?: string; vars?: Record<string, any> }
 export interface RoomData {
   roomId: string; roomName: string; hostId: string; users: RoomUser[]; state: string;
-  readyDeadline: number | null; serverTime: number; settings: RoomSettings; matchmade?: boolean; matchGames?: number; matchMax?: number; gameLog?: Array<{ winnerId: string; players: Array<{ userId: string }> }>;
+  readyDeadline: number | null; serverTime: number; settings: RoomSettings; gameLog?: Array<{ winnerId: string; players: Array<{ userId: string }> }>;
   scoreTable?: Record<string, ScoreEntry>; scoreHistory?: ScorePair[];
   gameState?: GameState; timer?: { black: number; white: number }; timerSync?: TimerSync; controlling?: boolean;
 }
