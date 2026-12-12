@@ -1,5 +1,5 @@
 # F627 — Desktop home live cards: pulse the newest move on each update
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-12 (merged to dev e18b859d, not pushed; jsdom tests in client-v2/tests/home.test.tsx; real-browser pass NOT run). Leavers stay in their slot 450 ms faded out; one 1.3 s timer clears pulse/enter.
 **Area:** client-v2/src/pages/home-c2.{tsx,css}, home-screen.tsx MiniBoard (read-only reuse)
 **From:** idea after #623, owner approved recording 2026-12-11   **Depends:** #623 (merged)
 
