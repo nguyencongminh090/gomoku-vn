@@ -28,7 +28,7 @@ Environments: **production = `play3cr.win` on the VPS** (real DB). `dev.play3cr.
    on `dev` the same session. → `git-workflow` skill
 7. **Feature "done"** needs backend tests + jsdom + a real-browser pass; **UI redesign** goes through
    `design-workflow`; **e2e/Playwright** through `playwright-e2e-safety`. Clock work (`TimerManager`,
-   `room-socket`, `game-ui`, `timer-sync-core`, `client/js/diag/**`) → `.claude/rules/diagnostic-page-sync.md`.
+   `room-socket`, `game-ui`, `timer-sync-core`, `standalone/js/diag/**`) → `.claude/rules/diagnostic-page-sync.md`.
 8. **Ambiguous prompt** (no item id / file / behaviour to act on): ask one question with concrete
    options before acting. Use `prompt-architect` for explicit requests to improve a prompt.
    Already-clear short prompts ("run tests", "yes", "continue", "Do #B170") just execute.

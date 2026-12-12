@@ -25,8 +25,9 @@
   <!-- TODO.md #91 — lands here right after GET /api/auth/google/callback
        redirects with the new user's profile in the URL fragment (never sent
        to the server). oauth-complete.js reads it, stores it the same way
-       login.js's onAuthSuccess() does, then forwards to index.html. -->
-  <script src="js/session.js?v=b9bd1969"></script>
+       login.js's onAuthSuccess() does, then forwards to index.html. #636: lives in standalone/; session.js
+       is v2's shared copy (/shared/), the same gvn_user writer the SPA reads. -->
+  <script src="/shared/js/session.js?v=b9bd1969"></script>
   <script src="js/oauth-complete.js?v=75562d7d"></script>
 </body>
 </html>

@@ -6,8 +6,10 @@ paths:
   - "client/js/room-socket.js"
   - "client/js/game-ui.js"
   - "client/js/timer-sync-core.js"
-  - "client/js/diag/**"
-  - "client/diagnostic.html"
+  - "client-v2/src/shared/js/timer-sync-core.js"
+  - "client-v2/src/clock.ts"
+  - "standalone/js/diag/**"
+  - "standalone/diagnostic.html"
 ---
 
 # Diagnostic page ↔ room clock: keep them describing the same clock
@@ -36,7 +38,7 @@ deliberately change the maths, so the parity check tracks the new intent.
 
 ## (b) `diag-report.js` measurements still reflect the real path
 
-`client/js/diag/diag-report.js` turns raw percentiles into verdicts, with thresholds **derived**
+`standalone/js/diag/diag-report.js` turns raw percentiles into verdicts, with thresholds **derived**
 from two facts about the room (documented in that file's header):
 
 - the room clock ticks every **1000 ms** and renders whole seconds — the `HALF_RTT_RED_MS` = 500
@@ -58,6 +60,9 @@ app default (`config.DEFAULT_TIMER_MODE` at the time was `per_move`, but `per_ga
 ranked game uses and what the c→s→c handoff measurement needs). If the app's default timer mode
 changes, decide deliberately whether `/diag` should follow — and if it should stay `per_game`,
 update the header comment to say *why* it now diverges rather than leaving it looking stale.
+
+**#636:** `/diag` now lives in `standalone/` and loads v2's `client-v2/src/shared/js/timer-sync-core.js` (served at
+`/shared/js/`), the copy the live v2 room uses via `clock.ts`; `client/js/timer-sync-core.js` is v1's (identical until stage 4).
 
 ## Not covered here
 

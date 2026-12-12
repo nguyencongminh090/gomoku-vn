@@ -9,7 +9,7 @@
  *   stays on disk and comes back by turning V2_ROOT off (ops/vps/v2-switch.sh).
  *
  * Only paths in shell.js ROUTES are pages, so /api, /socket.io, /og, /engine, /vendor, robots/sitemap, health probes,
- * oauth-complete, offline, diagnostic and every other v1 file never reach the SPA. enPrefix() strips /en first.
+ * oauth-complete, offline, diagnostic (standalone/, #636) and every other v1 file never reach the SPA. enPrefix() strips /en first.
  *
  * COOP/COEP go on EVERY response: cross-origin isolation is decided once per document load, so a single HTML
  * response without COEP would lose the multi-thread engine for the whole SPA visit (#408).

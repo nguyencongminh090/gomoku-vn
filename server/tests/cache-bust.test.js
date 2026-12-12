@@ -5,7 +5,7 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { computeAll, resolveRef, run, filePathOf, bareRefs, MOUNTS } = require('../../scripts/cache-bust');
+const { computeAll, resolveRef, run, runAll, filePathOf, bareRefs, MOUNTS, STANDALONE, STANDALONE_MOUNTS } = require('../../scripts/cache-bust');
 
 /** Runs computeAll over an in-memory tree; returns the rewritten tree (unchanged files kept). */
 function rewrite(tree) {
@@ -106,11 +106,41 @@ describe('#437 mounted refs (/vendor/socket.io → node_modules)', () => {
   });
 });
 
-describe('the real client/ tree', () => {
-  it('is up to date (run `node scripts/cache-bust.js --write` after editing client/)', () => {
-    const r = run(path.join(__dirname, '..', '..', 'client'), false);
+describe('the real client/ + standalone/ trees', () => {
+  it('are up to date (run `node scripts/cache-bust.js --write` after editing client/, standalone/ or a shared file)', () => {
+    const r = runAll(false);
     expect(r.errors).toEqual([]);
     expect(r.stale).toEqual([]);
+  });
+});
+
+describe('#636 standalone/ root', () => {
+  it('maps /shared/ to v2\'s shared copies and assets/ to client/assets', () => {
+    expect(STANDALONE_MOUNTS['shared/']).toBe(path.join(__dirname, '..', '..', 'client-v2', 'src', 'shared'));
+    expect(STANDALONE_MOUNTS['assets/']).toBe(path.join(__dirname, '..', '..', 'client', 'assets'));
+    expect(path.basename(STANDALONE)).toBe('standalone');
+  });
+
+  it('a changed shared file (immutable /shared/js URL) makes the standalone page stale until --write', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb636-'));
+    const root = path.join(tmp, 'standalone'), shared = path.join(tmp, 'shared'), assets = path.join(tmp, 'assets');
+    for (const d of [root, path.join(shared, 'js'), path.join(assets, 'icons')]) fs.mkdirSync(d, { recursive: true });
+    const mounts = { 'shared/': shared, 'assets/': assets };
+    const page = path.join(root, 'diagnostic.html');
+    fs.writeFileSync(path.join(shared, 'js', 'timer-sync-core.js'), 'a');
+    fs.writeFileSync(path.join(assets, 'icons', 's.svg'), '<svg/>');
+    fs.writeFileSync(page, '<script src="/shared/js/timer-sync-core.js?v=0"></script><use href="assets/icons/s.svg?v=0#x"/>');
+    try {
+      expect(run(root, true, mounts).errors).toEqual([]);
+      const before = fs.readFileSync(page, 'utf8');
+      expect(run(root, false, mounts).ok).toBe(true);
+      fs.writeFileSync(path.join(shared, 'js', 'timer-sync-core.js'), 'b');
+      expect(run(root, false, mounts).stale).toEqual(['diagnostic.html']);
+      run(root, true, mounts);
+      expect(fs.readFileSync(page, 'utf8')).not.toBe(before);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

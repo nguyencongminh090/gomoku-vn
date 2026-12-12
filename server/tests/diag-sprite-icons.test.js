@@ -23,6 +23,8 @@ const path = require('path');
 
 const CLIENT = path.join(__dirname, '..', '..', 'client');
 const read = (rel) => fs.readFileSync(path.join(CLIENT, rel), 'utf8');
+/** #636: the page itself lives in standalone/; the sprite is still client/assets until stage 4. */
+const readPage = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', rel), 'utf8');
 
 /** Ids the sprite actually defines. */
 function spriteIds() {
@@ -32,13 +34,13 @@ function spriteIds() {
 
 /** Ids referenced from diagnostic.html's markup. */
 function htmlIconIds() {
-  const html = read('diagnostic.html');
+  const html = readPage('diagnostic.html');
   return [...html.matchAll(/phosphor-sprite\.svg(?:\?v=[0-9a-f]+)?#([a-z0-9-]+)/g)].map((m) => m[1]);
 }
 
 /** Ids diag-report.js can emit for any verdict. */
 function reportIconIds() {
-  const DiagReport = require('../../client/js/diag/diag-report');
+  const DiagReport = require('../../standalone/js/diag/diag-report');
   const ids = new Set(Object.values(DiagReport.ICONS));
   ids.add(DiagReport.ICON_UNMEASURED);
   // ...and whatever rows() actually hands the view, across every state.
@@ -75,14 +77,14 @@ describe('diagnostic page sprite icons', () => {
   test('the three verdicts use three DIFFERENT shapes, not one glyph recoloured', () => {
     // Colour alone excludes colour-blind readers, and this page exists to
     // tell someone whether something is wrong.
-    const DiagReport = require('../../client/js/diag/diag-report');
+    const DiagReport = require('../../standalone/js/diag/diag-report');
     const icons = Object.values(DiagReport.ICONS);
     expect(new Set(icons).size).toBe(3);
     expect(icons).not.toContain(DiagReport.ICON_UNMEASURED);
   });
 
   test('icon references carry the shared ?v= so a sprite change is not cached stale', () => {
-    const html = read('diagnostic.html');
+    const html = readPage('diagnostic.html');
     const bare = [...html.matchAll(/phosphor-sprite\.svg#/g)];
     expect(bare).toEqual([]);
   });

@@ -506,7 +506,7 @@ router.get('/google', (req, res) => {
 // routes return — passed via URL FRAGMENT, not a query string, so they never
 // reach this server or any proxy/access log; the fragment is client-JS-only.
 // That page's script sets localStorage the same way onAuthSuccess() does and
-// bounces to index.html. See client/js/oauth-complete.js.
+// bounces to index.html. See standalone/js/oauth-complete.js (#636).
 // ---------------------------------------------------------------------------
 router.get('/google/callback', async (req, res) => {
   if (!googleClient) {

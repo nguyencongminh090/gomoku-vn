@@ -45,7 +45,7 @@ describe('widget-system CSS regressions', () => {
   });
 
   test('diagnostic page maps the --c-* control tokens to its paper palette', () => {
-    const body = rulesFor(read('diag.css'), /^body\.diag$/).map((r) => r.body).join('\n');
+    const body = rulesFor(fs.readFileSync(path.join(__dirname, '..', '..', 'standalone', 'css', 'diag.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), /^body\.diag$/).map((r) => r.body).join('\n');
     for (const t of ['--c-field', '--c-surface-2', '--c-ink', '--c-border-strong', '--c-focus', '--c-brand']) {
       expect(body).toMatch(new RegExp(`${t}\\s*:`));
     }
