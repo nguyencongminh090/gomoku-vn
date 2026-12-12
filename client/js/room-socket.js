@@ -18,11 +18,9 @@
   const S = () => global.RoomState;
   const client = global.RoomClient;
 
-  // Where leaving the room goes (#365): a quick-match session always ends on Home; otherwise back to
-  // the tab the room was entered from (lobby.js adds ?from=rooms when entering from the Phòng tab).
+  // Where leaving the room goes: back to the tab the room was entered from (lobby.js adds ?from=rooms when entering from the Phòng tab).
   function exitUrl() {
     const st = S();
-    if (st && st.roomData && st.roomData.matchmade) return 'index.html';
     const from = new URLSearchParams(global.location.search).get('from');
     return from === 'rooms' ? 'index.html#rooms' : 'index.html';
   }

@@ -280,8 +280,6 @@
       const cls = g.winnerId === 'draw' ? 'd' : g.winnerId === right.userId ? 'r' : 'l';
       return `<span class="score-dot score-dot--${cls}"></span>`;
     });
-    const future = left && right && rd.matchMax ? Math.max(0, rd.matchMax - pair.length) : 0;
-    for (let i = 0; i < future; i++) dots.push('<span class="score-dot"></span>');
     const t = global.t || ((k) => k);
     const seat = (u) => u
       ? `<div class="score-hero__p"><span class="score-hero__av">${avatar(u)}</span><span class="score-hero__name">${esc(u.displayName)}</span></div>`

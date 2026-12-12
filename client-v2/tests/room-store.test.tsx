@@ -908,30 +908,6 @@ test('👏: played here once and sent, throttled; others’ reactions float; nei
   o.__r = old;
 });
 
-test('quick match: the first game readies itself, no start button', async () => {
-  const waiting = joined({ gameState: null, state: 'waiting', matchmade: true, matchGames: 0, matchMax: 3 });
-  h.fire('room:joined', waiting);
-  await flush();
-  expect(sent('room:ready')).toBe(1);
-  expect(document.querySelector('[data-testid=ready]')).toBeNull();
-  expect(document.querySelector('[data-testid=match-end]')).toBeNull();
-});
-
-test('quick match: after a game offers the next one or home; at the cap only home', async () => {
-  h.fire('room:joined', joined({ gameState: gameState({ status: 'finished' }), state: 'waiting', matchmade: true, matchGames: 1, matchMax: 3, readyDeadline: Date.now() + 15000 }));
-  await flush();
-  const end = () => document.querySelector('[data-testid=match-end]')!;
-  expect(end().textContent).toContain('15s');
-  expect(sent('room:ready')).toBe(0); // the next game is asked for, never assumed
-  await click('ready');
-  expect(sent('room:ready')).toBe(1);
-  h.fire('room:updated', { matchGames: 3 });
-  await flush();
-  expect(end().querySelector('[data-testid=ready]')).toBeNull();
-  await click('match-home');
-  expect(sent('room:leave')).toBe(1);
-});
-
 test('rules of the table and the rated badge', async () => {
   h.fire('room:joined', joined({ settings: { boardSize: 15, winningRule: 'caro', ruleWall: true }, gameState: gameState(), timerSync: sync('black') }));
   await flush();

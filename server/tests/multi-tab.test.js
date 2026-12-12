@@ -41,7 +41,7 @@ const notifEmitter = { fn: null };
 jest.mock('../managers/NotificationService', () => ({
   setEmitter: jest.fn((fn) => { notifEmitter.fn = fn; }),
 }));
-jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (_id, base) => base, cooldownLeftMs: () => 0 }));
+jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (_id, base) => base }));
 jest.mock('../managers/RatingService', () => ({ ...jest.requireActual('../managers/RatingService'), recordGame: jest.fn(() => true) }));
 jest.mock('../socket/handlers/TournamentHandler', () => ({ init: jest.fn(), register: jest.fn() }));
 jest.mock('../socket/handlers/EngineHandler', () => ({ register: jest.fn() }));

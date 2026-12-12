@@ -16,7 +16,7 @@ jest.mock('../socket/home-feed', () => ({ scheduleHomeUpdate: jest.fn(), registe
 jest.mock('../managers/rank-cache', () => ({ standingOf: () => null, ratingsOf: () => ({}), onChange: () => {} }));
 jest.mock('../db/database', () => ({ saveGame: jest.fn() }));
 // #495: the repeat-leaver store is checked by its own suite (abandonment-limits); here only the calls.
-const mockAbandon = { record: jest.fn(), budgetFor: jest.fn((id, base) => base), cooldownLeftMs: jest.fn(() => 0) };
+const mockAbandon = { record: jest.fn(), budgetFor: jest.fn((id, base) => base) };
 jest.mock('../managers/AbandonmentService', () => mockAbandon);
 jest.mock('../managers/RatingService', () => {
   const actual = jest.requireActual('../managers/RatingService');
