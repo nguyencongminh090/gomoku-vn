@@ -152,12 +152,12 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="tournament-name">{t('tournaments.name_label')}</label>
-            <input id="tournament-name" type="text" maxlength={80} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder={t('tournaments.name_placeholder')} />
+            <div class="timer-input timer-input--block"><input id="tournament-name" type="text" maxlength={80} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder={t('tournaments.name_placeholder')} /></div>
           </div>
 
           <div class="setting-row">
             <label class="setting-label" for="t-format-select">{t('tournaments.format_label')}</label>
-            <select id="t-format-select" name="tFormat" value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as TournamentFormat)}>
+            <select class="setting-select" id="t-format-select" name="tFormat" value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as TournamentFormat)}>
               <option value="swiss">{t('tournaments.format_swiss')}</option>
               <option value="round_robin">{t('tournaments.format_round_robin')}</option>
               <option value="double_elim">{t('tournaments.format_double_elim')}</option>
@@ -168,7 +168,7 @@ export function CreateTournamentModal({
           {!isTeam && (
             <div class="setting-row" id="t-play-mode-row">
               <label class="setting-label" for="t-play-mode">{t('tournaments.play_mode_label')}</label>
-              <select id="t-play-mode" name="tPlayMode" value={playMode} onChange={(e) => setPlayMode((e.target as HTMLSelectElement).value as 'scheduled' | 'autoQueue')}>
+              <select class="setting-select" id="t-play-mode" name="tPlayMode" value={playMode} onChange={(e) => setPlayMode((e.target as HTMLSelectElement).value as 'scheduled' | 'autoQueue')}>
                 <option value="scheduled">{t('tournaments.play_mode_scheduled')}</option>
                 <option value="autoQueue">{t('tournaments.play_mode_auto')}</option>
               </select>
@@ -178,7 +178,7 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="tbs-select">{t('modal.board_size')}</label>
-            <select id="tbs-select" name="tBoardSize" value={String(boardSize)} onChange={(e) => setBoardSize(parseInt((e.target as HTMLSelectElement).value, 10))}>
+            <select class="setting-select" id="tbs-select" name="tBoardSize" value={String(boardSize)} onChange={(e) => setBoardSize(parseInt((e.target as HTMLSelectElement).value, 10))}>
               <option value="15">15 × 15</option>
               <option value="17">17 × 17</option>
               <option value="19">19 × 19</option>
@@ -187,7 +187,7 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="twr-select">{t('modal.win_rule')}</label>
-            <select id="twr-select" name="tWinRule" value={winRule} onChange={(e) => onWinRuleChange((e.target as HTMLSelectElement).value)}>
+            <select class="setting-select" id="twr-select" name="tWinRule" value={winRule} onChange={(e) => onWinRuleChange((e.target as HTMLSelectElement).value)}>
               <option value="freestyle">{t('rule.freestyle')}</option>
               <option value="standard">{t('rule.standard')}</option>
               <option value="caro">{t('rule.caro')}</option>
@@ -197,7 +197,7 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="tor-select">{t('modal.opening')}</label>
-            <select id="tor-select" name="tOpenRule" value={effectiveOpen} onChange={(e) => setOpenRule((e.target as HTMLSelectElement).value)}>
+            <select class="setting-select" id="tor-select" name="tOpenRule" value={effectiveOpen} onChange={(e) => setOpenRule((e.target as HTMLSelectElement).value)}>
               <option value="none">{t('rule.none')}</option>
               <option value="swap2">Swap2</option>
               <option value="taraguchi10" disabled={!renju15}>{t('rule.opening_taraguchi10')}</option>
@@ -206,14 +206,27 @@ export function CreateTournamentModal({
           </div>
           {winRule === 'renju' && !renju15 && <p class="small muted" id="tor-renju-hint">{t('modal.opening_renju_hint')}</p>}
 
-          <div class="setting-row toggle-row" style={disableBoardMods ? { opacity: '0.45' } : undefined}>
-            <label><input type="checkbox" id="t-rule-wall" checked={!disableBoardMods && ruleWall} disabled={disableBoardMods} onChange={(e) => setRuleWall((e.target as HTMLInputElement).checked)} /> {t('modal.rule_wall')}</label>
-            <label><input type="checkbox" id="t-rule-portal" checked={!disableBoardMods && rulePortal} disabled={disableBoardMods} onChange={(e) => setRulePortal((e.target as HTMLInputElement).checked)} /> {t('modal.rule_portal')}</label>
+          <div class="setting-row" style={disableBoardMods ? { opacity: '0.45' } : undefined}>
+            <span class="setting-label">{t('modal.special_rules')}</span>
+            <div class="toggle-row">
+              <span class="toggle-name">{t('modal.rule_wall')}</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="t-rule-wall" aria-label={t('modal.rule_wall')} checked={!disableBoardMods && ruleWall} disabled={disableBoardMods} onChange={(e) => setRuleWall((e.target as HTMLInputElement).checked)} />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <span class="toggle-name">{t('modal.rule_portal')}</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="t-rule-portal" aria-label={t('modal.rule_portal')} checked={!disableBoardMods && rulePortal} disabled={disableBoardMods} onChange={(e) => setRulePortal((e.target as HTMLInputElement).checked)} />
+                <span class="toggle-slider"></span>
+              </label>
           </div>
+        </div>
 
           <div class="setting-row">
             <label class="setting-label" for="t-timer-mode">{t('modal.timer_mode')}</label>
-            <select id="t-timer-mode" name="tTimerMode" value={timerMode} onChange={(e) => setTimerMode((e.target as HTMLSelectElement).value)}>
+            <select class="setting-select" id="t-timer-mode" name="tTimerMode" value={timerMode} onChange={(e) => setTimerMode((e.target as HTMLSelectElement).value)}>
               <option value="per_move">{t('modal.per_move')}</option>
               <option value="per_game">{t('modal.per_game')}</option>
               <option value="blitz">{t('modal.blitz')}</option>
@@ -222,18 +235,27 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="t-timer-seconds">{t('modal.time_label')}</label>
-            <input id="t-timer-seconds" type="number" min={10} max={7200} value={timerSeconds} onInput={(e) => setTimerSeconds((e.target as HTMLInputElement).value)} />
+            <div class="timer-input">
+              <input id="t-timer-seconds" type="number" min={10} max={7200} value={timerSeconds} onInput={(e) => setTimerSeconds((e.target as HTMLInputElement).value)} />
+              <span class="unit">{t('modal.time_unit')}</span>
+            </div>
           </div>
 
           <div class="setting-row" id="t-timer-increment-row" style={timerMode === 'blitz' ? undefined : { opacity: '0.45' }}>
             <label class="setting-label" for="t-timer-increment">{t('modal.time_plus')}</label>
-            <input id="t-timer-increment" type="number" min={0} max={120} disabled={timerMode !== 'blitz'} value={timerMode === 'blitz' ? timerIncrement : '0'} onInput={(e) => setTimerIncrement((e.target as HTMLInputElement).value)} />
+            <div class="timer-input">
+              <input id="t-timer-increment" type="number" min={0} max={120} disabled={timerMode !== 'blitz'} value={timerMode === 'blitz' ? timerIncrement : '0'} onInput={(e) => setTimerIncrement((e.target as HTMLInputElement).value)} />
+              <span class="unit">{t('modal.time_unit')}</span>
+            </div>
           </div>
 
           {!isAuto && (
             <div class="setting-row" id="t-scheduling-window-wrap">
               <label class="setting-label" for="t-scheduling-hours">{t('tournaments.scheduling_window_label')}</label>
-              <input id="t-scheduling-hours" type="number" min={1} max={336} value={schedulingHours} onInput={(e) => setSchedulingHours((e.target as HTMLInputElement).value)} />
+              <div class="timer-input">
+                <input id="t-scheduling-hours" type="number" min={1} max={336} value={schedulingHours} onInput={(e) => setSchedulingHours((e.target as HTMLInputElement).value)} />
+                <span class="unit">{t('tournaments.scheduling_window_unit')}</span>
+              </div>
             </div>
           )}
 
@@ -241,11 +263,11 @@ export function CreateTournamentModal({
             <div id="t-team-options">
               <div class="setting-row">
                 <label class="setting-label" for="t-board-count">{t('tournaments.board_count_label')}</label>
-                <input id="t-board-count" type="number" min={1} max={30} value={boardCount} onInput={(e) => setBoardCount((e.target as HTMLInputElement).value)} />
+                <div class="timer-input timer-input--block"><input id="t-board-count" type="number" min={1} max={30} value={boardCount} onInput={(e) => setBoardCount((e.target as HTMLInputElement).value)} /></div>
               </div>
               <div class="setting-row">
                 <label class="setting-label" for="t-team-rounds">{t('tournaments.team_rounds_label')}</label>
-                <input id="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onInput={(e) => setTeamRounds((e.target as HTMLInputElement).value)} />
+                <div class="timer-input timer-input--block"><input id="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onInput={(e) => setTeamRounds((e.target as HTMLInputElement).value)} /></div>
               </div>
             </div>
           )}
@@ -254,11 +276,11 @@ export function CreateTournamentModal({
             <>
               <div class="setting-row">
                 <label class="setting-label" for="t-max-players">{t('tournaments.max_players_label')}</label>
-                <input id="t-max-players" type="number" min={2} max={512} value={maxPlayers} onInput={(e) => setMaxPlayers((e.target as HTMLInputElement).value)} placeholder="—" />
+                <div class="timer-input timer-input--block"><input id="t-max-players" type="number" min={2} max={512} value={maxPlayers} onInput={(e) => setMaxPlayers((e.target as HTMLInputElement).value)} placeholder="—" /></div>
               </div>
               <div class="setting-row">
                 <label class="setting-label" for="t-series-mode">{t('tournaments.series_mode_label')}</label>
-                <select id="t-series-mode" name="tSeriesMode" value={seriesMode} onChange={(e) => setSeriesMode((e.target as HTMLSelectElement).value as any)}>
+                <select class="setting-select" id="t-series-mode" name="tSeriesMode" value={seriesMode} onChange={(e) => setSeriesMode((e.target as HTMLSelectElement).value as any)}>
                   <option value="single">{t('tournaments.series_single')}</option>
                   <option value="fixedCount">{t('tournaments.series_fixed')}</option>
                   <option value="raceToMargin">{t('tournaments.series_race')}</option>
@@ -267,18 +289,18 @@ export function CreateTournamentModal({
               {seriesMode === 'fixedCount' && (
                 <div class="setting-row" id="t-series-count-row">
                   <label class="setting-label" for="t-series-game-count">{t('tournaments.series_game_count_label')}</label>
-                  <input id="t-series-game-count" type="number" min={2} max={21} value={seriesGameCount} onInput={(e) => setSeriesGameCount((e.target as HTMLInputElement).value)} />
+                  <div class="timer-input timer-input--block"><input id="t-series-game-count" type="number" min={2} max={21} value={seriesGameCount} onInput={(e) => setSeriesGameCount((e.target as HTMLInputElement).value)} /></div>
                 </div>
               )}
               {seriesMode === 'raceToMargin' && (
                 <>
                   <div class="setting-row" id="t-series-race-row">
                     <label class="setting-label" for="t-series-target">{t('tournaments.series_target_label')}</label>
-                    <input id="t-series-target" type="number" min={1} max={20} value={seriesTarget} onInput={(e) => setSeriesTarget((e.target as HTMLInputElement).value)} />
+                    <div class="timer-input timer-input--block"><input id="t-series-target" type="number" min={1} max={20} value={seriesTarget} onInput={(e) => setSeriesTarget((e.target as HTMLInputElement).value)} /></div>
                   </div>
                   <div class="setting-row" id="t-series-margin-row">
                     <label class="setting-label" for="t-series-margin">{t('tournaments.series_margin_label')}</label>
-                    <input id="t-series-margin" type="number" min={1} max={10} value={seriesMargin} onInput={(e) => setSeriesMargin((e.target as HTMLInputElement).value)} />
+                    <div class="timer-input timer-input--block"><input id="t-series-margin" type="number" min={1} max={10} value={seriesMargin} onInput={(e) => setSeriesMargin((e.target as HTMLInputElement).value)} /></div>
                   </div>
                 </>
               )}
@@ -287,22 +309,22 @@ export function CreateTournamentModal({
 
           <div class="setting-row">
             <label class="setting-label" for="t-starts-at">{t('tournaments.starts_at_label')}</label>
-            <div class="sched__fields">
-              <input id="t-starts-at" type="date" value={startsDate} onInput={(e) => setStartsDate((e.target as HTMLInputElement).value)} />
-              <input id="t-starts-at-time" type="time" value={startsTime} onInput={(e) => setStartsTime((e.target as HTMLInputElement).value)} />
+            <div class="setting-row--pair">
+              <div class="timer-input timer-input--block"><input id="t-starts-at" type="date" value={startsDate} onInput={(e) => setStartsDate((e.target as HTMLInputElement).value)} /></div>
+              <div class="timer-input timer-input--block"><input id="t-starts-at-time" type="time" value={startsTime} onInput={(e) => setStartsTime((e.target as HTMLInputElement).value)} /></div>
             </div>
           </div>
 
           {!isAuto && (
             <div class="setting-row" id="t-ends-at-wrap">
               <label class="setting-label" for="t-ends-at">{t('tournaments.ends_at_label')}</label>
-              <input id="t-ends-at" type="date" value={endsAt} onInput={(e) => setEndsAt((e.target as HTMLInputElement).value)} />
+              <div class="timer-input timer-input--block"><input id="t-ends-at" type="date" value={endsAt} onInput={(e) => setEndsAt((e.target as HTMLInputElement).value)} /></div>
             </div>
           )}
 
           <div class="setting-row">
             <label class="setting-label" for="t-reg-closes-at">{t('tournaments.reg_closes_label')}</label>
-            <input id="t-reg-closes-at" type="date" value={regClosesAt} onInput={(e) => setRegClosesAt((e.target as HTMLInputElement).value)} />
+            <div class="timer-input timer-input--block"><input id="t-reg-closes-at" type="date" value={regClosesAt} onInput={(e) => setRegClosesAt((e.target as HTMLInputElement).value)} /></div>
           </div>
 
           <div class="modal__actions">
