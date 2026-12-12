@@ -1,3 +1,4 @@
+- ✅ **#629.** Remove dead matchmade-session room code left by quick match `[Model: Sonnet]` — [detail](F629-remove-matchmade-room-code.md)
 ✅ - **#628.** Repo script for real-app UI shots and measurements `[Model: Sonnet]` — [detail](docs/todo/F628-shoot-home-regression-script.md)
 - ✅ **#627.** Desktop home live cards: pulse the newest move `[Model: Sonnet]` — [detail](F627-home-live-thumb-pulse.md)
 - ✅ **#624.** Sticky nav dead on pages whose body is not `.pl` `[Model: Sonnet]` — [detail](B624-sticky-nav-dead-without-body-pl.md)

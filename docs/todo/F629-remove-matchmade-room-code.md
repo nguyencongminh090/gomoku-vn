@@ -1,5 +1,5 @@
 # F629 — Remove dead matchmade-session code left by quick match
-**Status:** ✅ DONE 2026-12-12 (uncommitted on dev)
+**Status:** ✅ DONE 2026-12-12 (merged to dev 04615641)
 **Area:** server/managers/{RoomManager,AbandonmentService,PairRoom}.js, server/socket/{state.js,handlers/GameHandler.js}, client/js/{room-ui,room-stage,room-socket}.js, client-v2/src/{room-store.ts,pages/room.tsx,room-extras.tsx}
 **From:** #622 (2026-12-11)   **Depends:** #622 deployed, so no restored room still carries `matchmade`
 
