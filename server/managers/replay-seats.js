@@ -9,9 +9,13 @@
  * Guests and deleted accounts get `null` and the client shows the seat stone instead.
  * `rating` = the seat's rating when the game was played (rating_history.rating_before),
  * null when the game wasn't rated.
+ * `rank` / `provisional` (#630) are the seat's CURRENT standing in that game's rule, not the
+ * rank held at game time; the client labels them so. Both null when the game wasn't rated.
  */
 
-const { db } = require('../db/database');
+const database = require('../db/database');
+const { db } = database;
+const { PROVISIONAL_RD } = require('./RatingService');
 const { avatarUrlFor } = require('./avatar-lookup');
 
 let userStmt = null;
@@ -23,13 +27,16 @@ function seat(gameId, userId) {
   const user = userStmt.get(userId);
   if (!user) return null;
   if (!ratingStmt) {
-    ratingStmt = db.prepare('SELECT rating_before FROM rating_history WHERE game_id = ? AND user_id = ? ORDER BY id LIMIT 1');
+    ratingStmt = db.prepare('SELECT rating_before, category FROM rating_history WHERE game_id = ? AND user_id = ? ORDER BY id LIMIT 1');
   }
   const r = ratingStmt.get(gameId, userId);
+  const cur = r && r.category ? database.getUserRanking(userId, r.category) : null;
   return {
     username: user.username,
     avatarUrl: avatarUrlFor(userId),
     rating: r ? Math.round(r.rating_before) : null,
+    rank: cur ? cur.rank : null,
+    provisional: cur ? cur.rd > PROVISIONAL_RD : false,
   };
 }
 

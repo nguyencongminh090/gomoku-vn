@@ -13,6 +13,7 @@ import { navigate, profilePath, replayPath, route } from '../router';
 import { openDmByUsername } from '../dm-open';
 import { me } from '../socket';
 import { Avatar, Icon, Link } from '../ui';
+import { RankAvatar } from '../rank-avatar';
 import { SeedSummary } from '../seed';
 
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
@@ -293,7 +294,7 @@ export function ProfilePage() {
       <article class="pf-cv" data-testid="pf-content">
         <aside class="pf-side">
           <div class="pf-id">
-            <Avatar url={p.avatarUrl} name={p.displayName} cls="pav--xl pf-av" />
+            <RankAvatar player={{ avatarUrl: p.avatarUrl, displayName: p.displayName, rank: main?.rank ?? null, provisional: main?.provisional ?? false }} small={false} cls="pav--xl pf-av" />
             <div class="pf-id__txt">
               <p class="pf-id__name">{p.displayName}</p>
               {main && <p class="pf-tag"><span>{t('profile.tag_player', { cat: t(`rankings.cat_${main.category}`) })}</span>{main.rank ? <b class="num">#{main.rank}</b> : null}</p>}

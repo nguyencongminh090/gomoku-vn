@@ -51,6 +51,9 @@ beforeAll(async () => {
   db.prepare(`INSERT INTO rating_history (user_id, category, game_id, opponent_id, score, rating_before, rating_after, rd_before, rd_after, created_at)
               VALUES (?, 'caro', 'g-rated', ?, 1, 1534.6, 1550, 80, 78, ?)`).run(ALICE, BOB, Date.now());
 
+  // #630: Alice's CURRENT caro standing (settled, rank 1) rides on the seat; Bob has no row.
+  db.prepare(`INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'caro', 1550, 80, 0.06, 40, ?)`).run(ALICE, Date.now());
+
   // Member vs guest, casual, freestyle.
   database.saveGame(engineGame('g-guest', [
     { id: ALICE, name: 'Alice A', color: 'BLACK', isGuest: false },
@@ -119,13 +122,13 @@ describe('#501 winning_rule on both replay endpoints', () => {
 describe('#500 seats on /api/games/:id', () => {
   test('rated member vs member: username, avatar from the shared URL shape, rating at game time', async () => {
     const { game } = await getGame('/api/games/g-rated');
-    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: 1535 });
-    expect(game.seats.white).toEqual({ username: 'bob', avatarUrl: null, rating: null });
+    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: 1535, rank: 1, provisional: false });
+    expect(game.seats.white).toEqual({ username: 'bob', avatarUrl: null, rating: null, rank: null, provisional: false });
   });
 
   test('guest seat is null; unrated game has no rating', async () => {
     const { game } = await getGame('/api/games/g-guest');
-    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: null });
+    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: null, rank: null, provisional: false });
     expect(game.seats.white).toBeNull();
   });
 
@@ -152,7 +155,7 @@ describe('#500 seats on /api/games/:id', () => {
 describe('#500 seats on /api/tournament-games/:id', () => {
   test('member entry resolves to the user; guest entry is null', async () => {
     const { game } = await getGame('/api/tournament-games/tg-1');
-    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: null });
+    expect(game.seats.black).toEqual({ username: 'alice', avatarUrl: `/api/profile/avatar/${ALICE}.webp?v=7`, rating: null, rank: null, provisional: false });
     expect(game.seats.white).toBeNull();
   });
 
