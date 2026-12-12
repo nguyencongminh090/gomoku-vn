@@ -1,3 +1,4 @@
+- ✅ **#626.** Desktop home slide 3: five stones as personal progress `[Model: Sonnet]` — [detail](F626-home-five-stones-progress.md)
 - ✅ **#629.** Remove dead matchmade-session room code left by quick match `[Model: Sonnet]` — [detail](F629-remove-matchmade-room-code.md)
 ✅ - **#628.** Repo script for real-app UI shots and measurements `[Model: Sonnet]` — [detail](docs/todo/F628-shoot-home-regression-script.md)
 - ✅ **#627.** Desktop home live cards: pulse the newest move `[Model: Sonnet]` — [detail](F627-home-live-thumb-pulse.md)
