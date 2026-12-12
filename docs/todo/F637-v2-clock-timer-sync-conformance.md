@@ -1,5 +1,5 @@
 # F637 — Conformance test: v2 room clock calls timer-sync-core
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-13 — 3 tests added to timer-sync-conformance.test.js (clock.ts calls core, v1.ts binds shared file, no re-inlined maths); mutation-checked
 **Area:** server/tests/timer-sync-conformance.test.js, client-v2/src/clock.ts, client-v2/src/shared/js/timer-sync-core.js
 **From:** #636 review, 2026-12-12   **Depends:** —
 

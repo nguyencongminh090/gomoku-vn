@@ -91,3 +91,28 @@ describe('no private copy of the clock maths survives in the room files', () => 
     expect(core).toContain('const EMA_ALPHA = 0.5;');
   });
 });
+
+// #637 — the live room is v2 (client-v2/src/clock.ts); it must call the same core, with no private copy.
+describe('v2 room clock (clock.ts) uses the shared clock maths', () => {
+  const V2_SRC = path.join(__dirname, '..', '..', 'client-v2', 'src');
+  const clockTs = stripComments(fs.readFileSync(path.join(V2_SRC, 'clock.ts'), 'utf8'));
+  const v1Ts = fs.readFileSync(path.join(V2_SRC, 'v1.ts'), 'utf8');
+
+  test('clock.ts calls the core for half-RTT, shave, offset and remaining time', () => {
+    expect(clockTs).toContain('TimerSyncCore.halfRttEma(');
+    expect(clockTs).toContain('TimerSyncCore.displayShaveSec(');
+    expect(clockTs).toContain('TimerSyncCore.clockOffsetMs(');
+    expect(clockTs).toContain('TimerSyncCore.compensatedRemainingSec(');
+  });
+
+  test('v1.ts binds TimerSyncCore from the shared timer-sync-core.js that /diag also loads', () => {
+    expect(v1Ts).toMatch(/import TimerSyncCoreModule from '@shared\/js\/timer-sync-core\.js'/);
+  });
+
+  test('clock.ts does not re-inline the 8s clamp, 30s ceiling, 50/50 blend or two-clock offset', () => {
+    expect(clockTs).not.toMatch(/Math\.min\s*\([^)]*8000/);
+    expect(clockTs).not.toMatch(/>\s*30000/);
+    expect(clockTs).not.toMatch(/\*\s*0\.5\s*\+/);
+    expect(clockTs).not.toMatch(/serverTime[^;\n]*\)\s*-\s*Date\.now\(\)/);
+  });
+});
