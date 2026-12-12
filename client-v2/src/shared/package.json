@@ -1,0 +1,3 @@
+{
+  "//": "F635: copies of v1 files. No \"type\" on purpose (like client/): shadows client-v2 \"type\": \"module\" so the bundler treats the UMD files exactly as it did in client/."
+}

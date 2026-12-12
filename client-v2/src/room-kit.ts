@@ -3,10 +3,10 @@
  * Imported by pages/room.tsx, so they ride in the room chunk and the shell stays small (#589); it hands them to
  * room-store, which runs before any room page exists and works without them until then (no board, no sound).
  */
-import RenjuModule from '@v1/js/renju.js';
-import RenjuOpeningUIModule from '@v1/js/renju-opening-ui.js';
-import EscapeUtilsModule from '@v1/js/escape-utils.js';
-import AudioManagerModule from '@v1/js/audio-manager.js';
+import RenjuModule from '@shared/js/renju.js';
+import RenjuOpeningUIModule from '@shared/js/renju-opening-ui.js';
+import EscapeUtilsModule from '@shared/js/escape-utils.js';
+import AudioManagerModule from '@shared/js/audio-manager.js';
 import { installKit } from './room-store';
 import type { AudioApi, RenjuApi, RenjuOpeningUIApi } from './types';
 
@@ -25,7 +25,7 @@ if (AudioCtor && typeof AudioCtor.MOVE_SAMPLE_URL === 'string' && !AudioCtor.MOV
 
 /** client/js/qrcode-generator.js (UMD): fetched when the QR dialog is first opened. */
 export async function qrSvg(text: string): Promise<string> {
-  const m: any = await import('@v1/js/qrcode-generator.js');
+  const m: any = await import('@shared/js/qrcode-generator.js');
   const qr = (m.default ?? w.qrcode)(0, 'M');
   qr.addData(text);
   qr.make();
@@ -35,7 +35,7 @@ export async function qrSvg(text: string): Promise<string> {
 /** client/js/profanity-filter.js (39 KB): fetched the first time the chat box gets focus, as v1 does. */
 let filter: Promise<{ filterMessage(s: string): string } | null> | null = null;
 export function loadProfanityFilter(): Promise<{ filterMessage(s: string): string } | null> {
-  filter ??= import('@v1/js/profanity-filter.js').then((m: any) => {
+  filter ??= import('@shared/js/profanity-filter.js').then((m: any) => {
     const f = m.default ?? w.ProfanityFilter;
     return typeof f?.filterMessage === 'function' ? f : null; // a broken interop must not make sending throw
   }, () => null);

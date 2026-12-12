@@ -13,7 +13,7 @@ export async function openGlobalSettings(): Promise<void> {
   // settings-panel.js reads the language through these v1 globals.
   w.getLanguage ??= (): Lang => lang.value;
   w.setLanguage ??= (l: Lang) => { switchPrefix(l); void setLang(l); };
-  loading ??= import('@v1/js/settings-panel.js');
+  loading ??= import('@shared/js/settings-panel.js');
   await loading;
   w.openSettingsPanel?.();
 }

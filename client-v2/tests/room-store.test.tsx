@@ -36,7 +36,7 @@ const h = vi.hoisted(() => {
     fire: (ev: string, d?: unknown) => (handlers.get(ev) ?? []).forEach((f) => f(d)),
   };
 });
-vi.mock('@v1/js/engine/engine-host.js', () => ({
+vi.mock('@shared/js/engine/engine-host.js', () => ({
   EngineHost: class FakeEngineHost {
     state = 'idle'; leaseId: string | null = null; variant: string | null = 'multi'; worker: unknown = null; WorkerCtor: unknown = class {};
     constructor(public socket: any, public opts: { onState?: (s: string) => void } = {}) {}

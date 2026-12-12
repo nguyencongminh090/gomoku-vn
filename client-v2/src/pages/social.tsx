@@ -4,8 +4,8 @@
  * HTTP-polled thread pane, so there is one chat implementation and a message sent here shows everywhere at once.
  * Deep links: #notifs (notifications view), #dm=<username> (opens that chat), #challenge (opens the dialog).
  */
-import '@v1/css/social.css';
-import PresenceViewModule from '@v1/js/presence-view.js';
+import '@shared/css/social.css';
+import PresenceViewModule from '@shared/js/presence-view.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
 import { openDmByUsername } from '../dm-open';

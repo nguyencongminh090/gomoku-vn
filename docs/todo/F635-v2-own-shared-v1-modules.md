@@ -1,5 +1,5 @@
 # F635 — Move the v1 modules v2 imports into client-v2 (retire-v1 stage 2)
-**Status:** OPEN
+**Status:** OPEN — merged to dev 2026-12-12 (`feature/v2-own-shared`); browser pass: room (seat, clock, moves), puzzles, settings OK; replay of a saved game unverified (script flaky on dev build too)
 **Area:** client-v2/vite.config.ts (`@v1` alias, i18n plugin), client-v2/src/v1.ts, client/js/*, client/css/*, client/tests
 **From:** #634 stage 2, 2026-12-12   **Depends:** #634
 
@@ -32,3 +32,12 @@ Smallest step that unblocks deleting `client/`; no user-visible change, so it ca
 
 ## Done when
 - No `@v1` or `../client/` reference in `client-v2/`; v2 builds and tests pass; real browser pass of room, replay, puzzles.
+
+## Decision (owner, 2026-12-12)
+(b) copy everything: 49 files + `js/i18n.js` + `js/profanity-classifier-model.js` (bundled via `require`) + 4 hero photos →
+`client-v2/src/shared/`, alias `@shared`. `client/` untouched. Copies are owned by v2; v1 originals go at stage 4 (#634).
+- `src/shared/package.json` has no `"type"` on purpose: under client-v2's `"type": "module"` the UMD files were bundled as
+  ESM (default imports undefined, classifier `require` unresolved). Unminified build diff vs dev = comments + commit only.
+- `scripts/cache-bust.js` also rewrites `?v=` in the 4 copies that carry them (home-hero.css, audio-manager, engine-host,
+  settings-panel). Engine worker / sounds / sprite are still runtime URLs served from `client/` (stage 4 concern).
+

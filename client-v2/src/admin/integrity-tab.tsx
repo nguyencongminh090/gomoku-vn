@@ -1,6 +1,6 @@
 /** integrity-tab.tsx — "Toàn vẹn xếp hạng" tab (perm rating.integrity), parity with admin-integrity.js + admin-integrity-viz.js. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import '@v1/js/admin-integrity-viz.js';
+import '@shared/js/admin-integrity-viz.js';
 import { lang, t } from '../i18n';
 import { adminApiError, adminFetch } from './shared';
 
