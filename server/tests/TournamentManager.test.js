@@ -343,14 +343,15 @@ describe('TournamentManager — registerPlayer / unregisterPlayer', () => {
     expect(tournament.entries.get(entryId).userId).toBe(player.userId);
   });
 
-  test('registers a guest player (null player_id persisted, mirrors games.*_player_id)', () => {
+  test('#632: a guest is refused with GUEST_FORBIDDEN and nothing is stored', () => {
     const tournament = draftTournament();
-    const g = guest();
-    const { entryId } = tournamentManager.registerPlayer(g, tournament.tournamentId);
-    const rows = database.getTournamentPlayers(tournament.tournamentId);
-    const row = rows.find(r => r.entry_id === entryId);
-    expect(row.player_id).toBeNull();
-    expect(row.display_name).toBe(g.displayName);
+    for (const g of [guest(), { userId: 'guest_x', displayName: 'X', isGuest: false }]) {
+      const res = tournamentManager.registerPlayer(g, tournament.tournamentId);
+      expect(res.code).toBe('GUEST_FORBIDDEN');
+      expect(res.entryId).toBeUndefined();
+    }
+    expect(tournament.entries.size).toBe(0);
+    expect(database.getTournamentPlayers(tournament.tournamentId)).toHaveLength(0);
   });
 
   test('an organizer may also register as a player in their own tournament', () => {
@@ -1584,9 +1585,10 @@ describe('TournamentManager — loadTournamentsFromDb', () => {
     const organizer = user();
     const tournament = tournamentManager.createTournament(organizer, { format: 'swiss' }).tournament;
     const g = guest();
-    const { entryId } = tournamentManager.registerPlayer(g, tournament.tournamentId);
+    // #632: guests can no longer register, so seed the legacy row the way old tournaments stored it.
+    const entryId = 'legacy-guest-240';
+    database.saveTournamentPlayer({ entryId, tournamentId: tournament.tournamentId, playerId: null, guestId: g.userId, displayName: g.displayName, registeredAt: new Date().toISOString() });
     tournamentManager.registerPlayer(user(), tournament.tournamentId);
-    tournamentManager.startTournament(organizer.userId, tournament.tournamentId);
 
     reload();
 

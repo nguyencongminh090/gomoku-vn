@@ -424,6 +424,7 @@ function openAction(x, isFirstPrimary) {
     return `<span class="tm4-sub">${escapeHtml(t(full ? 'tournaments.status_full' : 'tournaments.status_reg_closed'))}</span>`;
   }
   if (!currentUser.signedIn) return '';
+  if (currentUser.isGuest) return `<span class="tm4-sub">${escapeHtml(t('tournaments.guest_login_to_register'))}</span>`;
   const busy = pending.get(x.tournamentId) === 'register';
   return `<button class="tm4-btn ${isFirstPrimary ? 'tm4-btn--primary' : 'tm4-btn--tonal'}" type="button" data-action="register" data-tournament-id="${escapeAttr(x.tournamentId)}"${busy ? ' aria-disabled="true" aria-busy="true"' : ''}>${escapeHtml(t('tournaments.btn_register'))}</button>`;
 }
@@ -467,7 +468,7 @@ function renderTournamentList() {
   let primaryLeft = heroOwnsPrimary ? 0 : 1;
   openSec.hidden = open.length === 0;
   openList.innerHTML = daysHtml(open, (x) => {
-    const canPrimary = primaryLeft > 0 && x.format !== 'team' && x.registrationOpen !== false && currentUser.signedIn;
+    const canPrimary = primaryLeft > 0 && x.format !== 'team' && x.registrationOpen !== false && currentUser.signedIn && !currentUser.isGuest;
     if (canPrimary) primaryLeft--;
     return openAction(x, canPrimary);
   });
