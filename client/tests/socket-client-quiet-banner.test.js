@@ -16,7 +16,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'socket-client.js')
 
 function setup() {
   const handlers = {};
-  const ioHandlers = {};
+
   const sock = {
     connected: true,
     auth: {},
@@ -25,7 +25,7 @@ function setup() {
     emit: jest.fn(),
     connect: jest.fn(),
     disconnect: jest.fn(),
-    io: { on: jest.fn((e, cb) => { ioHandlers[e] = cb; }) },
+    io: {},
   };
   delete window.SocketClient;
   window.__gvnSharedClient = null;
@@ -36,7 +36,7 @@ function setup() {
   const client = new window.SocketClient();
   const el = document.createElement('div');
   client.bindStatusBanner(el);
-  return { handlers, ioHandlers, client, el };
+  return { handlers, client, el };
 }
 
 describe('#367 quiet connection banner', () => {
@@ -49,9 +49,9 @@ describe('#367 quiet connection banner', () => {
   });
 
   test('a blip that reconnects before the delay never shows the banner', () => {
-    const { handlers, ioHandlers, el } = setup();
+    const { handlers, client, el } = setup();
     handlers.disconnect('transport close');
-    ioHandlers.reconnect_attempt(1);
+    client._setStatus('reconnecting', 1);
     jest.advanceTimersByTime(7999);
     expect(el.classList.contains('visible')).toBe(false);
     handlers.connect();
@@ -60,21 +60,21 @@ describe('#367 quiet connection banner', () => {
   });
 
   test('a drop lasting past the delay shows the latest status, then hides on connect', () => {
-    const { handlers, ioHandlers, el } = setup();
+    const { handlers, client, el } = setup();
     handlers.disconnect('transport close');
-    ioHandlers.reconnect_attempt(1);
-    ioHandlers.reconnect_attempt(2);
+    client._setStatus('reconnecting', 1);
+    client._setStatus('reconnecting', 2);
     jest.advanceTimersByTime(8000);
     expect(el.classList.contains('visible')).toBe(true);
     expect(el.textContent).toBe('conn.reconnecting_attempt:2');
-    ioHandlers.reconnect_attempt(3); // already visible → updates in place
+    client._setStatus('reconnecting', 3); // already visible → updates in place
     expect(el.textContent).toBe('conn.reconnecting_attempt:3');
     handlers.connect();
     expect(el.classList.contains('visible')).toBe(false);
   });
 
   test('a second drop restarts the full delay', () => {
-    const { handlers, el } = setup();
+    const { handlers, client, el } = setup();
     handlers.disconnect('transport close');
     jest.advanceTimersByTime(5000);
     handlers.connect();
@@ -92,12 +92,12 @@ describe('F525 server:restarting (graceful drain)', () => {
   afterEach(() => jest.useRealTimers());
 
   test('shows the restart text at once, keeps it through the drop and retries, hides on reconnect', () => {
-    const { handlers, ioHandlers, el } = setup();
+    const { handlers, client, el } = setup();
     handlers['server:restarting']({ code: 'SERVER_RESTARTING', resumable: true });
     expect(el.classList.contains('visible')).toBe(true);
     expect(el.textContent).toBe('conn.server_restarting');
     handlers.disconnect('io server disconnect');
-    ioHandlers.reconnect_attempt(1);
+    client._setStatus('reconnecting', 1);
     jest.advanceTimersByTime(9000);
     expect(el.textContent).toBe('conn.server_restarting');
     handlers.connect();
@@ -105,7 +105,7 @@ describe('F525 server:restarting (graceful drain)', () => {
   });
 
   test('after the restart, a later ordinary drop shows the ordinary text again', () => {
-    const { handlers, el } = setup();
+    const { handlers, client, el } = setup();
     handlers['server:restarting']({});
     handlers.disconnect('io server disconnect');
     handlers.connect();

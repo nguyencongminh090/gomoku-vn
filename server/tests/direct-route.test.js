@@ -32,6 +32,7 @@ const direct = require('../socket/direct-route');
 const { verifySocketToken } = require('../middleware/auth');
 const { clientInfoFromSocket } = require('../utils/geo');
 
+const { issueTicket } = require('../socket/socket-ticket');
 const SID = 'sess-direct-1';
 let alive;
 const liveRow = () => ({
@@ -166,7 +167,8 @@ describe('two listeners, one server (integration)', () => {
   beforeEach(() => { seen = []; issued = []; });
 
   /** Connect once; resolve with the outcome and the Set-Cookie (if any) of its handshake response. */
-  function connect(port, { query = {}, headers = {} } = {}) {
+  function connect(port, { query = {}, headers = {}, ticket = issueTicket(SID, port === directPort ? 'direct' : 'cf') } = {}) {
+    if (ticket) query = { ...query, gvn_t: ticket };
     return new Promise((resolve) => {
       const before = issued.length;
       const setCookie = () => (issued.length > before ? issued[issued.length - 1] : null);
@@ -223,6 +225,25 @@ describe('two listeners, one server (integration)', () => {
     expect(seen[0].route).toBeUndefined();
     expect(seen[0].info.ip).toBe('6.6.6.6');
   });
+  test('cookie-only bot cannot reach connection handlers or boards on either listener', async () => {
+    const cf = { cookie: `gvn_session=${SID}` };
+    const cookie = `gvn_dt=${direct.issueDirectTicket(SID, 'VN', 60000)}`;
+    for (const [port, headers, query] of [
+      [mainPort, cf, {}], [directPort, { cookie }, {}], [directPort, {}, { gvn_n: direct.issueNonce(SID, 'VN') }],
+    ]) {
+      expect(await connect(port, { headers, query, ticket: null })).toMatchObject({ ok: false, code: 'AUTH_TICKET', setCookie: null });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  test('a ticket cannot switch routes or reconnect twice', async () => {
+    const ticket = issueTicket(SID, 'direct');
+    expect(await connect(mainPort, { ticket, headers: { cookie: `gvn_session=${SID}` } })).toMatchObject({ ok: false });
+    const headers = { cookie: `gvn_dt=${direct.issueDirectTicket(SID, 'VN', 60000)}` };
+    expect(await connect(directPort, { ticket, headers })).toMatchObject({ ok: true });
+    expect(await connect(directPort, { ticket, headers })).toMatchObject({ ok: false });
+  });
+
   test('direct listener serves no pages', async () => {
     const get = (port) => new Promise((r) => http.get(`http://127.0.0.1:${port}/`, (res) => { res.resume(); r(res.statusCode); }));
     expect(await get(directPort)).toBe(404);
@@ -279,10 +300,10 @@ describe('cloudfront edge mode (#415 C1)', () => {
   });
   test('engine middleware: untrusted edge gets no credential even with a valid nonce', () => {
     const mw = direct.engineMiddleware({ ...cfg, port: 4999 }, sessionManager);
-    const req = { url: `/socket.io/?EIO=4&gvn_n=${direct.issueNonce(SID, 'VN')}`, socket: { localPort: 4999 }, headers: viaEdge({ 'x-gvn-edge': 'nope' }) };
+    const req = { url: `/socket.io/?EIO=4&gvn_t=${issueTicket(SID, 'direct')}&gvn_n=${direct.issueNonce(SID, 'VN')}`, socket: { localPort: 4999 }, headers: viaEdge({ 'x-gvn-edge': 'nope' }) };
     mw(req, {}, () => {});
     expect(req.gvnDirect).toBeUndefined();
-    const ok = { url: `/socket.io/?EIO=4&gvn_n=${direct.issueNonce(SID, 'VN')}`, socket: { localPort: 4999 }, headers: viaEdge() };
+    const ok = { url: `/socket.io/?EIO=4&gvn_t=${issueTicket(SID, 'direct')}&gvn_n=${direct.issueNonce(SID, 'VN')}`, socket: { localPort: 4999 }, headers: viaEdge() };
     mw(ok, {}, () => {});
     expect(ok.gvnDirect).toEqual({ sessionId: SID, country: 'VN' });
   });
@@ -300,7 +321,7 @@ describe('engine middleware: fresh nonce beats a stale direct cookie', () => {
   const OLD = 'sess-guest-old';
   const cfg = { ...direct.readConfig({ DIRECT_SOCKET_URL: 'https://d' }), port: 4999 };
   const reqWith = ({ nonce, ticket }) => ({
-    url: `/socket.io/?EIO=4${nonce ? `&gvn_n=${nonce}` : ''}`,
+    url: `/socket.io/?EIO=4&gvn_t=${issueTicket(!nonce && ticket ? OLD : SID, 'direct')}${nonce ? `&gvn_n=${nonce}` : ''}`,
     socket: { localPort: 4999 },
     headers: { 'x-forwarded-for': '203.0.113.7', ...(ticket ? { cookie: `${direct.DIRECT_COOKIE}=${ticket}` } : {}) },
   });

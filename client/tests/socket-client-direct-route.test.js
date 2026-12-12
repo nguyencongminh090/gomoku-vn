@@ -97,14 +97,24 @@ test('first connect fails → same socket re-pointed to origin, nonce dropped, r
   expect(sock.io.timeout).toHaveBeenCalledWith(12000);
   expect(sock.io.opts.query).toEqual({});
   expect(Number(sessionStorage.getItem('gvn_sock_off'))).toBeGreaterThan(Date.now() - 5000);
-  expect(sock.connect).not.toHaveBeenCalled(); // transport error: socket.io's own reconnect loop retries
+  expect(sock.connect).not.toHaveBeenCalled(); // transport error: retry waits for a new ticket
   expect(calls).toHaveLength(1); // never a second io()
 });
 
-test('ticket refused (any time) → fallback and explicit reconnect', () => {
+test('ticket refused → fallback obtains a fresh CF ticket before reconnect', async () => {
+  jest.useFakeTimers();
+  window.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ ticket: 'fresh' }) });
   const { sock } = setup({ cookie: routeCookie() });
   sock.fire('connect');
+  await jest.advanceTimersByTimeAsync(0);
+  expect(JSON.parse(window.fetch.mock.calls[0][1].body).route).toBe('direct');
+  sock.connect.mockClear();
   sock.fire('connect_error', new Error('AUTH_TICKET'));
+  await jest.advanceTimersByTimeAsync(1500);
+  expect(JSON.parse(window.fetch.mock.calls[1][1].body).route).toBe('cf');
+  expect(sock.io.opts.query).toEqual({ gvn_t: 'fresh' });
+  delete window.fetch;
+  jest.useRealTimers();
   expect(sock.io.uri).toBe(window.location.origin);
   expect(sock.connect).toHaveBeenCalledTimes(1);
   // e.g. phone slept past the ticket TTL: not remembered, the next page load goes direct again
@@ -130,4 +140,49 @@ test('AUTH_TICKET never sends the user to login', () => {
   const { sock } = setup({ cookie: routeCookie() });
   sock.fire('connect_error', new Error('AUTH_TICKET'));
   expect(window.GvnSession.clearUser).not.toHaveBeenCalled();
+});
+
+describe('F631 ticket lifecycle', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    delete window.fetch;
+    delete window.turnstile;
+    jest.useRealTimers();
+  });
+
+  test('waits for proof, then gets a distinct ticket after a transport drop', async () => {
+    window.turnstile = { render: jest.fn(() => 'widget'), remove: jest.fn() };
+    window.fetch = jest.fn()
+      .mockResolvedValueOnce({ status: 403, json: async () => ({ sitekey: 'public', action: 'socket_ticket' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ticket: 'one' }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ticket: 'two' }) });
+    const { sock, client } = setup();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sock.connect).not.toHaveBeenCalled();
+    const [box, options] = window.turnstile.render.mock.calls[0];
+    expect(options.action).toBe('socket_ticket');
+    options.callback('proof');
+    await jest.advanceTimersByTimeAsync(0);
+    expect(box.isConnected).toBe(false);
+    expect(JSON.parse(window.fetch.mock.calls[1][1].body)).toEqual({ route: 'cf', response: 'proof' });
+    expect(sock.io.opts.query.gvn_t).toBe('one');
+    sock.fire('connect');
+    sock.fire('disconnect', 'ping timeout');
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(sock.io.opts.query.gvn_t).toBe('two');
+    expect(sock.connect).toHaveBeenCalledTimes(2);
+    expect(window.turnstile.render).toHaveBeenCalledTimes(1);
+    client.destroy();
+  });
+
+  test('outage never opens a socket, destruction cancels the pending retry', async () => {
+    window.fetch = jest.fn().mockResolvedValue({ status: 503, ok: false });
+    const { sock, client } = setup();
+    await jest.advanceTimersByTimeAsync(1500);
+    expect(window.fetch).toHaveBeenCalledTimes(2);
+    client.destroy();
+    await jest.advanceTimersByTimeAsync(10000);
+    expect(window.fetch).toHaveBeenCalledTimes(2);
+    expect(sock.connect).not.toHaveBeenCalled();
+  });
 });

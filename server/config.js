@@ -133,10 +133,7 @@ if (process.env.NODE_ENV !== 'test' && JWT_SECRET === 'gomokuvn-dev-secret-chang
 // JWT is no longer the session credential (TODO.md #68 — sessions now live in
 // the `sessions` table, browser holds an opaque id). These two remain ONLY for
 // the time-boxed migration path: POST /api/auth/upgrade-session still verifies
-// a legacy token issued before the switch, and verifySocketToken still accepts
-// one during the transition window. Delete both, and the jsonwebtoken
-// dependency on the auth path, once the window closes (see
-// features/jwt-httponly-cookie/planning.md step 12).
+// a legacy token issued before the switch. Sockets require a session and a ticket.
 const JWT_EXPIRY  = '7d';
 const JWT_GUEST_EXPIRY = '24h';
 const BCRYPT_ROUNDS = 12;

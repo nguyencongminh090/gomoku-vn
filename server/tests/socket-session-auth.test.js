@@ -7,9 +7,7 @@
  * Two things are being pinned here, and the second one is easy to lose:
  *
  * 1. A dead session cookie must NEVER fall through to the legacy-JWT path.
- *    The migration fallback exists so pre-#68 tabs keep working; if a revoked
- *    cookie could fall past it to a still-valid JWT, revocation would be
- *    undone by the very mechanism meant to be temporary.
+ *    A JWT alone is also rejected after the migration window.
  *
  * 2. Origin is checked at all. Socket.IO's `cors` option does not cover
  *    WebSocket — browsers do not apply CORS to it — so without this check,
@@ -47,6 +45,7 @@ const liveRow = (over = {}) => ({
 function mockSocket({ cookie, auth, origin = 'http://localhost:3000' } = {}) {
   return {
     handshake: {
+      query: { gvn_t: require('../socket/socket-ticket').issueTicket(SESSION_ID, 'cf') },
       headers: { ...(cookie ? { cookie } : {}), ...(origin ? { origin } : {}) },
       auth: auth || {},
     },
@@ -163,8 +162,8 @@ describe('verifySocketToken — cookie header parsing robustness', () => {
   });
 });
 
-describe('verifySocketToken — legacy JWT fallback (migration window)', () => {
-  test('a valid legacy token with no cookie is accepted', () => {
+describe('verifySocketToken — retired legacy JWT fallback', () => {
+  test('a valid legacy token with no cookie is rejected', () => {
     const legacy = jwt.sign(
       { userId: 'user-9', displayName: 'Bob', isGuest: false },
       config.JWT_SECRET, { expiresIn: '1h' }
@@ -172,23 +171,20 @@ describe('verifySocketToken — legacy JWT fallback (migration window)', () => {
 
     const res = run(mockSocket({ auth: { token: legacy } }));
 
-    expect(res.ok).toBe(true);
-    expect(res.user.userId).toBe('user-9');
-    // No session row backs it, so there is nothing to revoke or touch.
-    expect(res.user.sessionId).toBeNull();
+    expect(res.code).toBe('AUTH_REQUIRED');
     expect(db.touchSession).not.toHaveBeenCalled();
   });
 
   test('a forged legacy token is rejected', () => {
     const forged = jwt.sign({ userId: 'attacker' }, 'not-the-real-secret', { expiresIn: '1h' });
 
-    expect(run(mockSocket({ auth: { token: forged } })).code).toBe('AUTH_INVALID');
+    expect(run(mockSocket({ auth: { token: forged } })).code).toBe('AUTH_REQUIRED');
   });
 
   test('an expired legacy token is rejected', () => {
     const expired = jwt.sign({ userId: 'user-9' }, config.JWT_SECRET, { expiresIn: '-1s' });
 
-    expect(run(mockSocket({ auth: { token: expired } })).code).toBe('AUTH_INVALID');
+    expect(run(mockSocket({ auth: { token: expired } })).code).toBe('AUTH_REQUIRED');
   });
 });
 

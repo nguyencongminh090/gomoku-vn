@@ -31,7 +31,10 @@ function setup() {
   window.io = () => sock;
   window.GvnSession = { hasBelievedSession: () => true, legacyToken: () => null };
   window.eval(SRC);
+  window.SocketClient.prototype._openWithTicket = function () { this.socket.connect(); };
   const client = new window.SocketClient();
+  sock.connect.mockClear();
+  handlers.connect();
   return { sock, handlers, client };
 }
 
@@ -50,11 +53,11 @@ describe('#227 reconnect after io server disconnect', () => {
   });
 
   test.each(['transport close', 'ping timeout', 'io client disconnect'])(
-    '%s is left to socket.io (no manual connect)', (reason) => {
+    '%s retries only on unexpected drops', (reason) => {
       const { sock, handlers } = setup();
       handlers.disconnect(reason);
       jest.advanceTimersByTime(10000);
-      expect(sock.connect).not.toHaveBeenCalled();
+      expect(sock.connect).toHaveBeenCalledTimes(reason === 'io client disconnect' ? 0 : 1);
     });
 
   test('session:kicked destroys the client, so no reconnect follows', () => {
