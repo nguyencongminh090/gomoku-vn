@@ -1,5 +1,5 @@
 /** club-util.tsx — types and small helpers shared by the club page modules (club.tsx, club-chat.tsx, club-calendar.tsx). */
-import ClubPolicyModule from '@v1/js/club-policy.js';
+import ClubPolicyModule from '@shared/js/club-policy.js';
 import type { ClubRef } from './club-kit';
 import { lang, t } from './i18n';
 import { Icon } from './ui';

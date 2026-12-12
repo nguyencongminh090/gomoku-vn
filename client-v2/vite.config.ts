@@ -5,9 +5,10 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { OWN } from './src/texts';
 
-const V1 = resolve(import.meta.dirname, '../client');
+/** Copies of the v1 modules v2 shares (F635); client/ keeps its own until v1 is deleted (F634 stage 4). */
+const SHARED = resolve(import.meta.dirname, 'src/shared');
 
-/** v1 keys the prototype uses. One text source: client/js/i18n.js, cut down at build time. */
+/** v1 keys the prototype uses. One text source: src/shared/js/i18n.js (copy of v1's), cut down at build time. */
 const I18N_PREFIXES = [
   'rankings.', 'conn.', 'err.', 'start_modal.', 'game.', 'room.', 'sys.', 'series.', 'rule.',
   'home.', 'qm.', 'rooms.', 'lobby.', 'landing.', 'login.', 'modal.', 'notif.', 'private_chat.',
@@ -24,12 +25,12 @@ const I18N_KEYS = new Set(['nav.logout', 'tabs.tournaments', 'seo.title_profile'
 
 const ADMIN_I18N_PREFIXES = ['admin.', 'puzzles.'];
 
-const I18N_FILE = resolve(V1, 'js/i18n.js');
+const I18N_FILE = resolve(SHARED, 'js/i18n.js');
 
 /** The whole v1 dictionary of one language. */
 function v1Dict(lang: string): Record<string, string> {
   const m = /const TRANSLATIONS = (\{[\s\S]*?\n\});/.exec(readFileSync(I18N_FILE, 'utf8'));
-  if (!m) throw new Error('client/js/i18n.js: TRANSLATIONS not found');
+  if (!m) throw new Error('src/shared/js/i18n.js: TRANSLATIONS not found');
   const dict = (new Function(`return ${m[1]}`)() as Record<string, Record<string, string>>)[lang];
   if (!dict) throw new Error(`no dictionary for ${lang}`);
   return dict;
@@ -118,17 +119,16 @@ function staticShell(): Plugin {
 
 /** The commit a build came from (shown on /v2/lab): the VPS would only ever receive the artifact. */
 const git = (...a: string[]) => execFileSync('git', a, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
-const COMMIT = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.', '../client') ? '-dirty' : '');
+const COMMIT = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '-dirty' : '');
 
 export default defineConfig({
   root: import.meta.dirname,
   base: '/v2/',
   plugins: [v1I18n(), staticShell()],
   define: { __COMMIT__: JSON.stringify(COMMIT) },
-  resolve: { alias: { '@v1': V1 } },
+  resolve: { alias: { '@shared': SHARED } },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
-  // v1 modules live outside this folder.
-  server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://localhost:3000', '/socket.io': { target: 'ws://localhost:3000', ws: true } } },
+  server: { proxy: { '/api': 'http://localhost:3000', '/socket.io': { target: 'ws://localhost:3000', ws: true } } },
   test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },
 } as Parameters<typeof defineConfig>[0]);

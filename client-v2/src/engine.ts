@@ -10,7 +10,7 @@ export const engine = new EngineManager({
   // path whose CSP may compile WASM.
   createHost: async (onState) => {
     if (!getClient()?.socket) throw new Error('NO_SOCKET');
-    const { EngineHost } = await import('@v1/js/engine/engine-host.js');
+    const { EngineHost } = await import('@shared/js/engine/engine-host.js');
     const sock = getClient()?.socket;
     if (!sock) throw new Error('NO_SOCKET');
     return new EngineHost(sock, { onState });

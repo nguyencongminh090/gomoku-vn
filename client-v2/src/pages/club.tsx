@@ -3,7 +3,7 @@
  * members, and for staff requests / settings / log. The chat (club-chat.tsx) and the calendar (club-calendar.tsx) are REST
  * polling like v1 (a second socket would evict the lobby's).
  */
-import '@v1/js/avatar-crop.js';
+import '@shared/js/avatar-crop.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
 import { Events } from '../club-calendar';

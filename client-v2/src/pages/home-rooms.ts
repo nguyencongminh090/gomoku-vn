@@ -3,8 +3,8 @@
  * own renderer (client/js/rooms-h.js). The node is built once per socket client and re-attached on the next visit:
  * rooms-h binds window listeners it cannot give back.
  */
-import '@v1/js/room-rules-guide.js';
-import '@v1/js/rooms-h.js';
+import '@shared/js/room-rules-guide.js';
+import '@shared/js/rooms-h.js';
 import { t } from '../i18n';
 import { navigate, roomPath } from '../router';
 import { me } from '../socket';

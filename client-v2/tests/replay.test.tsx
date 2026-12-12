@@ -134,7 +134,7 @@ vi.mock('../src/v1', async (orig) => {
   };
 });
 
-vi.mock('@v1/js/engine/engine-host.js', () => ({
+vi.mock('@shared/js/engine/engine-host.js', () => ({
   EngineHost: h.FakeEngineHost,
 }));
 

@@ -4,9 +4,9 @@
  * Keeps v1's imperative BoardRenderer mount (no Preact stone loops), MoveTree variations,
  * ReplayCore time/share helpers, keyboard shortcuts, deep-link ?move=N, cheat report,
  */
-import '@v1/css/replay.css';
+import '@shared/css/replay.css';
 import './replay.css';
-import ReplayCoreMod from '@v1/js/replay-core.js';
+import ReplayCoreMod from '@shared/js/replay-core.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from '../i18n';

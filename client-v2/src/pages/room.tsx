@@ -1,9 +1,9 @@
-import '@v1/css/lobby.css';
-import '@v1/css/room.css';
-import '@v1/css/shell.css';
-import '@v1/css/game.css';
-import '@v1/css/settings-panel.css';
-import '@v1/css/room-arena.css';
+import '@shared/css/lobby.css';
+import '@shared/css/room.css';
+import '@shared/css/shell.css';
+import '@shared/css/game.css';
+import '@shared/css/settings-panel.css';
+import '@shared/css/room-arena.css';
 import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';

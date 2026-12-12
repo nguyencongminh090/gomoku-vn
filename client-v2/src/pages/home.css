@@ -3,13 +3,13 @@
  * One file on purpose: imported one by one from home.tsx, Vite moved lobby.css + shell.css (shared with the room) into
  * a chunk loaded after home-hero.css, so shell.css's `.zen-hero__eyebrow { display: none }` beat the landing's phone rule.
  */
-@import '@v1/css/lobby.css';
-@import '@v1/css/lobby-zen.css';
-@import '@v1/css/shell.css';
-@import '@v1/css/rules-guide.css';
-@import '@v1/css/rooms-hall.css';
-@import '@v1/css/rooms-h.css';
-@import '@v1/css/home-hero.css';
+@import '@shared/css/lobby.css';
+@import '@shared/css/lobby-zen.css';
+@import '@shared/css/shell.css';
+@import '@shared/css/rules-guide.css';
+@import '@shared/css/rooms-hall.css';
+@import '@shared/css/rooms-h.css';
+@import '@shared/css/home-hero.css';
 
 
 /* ══ #613 signed-out landing: the home screen, then the intro. Mockup: features/public-landing/mockup-home/ ══ */

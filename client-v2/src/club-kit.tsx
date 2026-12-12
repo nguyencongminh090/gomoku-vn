@@ -1,6 +1,6 @@
 /** club-kit.tsx — shared parts of the club pages (client/js/club-kit.js): crest, generated banner, my-clubs rail, error text. */
-import '@v1/css/club.css';
-import '@v1/css/platform.css';
+import '@shared/css/club.css';
+import '@shared/css/platform.css';
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n';
 import { clubPath } from './router';
