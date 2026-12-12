@@ -19,7 +19,7 @@ const crypto = require('crypto');
 const database = require('../db/database');
 const roles = require('../utils/roles');
 const dmText = require('./DmText');
-const coords = require('../../client/js/coords');
+const coords = require('../../client-v2/src/shared/js/coords');
 const { verifyAnswers } = require('./PuzzleVerifier');
 
 const RULES = require('./rules').PUZZLE_RULES;

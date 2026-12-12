@@ -18,7 +18,9 @@ const fs = require('fs');
 const path = require('path');
 
 const CLIENT_DIR = path.join(__dirname, '..');
-const read = (...p) => fs.readFileSync(path.join(CLIENT_DIR, ...p), 'utf8');
+const PUBLIC_DIR = path.join(__dirname, '..', '..', 'public'); // #638: fonts moved out of client/
+const inRoot = (...p) => (fs.existsSync(path.join(CLIENT_DIR, ...p)) ? CLIENT_DIR : PUBLIC_DIR);
+const read = (...p) => fs.readFileSync(path.join(inRoot(...p), ...p), 'utf8');
 
 const SESSION_JS = read('js', 'session.js');
 const API_EARLY_JS = read('js', 'api-early.js');
@@ -169,7 +171,7 @@ describe('index.html <head> ordering', () => {
     for (const l of links) {
       expect(l).toMatch(/\scrossorigin[\s>]/);
       const href = l.match(/href="([^"]+)"/)[1];
-      expect(fs.existsSync(path.join(CLIENT_DIR, href))).toBe(true);
+      expect(fs.existsSync(path.join(inRoot(href), href))).toBe(true);
       const family = href.split('/')[2];
       expect(['nunito']).toContain(family);
       const css = read('vendor', 'fonts', family, 'style.css');

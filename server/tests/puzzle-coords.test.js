@@ -2,7 +2,7 @@
 
 /** coords.js (TODO.md #203): letter + sequence-number notations, row direction, list parsing. */
 
-const coords = require('../../client/js/coords');
+const coords = require('../../client-v2/src/shared/js/coords');
 
 const N = 15;
 
@@ -83,7 +83,7 @@ describe('other board sizes (17, 19, 20)', () => {
 });
 
 describe('parseSetup (free-form paste)', () => {
-  const C = require('../../client/js/coords.js');
+  const C = require('../../client-v2/src/shared/js/coords.js');
   it('alternates colours when no keyword, any separators', () => {
     const r = C.parseSetup('1. h8, (i9)  H10\nj11', 15);
     expect(r.stones.map((s) => s.color)).toEqual(['BLACK', 'WHITE', 'BLACK', 'WHITE']);

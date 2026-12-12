@@ -10,7 +10,7 @@
  * profanity-filter.test.js.
  */
 
-jest.mock('../../client/js/profanity-filter', () => ({
+jest.mock('../../client-v2/src/shared/js/profanity-filter', () => ({
   filterMessage: jest.fn(text => text),
 }));
 

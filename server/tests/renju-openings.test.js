@@ -1,6 +1,6 @@
 'use strict';
 // #425 — the 26 RIF openings are recognised by name under every rotation/reflection; anything else is free-open (null).
-const { OPENINGS, detectOpening } = require('../../client/js/renju-openings');
+const { OPENINGS, detectOpening } = require('../../client-v2/src/shared/js/renju-openings');
 
 const SIZE = 15;
 const C = 7;

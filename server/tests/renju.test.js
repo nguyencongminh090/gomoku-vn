@@ -1,6 +1,6 @@
 'use strict';
 // #425 — Black's forbidden moves (RIF s.9). Pure module shared with the client.
-const Renju = require('../../client/js/renju');
+const Renju = require('../../client-v2/src/shared/js/renju');
 
 const N = 15;
 /** Board from stone lists: B/W = [[x, y], ...], X = walls. */

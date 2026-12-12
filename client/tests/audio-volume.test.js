@@ -143,7 +143,7 @@ describe('move sample asset', () => {
     const url = load().constructor.MOVE_SAMPLE_URL || '';
     const rel = url.split('?')[0];
     expect(rel).toBe('assets/sounds/move.mp3');
-    const buf = fs.readFileSync(path.join(__dirname, '..', rel));
+    const buf = fs.readFileSync(path.join(__dirname, '..', '..', 'public', rel));
     const id3 = buf.toString('ascii', 0, 3) === 'ID3';
     const sync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
     expect(id3 || sync).toBe(true);

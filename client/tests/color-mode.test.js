@@ -27,7 +27,7 @@ function clearCookies() {
 function runPreload() {
   document.documentElement.removeAttribute('data-mode');
   document.documentElement.removeAttribute('data-skin');
-  window.eval(read('skin-preload.js'));
+  window.eval(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'skin-preload.js'), 'utf8')); // #638: moved to public/
 }
 
 beforeEach(() => {
