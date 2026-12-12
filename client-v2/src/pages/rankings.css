@@ -1,0 +1,104 @@
+.rk-page, .rk-page *, .rk-page *::before, .rk-page *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto;
+}
+.rk-page { font-variant-numeric: tabular-nums; }
+.rk-page .pintro, .rk-filters, .rk-id, .rk-score, .rk-place, .rk-goal, .rk-week h2,
+.rk-week li, .rk-rivals li { display: flex; align-items: center; gap: 8px; }
+.rk-page .pintro { gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.rk-filters { gap: 12px; margin-bottom: 20px; }
+.rk-filters .ui-select { width: auto; min-width: 150px; }
+.rk-filters .psearch { margin-left: auto; min-width: 0; }
+.rk-filters input { min-width: 0; flex: 1; }
+.rk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 328px; align-items: start; gap: 20px; }
+.rk-grid aside { position: sticky; top: 72px; grid-column: 2; display: grid; gap: 12px; }
+.rk-results { grid-area: 1 / 1; min-width: 0; }
+.rk-page ol { list-style: none; margin: 0; padding: 0; }
+.rk-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rk-grid .ppanel { padding: 16px; border: 1px solid var(--c-border); }
+.rk-week li, .rk-rivals li { gap: 12px; min-height: 44px; font-size: var(--text-sm); }
+.rk-week li + li, .rk-rivals li + li { margin-top: 8px; }
+.rk-rivals li > b:first-child { color: var(--c-ink-2); }
+.rk-week h2 { font-size: var(--text-md); margin-bottom: 8px; }
+.rk-week h2 .icon { color: var(--c-success); }
+.rk-page .rk-policy { margin: 0 4px; }
+.rk-stats { display: flex; gap: 16px; justify-content: space-between; font-size: var(--text-sm); color: var(--c-ink-2); }
+.rk-stats strong { display: block; font-size: calc(24px * var(--fs-scale, 1)); color: var(--c-ink); }
+.rk-goal { margin: 12px 0 0; padding: 8px 12px; background: var(--c-brand-light); border-radius: var(--radius); font-weight: 700; font-size: var(--text-sm); }
+.rk-goal .icon { flex-shrink: 0; }
+.rk-page .rk-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; flex: 1; }
+.rk-page .rk-name:hover { text-decoration: underline; }
+.rk-badge { display: block; width: fit-content; background: var(--c-warning-bg); color: var(--c-warning); padding: 2px 6px; border-radius: var(--radius); margin-top: 4px; font-size: var(--text-xs); font-weight: 700; white-space: normal; }
+#rk-pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rk-medal { display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(var(--medal), transparent 78%), var(--c-surface); }
+.rk-medal--1 { --medal: var(--c-medal-gold); }
+.rk-medal--2 { --medal: var(--c-medal-silver); }
+.rk-medal--3 { --medal: var(--c-medal-bronze); }
+.rk-place { background: var(--medal); padding: 2px 12px; border-radius: var(--ctl-r-pill); }
+.rk-medal .pav { width: 56px; height: 56px; margin: 8px 0; font-size: 20px; }
+.rk-medal .rk-id { max-width: 100%; }
+.rk-score strong { font-size: calc(22px * var(--fs-scale, 1)); }
+.rk-score b { font-size: var(--text-sm); }
+.rk-flag { flex: none; font-size: 16px; }
+.rk-flag--code { font-size: var(--text-xs); }
+.rk-player { min-width: 0; }
+#rk-wrap .rk-id { max-width: 220px; }
+#rk-wrap .ptbl__club a { display: block; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+#rk-wrap .ptbl th, #rk-wrap .ptbl td { padding: 12px 8px; }
+#rk-wrap .ptbl th, #rk-wrap .ptbl td:first-child { color: var(--c-ink-2); }
+.rk-page .rk-play { flex: none; }
+.rk-rivals .rk-play, #rk-wrap .rk-play { width: 36px; padding: 0; }
+.rk-rivals .rk-play span, #rk-wrap .rk-play span { display: none; }
+@media (min-width: 901px) and (max-width: 1120px) {
+  #rk-wrap .ptbl__club, #rk-wrap .ptbl__games { display: none; }
+  #rk-wrap .rk-id { max-width: 170px; }
+}
+@media (max-height: 680px) { .rk-grid aside { position: static; } }
+@media (max-width: 900px) {
+  .rk-grid { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .rk-grid aside { display: contents; }
+  #rk-mine { position: sticky; top: 56px; z-index: 2; padding: 8px 16px; }
+  .rk-stats strong { font-size: 20px; }
+  .rk-goal { margin-top: 4px; padding: 4px 8px; }
+  .rk-grid .rk-rivals { padding: 4px 16px; }
+  .rk-rivals li + li { margin-top: 4px; }
+  .rk-page .pintro { margin-bottom: 8px; }
+  .rk-filters { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+  .rk-filters .pseg { grid-column: 1 / -1; display: flex; }
+  .rk-filters .pseg__opt { flex: 1 0 auto; padding-inline: 6px; min-height: 44px; }
+  .rk-filters .ui-select { min-width: 0; min-height: 44px; }
+  .rk-filters .psearch { margin: 0; }
+  .rk-filters input { width: 100%; }
+  .rk-page .rk-policy { order: 2; }
+  .rk-grid .rk-week { padding: 8px 12px; }
+  .rk-week h2 { font-size: var(--text-sm); margin-bottom: 4px; }
+  .rk-week ol { display: flex; gap: 8px; }
+  .rk-week li { flex: 1; min-width: 0; display: block; min-height: 0; font-size: var(--text-xs); }
+  .rk-week li + li { margin: 0; }
+  .rk-week li .pav { display: none; }
+  .rk-week .pnote { margin: 0; }
+  .rk-page :is(a, button) { scroll-margin-block: 220px 90px; }
+}
+@media (max-width: 700px) {
+  #rk-pod { gap: 6px; }
+  .rk-grid .rk-medal { padding: 8px 4px; gap: 4px; }
+  .rk-medal .pav { width: 40px; height: 40px; font-size: 16px; }
+  .rk-medal .rk-name { font-size: var(--text-sm); }
+  .rk-medal .rk-play { padding: 4px 8px; min-height: 36px; font-size: var(--text-xs); }
+  .rk-medal .rk-play .icon, .rk-flag, #rk-wrap .ptbl__club { display: none; }
+  .rk-score { gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .rk-score strong { font-size: 16px; }
+  .rk-score b { font-size: var(--text-xs); }
+  #rk-wrap .rk-id { max-width: none; }
+  #rk-wrap .rk-player { flex: 1; width: 0; }
+  #rk-wrap .rk-name { white-space: normal; overflow-wrap: anywhere; }
+  #rk-wrap .ptbl th, #rk-wrap .ptbl td { padding-inline: 6px; }
+}
+
+@media (max-width: 380px) {
+  .rk-filters .pseg { gap: 4px; }
+  .rk-filters .pseg__opt { font-size: 13px; padding-inline: 4px; }
+}
+@media (max-height: 500px) { #rk-mine { position: static; } }
+.rk-loading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
