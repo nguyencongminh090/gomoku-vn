@@ -1,5 +1,5 @@
 # F634 — Retire v1 code (inventory first, staged deletion)
-**Status:** OPEN — stage 1 done 2026-12-12 (branch `feature/drop-legacy-game-move`, not merged); stages 2-3 = #635/#636; stage 4 = owner's call
+**Status:** ✅ CLOSED 2026-12-12 as umbrella on user request. Stage 1 done (dev 1d813c38), stage 2 = #635 done, stage 3 = #636 open, stage 4 (delete `client/`, drop V2_ROOT rollback) NOT done: owner's call, needs its own item.
 **Area:** client/ (331 files, ~88k lines), server/v2/serve.js, server/v2/shell.js, server/index.js, server/config.js, server/seo/*, client/tests
 **From:** user "dọn dẹp code v1", v2 live at / since 2026-12-10   **Depends:** F599 (rollback window), F631 item 5
 
