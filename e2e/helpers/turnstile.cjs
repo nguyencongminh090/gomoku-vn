@@ -3,6 +3,7 @@
 if (process.env.NODE_ENV !== 'test' || !process.env.GOMOKU_DB_PATH || !process.env.PORT) {
   throw new Error('Turnstile fixture requires an isolated test server');
 }
+process.env.TURNSTILE_ENABLED = 'true';
 process.env.TURNSTILE_SITE_KEY = 'local-fixture';
 process.env.TURNSTILE_SECRET_KEY = 'local-secret';
 process.env.TURNSTILE_HOSTNAME = 'localhost';

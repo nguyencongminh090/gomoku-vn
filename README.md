@@ -19,7 +19,7 @@ Security has been treated as an ongoing hardening effort (see `docs/fix-log.md` 
 - **Session-based auth, not tokens in `localStorage`.** Identity is backed by server-side session rows (`sessions` table), referenced by an **HttpOnly, `SameSite=Lax`** cookie — JavaScript cannot read the credential, and the cookie is not sent cross-site. `Secure` is set automatically whenever the request actually arrived over HTTPS. The project migrated off client-readable JWTs for this exact reason; a short legacy-JWT verification path remains only for in-flight session upgrades during the transition and does not read `localStorage` on the server.
 - **Password hashing** via bcrypt at 12 rounds; no plaintext or reversibly-encrypted passwords are ever stored.
 - **Content-Security-Policy** enforced through Helmet (`server/config/csp.js`, unit-tested independently of the running server): scripts limited to the app, Cloudflare Insights and Turnstile, no inline scripts, `object-src 'none'`, `frame-ancestors 'self'`.
-- **Socket tickets**. Each new game socket, including spectator and guest connections, needs a single-use ticket for its session and route. A successful Turnstile challenge grants ten minutes of ticket issuance. An admitted client still receives the board.
+- **Socket tickets**. Each new game socket, including spectator and guest connections, needs a single-use ticket for its session and route. When `TURNSTILE_ENABLED=true`, ticket issuance also requires a Cloudflare Turnstile challenge (granting ten minutes of issuance). An admitted client still receives the board.
 - **CSWSH protection**: every Socket.IO handshake's `Origin` header is checked against an explicit allow-list (`CORS_ORIGIN`, or `localhost`/`127.0.0.1` in dev) before a connection is accepted.
 - **Abuse-resistant rate limiting** at multiple layers: `express-rate-limit` on auth endpoints, a per-IP cap on concurrent room creation, and a per-socket event-flood guard that force-disconnects clients exceeding a sustained events/second threshold.
 - **Correct proxy trust.** `trust proxy` is scoped to `'loopback'` (matching the project's Cloudflare Tunnel deployment) rather than blanket-trusting `X-Forwarded-For` — a client that could reach the port directly cannot spoof its IP to dodge rate limits or room quotas.
@@ -48,15 +48,16 @@ cd gomoku-vn
 npm install
 ```
 
-Set the three Turnstile variables before serving live sockets. The page requests a challenge for action `socket_ticket`. A missing configuration or unavailable verifier prevents new grants. For isolated browser tests see [the local fixture](e2e/README.md).
+Cloudflare Turnstile is **off by default**. To require a Turnstile challenge (action `socket_ticket`) before issuing socket tickets, set `TURNSTILE_ENABLED=true` along with the three `TURNSTILE_*` variables below. When enabled, a missing configuration or unavailable verifier fails closed (`503`). For isolated browser tests see [the local fixture](e2e/README.md).
 
 | Variable | Purpose | Default |
 |---|---|---|
 | `PORT` | HTTP server port | `3000` |
 | `JWT_SECRET` | Secret for the legacy session-upgrade path (must be set outside `NODE_ENV=test`) | none — startup fails without it |
-| `TURNSTILE_SITE_KEY` | Public key for a Cloudflare Turnstile widget on the page host | required |
-| `TURNSTILE_SECRET_KEY` | Server-only secret for Siteverify | required |
-| `TURNSTILE_HOSTNAME` | Exact page hostname, e.g. `play3cr.win`, without scheme or port | required |
+| `TURNSTILE_ENABLED` | Set to `true` or `1` to require Cloudflare Turnstile on `/api/socket-ticket` | off |
+| `TURNSTILE_SITE_KEY` | Public key for a Cloudflare Turnstile widget on the page host | required when `TURNSTILE_ENABLED` |
+| `TURNSTILE_SECRET_KEY` | Server-only secret for Siteverify | required when `TURNSTILE_ENABLED` |
+| `TURNSTILE_HOSTNAME` | Exact page hostname, e.g. `play3cr.win`, without scheme or port | required when `TURNSTILE_ENABLED` |
 | `CORS_ORIGIN` | Allowed Socket.IO/session-cookie origin(s), comma-separated | `*` in dev, `localhost`/`127.0.0.1` only otherwise — **must be set to your real origin(s) in any non-localhost deployment**, or every socket handshake is silently rejected |
 | `MAX_ROOMS` | Max concurrent rooms | `50` |
 | `MAX_ROOMS_PER_IP` | Max rooms a single IP can create | `3` |
