@@ -1,5 +1,5 @@
 # F571 — V2 architecture: A-lite (Preact SPA + Vite + TS + Zod; keep Express + SQLite)
-**Status:** OPEN (parent; steps 1–3 ✅: F572, F573, F579, F581–F585 on `dev`; F580, F586, F587, F589, B590 on `feature/v2-spa`; step 4 active: F591–F599, `client/` features frozen 2026-12-09)
+**Status:** ✅ CLOSED 2026-12-12 — steps 1–4 done (F572–F604 all closed); v2 SPA live at `/` on prod since 2026-12-10 (V2_ROOT on, dry run + on/off rollback rehearsed in F599); feature/v2-spa merged to dev. Not verified here: Firefox/real-phone pass (F600, owner accepted).
 **Area:** `client/**`, `server/index.js`, `server/routes/**`, `server/socket/**`, `ops/vps/update-gomoku.sh`, `package.json`, `vite.config.*`
 **From:** user request + [features/v2-architecture](../../features/v2-architecture/planning.md), 2026-12-07   **Depends:** F572, F573
 

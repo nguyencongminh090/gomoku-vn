@@ -1,3 +1,4 @@
+- ✅ **#571.** V2 architecture A-lite: SPA + multi-thread engine, keep Express + SQLite (parent) `[Model: Opus]` — [detail](docs/todo/F571-v2-architecture-react-fastify-drizzle-pg.md)
 - ✅ **#625.** First render leaves extra server root nodes in #app `[Model: Opus]` — [detail](B625-preact-root-leftover-ssr-nodes.md)
 - ✅ **#626.** Desktop home slide 3: five stones as personal progress `[Model: Sonnet]` — [detail](F626-home-five-stones-progress.md)
 - ✅ **#629.** Remove dead matchmade-session room code left by quick match `[Model: Sonnet]` — [detail](F629-remove-matchmade-room-code.md)
