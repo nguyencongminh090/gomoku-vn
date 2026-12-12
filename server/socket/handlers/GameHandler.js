@@ -83,6 +83,7 @@ function register(io, socket) {
   socket.on('game:move', (payload, ack) => onMove(payload, ack));
 
   function onMove(payload = {}, ack) {
+    if (!socket.ticketVerified) return;
     // TEMP (TODO.md #167): monotonic mark for when this move packet was
     // received, taken before any validation so it reflects arrival, not
     // processing.
@@ -256,6 +257,7 @@ function register(io, socket) {
   // reconnect path builds (buildRoomStatePayload), so there is exactly one
   // state-rebuild path on the client instead of two that can drift.
   onValidated(socket, 'game:resync', gameNoPayloadSchema, () => {
+    if (!socket.ticketVerified) return;
     const room = roomManager.getRoomByUser(user.userId);
     // Not in a room: nothing to resync, and nothing to fail loudly about
     // either — a stale timer firing after the player left is expected.
@@ -270,6 +272,7 @@ function register(io, socket) {
   // ── game:swap2_place ─────────────────────────────────────────────────────
 
   onValidated(socket, 'game:swap2_place', gameSwap2PlaceSchema, (payload) => {
+    if (!socket.ticketVerified) return;
     const room = roomManager.getRoomByUser(user.userId);
     if (!room || !room.gameState || !room.gameState.hasOpening()) {
       socket.emit('game:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });

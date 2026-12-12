@@ -22,6 +22,7 @@
  *  - Who goes direct: CF-IPCountry ∈ DIRECT_SOCKET_COUNTRIES (default VN), logged-in session.
  */
 
+const tickets = require('./socket-ticket');
 const crypto = require('crypto');
 const net = require('net');
 const config = require('../config');
@@ -158,7 +159,9 @@ function engineMiddleware(cfg, sessionManager) {
     const live = (t) => (t && sessionManager.getValidSession(t.sessionId) ? t : null);
     const cookie = parseCookies(req.headers.cookie)[DIRECT_COOKIE];
     const t = live(consumeNonce(queryParam(req, 'gvn_n'))) || live(cookie && open(cookie, KIND_DIRECT));
-    if (t) req.gvnDirect = { sessionId: t.sessionId, country: t.country };
+    if (t && tickets.consume(queryParam(req, 'gvn_t'), t.sessionId, 'direct')) {
+      req.gvnDirect = { sessionId: t.sessionId, country: t.country };
+    }
     next();
   };
 }

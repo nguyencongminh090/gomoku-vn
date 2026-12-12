@@ -72,6 +72,7 @@ beforeAll((done) => {
   io = new Server(server);
   io.use((s, next) => {
     const a = (s.handshake && s.handshake.auth) || {};
+    s.ticketVerified = true;
     s.user = {
       userId: a.uid,
       displayName: a.displayName || String(a.uid).toUpperCase(),

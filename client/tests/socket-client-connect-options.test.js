@@ -107,17 +107,10 @@ describe('SocketClient connect options (TODO #131)', () => {
     expect(options.tryAllTransports).toBe(true);
   });
 
-  test('keeps the unbounded reconnect loop and its backoff bounds', () => {
-    expect(options.reconnection).toBe(true);
-    expect(options.reconnectionAttempts).toBe(Infinity);
-    expect(options.reconnectionDelay).toBe(1000);
-    expect(options.reconnectionDelayMax).toBe(5000);
-  });
-
-  test('a dead attempt is abandoned before the backoff ceiling makes retrying cheap', () => {
-    // The fix only pays off if `timeout` is what ends a hung attempt; if it
-    // ever crept below reconnectionDelayMax the client would thrash instead.
-    expect(options.timeout).toBeGreaterThan(options.reconnectionDelayMax);
+  test('each transport waits for issuance, including retries', () => {
+    expect(options.autoConnect).toBe(false);
+    expect(options.reconnection).toBe(false);
+    expect(options.timeout).toBeGreaterThan(5000);
   });
 
   test('keeps cookie-based handshake auth (TODO #68)', () => {
@@ -126,9 +119,9 @@ describe('SocketClient connect options (TODO #131)', () => {
   });
 
   // ── Auth-payload edge cases ───────────────────────────────────────────────
-  test('a leftover pre-#68 localStorage token still rides along as auth.token', () => {
+  test('a leftover pre-#68 localStorage token is never sent over the socket', () => {
     const { options: withLegacy } = constructAndCaptureOptions({ legacyToken: 'legacy-jwt' });
-    expect(withLegacy.auth).toEqual({ token: 'legacy-jwt', clientId: expect.any(String), page: 'lobby', roomPage: false });
+    expect(withLegacy.auth).toEqual({ clientId: expect.any(String), page: 'lobby', roomPage: false });
     expect(withLegacy.timeout).toBe(12000);
   });
 

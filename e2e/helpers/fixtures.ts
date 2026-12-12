@@ -56,6 +56,17 @@ async function addV2Handles(ctx: BrowserContext) {
   });
 }
 
+async function mockTurnstile(ctx: BrowserContext) {
+  if (process.env.E2E_TURNSTILE !== '1') return;
+  await ctx.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.turnstile = { render(el, opts) {
+      if (opts.sitekey === 'local-fixture' && opts.action === 'socket_ticket') opts.callback('local-response');
+      else opts['error-callback']();
+    }, remove() {} };`,
+  }));
+}
+
 export const test = base.extend<{ _leaveRoomsOnClose: void }>({
   _leaveRoomsOnClose: [async ({ browser }, use) => {
     const original = browser.newContext.bind(browser);
@@ -63,6 +74,7 @@ export const test = base.extend<{ _leaveRoomsOnClose: void }>({
     (browser as any).newContext = async (...args: any[]) => {
       const ctx: BrowserContext = await (original as any)(...args);
       opened.add(ctx);
+      await mockTurnstile(ctx);
       if (UI_V2) await addV2Handles(ctx);
       const close = ctx.close.bind(ctx);
       let leaving = false;
@@ -87,6 +99,7 @@ export const test = base.extend<{ _leaveRoomsOnClose: void }>({
   }, { auto: true }],
 
   context: async ({ context }, use) => {
+    await mockTurnstile(context);
     if (UI_V2) await addV2Handles(context);
     await use(context);
   },

@@ -10,7 +10,7 @@
  * casual rooms' `roomId`-keyed Socket.io rooms.
  *
  * Events handled:
- *   tmatch:move / tmatch:swap2_place / tmatch:swap2_choice / tmatch:resign
+ *   tmatch:move2 / tmatch:swap2_place / tmatch:swap2_choice / tmatch:resign
  *   tmatch:draw_offer / tmatch:draw_accept / tmatch:draw_decline
  *   tmatch:subscribe / tmatch:unsubscribe — enter / detach from a match page (F572)
  *   live_matches:subscribe / live_matches:unsubscribe — cross-tournament
@@ -881,7 +881,6 @@ function register(io, socket) {
   });
 
   // #560: same path as the room's `game:move2` — positional frame in, ack out, moveId makes a retry idempotent.
-  // `tmatch:move` (object, no ack) stays for a tab still running the old client.
   // Frame: [x, y, moveId, pairingId] (the room derives the room from the user; a user can sit in
   // several live matches here, so the pairing travels with the move). tournamentId comes from the match.
   socket.on('tmatch:move2', (arr, ack) => {
@@ -890,9 +889,9 @@ function register(io, socket) {
     if (live) m.tournamentId = live.tournamentId;
     onMove(m, ack);
   });
-  socket.on('tmatch:move', (payload, ack) => onMove(payload, ack));
 
   function onMove(payload = {}, ack) {
+    if (!socket.ticketVerified) return;
     const hasAck = typeof ack === 'function';
     const fail = (message, code) => {
       if (hasAck) ack({ error: message, code });
@@ -967,6 +966,7 @@ function register(io, socket) {
   }
 
   onValidated(socket, 'tmatch:swap2_place', T.tmatchSwap2PlaceSchema, (payload) => {
+    if (!socket.ticketVerified) return;
     const match = getOwnMatch(payload.pairingId, payload.tournamentId);
     if (!match || !match.engine.hasOpening()) {
       socket.emit('tmatch:error', { message: 'Không có ván Swap2 đang diễn ra.', code: 'NO_ACTIVE_SWAP2' });

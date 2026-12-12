@@ -14,8 +14,7 @@
  * session:kicked actually end a session instead of merely closing a socket.
  */
 
-const jwt    = require('jsonwebtoken');
-const config = require('../config');
+const tickets = require('../socket/socket-ticket');
 const logger = require('../utils/logger');
 const { clientInfoFromSocket } = require('../utils/geo');
 const sessionManager = require('../managers/SessionManager');
@@ -30,14 +29,7 @@ const directRoute = require('../socket/direct-route');
  * Verifies the session cookie and attaches the identity to req.user.
  * Responds 401 if there is no valid session.
  *
- * ⚠ CSRF: this is currently mounted on NO route. The credential it reads is a
- * cookie, which the browser attaches automatically — so the first
- * state-changing route this is ever added to needs CSRF protection (an
- * anti-forgery token, or an equivalent Origin/Sec-Fetch-Site check). The
- * SameSite=Lax attribute set in utils/session-cookie.js blocks the usual
- * cross-site POST, but do not treat that single layer as the whole answer.
- * See features/jwt-httponly-cookie/planning.md Q4. (/api writes are already
- * covered by middleware/origin-guard.js, #350.)
+ * Mounted behind the /api Origin guard.
  */
 function verifyToken(req, res, next) {
   const sessionId = readSessionIdFromHeader(req.headers.cookie);
@@ -95,14 +87,6 @@ function isAllowedOrigin(origin) {
 /**
  * Resolves the session cookie sent with the handshake and attaches the
  * identity to socket.user. Calls next(new Error(...)) to reject.
- *
- * During the migration window this also accepts a legacy JWT in
- * handshake.auth.token, so tabs still open with a pre-#68 token are not
- * dropped mid-game. The cookie always wins when both are present — the
- * fallback must never be a way to bypass a revoked session. Remove the
- * fallback once the window closes (planning.md step 12); leaving it in place
- * permanently would undo the point of the change, since an attacker able to
- * run JS could then supply auth.token themselves.
  */
 function verifySocketToken(socket, next) {
   const { ip, geo } = clientInfoFromSocket(socket);
@@ -112,75 +96,32 @@ function verifySocketToken(socket, next) {
     return next(new Error('AUTH_ORIGIN'));
   }
 
-  // #415: a handshake on the direct listener authenticates only with what direct-route's engine
-  // middleware resolved (HttpOnly direct cookie or one-time nonce) — no session cookie reaches that
-  // host. AUTH_TICKET, not AUTH_INVALID: the client falls back to the CF path, not to login.
-  const direct = directRoute.readConfig();
-  if (direct.enabled && directRoute.isDirectRequest(socket.request, direct.port)) {
-    const d = socket.request.gvnDirect;
-    const session = d && sessionManager.getValidSession(d.sessionId);
-    if (!session) {
-      logger.warn('[Auth] Direct socket rejected: no valid direct credential', { ip });
-      return next(new Error('AUTH_TICKET'));
-    }
-    socket.user = session;
-    socket.sessionId = session.sessionId;
+  const cfg = directRoute.readConfig();
+  const direct = cfg.enabled && directRoute.isDirectRequest(socket.request, cfg.port);
+  const { headers, auth, query } = socket.handshake;
+  // The engine already consumed the direct ticket. Claim the resolved
+  // credential once, even if a client reopens "/" on the same transport.
+  const credential = direct && socket.request.gvnDirect;
+  if (direct) delete socket.request.gvnDirect;
+  const id = direct ? credential?.sessionId : readSessionIdFromHeader(headers?.cookie);
+  const session = id && sessionManager.getValidSession(id);
+  if (!session) return next(new Error(direct ? 'AUTH_TICKET' : id ? 'AUTH_INVALID' : 'AUTH_REQUIRED'));
+  if (!direct && !tickets.consume(query?.gvn_t, id, 'cf')) return next(new Error('AUTH_TICKET'));
+
+  if (typeof auth?.roomPage !== 'boolean') logger.warn('[Auth] Missing roomPage', { ip });
+  socket.user = session;
+  socket.sessionId = session.sessionId;
+  socket.ticketVerified = true;
+  if (direct) {
     socket.data.route = 'direct';
-    // cf-* were stripped on this listener; restore the country the token carries (issued from a
-    // CF-IPCountry we could trust) so geo logging keeps working.
-    if (d.country) socket.handshake.headers['cf-ipcountry'] = d.country;
-    sessionManager.touchSession(session.sessionId);
-    if (!session.isGuest && session.userId) {
-      const directInfo = clientInfoFromSocket(socket);
-      sessionManager.recordUserIp(session.userId, directInfo.ip, directInfo.geo);
-    }
-    return next();
+    if (credential.country) headers['cf-ipcountry'] = credential.country;
   }
-
-  const cookieHeader = socket.handshake.headers && socket.handshake.headers.cookie;
-  const sessionId = readSessionIdFromHeader(cookieHeader);
-
-  if (sessionId) {
-    const session = sessionManager.getValidSession(sessionId);
-    if (session) {
-      socket.user = session;
-      socket.sessionId = session.sessionId;
-      sessionManager.touchSession(session.sessionId);
-      if (!session.isGuest && session.userId) {
-        sessionManager.recordUserIp(session.userId, ip, geo);
-      }
-      return next();
-    }
-    // A cookie was presented and it is dead (revoked, expired, unknown).
-    // Do NOT fall through to the legacy token: falling through is exactly how
-    // a revoked session would come back to life.
-    logger.warn('[Auth] Socket rejected: session cookie not valid', { ip, geo });
-    return next(new Error('AUTH_INVALID'));
+  sessionManager.touchSession(session.sessionId);
+  if (!session.isGuest && session.userId) {
+    const info = direct ? clientInfoFromSocket(socket) : { ip, geo };
+    sessionManager.recordUserIp(session.userId, info.ip, info.geo);
   }
-
-  // ── Legacy JWT fallback — migration window only ────────────────────────
-  const legacyToken = socket.handshake.auth && socket.handshake.auth.token;
-  if (!legacyToken) {
-    logger.warn('[Auth] Socket connection without session', { ip, geo });
-    return next(new Error('AUTH_REQUIRED'));
-  }
-
-  try {
-    const payload = jwt.verify(legacyToken, config.JWT_SECRET);
-    socket.user = {
-      userId: payload.userId,
-      displayName: payload.displayName,
-      isGuest: !!payload.isGuest,
-      sessionId: null, // no session row — nothing to revoke or touch
-    };
-    if (!socket.user.isGuest && socket.user.userId) {
-      sessionManager.recordUserIp(socket.user.userId, ip, geo);
-    }
-    return next();
-  } catch (err) {
-    logger.warn('[Auth] Socket invalid legacy token', { err: err.message, ip, geo });
-    return next(new Error('AUTH_INVALID'));
-  }
+  next();
 }
 
 module.exports = { verifyToken, verifySocketToken, isAllowedOrigin };

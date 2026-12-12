@@ -29,7 +29,7 @@ const { z } = require('zod');
 function mkSocket(userId = 'u1') {
   const h = {};
   return {
-    id: 's-' + userId, user: { userId, displayName: 'A', isGuest: false }, rooms: new Set(),
+    id: 's-' + userId, ticketVerified: true, user: { userId, displayName: 'A', isGuest: false }, rooms: new Set(),
     on: (e, cb) => { h[e] = cb; }, emit: jest.fn(), join: jest.fn(), leave: jest.fn(), h,
   };
 }
@@ -139,7 +139,8 @@ describe('TournamentMatchHandler', () => {
 
   test('hot-path events stay unwrapped', () => {
     const s = mkSocket(); TournamentMatchHandler.register(io, s);
-    expect(typeof s.h['tmatch:move']).toBe('function');
+    expect(s.h['tmatch:move']).toBeUndefined();
+    expect(typeof s.h['tmatch:move2']).toBe('function');
   });
 
   test.each(CTX)('%s: odd payload → NO_ACTIVE_MATCH (not bad_payload)', (ev) => {

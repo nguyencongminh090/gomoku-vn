@@ -28,14 +28,14 @@
        point of moving them up here. Order among themselves matters too —
        socket-early.js needs `io` and `SocketClient`, socket-client.js needs
        `GvnSession`. See client/js/socket-early.js for the measurement. -->
-  <script src="js/session.js?v=680d5ad4"></script>
+  <script src="js/session.js?v=b9bd1969"></script>
   <!-- #549: lobby vs public landing, decided before first paint (html.gvn-session); socket-early + index-entry read it. -->
   <script src="js/landing-gate.js?v=548ecb91"></script>
   <!-- Lobby REST calls, started during parsing and taken by the modules (TODO.md #263). Needs only
        session.js, so it runs before socket.io.min.js (~50 KB to fetch and parse) instead of after it. -->
   <script src="js/api-early.js?v=6651f14f"></script>
   <script src="/vendor/socket.io/socket.io.min.js?v=d5d79a35"></script>
-  <script src="js/socket-client.js?v=a149fd21"></script>
+  <script src="js/socket-client.js?v=8c0fc24d"></script>
   <script src="js/socket-early.js?v=4d9cb74c"></script>
   <!-- Nunito woff2, fetched with the CSS wave instead of after style.css parses (#263).
        crossorigin is required: fonts are CORS requests, a preload without it is never reused.

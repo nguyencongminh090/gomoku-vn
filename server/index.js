@@ -222,6 +222,7 @@ app.use('/api', originGuard);
 
 // REST API routes
 app.use('/api/auth', authRouter);
+app.use('/api/socket-ticket', require('./routes/socket-ticket'));
 app.use('/api/games', gamesRouter);
 app.use('/api/rankings', rankingsRouter);
 app.use('/api/home', homeRouter);
@@ -328,7 +329,7 @@ if (directCfg.enabled) {
   io.engine.on('initial_headers', directRoute.directCookieHeaders(directCfg));
 }
 
-// Apply JWT auth middleware to ALL socket connections
+// Gate the main namespace before any board emission, subscription or room broadcast
 io.use(verifySocketToken);
 
 // Rebuild live/historical tournament state from SQLite (TODO.md #77) —
