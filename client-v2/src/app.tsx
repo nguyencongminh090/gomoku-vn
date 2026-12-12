@@ -212,6 +212,12 @@ function CssScope() {
   return null;
 }
 
+// #625: Preact 11 moves reused roots into order but leaves unmatched shell nodes
+// at the end. A stable ref on the final, inert child runs once at mount.
+function trimShell(end: HTMLTemplateElement | null) {
+  while (end?.nextSibling) end.nextSibling.remove();
+}
+
 export function App() {
   return (
     <>
@@ -233,6 +239,7 @@ export function App() {
       <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
       <DmDrawer />
       <ToastStack />
+      <template ref={trimShell} />
     </>
   );
 }
