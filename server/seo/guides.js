@@ -5,7 +5,6 @@
  *
  * Full article copy, comparison tables, pure-CSS board diagrams, BreadcrumbList JSON-LD,
  * canonical + hreflang and CTAs are emitted directly in the first HTML response (zero JS required).
- * Works identically whether V2_ROOT is on or off.
  */
 
 const express = require('express');
@@ -15,7 +14,6 @@ const crypto = require('crypto');
 const { escapeHtml, buildHead } = require('./page-meta');
 const { SITE_ORIGIN } = require('../middleware/seo');
 const { langUrl, alternates } = require('./lang');
-const { pagePath } = require('./urls');
 const { DIAGRAMS, UI, GUIDE_BY_PATH, GUIDES } = require('./guides-content');
 
 const CLIENT_DIR = path.join(__dirname, '..', '..', 'client');
@@ -173,10 +171,10 @@ function renderGuideHtml(routePath, lang = 'vi', req = null) {
     jsonLd: breadcrumbJsonLd(crumbs, l),
   });
 
-  const rankingsHref = `${pre}${pagePath('/rankings')}`;
-  const clubsHref = `${pre}${pagePath('/clubs')}`;
-  const tournamentsHref = `${pre}${pagePath('/tournament')}`;
-  const loginHref = `${pre}${pagePath('/login')}`;
+  const rankingsHref = `${pre}${'/rankings'}`;
+  const clubsHref = `${pre}${'/clubs'}`;
+  const tournamentsHref = `${pre}${'/tournament'}`;
+  const loginHref = `${pre}${'/login'}`;
 
   const navLinks = [
     [ui.home, `${pre}/`, false],

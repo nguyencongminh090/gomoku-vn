@@ -5,7 +5,7 @@
 # ongoing games are saved on SIGTERM and restored at boot; waiting rooms still close). Use -y to skip the confirmation.
 #
 # v2 SPA (#599): the VPS never builds it. The PC uploads client-v2/dist.incoming (ops/vps/push-v2-dist.sh) stamped
-# with the commit it was built from. When dist.incoming exists or .env has V2_ROOT=true, the stamp must equal the
+# with the commit it was built from. The stamp of dist.incoming (or, without one, of the live dist) must equal the
 # commit being deployed, checked BEFORE anything changes; a mismatch stops the update with the app untouched.
 set -euo pipefail
 # Repo copy of the live VPS ~/update-gomoku.sh (F530). Only APP/NAME/URL/BACKUP became env overrides.
@@ -21,7 +21,6 @@ fail() { echo "FAILED: $1 (nothing further was done; app still on $(git rev-pars
 V2=client-v2
 IN=$V2/dist.incoming
 stamp() { tr -d '[:space:]' 2>/dev/null < "$1/BUILD_COMMIT" || true; }
-v2_root_on() { grep -qE '^V2_ROOT=true' "$APP/.env" 2>/dev/null; }
 
 if grep -qE '^GRACEFUL_DRAIN=(1|true)' "$APP/.env" 2>/dev/null; then
   echo "!! GRACEFUL_DRAIN on: games in progress resume after the restart; waiting rooms close."
@@ -40,12 +39,10 @@ if [ -d "$IN" ]; then
   S=$(stamp "$IN")
   [ "$S" = "$TARGET" ] || fail "v2 build in $IN is ${S:-unstamped/partial}, deploying $TARGET: rerun ops/vps/push-v2-dist.sh on the PC at that commit"
   echo "v2 build $TARGET ready in $IN"
-elif v2_root_on; then
-  S=$(stamp "$V2/dist")
-  [ "$S" = "$TARGET" ] || fail "V2_ROOT is on, live v2 build is ${S:-missing}, deploying $TARGET and no $IN: run ops/vps/push-v2-dist.sh on the PC first"
-  echo "v2 build already $TARGET"
 else
-  echo "v2 not served at / (V2_ROOT off) and no new build: skipped"
+  S=$(stamp "$V2/dist")
+  [ "$S" = "$TARGET" ] || fail "live v2 build is ${S:-missing}, deploying $TARGET and no $IN: run ops/vps/push-v2-dist.sh on the PC first"
+  echo "v2 build already $TARGET"
 fi
 
 # Old dist -> dist.prev, dist.incoming -> dist. Chunks of replaced builds are carried over for 7 days, so tabs opened
@@ -106,9 +103,7 @@ done
 echo "--- last log lines"; pm2 logs "$NAME" --lines 15 --nostream 2>&1 | tail -25
 ROLLBACK="cd $APP && git reset --hard $OLD && npm ci --omit=dev$ROLLBACK_V2 && pm2 restart $NAME"
 [ "$ok" = 1 ] || { echo "HEALTH CHECK FAILED (GET / = $code). Rollback: $ROLLBACK" >&2; exit 1; }
-if v2_root_on; then
-  live=$(curl -s -o /dev/null -D - --max-time 3 "$URL" | tr -d '\r' | sed -n 's/^[Xx]-[Vv]2-[Bb]uild: *//p')
-  [ "$live" = "$NEW" ] || { echo "HEALTH CHECK FAILED: V2_ROOT is on but / serves v2 build '${live:-none: v1 fallback}', expected $NEW. Rollback: $ROLLBACK" >&2; exit 1; }
-  echo "v2 at /: build $live"
-fi
+live=$(curl -s -o /dev/null -D - --max-time 3 "$URL" | tr -d '\r' | sed -n 's/^[Xx]-[Vv]2-[Bb]uild: *//p')
+[ "$live" = "$NEW" ] || { echo "HEALTH CHECK FAILED: / serves v2 build '${live:-none: v1 fallback}', expected $NEW. Rollback: $ROLLBACK" >&2; exit 1; }
+echo "v2 at /: build $live"
 echo "OK: $(git rev-parse --short "$OLD") -> $(git rev-parse --short "$NEW"), GET / = 200"

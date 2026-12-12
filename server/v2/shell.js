@@ -134,7 +134,7 @@ function landingHtml(t, pre, alt, langPre = '') {
 
 /**
  * #app's static content for route `name`. The room page needs the session, so it gets the nav only.
- * `app` is where the SPA lives: '/v2' (prototype) or '' (V2_ROOT, #599); client-v2/src/router.ts href() does the same.
+ * `app` is where the SPA lives: '/v2' (prototype) or '' (root, #599); client-v2/src/router.ts href() does the same.
  * `signedIn`: the request carries a session cookie (#602).
  * `summary`: {path, title, text} of the entity this URL names (#615); null renders as before.
  */

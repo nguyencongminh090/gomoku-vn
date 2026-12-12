@@ -47,7 +47,7 @@ describe('robots.txt / sitemap.xml content', () => {
     const xml = buildSitemapXml();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(sitemapPaths()).toEqual([
-      '/', '/rankings.html', '/puzzles', '/clubs.html',
+      '/', '/rankings', '/puzzles', '/clubs',
       '/rules', '/guides/caro-rules', '/guides/renju', '/guides/wall-portal',
     ]); // #614: no login page; #616: bilingual guide pages
     expect(locs).toEqual(sitemapPaths().flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
