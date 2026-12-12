@@ -13,7 +13,7 @@ vi.mock('../src/v1', async (orig) => {
 const { navigate } = await import('../src/router');
 const { me } = await import('../src/socket');
 const { Avatar } = await import('../src/ui');
-const { default: Rankings } = await import('../src/pages/rankings');
+const { default: Rankings, readQuery, queryPath } = await import('../src/pages/rankings');
 
 const player = (rank: number, overrides: object = {}) => ({
   rank,
@@ -58,7 +58,7 @@ test('Avatar renders .pav img and app.css constrains .pav img with object-fit: c
   expect(css).toMatch(/\.pav\s+img\s*\{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*object-fit:\s*cover/s);
 });
 
-test('Rankings table wrapper has id="rk-wrap" for LED-board and mobile CSS parity', async () => {
+test('Rankings table wrapper has id="rk-wrap" for platform mobile CSS', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -80,7 +80,7 @@ test('Rankings table wrapper has id="rk-wrap" for LED-board and mobile CSS parit
   expect(wrap!.querySelector('table.ptbl tbody tr')).not.toBeNull();
 });
 
-test('search input debounces fetch and history.replaceState by 250 ms', async () => {
+test('search input debounces fetch and history.pushState by 250 ms', async () => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -88,13 +88,13 @@ test('search input debounces fetch and history.replaceState by 250 ms', async ()
       players: [player(1)], pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
     }),
   } as any);
-  const replaceSpy = vi.spyOn(history, 'replaceState');
+  const pushSpy = vi.spyOn(history, 'pushState');
 
   navigate('/rankings');
   render(<Rankings />, document.getElementById('app')!);
   await flush();
   fetchSpy.mockClear();
-  replaceSpy.mockClear();
+  pushSpy.mockClear();
 
   const input = document.querySelector('input[type=search]') as HTMLInputElement;
   for (const val of ['a', 'al', 'ali']) {
@@ -104,15 +104,15 @@ test('search input debounces fetch and history.replaceState by 250 ms', async ()
   }
   // Still inside the 250 ms debounce window after the last keystroke.
   expect(fetchSpy).not.toHaveBeenCalled();
-  expect(replaceSpy).not.toHaveBeenCalled();
+  expect(pushSpy).not.toHaveBeenCalled();
 
   await vi.advanceTimersByTimeAsync(170);
-  expect(replaceSpy).toHaveBeenCalledTimes(1);
+  expect(pushSpy).toHaveBeenCalledTimes(1);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
-  expect(fetchSpy.mock.calls[0]![0]).toBe('/api/rankings?category=freestyle&q=ali');
+  expect(fetchSpy.mock.calls[0]![0]).toBe('/api/rankings?category=freestyle&q=ali&context=1');
 });
 
-test('signed-out visitor opening ?scope=friends falls back to scope=all and selects the all tab', async () => {
+test('signed-out visitor opening ?scope=friends falls back to scope=all and selects all', async () => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -125,10 +125,10 @@ test('signed-out visitor opening ?scope=friends falls back to scope=all and sele
   render(<Rankings />, document.getElementById('app')!);
   await flush();
 
-  expect(fetchSpy.mock.calls.map(([u]) => u)).toEqual(['/api/rankings?category=freestyle']);
-  const scopeTabs = [...document.querySelectorAll('.ptabs [role=tab]')];
-  expect(scopeTabs).toHaveLength(1);
-  expect(scopeTabs[0]!.getAttribute('aria-selected')).toBe('true');
+  expect(fetchSpy.mock.calls.map(([u]) => u)).toEqual(['/api/rankings?category=freestyle&context=1']);
+  const scope = document.querySelector<HTMLSelectElement>('#rk-scope')!;
+  expect(Array.from(scope.options, o => o.value)).toEqual(['all', 'vn']);
+  expect(scope.value).toBe('all');
 });
 
 test('clubless member opening ?scope=club clamps to scope=all after /api/clubs/mine settles', async () => {
@@ -152,9 +152,8 @@ test('clubless member opening ?scope=club clamps to scope=all after /api/clubs/m
   await flush();
 
   const rankingCalls = fetchSpy.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith('/api/rankings?'));
-  expect(rankingCalls).toEqual(['/api/rankings?category=freestyle']);
-  const allTab = document.querySelector('.ptabs [role=tab]');
-  expect(allTab?.getAttribute('aria-selected')).toBe('true');
+  expect(rankingCalls).toEqual(['/api/rankings?category=freestyle&context=1']);
+  expect(document.querySelector<HTMLSelectElement>('#rk-scope')!.value).toBe('all');
 });
 
 test('Flag caches Intl.DisplayNames per language instead of constructing per row', async () => {
@@ -189,33 +188,58 @@ test('Flag caches Intl.DisplayNames per language instead of constructing per row
   lang.value = 'vi';
 });
 
-test('Rankings renders mover ticker under the nav, outside the board card, as v1 and runs/skips 5s intro once per session', async () => {
-  sessionStorage.clear();
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      category: 'freestyle', scope: 'all', minGames: 5,
-      players: [player(1, { delta7: 18 }), player(2, { delta7: -9 }), player(3, { delta7: 0 }), player(4, { delta7: 4 })],
-      pagination: { page: 1, limit: 50, total: 4, totalPages: 1 },
-    }),
-  } as any);
+test.each(['all', 'vn', 'friends', 'club'] as const)('query round trip for %s and old links', scope => {
+  const query = { category: 'renju' as const, scope, page: 3, q: 'Minh & An' };
+  expect(readQuery(new URL(queryPath(query), location.href).searchParams)).toEqual(query);
+  expect(readQuery(new URLSearchParams('scope=bad&page=-1'))).toEqual({ category: 'freestyle', scope: 'all', page: 1, q: '' });
+});
 
+test('viewer, adjacent rivals and movers stay visible during a search, without an intro or rolling digits', async () => {
+  const { setLang } = await import('../src/i18n');
+  await setLang('en');
+  me.value = { userId: 'u12', displayName: 'Alice', isGuest: false };
+  const nearby = [player(11, { canChallenge: true }), player(12), player(13)];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+    ok: true, json: async () => String(url).includes('/clubs/') ? { clubs: [{}] } : {
+      category: 'caro', scope: 'vn', q: 'Al', minGames: 1,
+      players: [player(1)], nearby, movers: [player(56, { delta7: 88 })],
+      pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+    },
+  }) as Response);
+  navigate('/rankings?category=caro&scope=vn&q=Al');
+  render(<Rankings />, document.getElementById('app')!);
+  await vi.advanceTimersByTimeAsync(150);
+  expect(document.querySelector('#rk-mine')?.textContent).toContain('#12');
+  expect(document.querySelector('#rk-mine')?.textContent).toContain('1580');
+  expect(document.querySelector('#rk-mine')?.textContent).toContain('-5');
+  expect(document.querySelector('#rk-mine')?.textContent).toContain('10 points behind #11');
+  expect(document.querySelectorAll('.rk-rivals li')).toHaveLength(2);
+  expect(document.querySelectorAll('.rk-rivals button')).toHaveLength(1);
+  expect(document.querySelector('.rk-week')?.textContent).toContain('+88');
+  expect(document.querySelector('.rk-intro,.rk-dg,.rk-tick,#rk-skip,#rk-pod')).toBeNull();
+  expect(document.querySelector<HTMLInputElement>('#rk-q')!.value).toBe('Al');
+  const select = document.querySelector<HTMLSelectElement>('#rk-scope')!;
+  expect(select.value).toBe('vn');
+  select.value = 'club';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await flush();
+  expect(location.search).toBe('?category=caro&scope=club&q=Al');
+  document.querySelector<HTMLButtonElement>('[data-value=standard]')!.click();
+  await flush();
+  expect(location.search).toBe('?category=standard&scope=club&q=Al');
+});
+
+test('placement has no medal or frame and never shows a negative target across groups', async () => {
+  me.value = { userId: 'u2', displayName: 'Bob', isGuest: false };
+  const players = [player(1), player(2, { provisional: true, rating: 2200 })];
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({
+    players, nearby: players, pagination: { total: 2, totalPages: 1 },
+  }) } as Response);
   navigate('/rankings');
   render(<Rankings />, document.getElementById('app')!);
   await vi.advanceTimersByTimeAsync(150);
-
-  // Ticker is the first child of .rk-page (as v1) and excludes 0-delta players (3 movers × 2 loop copies = 6)
-  const ticker = document.querySelector('.rk-page > [data-testid=rk-ticker]');
-  expect(ticker).not.toBeNull();
-  expect(ticker!.querySelectorAll('.rk-tk')).toHaveLength(6);
-
-  // Intro started once per session with #rk-skip; clicking skip ends it cleanly
-  expect(document.documentElement.classList.contains('rk-intro')).toBe(true);
-  const skip = document.getElementById('rk-skip') as HTMLButtonElement;
-  expect(skip).not.toBeNull();
-  skip.click();
-  await vi.advanceTimersByTimeAsync(150);
-  expect(document.documentElement.classList.contains('rk-intro')).toBe(false);
-  expect(document.getElementById('rk-skip')!.hidden).toBe(true);
-  expect(sessionStorage.getItem('rk-intro')).toBe('1');
+  expect(document.querySelectorAll('#rk-pod li')).toHaveLength(1);
+  expect(document.querySelector('#rk-wrap .rank-frame')).toBeNull();
+  expect(document.querySelector('#rk-mine .rk-badge')).not.toBeNull();
+  expect(document.querySelector('.rk-goal')?.textContent).not.toMatch(/-510/);
 });

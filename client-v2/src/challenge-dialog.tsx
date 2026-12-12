@@ -108,10 +108,10 @@ function Picker({ onPick, onCancel }: { onPick: (f: Friend) => void; onCancel: (
   );
 }
 
-function Settings({ friend, onBack, onCancel, onSent }: { friend: ChallengeTarget; onBack?: () => void; onCancel: () => void; onSent: () => void }) {
+function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRule?: string; friend: ChallengeTarget; onBack?: () => void; onCancel: () => void; onSent: () => void }) {
   const [mode, setMode] = useState('rated');
   const [board, setBoard] = useState(17);
-  const [rule, setRule] = useState('freestyle');
+  const [rule, setRule] = useState(initialRule ?? 'freestyle');
   const [opening, setOpening] = useState('none');
   const [wall, setWall] = useState(false);
   const [portal, setPortal] = useState(false);
@@ -197,7 +197,7 @@ function Settings({ friend, onBack, onCancel, onSent }: { friend: ChallengeTarge
 }
 
 /** onSent gets the opponent's display name (null when not known). Escape closes; focus returns to the opener. */
-export function ChallengeDialog({ to, onSent, onClose }: { to?: ChallengeTarget; onSent: (name: string | null) => void; onClose: () => void }) {
+export function ChallengeDialog({ to, initialRule, onSent, onClose }: { initialRule?: string; to?: ChallengeTarget; onSent: (name: string | null) => void; onClose: () => void }) {
   const [friend, setFriend] = useState<ChallengeTarget | null>(to ?? null);
   const prevFocus = useRef<Element | null>(document.activeElement);
   useEffect(() => {
@@ -211,7 +211,7 @@ export function ChallengeDialog({ to, onSent, onClose }: { to?: ChallengeTarget;
     <div class="pcrop pchal" data-testid="challenge-dialog" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="pcrop__dlg pchal__dlg" role="dialog" aria-modal="true" aria-labelledby="pchal-title">
         {friend
-          ? <Settings key={friend.username} friend={friend} onBack={to ? undefined : () => setFriend(null)} onCancel={onClose}
+          ? <Settings key={friend.username} friend={friend} initialRule={initialRule} onBack={to ? undefined : () => setFriend(null)} onCancel={onClose}
               onSent={() => { onClose(); onSent(friend.displayName); }} />
           : <Picker onPick={setFriend} onCancel={onClose} />}
       </div>
