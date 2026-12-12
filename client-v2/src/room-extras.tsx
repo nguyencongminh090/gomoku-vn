@@ -156,7 +156,6 @@ export function ScoreHero({ r, left, right }: { r: RoomData; left: RoomUser | un
   const cell = left && right ? cells.get(`${left.userId}|${right.userId}`) : undefined;
   const pair = left && right ? log.filter((g) => [left, right].every((u) => g.players.some((p) => p.userId === u.userId))) : [];
   const dots = pair.slice(-DOTS_MAX).map((g) => (g.winnerId === 'draw' ? 'd' : g.winnerId === right!.userId ? 'r' : 'l'));
-  const future = left && right && r.matchMax ? Math.max(0, r.matchMax - pair.length) : 0;
   const side = (u: RoomUser | undefined) => (
     <div class="score-hero__p"><span class="score-hero__av">{u && <Face user={u} />}</span><span class="score-hero__name">{u?.displayName ?? '—'}</span></div>
   );
@@ -164,8 +163,8 @@ export function ScoreHero({ r, left, right }: { r: RoomData; left: RoomUser | un
   return (
     <div class="score-hero" id="score-hero" data-testid="score-hero">
       <div class="score-hero__top">{side(left)}<span class="score-hero__num">{cell?.w ?? 0}–{cell?.l ?? 0}</span>{side(right)}</div>
-      {(dots.length > 0 || future > 0) && (
-        <div class="score-dots">{[...dots, ...Array<string>(future).fill('')].map((c, i) => <span key={i} class={`score-dot${c ? ` score-dot--${c}` : ''}`} />)}</div>
+      {dots.length > 0 && (
+        <div class="score-dots">{dots.map((c, i) => <span key={i} class={`score-dot score-dot--${c}`} />)}</div>
       )}
       {rows.length > 0 && (
         <div class="score-games-wrap">

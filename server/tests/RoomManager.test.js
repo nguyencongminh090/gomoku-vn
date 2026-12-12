@@ -1067,19 +1067,6 @@ describe('RoomManager.releaseSeat — keep the user, free the seat (#367)', () =
     expect(room.host).toBe('rs-b');
   });
 
-  test('a quick-match seat lapsing still ends the session (same as leaving)', () => {
-    const room = seatedPair();
-    room.matchmade = true;
-    const spy = jest.fn();
-    roomManager.on('match_abandoned', spy);
-    try {
-      roomManager.releaseSeat('rs-b');
-      expect(spy).toHaveBeenCalledWith(room, 'rs-b');
-    } finally {
-      roomManager.off('match_abandoned', spy);
-    }
-  });
-
   test('unknown user is a no-op', () => {
     expect(roomManager.releaseSeat('nobody')).toEqual({ room: null, wasSeated: false, hostTransferred: false });
   });

@@ -21,7 +21,6 @@
  *   window.sitDown(slot)     — onclick shim
  *   window.standUp()         — onclick shim
  *   window.confirmStart()    — onclick shim (Start modal)
- *   window.leaveMatch()      — quick-match "Về trang chủ" (#365)
  *   window.kickUser(userId)  — onclick shim
  *   window.updateSettings()  — onclick shim
  */
@@ -408,8 +407,7 @@
     el.dataset.slot = String(slotNum);
     el.classList.remove('seatcard--turn', 'seatcard--low');
     if (!player) {
-      // #365: a quick-match pair is fixed — nobody else takes a seat.
-      const canSit = st.mySlot === null && st.roomData.state !== 'playing' && !st.roomData.matchmade;
+      const canSit = st.mySlot === null && st.roomData.state !== 'playing';
       // F453: a "Club members" room tells each viewer whether they may sit (users[].canSit, absent elsewhere).
       const me = st.myUser && st.roomData.users.find(u => u.userId === st.myUser.userId);
       const clubLocked = !!(me && me.canSit === false);
@@ -430,7 +428,7 @@
     const piece = clock.stone !== 'none' && typeof global.boardPieceSvg === 'function'
       ? global.boardPieceSvg(clock.stone === 'black' ? 1 : 2, 'seatcard__piece')
       : '';
-    const standBtn = (isMe && st.roomData.state !== 'playing' && !st.roomData.matchmade)
+    const standBtn = (isMe && st.roomData.state !== 'playing')
       ? `<button class="seatcard__stand" type="button" data-action="standUp" title="${escapeAttr(t('room.stand_up'))}" aria-label="${escapeAttr(t('room.stand_up'))}"><svg class="icon" aria-hidden="true"><use href="assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-x"></use></svg></button>`
       : '';
     el.innerHTML = `
@@ -561,32 +559,6 @@
     startModalCountdownHandle = setInterval(tick, 250);
   }
 
-  /**
-   * #365 post-game modal of a quick-match session. Below the cap: "Chơi tiếp (ván n/max)" (room:ready)
-   * or "Về trang chủ" (room:leave); the server closes the room when its window runs out. At the cap:
-   * only "Về trang chủ" — the server sends everyone home a few seconds later anyway.
-   */
-  function renderMatchEndModal(modal) {
-    const st = S();
-    const played = st.roomData.matchGames || 0;
-    const max = st.roomData.matchMax || 1;
-    const done = played >= max;
-    const set = (id, text, show) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      if (text !== null) el.textContent = text;
-      el.style.display = show ? '' : 'none';
-    };
-    set('start-modal-title', done ? t('match_end.done_title', { max }) : t('match_end.title', { n: played, max }), true);
-    set('start-modal-btn', t('match_end.again', { n: played + 1, max }), !done && !st.isReady);
-    set('start-modal-waiting', t('match_end.waiting'), !done && st.isReady);
-    set('start-modal-home', t('match_end.home'), true);
-    const label = document.querySelector('#start-modal-countdown-wrap [data-i18n]');
-    if (label) label.textContent = t('match_end.countdown_label');
-    modal.classList.add('visible');
-    runStartModalCountdown(st.roomData.readyDeadline);
-  }
-
   function renderStartModal() {
     const st = S();
     const modal = document.getElementById('start-modal');
@@ -595,28 +567,6 @@
     const bothSeated = st.roomData.users.some(u => u.slot === 1)
       && st.roomData.users.some(u => u.slot === 2);
     const visible = st.mySlot !== null && bothSeated && st.roomData.state !== 'playing';
-
-    // Quick-match session (#365): the first game readies itself (no Start modal); after each game the
-    // modal turns into "Chơi tiếp (ván n/max)" + "Về trang chủ" with the server's decision countdown.
-    if (st.roomData.matchmade) {
-      if (st.roomData.state === 'playing') st.matchGameSeen = true;
-      // A reload between games has no matchGameSeen; the server's count still says a game was played.
-      if ((st.roomData.matchGames || 0) > 0) st.matchGameSeen = true;
-      // room:updated can render several times before the server acks; one emit per 3s (a missed ready
-      // window clears isReady and is retried after that).
-      if (visible && !st.isReady && !st.matchGameSeen && Date.now() - (st.matchReadyAt || 0) > 3000) {
-        st.matchReadyAt = Date.now();
-        global.confirmStart();
-      }
-      const postGame = st.mySlot !== null && !!st.matchGameSeen && st.roomData.state !== 'playing';
-      if (!postGame) {
-        modal.classList.remove('visible');
-        stopStartModalCountdown();
-        return;
-      }
-      renderMatchEndModal(modal);
-      return;
-    }
 
     const countdownWrap = document.getElementById('start-modal-countdown-wrap');
 
@@ -1044,11 +994,6 @@
 
   global.confirmStart = function() {
     global.RoomClient.emit('room:ready');
-  };
-
-  // #365 quick-match "Về trang chủ": leave now; room:left navigates home.
-  global.leaveMatch = function() {
-    global.RoomClient.emit('room:leave');
   };
 
   global.kickUser = function(userId) {

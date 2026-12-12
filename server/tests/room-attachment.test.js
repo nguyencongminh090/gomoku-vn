@@ -17,7 +17,7 @@ jest.mock('../managers/RoomInviteService', () => ({ setHooks: jest.fn(), purgeSt
 jest.mock('../managers/FriendService', () => ({ setHooks: jest.fn() }));
 jest.mock('../managers/DmService', () => ({ setHooks: jest.fn() }));
 jest.mock('../managers/NotificationService', () => ({ setEmitter: jest.fn() }));
-jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (id, base) => base, cooldownLeftMs: () => 0 }));
+jest.mock('../managers/AbandonmentService', () => ({ record: jest.fn(), budgetFor: (id, base) => base }));
 jest.mock('../managers/RatingService', () => ({ ...jest.requireActual('../managers/RatingService'), recordGame: jest.fn(() => true) }));
 jest.mock('../socket/handlers/TournamentHandler', () => ({ init: jest.fn(), register: jest.fn() }));
 jest.mock('../socket/handlers/EngineHandler', () => ({ register: jest.fn() }));

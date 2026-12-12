@@ -451,19 +451,6 @@ export function saveSettings(settings: RoomSettings): void {
   if (amHost() && room.value!.state !== 'playing') emit('room:settings', { settings });
 }
 
-// ── Quick match (#365 = room-ui.js renderStartModal): the first game readies itself ─
-
-let autoReadyAt = 0;
-function autoReady(): void {
-  const r = room.value;
-  if (!r?.matchmade || r.state === 'playing' || gs || (r.matchGames ?? 0) > 0) return;
-  const seated = r.users.filter((u) => u.slot);
-  const self = seated.find((u) => u.userId === myId());
-  if (seated.length < 2 || !self || self.ready || Date.now() - autoReadyAt < 3000) return;
-  autoReadyAt = Date.now();
-  ready();
-}
-
 // ── Chat (= room.js sendChatReliably, chat-ui.js systemText) ───────────────
 
 let profanity: { filterMessage(s: string): string } | null = null;
@@ -603,7 +590,6 @@ function onJoined(d: RoomData): void {
   if (board && gs) markReady('board');
   if (route.value.name !== 'room' || route.value.query.get('id') !== d.roomId) navigate(roomPath(d.roomId));
   reportPresence(true);
-  autoReady();
 }
 
 function onUpdated(p: RoomPatch): void {
@@ -619,7 +605,6 @@ function onUpdated(p: RoomPatch): void {
     list = [...byId.values()];
   }
   room.value = { ...r, ...rest, users: list };
-  autoReady();
 }
 
 function onInit(g: GameState): void {
