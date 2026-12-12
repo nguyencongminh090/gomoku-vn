@@ -1,5 +1,5 @@
 # F635 — Move the v1 modules v2 imports into client-v2 (retire-v1 stage 2)
-**Status:** OPEN — merged to dev 2026-12-12 (`feature/v2-own-shared`); browser pass: room (seat, clock, moves), puzzles, settings OK; replay of a saved game unverified (script flaky on dev build too)
+**Status:** ✅ DONE 2026-12-12 — on dev (a4797e49, not pushed); browser pass: room (seat, clock, kb moves, resign), saved-game replay, puzzles, puzzles/new, settings OK
 **Area:** client-v2/vite.config.ts (`@v1` alias, i18n plugin), client-v2/src/v1.ts, client/js/*, client/css/*, client/tests
 **From:** #634 stage 2, 2026-12-12   **Depends:** #634
 
