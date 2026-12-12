@@ -8,7 +8,7 @@
  * one ordered scan of `ratings` per category, rebuilt only after a rating changed (never per patch).
  *
  * Same numbers as the leaderboard and the profile:
- * - order `rating DESC, user_id` on the raw rating (rankings.js), rank only from RANKING_MIN_GAMES;
+ * - settled first, then placement, each ordered by `rating DESC, user_id` on the raw rating (rankings.js), rank only from RANKING_MIN_GAMES;
  * - shown rating `Math.round(rating)`, provisional when `rd > PROVISIONAL_RD` (seat-rating.js).
  *
  * Freshness: RatingService calls invalidate(category) after its batch commits. With a change listener
@@ -31,13 +31,13 @@ let timer = null;
 function _db() { return require('../db/database'); } // lazy: requiring database.js opens the SQLite file
 
 function _build(category) {
-  const { db, RANKING_MIN_GAMES } = _db();
+  const { db, RANKING_MIN_GAMES, settledFirst } = _db();
   const minGames = RANKING_MIN_GAMES || 1;
   const rows = db.prepare('SELECT user_id, rating, rd, games FROM ratings WHERE category = ? ORDER BY rating DESC, user_id')
     .all(category);
   const byUser = new Map();
   let rank = 0;
-  for (const r of rows) {
+  for (const r of settledFirst(rows)) {
     byUser.set(r.user_id, [Math.round(r.rating), r.games >= minGames ? ++rank : null, r.rd > PROVISIONAL_RD]);
   }
   const entry = { byUser, builtAt: Date.now() };

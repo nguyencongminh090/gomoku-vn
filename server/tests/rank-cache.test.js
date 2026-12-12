@@ -27,7 +27,7 @@ beforeEach(() => {
   rankCache._reset();
   setRating('a', 'freestyle', 1800.4);
   setRating('b', 'freestyle', 1700, PROVISIONAL_RD + 1);
-  setRating('c', 'freestyle', 1700, PROVISIONAL_RD); // tie with b: user_id breaks it, exactly at the bound = settled
+  setRating('c', 'freestyle', 1700, PROVISIONAL_RD); // tie with b: settled comes first, exactly at the bound = settled
   setRating('z', 'freestyle', 1900, 80, 0);           // no rated game yet: rated row, no rank
   setRating('a', 'renju', 1450.6, 200);
 });
@@ -39,8 +39,8 @@ test('rank, rounded rating and provisional match getUserRanking and the profile 
     expect(s).toEqual([Math.round(db.rating), db.rank, db.rd > PROVISIONAL_RD]);
   }
   expect(rankCache.standingOf('a', 'freestyle')).toEqual([1800, 1, false]);
-  expect(rankCache.standingOf('b', 'freestyle')).toEqual([1700, 2, true]);
-  expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 3, false]);
+  expect(rankCache.standingOf('b', 'freestyle')).toEqual([1700, 3, true]);
+  expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 2, false]);
   expect(rankCache.standingOf('z', 'freestyle')).toEqual([1900, null, false]);
 });
 
@@ -55,7 +55,7 @@ test('ratingsOf lists only the rules the member is rated in; unknown rule / user
 test('reads never hit the DB again until a rating is invalidated', () => {
   rankCache.standingOf('a', 'freestyle');
   setRating('c', 'freestyle', 2000);
-  expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 3, false]); // cached
+  expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 2, false]); // cached
   rankCache.invalidate('freestyle');
   expect(rankCache.standingOf('c', 'freestyle')).toEqual([2000, 1, false]); // no listener → rebuilt on read
   expect(rankCache.standingOf('a', 'freestyle')).toEqual([1800, 2, false]);
@@ -80,7 +80,7 @@ describe('with a change listener (the server)', () => {
     setRating('c', 'freestyle', 2000);
     rankCache.invalidate('freestyle');
     rankCache.invalidate('freestyle'); // one timer per burst
-    expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 3, false]); // stale until the refresh
+    expect(rankCache.standingOf('c', 'freestyle')).toEqual([1700, 2, false]); // stale until the refresh
     jest.advanceTimersByTime(rankCache.REFRESH_MS - 1);
     expect(seen).toEqual([]);
     jest.advanceTimersByTime(1);
