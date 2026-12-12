@@ -12,7 +12,13 @@ let server, url;
 const success = { success: true, hostname: 'play.example', action: 'socket_ticket' };
 
 beforeAll(async () => {
-  process.env = { ...env, TURNSTILE_SITE_KEY: 'public', TURNSTILE_SECRET_KEY: 'secret', TURNSTILE_HOSTNAME: success.hostname };
+  process.env = {
+    ...env,
+    TURNSTILE_ENABLED: 'true',
+    TURNSTILE_SITE_KEY: 'public',
+    TURNSTILE_SECRET_KEY: 'secret',
+    TURNSTILE_HOSTNAME: success.hostname,
+  };
   const app = express();
   app.use(express.json(), router);
   server = app.listen(0, '127.0.0.1');
@@ -95,4 +101,33 @@ test('rate limit applies before Siteverify, separately per session', async () =>
   expect((await post({ route: 'cf', response: 'proof' }, 'busy')).status).toBe(429);
   expect(global.fetch).not.toHaveBeenCalled();
   expect((await post({ route: 'cf' }, 'other')).status).toBe(403);
+});
+
+test('issues ticket without Turnstile when TURNSTILE_ENABLED is off (default)', async () => {
+  const prevEnv = { ...process.env };
+  delete process.env.TURNSTILE_ENABLED;
+  try {
+    // Works with TURNSTILE_* keys still set (just toggle off)
+    expect((await post({ route: 'cf' }, 'dead')).status).toBe(401);
+    expect((await post({ route: 'other' }, 'off-sess')).status).toBe(400);
+    const r1 = await post({ route: 'cf' }, 'off-sess');
+    expect(r1.status).toBe(200);
+    expect(r1.headers.has('set-cookie')).toBe(false);
+    const { ticket: t1 } = await r1.json();
+    expect(tickets.consume(t1, 'off-sess', 'cf')).toBe(true);
+    expect(tickets.consume(t1, 'off-sess', 'cf')).toBe(false);
+
+    // Works with TURNSTILE_ENABLED=false and TURNSTILE_* keys absent
+    process.env.TURNSTILE_ENABLED = 'false';
+    delete process.env.TURNSTILE_SITE_KEY;
+    delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.TURNSTILE_HOSTNAME;
+    const r2 = await post({ route: 'direct' }, 'off-sess');
+    expect(r2.status).toBe(200);
+    const { ticket: t2 } = await r2.json();
+    expect(tickets.consume(t2, 'off-sess', 'direct')).toBe(true);
+    expect(global.fetch).not.toHaveBeenCalled();
+  } finally {
+    process.env = prevEnv;
+  }
 });
