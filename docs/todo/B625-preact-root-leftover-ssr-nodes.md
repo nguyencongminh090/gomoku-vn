@@ -1,5 +1,5 @@
 # B625 — First render leaves the server's extra root-level nodes in `#app`
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-12
 **Area:** client-v2/src/main.tsx (render over the static shell), server/v2/shell.js shellHtml, client-v2/tests/shell.test.tsx
 **From:** found while doing #623 (2026-12-11): desktop home showed the SSR intro under the slides (2 × `#public-landing`)   **Depends:** —
 
