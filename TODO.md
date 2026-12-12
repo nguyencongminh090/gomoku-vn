@@ -15,5 +15,4 @@ in the detail file / fix-log).
 
 ## Open
 - **#639.** 5 e2e specs fail on v2 (stale homepage title + 4 unknown) `[Model: Sonnet]` — [detail](docs/todo/F639-e2e-v2-stale-specs.md)
-- **#638.** Retire v1 stage 4: drop V2_ROOT rollback, move shared assets/SEO templates, delete client/ `[Model: Opus]` — [detail](docs/todo/F638-retire-v1-stage4.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)

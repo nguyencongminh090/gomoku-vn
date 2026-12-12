@@ -1,3 +1,4 @@
+- ✅ **#638.** Retire v1 stage 4: drop V2_ROOT rollback, move shared assets/SEO templates, delete client/ `[Model: Opus]` — [detail](docs/todo/F638-retire-v1-stage4.md)
 - ✅ **#637.** Conformance test: v2 room clock (clock.ts) calls timer-sync-core `[Model: Sonnet]` — [detail](docs/todo/F637-v2-clock-timer-sync-conformance.md)
 - ✅ **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
 - ✅ **#636.** Retire v1 stage 3: port/drop diagnostic, oauth-complete, offline pages `[Model: Opus]` — [detail](docs/todo/F636-v1-only-pages-diag-oauth-offline.md)

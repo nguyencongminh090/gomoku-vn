@@ -1,5 +1,5 @@
 # F638 — Retire v1 stage 4: drop V2_ROOT rollback, then delete client/
-**Status:** 4c DONE on feature/retire-v1-4c (uncommitted); deploy: sync VPS ~/update-gomoku.sh, drop V2_ROOT from VPS .env, real-browser pass first.
+**Status:** ✅ DONE 2026-12-13 — 4a+4b+4c on prod (edbc29ca, origin/dev, not main); client/ deleted. Browser pass: e2e v2 chromium 56 pass / 5 fail, same 5 on pre-4c baseline (#639).
 **Area:** server/index.js, server/v2/{serve,seo-head}.js, server/seo/{urls,guides,page-meta}.js, server/config.js, ops/vps/v2-switch.sh, client/, client/tests, ~30 server tests
 **From:** user "clean up v1", #634 stage 4   **Depends:** #634, #635, #636 (done)
 
