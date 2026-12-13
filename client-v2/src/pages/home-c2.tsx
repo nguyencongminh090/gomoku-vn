@@ -134,6 +134,9 @@ export function HomeC2(p: HomeC2Props) {
   const { data } = p;
   const root = useRef<HTMLElement>(null);
   const [still] = useState(reducedMotion);
+  const [paused, setPaused] = useState(false);
+  const [move, setMove] = useState(still ? C2_STILL : 3);
+  const renderMove = useRef<((n: number) => void) | undefined>(undefined);
   const [fiveIn, setFiveIn] = useState(still);
   const teasers = useTeasers(p.member);
 
@@ -151,7 +154,6 @@ export function HomeC2(p: HomeC2Props) {
   useEffect(() => {
     const el = root.current;
     const face = el?.querySelector<HTMLElement>('.c2-face');
-    const mv = el?.querySelector<HTMLElement>('.c2-mv');
     if (!el || !face || typeof BoardRenderer !== 'function') return undefined;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     face.replaceChildren(svg);
@@ -159,21 +161,20 @@ export function HomeC2(p: HomeC2Props) {
     const b = new BoardRenderer(svg, { boardSize: N, clickMode: 'single', prefs: { ...base, theme: 'stone', coords: 'edge' } }) as unknown as {
       setState(s: object): void; resize(): void; destroy?(): void;
     };
-    const show = (k: number) => {
+    renderMove.current = (k) => {
       b.setState({ boardSize: N, interactive: false, isMyTurn: false, ...c2Frame(k) });
-      if (mv) mv.textContent = t('home2.move', { n: k });
     };
     b.resize();
-    let timer = 0;
-    if (still) show(C2_STILL);
-    else {
-      let k = 3;
-      show(k);
-      const step = () => { k = k >= C2_GAME.length ? 3 : k + 1; show(k); timer = window.setTimeout(step, k === C2_GAME.length ? 3200 : 1100); };
-      timer = window.setTimeout(step, 1100);
-    }
-    return () => { clearTimeout(timer); b.destroy?.(); face.replaceChildren(); };
+    return () => { renderMove.current = undefined; b.destroy?.(); face.replaceChildren(); };
   }, []);
+
+  useEffect(() => { renderMove.current?.(move); }, [move]);
+  useEffect(() => {
+    if (still || paused) return;
+    const timer = window.setTimeout(() => setMove(move >= C2_GAME.length ? 3 : move + 1),
+      move === C2_GAME.length ? 3200 : 1100);
+    return () => clearTimeout(timer);
+  }, [move, paused, still]);
 
   // ── Pointer tilt: the slab leans a few degrees toward the pointer (fine pointers only). ──
   useEffect(() => {
@@ -342,15 +343,20 @@ export function HomeC2(p: HomeC2Props) {
               : <p key={n.id} class="c2-news" data-testid="home-news">{body}</p>;
           })}
         </div>
-        <figure class="c2-stage" role="img" aria-label={t('home2.board_alt')}>
-          <div class="c2-fly">
+        <figure class="c2-stage">
+          <div class="c2-fly" role="img" aria-label={t('home2.board_alt')}>
             <div class="c2-tilt">
               <span class="c2-slab c2-slab--front" aria-hidden="true" /><span class="c2-slab c2-slab--right" aria-hidden="true" />
-              {/* inert: the replay is a picture (figure role=img); BoardRenderer's SVG would take Tab focus and hover. */}
+              {/* inert: the replay is a picture (wrapper role=img); BoardRenderer's SVG would take Tab focus and hover. */}
               <div class="c2-face" inert />
             </div>
           </div>
-          <figcaption class="c2-cap" aria-hidden="true"><span class="hr-pill">{t('home2.sample')}</span><span class="c2-mv" /></figcaption>
+          <figcaption class="c2-cap">
+            <span class="hr-pill">{t('home2.sample')}</span><span class="c2-mv">{t('home2.move', { n: move })}</span>
+            {!still && <button type="button" class="hr-link" onClick={() => setPaused(!paused)}>
+              {t(paused ? 'home2.resume' : 'home2.pause')}
+            </button>}
+          </figcaption>
         </figure>
         <a class="c2-cue" href="#c2-s2" onClick={(e) => { e.preventDefault(); root.current?.querySelector('#c2-s2')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); }}>
           {t('home2.scroll')}<Ic name="ph-regular-arrow-down" />

@@ -108,6 +108,7 @@ function Field({
   const input = (
     <input id={id} type={(password && !show ? 'password' : 'text') as 'text'} name={name} placeholder={placeholder}
       autocomplete={autoComplete} autocapitalize="none" spellcheck={false} maxLength={maxLength} required
+      aria-invalid={error ? 'true' : undefined} aria-describedby={error ? `err-${id}` : undefined}
       class={error ? 'error' : undefined} value={value} onInput={(e) => onInput(e.currentTarget.value)} onBlur={onBlur} />
   );
   return (
@@ -207,13 +208,21 @@ export function Login() {
     }
   }
 
+  function showErrors(errs: Record<string, string>) {
+    setFieldErrs(errs);
+    const messages = Object.values(errs);
+    if (!messages.length) return false;
+    setError(messages.join(' '));
+    queueMicrotask(() => document.querySelector<HTMLInputElement>('.panel.active input[aria-invalid="true"]')?.focus());
+    return true;
+  }
+
   function submitLogin(e: Event) {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!username.trim()) errs.username = t('login.err_username');
     if (!password) errs.password = t('login.err_password');
-    setFieldErrs(errs);
-    if (Object.keys(errs).length) return;
+    if (showErrors(errs)) return;
     void auth('login', { username: username.trim(), password }, 'login.err_login_fail');
   }
 
@@ -225,8 +234,7 @@ export function Login() {
     if (disp.length < 2 || disp.length > 24) errs.regDisplay = t('login.err_display');
     if (regPass.length < 6) errs.regPass = t('login.err_pass_short');
     if (regPass !== regConfirm) errs.regConfirm = t('login.err_confirm');
-    setFieldErrs(errs);
-    if (Object.keys(errs).length) return;
+    if (showErrors(errs)) return;
     void auth('register', { username: regUser.trim(), displayName: disp, password: regPass }, 'login.err_register_fail');
   }
 

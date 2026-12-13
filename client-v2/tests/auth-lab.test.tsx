@@ -341,3 +341,23 @@ test('Login exposes Google OAuth link, handles ?error=oauth_failed, and validate
   expect(calls.slice(0, 2)).toEqual(['/api/auth/register', '/v2/direct-route']);
   expect(me.value?.userId).toBe('uNew');
 });
+
+test.each([['login', 'login-username'], ['register', 'reg-username']])(
+  '%s invalid submit announces the errors and focuses the first invalid field', async (tab, first) => {
+    navigate('/login');
+    render(<Login />, document.getElementById('app')!);
+    await flush();
+    document.querySelector<HTMLElement>(`#tab-${tab}`)!.click();
+    await flush();
+    document.querySelector<HTMLElement>(`#btn-${tab}`)!.click();
+    await flush();
+    expect(document.activeElement?.id).toBe(first);
+    const invalid = document.querySelectorAll('.panel.active input[aria-invalid="true"]');
+    expect(invalid.length).toBeGreaterThan(1);
+    for (const field of invalid) {
+      const message = document.getElementById(field.getAttribute('aria-describedby')!)!.textContent;
+      expect(message).toBeTruthy();
+      expect(document.querySelector('#alert-banner.visible')?.textContent).toContain(message);
+    }
+  },
+);

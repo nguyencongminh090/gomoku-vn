@@ -50,6 +50,7 @@
   /* shell nav floats over the photo (no reserved band, transparent bar, glass buttons) */
   body.zen-lobby.is-home #pl-shell { min-height: 0; height: 0; position: relative; z-index: 10; }
   body.zen-lobby.is-home .pnav { position: absolute; inset: 0 0 auto; background: transparent; border: 0; color: var(--hh-on-photo); gap: 8px; }   /* gap: the brand pill is wider than the bare wordmark — keeps the ▾ on screen at 360 */
+  body.zen-lobby.is-home :is(.pnav__brand, .pnav__login) { display: inline-flex; align-items: center; min-height: 44px; }
   body.zen-lobby.is-home .pnav__brand { flex: 0 1 auto; margin-right: auto; padding: 8px 14px; border-radius: 999px; background: rgba(var(--hh-scrim), .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--hh-on-photo); }
   body.zen-lobby.is-home .pnav__word b { color: var(--hh-amber-1); }
   body.zen-lobby.is-home :is(.pnav__mode, .pbell__btn, .pnav__right > a:not(.pnav__login)) { width: 44px; height: 44px; justify-content: center; align-items: center; border: 0; border-radius: 50%; background: rgba(var(--hh-scrim), .4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--hh-on-photo); }

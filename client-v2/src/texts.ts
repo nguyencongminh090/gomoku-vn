@@ -34,7 +34,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     // #623 desktop home (C2 slides). h1/lead copy picked by Codex (features/home-redesign-v2/planning.md § Round 2).
     'home2.play': 'Vào chơi', 'home2.hi_in': '{name} ơi, làm một ván nhé?', 'home2.hi_anon': 'Làm một ván nhé?',
     'home2.lead_in': 'Ghé Phòng xem hôm nay có ai muốn đánh cùng bạn.', 'home2.lead_out': 'Có vài phút rảnh? Ghé vào làm một ván, miễn phí và chẳng cần cài gì.',
-    'home2.online': 'đang online', 'home2.playing': 'ván đang chơi', 'home2.sample': 'Ván mẫu', 'home2.move': 'Nước {n}',
+    'home2.online': 'đang online', 'home2.playing': 'ván đang chơi', 'home2.pause': 'Tạm dừng', 'home2.resume': 'Tiếp tục', 'home2.sample': 'Ván mẫu', 'home2.move': 'Nước {n}',
     'home2.board_alt': 'Bàn cờ gỗ phát lại một ván mẫu', 'home2.scroll': 'Cuộn xuống',
     'home2.live_title': 'Đang diễn ra', 'home2.live_lead': 'Những bàn đang đánh lúc này. Vào xem, hoặc ngồi bàn bên cạnh.', 'home2.see_all': 'Xem tất cả',
     'home2.live_aria': '{black} gặp {white}, {n} người xem', 'home2.moves': '{n} nước',
@@ -82,7 +82,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.page_load_failed': 'This page could not be loaded', 'v2.reload': 'Reload the page',
     'home2.play': 'Play now', 'home2.hi_in': 'Up for a game, {name}?', 'home2.hi_anon': 'Up for a game?',
     'home2.lead_in': "Drop by Rooms and see who's up for a game today.", 'home2.lead_out': "Got a few minutes? Drop in for a game. It's free, nothing to install.",
-    'home2.online': 'online', 'home2.playing': 'games live', 'home2.sample': 'Sample game', 'home2.move': 'Move {n}',
+    'home2.online': 'online', 'home2.playing': 'games live', 'home2.pause': 'Pause', 'home2.resume': 'Resume', 'home2.sample': 'Sample game', 'home2.move': 'Move {n}',
     'home2.board_alt': 'A wooden board replaying a sample game', 'home2.scroll': 'Scroll',
     'home2.live_title': 'Live now', 'home2.live_lead': 'Tables in play right now. Watch one, or sit at the next table.', 'home2.see_all': 'See all',
     'home2.live_aria': '{black} vs {white}, {n} watching', 'home2.moves': '{n} moves',

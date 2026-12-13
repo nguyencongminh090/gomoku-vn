@@ -237,6 +237,7 @@
       // Pointers on the viewport: one = drag to move, two = pinch (zoom about the midpoint, plus pan with it).
       const pointers = new Map();
       let pinch = null;
+      let tap = null;
       const span = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
       const toView = (x, y) => { // client px → viewport px (the viewport may be CSS-shrunk below VIEW)
         const r = view.getBoundingClientRect();
@@ -244,6 +245,7 @@
         return { x: (x - r.left) * k, y: (y - r.top) * k, k };
       };
       view.addEventListener('pointerdown', (e) => {
+        tap = pointers.size === 0 && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (view.setPointerCapture) view.setPointerCapture(e.pointerId);
         view.classList.add('is-drag');
@@ -252,6 +254,7 @@
       view.addEventListener('pointermove', (e) => {
         const p = pointers.get(e.pointerId);
         if (!p) return;
+        if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 5) tap = null;
         const dx = e.clientX - p.x;
         const dy = e.clientY - p.y;
         p.x = e.clientX;
@@ -269,6 +272,12 @@
         draw();
       });
       const end = (e) => {
+        if (tap && e.type === 'pointerup' && pointers.has(e.pointerId)) {
+          const point = toView(e.clientX, e.clientY);
+          st = M.move(st, V.w / 2 - point.x, V.h / 2 - point.y);
+          draw();
+        }
+        tap = null;
         pointers.delete(e.pointerId);
         pinch = null;
         if (!pointers.size) view.classList.remove('is-drag');
