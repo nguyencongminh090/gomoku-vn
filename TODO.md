@@ -14,5 +14,6 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#644.** libgomo P4: replace RuleMapper/EngineOutputParser/normalizer with libgomo behind the off flag `[Model: Opus]` — [detail](docs/todo/F644-libgomo-p4-refactor.md)
 - **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
