@@ -462,6 +462,10 @@
   --ctl-tint-hover-pct: 26%;
   --ctl-ring-w: 1.5px;
   --ctl-r-modal: 24px;         /* #543: every dialog / bottom sheet (features/modal-redesign) */
+  --btn-rim: inset 0 1px 0 rgb(255 255 255 / 38%), inset 0 -2px 0 rgb(0 0 0 / 22%);
+  --btn-sheen: radial-gradient(ellipse 65% 32% at 35% 0%, rgb(255 255 255 / 32%), transparent);
+  --btn-glow: color-mix(in srgb, var(--c-brand) 34%, transparent);
+  --btn-pressed: inset 0 2px 4px rgb(0 0 0 / 24%);
   --focus-w: 2px;
   --focus-offset: 2px;
 

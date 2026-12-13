@@ -16,4 +16,3 @@ in the detail file / fix-log).
 ## Open
 - **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
-- **#641.** Restyle v2 components from uberdesigner free library (pick one family first) `[Model: Sonnet]` — [detail](docs/todo/F641-uberdesigner-component-restyle.md)

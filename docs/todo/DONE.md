@@ -1,4 +1,5 @@
 - ✅ **#639.** 5 e2e specs fail on v2 (stale homepage title + 4 unknown) `[Model: Sonnet]` — [detail](F639-e2e-v2-stale-specs.md)
+- ✅ **#641.** Restyle v2 components from uberdesigner free library (pick one family first) `[Model: Sonnet]` — [detail](docs/todo/F641-uberdesigner-component-restyle.md)
 - ✅ **#638.** Retire v1 stage 4: drop V2_ROOT rollback, move shared assets/SEO templates, delete client/ `[Model: Opus]` — [detail](docs/todo/F638-retire-v1-stage4.md)
 - ✅ **#637.** Conformance test: v2 room clock (clock.ts) calls timer-sync-core `[Model: Sonnet]` — [detail](docs/todo/F637-v2-clock-timer-sync-conformance.md)
 - ✅ **#607.** Hourly WAL checkpoint blocks the event loop up to 85 ms `[Model: Sonnet]` — [detail](docs/todo/B607-wal-checkpoint-stalls-event-loop.md)
