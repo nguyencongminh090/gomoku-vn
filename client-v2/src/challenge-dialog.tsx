@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import PresenceViewModule from '@shared/js/presence-view.js';
 import { serverMessage, t } from './i18n';
 import type { Coded } from './types';
-import { Avatar, Button } from './ui';
+import { Avatar, DialogButton, Modal } from './ui';
 
 export interface ChallengeTarget { username: string; displayName: string; avatarUrl?: string | null }
 interface Friend extends ChallengeTarget { st?: { c?: string; a?: number; k?: string } }
@@ -86,8 +86,8 @@ function Picker({ onPick, onCancel }: { onPick: (f: Friend) => void; onCancel: (
   const note = failed ? t('friends.error') : friends === null ? t('challenge.loading')
     : friends.length ? (shown.length ? '' : t('challenge.no_match')) : t('social.none_friends');
   return (
-    <>
-      <h2 class="ph2" id="pchal-title">{t('challenge.pick_title')}</h2>
+    <Modal title={t('challenge.pick_title')} closeLabel={t('common.close_x')} onClose={onCancel} class="pchal__dlg" testid="challenge-dialog"
+      actions={<DialogButton kind="cancel" onClick={onCancel}>{t('modal.btn_cancel')}</DialogButton>}>
       <input ref={search} type="search" class="pchal__search" placeholder={t('challenge.search')} aria-label={t('challenge.search')}
         value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       <p class="pnote">{note}</p>
@@ -103,8 +103,7 @@ function Picker({ onPick, onCancel }: { onPick: (f: Friend) => void; onCancel: (
           );
         })}
       </div>
-      <div class="pform__row pcrop__actions"><Button variant="ghost" onClick={onCancel}>{t('modal.btn_cancel')}</Button></div>
-    </>
+    </Modal>
   );
 }
 
@@ -123,8 +122,6 @@ function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRu
   const [stake, setStake] = useState('none');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const first = useRef<HTMLFormElement>(null);
-  useEffect(() => { first.current?.querySelector<HTMLInputElement>('input[type=radio]')?.focus(); }, []);
 
   // v1 sync(): Renju openings need Renju 15x15; an opening plays on a plain board; increment only in blitz; stake needs rated.
   const renju15 = rule === 'renju' && board === 15;
@@ -157,9 +154,13 @@ function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRu
   }
 
   return (
-    <>
-      <h2 class="ph2" id="pchal-title">{t('challenge.modal_title', { name: friend.displayName })}</h2>
-      <form ref={first} class="pchal__form" noValidate onSubmit={submit}>
+    <Modal title={t('challenge.modal_title', { name: friend.displayName })} closeLabel={t('common.close_x')} onClose={onCancel} onSubmit={submit} noValidate
+      class="pchal__dlg" testid="challenge-dialog"
+      actions={<>
+        {onBack && <DialogButton kind="cancel" onClick={onBack}>{t('challenge.back')}</DialogButton>}
+        <DialogButton kind="cancel" onClick={onCancel}>{t('modal.btn_cancel')}</DialogButton>
+        <DialogButton type="submit" disabled={busy} data-testid="challenge-send">{t('challenge.send')}</DialogButton>
+      </>}>
         <div class="prow pchal__who"><Avatar url={friend.avatarUrl ?? null} name={friend.displayName} small /><div class="prow__body"><div class="prow__t">{friend.displayName}</div></div></div>
         <Seg name="mode" label={t('modal.mode')} options={[['rated', t('room.mode_rated')], ['friendly', t('room.mode_friendly')]]} value={mode} onChange={setMode} />
         <Seg name="board" label={t('modal.board_size')} options={BOARD_SIZES.map((n) => [String(n), `${n}×${n}`])} value={String(board)} onChange={(v) => setBoard(Number(v))} />
@@ -186,36 +187,19 @@ function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRu
         <Seg name="stake" label={t('challenge.stake')} options={[['none', t('rule.none')], ['swap', t('challenge.stake_swap')]]} value={stakeNow} onChange={setStake} disabled={rated ? [] : ['swap']} />
         <p class="pnote pchal__hint" hidden={stakeNow !== 'swap'}>{t('challenge.stake_hint')}</p>
         <p class="pnote pchal__status" role="status">{note}</p>
-        <div class="pform__row pcrop__actions">
-          {onBack && <Button variant="ghost" onClick={onBack}>{t('challenge.back')}</Button>}
-          <Button variant="ghost" onClick={onCancel}>{t('modal.btn_cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={busy} data-testid="challenge-send">{t('challenge.send')}</Button>
-        </div>
-      </form>
-    </>
+    </Modal>
   );
 }
 
 /** onSent gets the opponent's display name (null when not known). Escape closes; focus returns to the opener. */
 export function ChallengeDialog({ to, initialRule, onSent, onClose }: { initialRule?: string; to?: ChallengeTarget; onSent: (name: string | null) => void; onClose: () => void }) {
   const [friend, setFriend] = useState<ChallengeTarget | null>(to ?? null);
-  const prevFocus = useRef<Element | null>(document.activeElement);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', onKey, true);
-    const back = prevFocus.current as HTMLElement | null;
-    return () => { document.removeEventListener('keydown', onKey, true); back?.focus?.(); };
-  }, [onClose]);
   // On <body>, as v1 appends it: inside the page, page rules such as profile.css `.pf-acts .pnote` restyle it.
   return createPortal(
-    <div class="pcrop pchal" data-testid="challenge-dialog" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="pcrop__dlg pchal__dlg" role="dialog" aria-modal="true" aria-labelledby="pchal-title">
-        {friend
-          ? <Settings key={friend.username} friend={friend} initialRule={initialRule} onBack={to ? undefined : () => setFriend(null)} onCancel={onClose}
-              onSent={() => { onClose(); onSent(friend.displayName); }} />
-          : <Picker onPick={setFriend} onCancel={onClose} />}
-      </div>
-    </div>,
+    friend
+      ? <Settings key={friend.username} friend={friend} initialRule={initialRule} onBack={to ? undefined : () => setFriend(null)} onCancel={onClose}
+          onSent={() => { onClose(); onSent(friend.displayName); }} />
+      : <Picker onPick={setFriend} onCancel={onClose} />,
     document.body,
   );
 }

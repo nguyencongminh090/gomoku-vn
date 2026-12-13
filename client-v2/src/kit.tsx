@@ -213,9 +213,9 @@ export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, 
  * `actions` sit at the end of the body (sticky footer). With `onSubmit` the box is a <form>.
  * `id`, `testid`, `class`, `overlayClass`, `bodyClass` are for markup that tests or CSS already address.
  */
-export function Modal({ title, onClose, closeLabel, children, actions, onSubmit, id, testid, class: boxClass, overlayClass, bodyClass }: {
+export function Modal({ title, onClose, closeLabel, children, actions, onSubmit, noValidate, id, testid, class: boxClass, overlayClass, bodyClass }: {
   title: string; onClose: () => void; closeLabel: string; children: ComponentChildren; actions?: ComponentChildren;
-  onSubmit?: (e: Event) => void; id?: string; testid?: string; class?: string; overlayClass?: string; bodyClass?: string;
+  onSubmit?: (e: Event) => void; noValidate?: boolean; id?: string; testid?: string; class?: string; overlayClass?: string; bodyClass?: string;
 }) {
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
@@ -245,7 +245,7 @@ export function Modal({ title, onClose, closeLabel, children, actions, onSubmit,
     <div id={id} data-testid={testid} class={cx('modal-overlay visible', overlayClass)} role="dialog" aria-modal="true" aria-labelledby={titleId}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       {onSubmit
-        ? <form class={cls} ref={box as preact.RefObject<HTMLFormElement>} tabIndex={-1} onSubmit={(e) => { e.preventDefault(); onSubmit(e); }}>{inner}</form>
+        ? <form class={cls} ref={box as preact.RefObject<HTMLFormElement>} tabIndex={-1} noValidate={noValidate} onSubmit={(e) => { e.preventDefault(); onSubmit(e); }}>{inner}</form>
         : <div class={cls} ref={box as preact.RefObject<HTMLDivElement>} tabIndex={-1}>{inner}</div>}
     </div>
   );
