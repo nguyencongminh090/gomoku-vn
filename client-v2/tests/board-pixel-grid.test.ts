@@ -54,3 +54,18 @@ test('the SVG corner is nudged onto a device pixel', () => {
   expect(near((76.91 + Number(m![1])) * 1.75)).toBe(true);
   expect(near((10.37 + Number(m![2])) * 1.75)).toBe(true);
 });
+
+for (const dpr of [1, 1.5, 2]) {
+  for (const theme of ['paper', 'stone'] as const) {
+    test(`dpr ${dpr}, ${theme}: every grid line is a rect on whole device px, interior lines all equal`, () => {
+      const { r, svg } = make(745, dpr, theme, 'edge');
+      const q = r._q, u = P / q;
+      const rects = [...svg.querySelectorAll('g[fill][shape-rendering="crispEdges"] > rect')] as SVGRectElement[];
+      expect(rects.length).toBe(2 * (theme === 'paper' ? 20 : 19));
+      const px = (a: string | null) => Number(a) / u;
+      for (const e of rects) for (const a of ['x', 'y', 'width', 'height']) expect(near(px(e.getAttribute(a)))).toBe(true);
+      const thin = rects.filter((e) => Math.min(px(e.getAttribute('width')), px(e.getAttribute('height'))) === Math.max(1, Math.round(dpr)));
+      expect(thin.length).toBe(rects.length - 4); // all but the 4 bold outer lines share one thickness
+    });
+  }
+}
