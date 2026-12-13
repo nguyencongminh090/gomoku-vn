@@ -469,6 +469,7 @@
     }
 
     setState(s) {
+      const sizeChanged = s.boardSize !== undefined && s.boardSize !== this.boardSize;
       if (s.boardSize !== undefined) this.boardSize = s.boardSize;
       if (s.board !== undefined) this.board = s.board;
       if (s.walls !== undefined) this.walls = s.walls;
@@ -492,6 +493,9 @@
       if (s.peek !== undefined) this.peek = !!s.peek;
       if (!this._peeking()) this._markCell = null;
       // s.displayMode is ignored: the look comes from BoardPrefs (#216).
+      // Room settings can arrive after the first resize. A new cell count changes
+      // the SVG scale without changing the container, so ResizeObserver won't refit it.
+      if (sizeChanged && this.cssSize) return this.resize();
       // #378: one new stone (a move) patches the SVG; anything else redraws it whole.
       if (!this._drawMove()) this._draw();
       if (forbiddenChanged || offersChanged) this._drawOverlay();

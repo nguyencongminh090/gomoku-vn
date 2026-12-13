@@ -69,3 +69,16 @@ for (const dpr of [1, 1.5, 2]) {
     });
   }
 }
+
+for (const dpr of [1, 1.5, 2]) {
+  test(`dpr ${dpr}: late room size changes refit the grid without a container resize`, () => {
+    const { r, svg } = make(745, dpr, 'stone', 'edge');
+    for (const boardSize of [17, 19]) {
+      r.setState({ boardSize, board: Array.from({ length: boardSize }, () => Array(boardSize).fill(0)) });
+      const scale = parseFloat(svg.style.width) * dpr / r.geo.VW;
+      expect(P * scale).toBeCloseTo(r._q);
+      const line = svg.querySelector('g[shape-rendering="crispEdges"] > rect:nth-child(3)')!;
+      expect(Number(line.getAttribute('width')) * scale).toBeCloseTo(Math.round(dpr));
+    }
+  });
+}
