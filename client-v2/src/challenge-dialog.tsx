@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import PresenceViewModule from '@shared/js/presence-view.js';
 import { serverMessage, t } from './i18n';
 import type { Coded } from './types';
-import { Avatar } from './ui';
+import { Avatar, Button } from './ui';
 
 export interface ChallengeTarget { username: string; displayName: string; avatarUrl?: string | null }
 interface Friend extends ChallengeTarget { st?: { c?: string; a?: number; k?: string } }
@@ -103,7 +103,7 @@ function Picker({ onPick, onCancel }: { onPick: (f: Friend) => void; onCancel: (
           );
         })}
       </div>
-      <div class="pform__row pcrop__actions"><button type="button" class="pbtn pbtn--ghost" onClick={onCancel}>{t('modal.btn_cancel')}</button></div>
+      <div class="pform__row pcrop__actions"><Button variant="ghost" onClick={onCancel}>{t('modal.btn_cancel')}</Button></div>
     </>
   );
 }
@@ -187,9 +187,9 @@ function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRu
         <p class="pnote pchal__hint" hidden={stakeNow !== 'swap'}>{t('challenge.stake_hint')}</p>
         <p class="pnote pchal__status" role="status">{note}</p>
         <div class="pform__row pcrop__actions">
-          {onBack && <button type="button" class="pbtn pbtn--ghost" onClick={onBack}>{t('challenge.back')}</button>}
-          <button type="button" class="pbtn pbtn--ghost" onClick={onCancel}>{t('modal.btn_cancel')}</button>
-          <button type="submit" class="pbtn pbtn--primary" disabled={busy} data-testid="challenge-send">{t('challenge.send')}</button>
+          {onBack && <Button variant="ghost" onClick={onBack}>{t('challenge.back')}</Button>}
+          <Button variant="ghost" onClick={onCancel}>{t('modal.btn_cancel')}</Button>
+          <Button type="submit" variant="primary" disabled={busy} data-testid="challenge-send">{t('challenge.send')}</Button>
         </div>
       </form>
     </>

@@ -8,6 +8,7 @@ import type { Act } from './club-chat';
 import type { ClubData, EventRow } from './club-util';
 import { P, decode, ic, pad } from './club-util';
 import { lang, t } from './i18n';
+import { Button } from './ui';
 
 interface Day { y: number; m: number; d: number }
 const EVENT_TITLE_MAX = 60;
@@ -37,10 +38,10 @@ function EventCard({ e, preview, member, staff, act, load }: { e: Partial<EventR
         <div class="cb-ev__m">{e.going ? t('clubs.event_going_n', { n: e.going }) : t('clubs.event_going_none')}</div>
         <div class="cb-ev__acts">
           {past ? <span class="cl-count">{t('clubs.event_past')}</span> : (preview || member) && (
-            <button type="button" class="pbtn pbtn--sm" aria-pressed={!!e.mine} disabled={preview} title={t('clubs.event_join_hint')}
+            <Button small aria-pressed={!!e.mine} disabled={preview} title={t('clubs.event_join_hint')}
               onClick={async () => { if (await act(e.mine ? 'DELETE' : 'POST', `/events/${encodeURIComponent(e.id!)}/rsvp`)) await load(); }}>
               {e.mine && ic('check')}{t(e.mine ? 'clubs.event_going' : 'clubs.event_join')}
-            </button>
+            </Button>
           )}
           {staff && !preview && <button type="button" class="cl-ib" aria-label={t('clubs.delete_event')} title={t('clubs.delete_event')} onClick={async () => { if (await act('DELETE', `/events/${encodeURIComponent(e.id!)}`, undefined, 'clubs.confirm_delete_event')) await load(); }}>{ic('trash')}</button>}
         </div>
@@ -108,7 +109,7 @@ function Sheet({ draft, sel, onClose, act, load, onCreated }: { draft: { title: 
         <div class="cb-preview"><span class="cb-preview__label">{t('clubs.preview')}</span>
           <div id="cb-event-preview"><h4 class="cb-agenda__h">{day ? fmtDay(day, { weekday: 'long', day: 'numeric', month: 'numeric' }) : t('clubs.event_pick_day')}</h4>
             <EventCard e={{ title: title.trim() || t('clubs.event_title'), startsAt: iso ?? undefined, time, going: 0 }} preview member staff={false} act={act} load={load} /></div></div>
-        <div class="cb-sheet__foot"><button type="submit" class="pbtn pbtn--primary" disabled={busy}>{t('clubs.event_new')}</button><button type="button" class="pbtn" id="cb-event-cancel" onClick={onClose}>{t('clubs.cancel_draft')}</button></div>
+        <div class="cb-sheet__foot"><Button type="submit" variant="primary" disabled={busy}>{t('clubs.event_new')}</Button><Button id="cb-event-cancel" onClick={onClose}>{t('clubs.cancel_draft')}</Button></div>
       </form>
     </dialog>
   );
@@ -198,8 +199,8 @@ export function Events({ club, base, member, staff, act, load }: { club: ClubDat
           <button type="button" class="cl-ib" id="cb-cal-prev" aria-label={t('clubs.cal_prev')} title={t('clubs.cal_prev')} onClick={() => go(monthStart(shiftMonth(sel, -1)))}>{ic('caret-left')}</button>
           <h3 class="cb-cal__title" id="cb-cal-title" aria-live="polite">{title}</h3>
           <button type="button" class="cl-ib" id="cb-cal-next" aria-label={t('clubs.cal_next')} title={t('clubs.cal_next')} onClick={() => go(monthStart(shiftMonth(sel, 1)))}>{ic('caret-right')}</button>
-          <button type="button" class="pbtn pbtn--sm" id="cb-cal-today" onClick={() => go({ y: today.y, m: today.m, d: today.d })}>{t('clubs.day_today')}</button>
-          {staff && <button type="button" class="pbtn pbtn--primary pbtn--sm" id="cb-event-new" onClick={() => setDraft({ title: '', at: null })}>{ic('plus-circle')}<span>{t('clubs.event_new')}</span></button>}
+          <Button small id="cb-cal-today" onClick={() => go({ y: today.y, m: today.m, d: today.d })}>{t('clubs.day_today')}</Button>
+          {staff && <Button variant="primary" small id="cb-event-new" onClick={() => setDraft({ title: '', at: null })}>{ic('plus-circle')}<span>{t('clubs.event_new')}</span></Button>}
           <span class="cb-cal__tz">{ic('globe')}<span>{t('clubs.cal_tz')}</span></span>
         </div>
         <div class="cb-grid"><table role="grid" aria-labelledby="cb-cal-title">

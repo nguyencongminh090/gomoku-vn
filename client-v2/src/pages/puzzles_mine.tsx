@@ -251,10 +251,10 @@ export default function PuzzlesMine() {
                 <a id="mn-review" class="pbtn" href="/admin#puzzles">{t('puzzles.review_link', { n: reviewTotal })}</a>
               )}
               <Button to="/puzzles" variant="quiet">{t('puzzles.all')}</Button>
-              <Link to="/puzzles/new" class="mbtn mbtn--primary">
+              <Button to="/puzzles/new" variant="primary">
                 <Icon name="ph-regular-plus-circle" />
                 <span>{t('puzzles.new')}</span>
-              </Link>
+              </Button>
             </div>
           )}
         </section>

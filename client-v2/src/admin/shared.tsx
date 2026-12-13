@@ -1,5 +1,6 @@
 /** shared.tsx — small helpers shared only across the lazy admin chunk (F598). */
 import { t } from '../i18n';
+import { Button } from '../ui';
 
 export interface Pagination {
   page: number;
@@ -36,9 +37,9 @@ export function AdminPager({ id, pg, onPage }: { id?: string; pg: Pagination | n
   if (!pg || pg.totalPages <= 1) return <div id={id} class="ppager" />;
   return (
     <div id={id} class="ppager">
-      <button type="button" class="pbtn" disabled={pg.page <= 1} onClick={() => onPage(pg.page - 1)}>{t('rankings.prev')}</button>
+      <Button disabled={pg.page <= 1} onClick={() => onPage(pg.page - 1)}>{t('rankings.prev')}</Button>
       <span>{pg.page} / {pg.totalPages}</span>
-      <button type="button" class="pbtn" disabled={pg.page >= pg.totalPages} onClick={() => onPage(pg.page + 1)}>{t('rankings.next')}</button>
+      <Button disabled={pg.page >= pg.totalPages} onClick={() => onPage(pg.page + 1)}>{t('rankings.next')}</Button>
     </div>
   );
 }

@@ -745,17 +745,16 @@ export default function PuzzlesEditor() {
 
               <div class="pz-ed-foot">
                 <Button to="/puzzles/mine" variant="quiet">{t('modal.btn_cancel')}</Button>
-                <button
-                  type="button"
+                <Button
                   id="ed-next"
-                  class="mbtn mbtn--primary"
+                  variant="primary"
                   hidden={step === 3}
                   onClick={() => setStep((s) => (s < 3 ? ((s + 1) as StepId) : 3))}
-                >{step === 1 || step === 2 ? t(STEP_NEXT[step]) : ''}</button>
-                <button type="submit" id="ed-submit" class="mbtn mbtn--primary" hidden={step !== 3} disabled={submitting}>
+                >{step === 1 || step === 2 ? t(STEP_NEXT[step]) : ''}</Button>
+                <Button type="submit" id="ed-submit" variant="primary" hidden={step !== 3} disabled={submitting}>
                   <Icon name="ph-regular-paper-plane-tilt" />
                   <span>{t('puzzles.submit')}</span>
-                </button>
+                </Button>
               </div>
             </form>
           </div>

@@ -23,7 +23,7 @@ import { decodeChatText, RenjuOpeningUI } from '../tmatch-kit';
 import * as store from '../tmatch-store';
 import type { TMatchPlayer } from '../tmatch-store';
 import { openGlobalSettings } from '../gset';
-import { Icon, Link } from '../ui';
+import { DialogButton, Icon, Link } from '../ui';
 import { pieceSvg } from '../v1';
 
 const myId = () => me.value?.userId ?? '';
@@ -107,7 +107,7 @@ function OpeningBanner() {
           <button type="button" class="btn-secondary" data-testid="tmatch-swap2-black" onClick={() => store.openingChoice('black')}>{t('tmatch.swap2_choose_black')}</button>
           <button type="button" class="btn-secondary" data-testid="tmatch-swap2-white" onClick={() => store.openingChoice('white')}>{t('tmatch.swap2_choose_white')}</button>
           {sw.openingPhase === 'p2choice' && (
-            <button type="button" class="btn btn-confirm" data-testid="tmatch-swap2-place" onClick={() => store.openingChoice('place')}>{t('tmatch.swap2_choose_place')}</button>
+            <DialogButton data-testid="tmatch-swap2-place" onClick={() => store.openingChoice('place')}>{t('tmatch.swap2_choose_place')}</DialogButton>
           )}
         </div>
       )}
@@ -343,7 +343,7 @@ function Overlays({ tournamentId }: { tournamentId: string }) {
           ? <div class="start-modal__waiting">{t('tmatch.series_ready_waiting_spectator')}</div>
           : trans.readySent
             ? <div class="start-modal__waiting" data-testid="tmatch-series-waiting">{t('tmatch.series_ready_waiting')}</div>
-            : <button type="button" class="btn btn-confirm" data-testid="tmatch-series-ready" onClick={store.readyForNextGame}>{t('tmatch.series_ready_btn')}</button>}
+            : <DialogButton data-testid="tmatch-series-ready" onClick={store.readyForNextGame}>{t('tmatch.series_ready_btn')}</DialogButton>}
         <AbsenceCountdown until={trans.absenceUntil} />
       </>
     ));
@@ -364,8 +364,8 @@ function Overlays({ tournamentId }: { tournamentId: string }) {
       <div class="match-result-card__sub">{sub}</div>
       {next && <div class="match-result-card__sub" data-testid="tmatch-next-note">{t('tmatch.next_match', { name: next.opponentName || '—' })}</div>}
       {next
-        ? <Link class="btn btn-confirm" to={tournamentPath(next.tournamentId, { ready: next.pairingId })}>{t('tmatch.go_next_match')}</Link>
-        : <Link class="btn btn-confirm" to={tournamentPath(tournamentId)}>{t('tmatch.back_to_tournament')}</Link>}
+        ? <DialogButton to={tournamentPath(next.tournamentId, { ready: next.pairingId })}>{t('tmatch.go_next_match')}</DialogButton>
+        : <DialogButton to={tournamentPath(tournamentId)}>{t('tmatch.back_to_tournament')}</DialogButton>}
     </>
   ));
 }

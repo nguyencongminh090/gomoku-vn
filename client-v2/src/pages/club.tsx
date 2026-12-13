@@ -13,7 +13,7 @@ import { P, fmtWhen, ic, type ChatSet, type ClubData, type HistoryRow, type Pers
 import { lang, t } from '../i18n';
 import { clubPath, navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
-import { Link } from '../ui';
+import { Button, Link } from '../ui';
 
 const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
 const CHANNELS = ['chat', 'events', 'tournaments', 'board', 'members'];
@@ -189,7 +189,7 @@ export function Club() {
           {channel === 'events' && <Events club={club} base={base} member={member} staff={staff} act={act} load={load} />}
           {channel === 'tournaments' && (
             <section class="cl-panel cl-page" id="cb-panel-tournaments">
-              {staff && <div class="pform__row cl-page__top"><button type="button" class="pbtn pbtn--primary" id="cb-tournament-new" onClick={() => { try { sessionStorage.setItem('gvn_club_tournament', slug); } catch { /* no storage */ } navigate('/tournaments'); }}>{t('clubs.tournament_new')}</button></div>}
+              {staff && <div class="pform__row cl-page__top"><Button variant="primary" id="cb-tournament-new" onClick={() => { try { sessionStorage.setItem('gvn_club_tournament', slug); } catch { /* no storage */ } navigate('/tournaments'); }}>{t('clubs.tournament_new')}</Button></div>}
               <div id="cb-tournaments" class="prows prows--tickets">
                 {club.tournaments.length ? club.tournaments.map((x) => {
                   const when = new Date(x.startedAt || x.createdAt).toLocaleDateString(lang.value);
@@ -253,7 +253,7 @@ function MembersPane({ club, onMore }: { club: ClubData; onMore: () => void }) {
       <div id="cb-staff">{staff.map((m) => <PaneRow key={m.username} m={m} sub={t(`clubs.role_${m.role}`)} />)}</div>
       <div class="cl-grp"><span>{t('clubs.role_member_plural')}</span><span class="cl-count" id="cb-plain-n">{plain.length}</span></div>
       <div id="cb-plain">{plain.slice(0, MEMBERS_PANE_MAX).map((m) => <PaneRow key={m.username} m={m} sub={m.rating == null ? t('clubs.unrated') : t('clubs.rating_n', { n: m.rating })} />)}</div>
-      {plain.length > MEMBERS_PANE_MAX && <button type="button" class="pbtn pbtn--sm cl-mem__more" id="cb-mem-more" onClick={onMore}>{t('clubs.members_all', { n: plain.length })}</button>}
+      {plain.length > MEMBERS_PANE_MAX && <Button small class="cl-mem__more" id="cb-mem-more" onClick={onMore}>{t('clubs.members_all', { n: plain.length })}</Button>}
     </>
   );
 }
@@ -273,8 +273,8 @@ function Gate({ club, act }: { club: ClubData; act: (m: string, p: string) => Pr
           <dl class="cl-kv" id="cb-stats">{stats.map(([k, v]) => <div key={k}><dd>{v}</dd><dt>{t(k)}</dt></div>)}</dl>
           <span class="pbadge" id="cb-policy-badge">{t(club.joinPolicy === 'open' ? 'clubs.policy_open_short' : 'clubs.policy_invite_short')}</span>
           <div class="cl-gate__act">
-            {!r && <button type="button" class="pbtn pbtn--primary cl-gate__join" id="cb-join" onClick={() => act('POST', '/join')}>{t(club.invited ? 'clubs.accept_invite' : club.joinPolicy === 'open' ? 'clubs.join' : 'clubs.request')}</button>}
-            {r === 'pending' && <><p id="cb-pending-note" class="pnote">{t('clubs.pending_note')}</p><button type="button" class="pbtn" id="cb-cancel" onClick={() => act('POST', '/leave')}>{t('clubs.cancel_request')}</button></>}
+            {!r && <Button variant="primary" class="cl-gate__join" id="cb-join" onClick={() => act('POST', '/join')}>{t(club.invited ? 'clubs.accept_invite' : club.joinPolicy === 'open' ? 'clubs.join' : 'clubs.request')}</Button>}
+            {r === 'pending' && <><p id="cb-pending-note" class="pnote">{t('clubs.pending_note')}</p><Button id="cb-cancel" onClick={() => act('POST', '/leave')}>{t('clubs.cancel_request')}</Button></>}
           </div>
         </div>
       </div>
@@ -360,13 +360,13 @@ function Roster({ club, role, staff, member, act, setMsg, onChallenge }: { club:
           <div class="pform__row">
             <label>Tác vụ <select id="cb-bulk-action" value={bulk} onChange={(e) => setBulk(e.currentTarget.value)}><option value="mute">Tắt tiếng</option><option value="kick">Mời ra</option><option value="ban">Cấm vào nhóm</option></select></label>
             {bulk === 'mute' && <label id="cb-duration">Số phút <input id="cb-minutes" type="number" min={1} max={40320} required value={minutes} onInput={(e) => setMinutes(Number(e.currentTarget.value))} /></label>}
-            <button class="pbtn" type="submit">Áp dụng cho người đã chọn</button>
+            <Button type="submit">Áp dụng cho người đã chọn</Button>
           </div>
         </form>
       )}
       {staff && <div id="cb-sanctions" class="prows">{(club.sanctions ?? []).map((s) => (
         <div key={s.username} class="prow"><div class="prow__body"><div class="prow__t">{s.username}</div><div class="prow__m prow__meta"><span>{s.kind === 'ban' ? 'Bị cấm' : `Tắt tiếng đến ${s.untilAt ? fmtWhen(s.untilAt) : ''}`}</span></div></div>
-          <button type="button" class="pbtn pbtn--sm" onClick={() => act('POST', '/moderation', { usernames: [s.username], action: `un${s.kind}` })}>Gỡ hạn chế</button></div>
+          <Button small onClick={() => act('POST', '/moderation', { usernames: [s.username], action: `un${s.kind}` })}>Gỡ hạn chế</Button></div>
       ))}</div>}
       <div class="ptbl-wrap"><table class="ptbl">
         <thead><tr><th scope="col">{t('rankings.col_player')}</th><th scope="col">{t('clubs.col_role')}</th>{(staff || member) && <th scope="col" id="cb-actions-th" />}</tr></thead>
@@ -383,12 +383,12 @@ function Roster({ club, role, staff, member, act, setMsg, onChallenge }: { club:
               <td>{t(`clubs.role_${m.role}`)}</td>
               {(staff || member) && (
                 <td class="num">
-                  {member && !m.mine && <button type="button" class="pbtn pbtn--sm" onClick={() => onChallenge(m)}>{t('clubs.challenge')}</button>}{' '}
-                  {staff && canMod && <button type="button" class="pbtn pbtn--sm" onClick={() => act('DELETE', `/members/${enc(m.username)}`, undefined, 'clubs.confirm_kick')}>{t('clubs.kick')}</button>}{' '}
+                  {member && !m.mine && <Button small onClick={() => onChallenge(m)}>{t('clubs.challenge')}</Button>}{' '}
+                  {staff && canMod && <Button small onClick={() => act('DELETE', `/members/${enc(m.username)}`, undefined, 'clubs.confirm_kick')}>{t('clubs.kick')}</Button>}{' '}
                   {staff && role === 'owner' && m.role !== 'owner' && (
                     <>
-                      <button type="button" class="pbtn pbtn--sm" onClick={() => act('PUT', `/members/${enc(m.username)}/role`, { role: m.role === 'officer' ? 'member' : 'officer' })}>{t(m.role === 'officer' ? 'clubs.demote' : 'clubs.promote')}</button>{' '}
-                      <button type="button" class="pbtn pbtn--sm" onClick={() => act('PUT', `/members/${enc(m.username)}/role`, { role: 'owner' }, 'clubs.confirm_transfer')}>{t('clubs.transfer')}</button>
+                      <Button small onClick={() => act('PUT', `/members/${enc(m.username)}/role`, { role: m.role === 'officer' ? 'member' : 'officer' })}>{t(m.role === 'officer' ? 'clubs.demote' : 'clubs.promote')}</Button>{' '}
+                      <Button small onClick={() => act('PUT', `/members/${enc(m.username)}/role`, { role: 'owner' }, 'clubs.confirm_transfer')}>{t('clubs.transfer')}</Button>
                     </>
                   )}
                 </td>
@@ -437,20 +437,20 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
       <div id="cb-pending" class="prows prows--tickets">
         {pending.length ? pending.map((p) => (
           <UserRow key={p.username} u={p}>
-            <button type="button" class="pbtn pbtn--sm" onClick={() => act('POST', `/members/${enc(p.username)}/approve`)}>{t('clubs.approve')}</button>
-            <button type="button" class="pbtn pbtn--sm" onClick={() => act('DELETE', `/members/${enc(p.username)}`)}>{t('clubs.reject')}</button>
+            <Button small onClick={() => act('POST', `/members/${enc(p.username)}/approve`)}>{t('clubs.approve')}</Button>
+            <Button small onClick={() => act('DELETE', `/members/${enc(p.username)}`)}>{t('clubs.reject')}</Button>
           </UserRow>
         )) : <p class="pnote">{t('clubs.no_pending')}</p>}
       </div>
       <h3 class="cl-h3">{t('clubs.invite_title')}</h3>
       <form id="cb-invite-form" class="cb-inline" onSubmit={invite}>
         <input id="cb-invite-name" type="text" maxLength={40} required autoComplete="off" placeholder={t('clubs.invite_ph')} aria-label={t('clubs.invite_ph')} value={name} onInput={(e) => { setName(e.currentTarget.value); setErr(''); }} />
-        <button type="submit" class="pbtn">{t('clubs.invite_btn')}</button>
+        <Button type="submit">{t('clubs.invite_btn')}</Button>
       </form>
       <p id="cb-invite-msg" class="pnote" role="status">{err}</p>
       {sugg.length > 0 && <div id="cb-invite-sugg" class="prows cb-sugg">{sugg.slice(0, 5).map((p) => <button key={p.username} type="button" class="prow" onClick={() => { setName(p.username); setSugg([]); }}><PersonAv m={p} cls="pav--sm" /><div class="prow__body"><div class="prow__t">{p.displayName}</div></div></button>)}</div>}
       <div id="cb-invites" class="prows prows--tickets">
-        {(club.invites ?? []).map((p) => <UserRow key={p.username} u={p}><button type="button" class="pbtn pbtn--sm" onClick={() => act('DELETE', `/invites/${enc(p.username)}`)}>{t('clubs.revoke')}</button></UserRow>)}
+        {(club.invites ?? []).map((p) => <UserRow key={p.username} u={p}><Button small onClick={() => act('DELETE', `/invites/${enc(p.username)}`)}>{t('clubs.revoke')}</Button></UserRow>)}
       </div>
     </section>
   );
@@ -496,7 +496,7 @@ function Settings({ club, role, act, setMsg, base, onDelete }: { club: ClubData;
                 <span class="pform__label">{t(`clubs.${kind}`)}</span>
                 <label class="pbtn pbtn--sm" id={`cb-${kind}-pick`}>{t(`clubs.${kind}_change`)}
                   <input type="file" hidden id={`cb-${kind}-file`} accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void upload(kind, f); }} /></label>
-                {url && <button type="button" class="pbtn pbtn--sm" onClick={() => act('DELETE', `/${kind}`)}>{t('clubs.image_remove')}</button>}
+                {url && <Button small onClick={() => act('DELETE', `/${kind}`)}>{t('clubs.image_remove')}</Button>}
               </div>
             );
           })}
@@ -521,12 +521,12 @@ function Settings({ club, role, act, setMsg, base, onDelete }: { club: ClubData;
               {CHAT_FLAGS.map(([k, icon]) => <label key={k} class="pcheck">{ic(icon)}<span>{t(`clubs.chatset_${k}`)}</span><input type="checkbox" data-chat={k} checked={!!flags[k]} onChange={(e) => setFlags({ ...flags, [k]: e.currentTarget.checked })} /></label>)}
             </div>
           )}
-          <div class="pform__row"><button type="submit" class="pbtn pbtn--primary">{t('profile.save')}</button></div>
+          <div class="pform__row"><Button type="submit" variant="primary">{t('profile.save')}</Button></div>
         </form>
         {owner && (
           <div class="cl-danger" id="cb-danger">
             <h3 class="cl-h3">{t('clubs.danger')}</h3>
-            <button type="button" class="pbtn pbtn--danger" id="cb-delete" onClick={onDelete}>{t('clubs.delete')}</button>
+            <Button variant="danger" id="cb-delete" onClick={onDelete}>{t('clubs.delete')}</Button>
           </div>
         )}
       </section>

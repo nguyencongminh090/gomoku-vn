@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { navigate, clubPath } from '../router';
 import { t } from '../i18n';
 import { Crest, GenBanner, Rail, clubError, colorKey, useMine, type MineClub } from '../club-kit';
-import { Icon, Link } from '../ui';
+import { Button, Icon, Link } from '../ui';
 
 interface ClubRow { slug: string; name: string; color: string; tag?: string | null; avatarUrl?: string | null; members: number; avgRating?: number | null; description?: string; joinPolicy: string; rank?: number | null }
 interface Page { clubs: ClubRow[]; pagination: { page: number; totalPages: number } }
@@ -57,7 +57,7 @@ function CreateForm({ onDone }: { onDone: (slug: string) => void }) {
           <option value="invite">{t('clubs.policy_invite')}</option>
         </select>
         <div class="pform__row">
-          <button type="submit" class="pbtn pbtn--primary">{t('clubs.create_btn')}</button>
+          <Button type="submit" variant="primary">{t('clubs.create_btn')}</Button>
           <span id="cl-form-msg" class="pnote pnote--error" role="alert">{err && <><Icon name="ph-regular-warning" />{err}</>}</span>
         </div>
       </form>
@@ -124,7 +124,7 @@ export function Clubs() {
             <div class="cl-chips" id="cl-tabs" role="tablist" aria-label={t('clubs.chip_filter')}>
               {tabs.map(([id, label]) => <button key={id} type="button" class="ptab" role="tab" data-tab={id} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
             </div>
-            {canCreate && <button type="button" class="pbtn" id="cl-create-toggle" aria-expanded={create} onClick={() => setCreate(!create)}><Icon name="ph-regular-plus-circle" /><span>{t('clubs.create_open')}</span></button>}
+            {canCreate && <Button id="cl-create-toggle" aria-expanded={create} onClick={() => setCreate(!create)}><Icon name="ph-regular-plus-circle" /><span>{t('clubs.create_open')}</span></Button>}
           </div>
           <p id="cl-status" class="pnote" role="status">{status}</p>
           {showFeat && (
@@ -154,9 +154,9 @@ export function Clubs() {
           )}
           {tab === 'discover' && pg && pg.totalPages > 1 && (
             <div id="cl-pager" class="ppager">
-              <button type="button" class="pbtn" disabled={pg.page <= 1} onClick={() => setPage(page - 1)}>{t('rankings.prev')}</button>
+              <Button disabled={pg.page <= 1} onClick={() => setPage(page - 1)}>{t('rankings.prev')}</Button>
               <span>{pg.page} / {pg.totalPages}</span>
-              <button type="button" class="pbtn" disabled={pg.page >= pg.totalPages} onClick={() => setPage(page + 1)}>{t('rankings.next')}</button>
+              <Button disabled={pg.page >= pg.totalPages} onClick={() => setPage(page + 1)}>{t('rankings.next')}</Button>
             </div>
           )}
         </div></div>

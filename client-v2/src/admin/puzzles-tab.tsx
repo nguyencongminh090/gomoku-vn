@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { BoardRenderer } from '../v1';
 import type { BoardApi, Cell } from '../types';
 import { adminApiError, adminFetch } from './shared';
+import { Button } from '../ui';
 
 const PuzzleBoard = PuzzleBoardModule as unknown as {
   state(size: number, stones: unknown[], toMove: string, extra: Cell[], opts?: object): object;
@@ -256,9 +257,9 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
                   <textarea id="rv-note" rows={2} maxLength={200} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
                   {result && <p id="rv-result" class={`pz-result ${result.good ? 'is-right' : 'is-wrong'}`} role="status">{result.msg}</p>}
                   <div class="pactions">
-                    <button type="button" id="rv-approve" class="pbtn pbtn--primary" disabled={busy} onClick={() => void decide('approve')}>{t('puzzles.approve')}</button>
-                    <button type="button" id="rv-reject" class="pbtn pbtn--ghost" disabled={busy} onClick={() => void decide('reject')}>{t('puzzles.reject')}</button>
-                    <button type="button" id="rv-delete" class="pbtn pbtn--ghost" disabled={busy} onClick={() => void removePuzzle()}>{t('puzzles.delete')}</button>
+                    <Button id="rv-approve" variant="primary" disabled={busy} onClick={() => void decide('approve')}>{t('puzzles.approve')}</Button>
+                    <Button id="rv-reject" variant="ghost" disabled={busy} onClick={() => void decide('reject')}>{t('puzzles.reject')}</Button>
+                    <Button id="rv-delete" variant="ghost" disabled={busy} onClick={() => void removePuzzle()}>{t('puzzles.delete')}</Button>
                   </div>
                 </form>
               </div>

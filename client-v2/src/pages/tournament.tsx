@@ -20,7 +20,7 @@ import {
   type TournamentPairing, type TournamentSummary,
 } from '../tournament-core';
 import { CreateTournamentModal, ReasonModal, TimePickerModal, type CreateTournamentPayload } from '../tournament-modals';
-import { Avatar, Button, Icon, Link } from '../ui';
+import { Avatar, Button, DialogButton, Icon, Link } from '../ui';
 import { SeedSummary } from '../seed';
 
 const READY_INTENT_KEY = 'gvn_tournament_ready_intent';
@@ -703,11 +703,11 @@ function TeamPanel({
             )}
           </div>
           <div class="pairing-card__actions">
-            <button type="button" class="btn btn-confirm" id="btn-submit-team-roster" disabled={orderedPreview.length !== boardCount} onClick={() => {
+            <DialogButton id="btn-submit-team-roster" disabled={orderedPreview.length !== boardCount} onClick={() => {
               getClient()?.emit('tournament:register_team', { tournamentId: tour.tournamentId, clubSlug: activeSlug, usernames: Array.from(pickedSet) });
             }}>
               {t(existingForSlug ? 'tdetail.team_update_roster' : 'tdetail.team_register_roster')}
-            </button>
+            </DialogButton>
           </div>
         </div>
       )}

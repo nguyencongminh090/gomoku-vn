@@ -12,7 +12,7 @@ import { lang, t } from '../i18n';
 import { navigate, profilePath, replayPath, route } from '../router';
 import { openDmByUsername } from '../dm-open';
 import { me } from '../socket';
-import { Avatar, Icon, Link } from '../ui';
+import { Avatar, Button, Icon, Link, type ButtonVariant } from '../ui';
 import { RankAvatar } from '../rank-avatar';
 import { SeedSummary } from '../seed';
 
@@ -92,7 +92,7 @@ function DayRows({ username, query, d }: { username: string; query: string; d: D
         </tr>
       ))}
       {open && page && page.page < page.totalPages && (
-        <tr class="pf-game-more"><td colSpan={4}><button type="button" class="pbtn" onClick={(e) => { e.stopPropagation(); void load(page.page + 1); }}>{t('profile.load_more')}</button></td></tr>
+        <tr class="pf-game-more"><td colSpan={4}><Button onClick={(e) => { e.stopPropagation(); void load(page.page + 1); }}>{t('profile.load_more')}</Button></td></tr>
       )}
     </>
   );
@@ -122,7 +122,7 @@ function OpponentRows({ username, o }: { username: string; o: Opponent }) {
       </tr>
       {open && days.map((d) => <DayRows key={d.day} username={username} query={query} d={d} />)}
       {open && page && page.page < page.totalPages && (
-        <tr class="pf-day-more"><td colSpan={4}><button type="button" class="pbtn" onClick={(e) => { e.stopPropagation(); void load(page.page + 1); }}>{t('profile.load_more')}</button></td></tr>
+        <tr class="pf-day-more"><td colSpan={4}><Button onClick={(e) => { e.stopPropagation(); void load(page.page + 1); }}>{t('profile.load_more')}</Button></td></tr>
       )}
     </>
   );
@@ -187,21 +187,21 @@ function Social({ p, reload, setStatus }: { p: Profile; reload: () => void; setS
       reload();
     } catch { setStatus(t('friends.error')); } finally { setBusy(false); }
   }
-  const btn = (key: string, method: string, path: string, cls: string, icon: string) => (
-    <button type="button" class={`pbtn${cls ? ` ${cls}` : ''}`} disabled={busy} onClick={() => void act(method, path)}>{ic(icon)}{t(key)}</button>
+  const btn = (key: string, method: string, path: string, variant: ButtonVariant, icon: string) => (
+    <Button variant={variant} disabled={busy} onClick={() => void act(method, path)}>{ic(icon)}{t(key)}</Button>
   );
   const can = p.can ?? { dm: true, challenge: true, friend: true };
   return (
     <div class="pactions" data-testid="pf-social">
       {can.challenge
-        ? <button type="button" class={`pbtn${p.friendship === 'incoming' ? '' : ' pbtn--primary'}`} data-testid="pf-challenge" onClick={() => { setSent(false); setDialog(true); }}>{ic('boxing-glove')}{t('challenge.btn')}</button>
+        ? <Button variant={p.friendship === 'incoming' ? 'default' : 'primary'} data-testid="pf-challenge" onClick={() => { setSent(false); setDialog(true); }}>{ic('boxing-glove')}{t('challenge.btn')}</Button>
         : <span class="pnote">{t('privacy.no_challenge')}</span>}
-      {p.friendship === 'friends' && <><span class="pnote">{t('friends.is_friend')}</span>{btn('friends.remove', 'DELETE', base, 'pbtn--ghost', 'user-minus')}</>}
-      {p.friendship === 'outgoing' && <><span class="pnote">{t('friends.sent')}</span>{btn('friends.cancel', 'DELETE', base, 'pbtn--ghost', 'x')}</>}
-      {p.friendship === 'incoming' && <>{btn('friends.accept', 'POST', `${base}/accept`, 'pbtn--primary', 'check')}{btn('friends.decline', 'DELETE', base, 'pbtn--ghost', 'x')}</>}
-      {!['friends', 'outgoing', 'incoming'].includes(p.friendship ?? '') && (can.friend ? btn('friends.add', 'POST', base, '', 'user-plus') : <span class="pnote">{t('privacy.no_friend')}</span>)}
+      {p.friendship === 'friends' && <><span class="pnote">{t('friends.is_friend')}</span>{btn('friends.remove', 'DELETE', base, 'ghost', 'user-minus')}</>}
+      {p.friendship === 'outgoing' && <><span class="pnote">{t('friends.sent')}</span>{btn('friends.cancel', 'DELETE', base, 'ghost', 'x')}</>}
+      {p.friendship === 'incoming' && <>{btn('friends.accept', 'POST', `${base}/accept`, 'primary', 'check')}{btn('friends.decline', 'DELETE', base, 'ghost', 'x')}</>}
+      {!['friends', 'outgoing', 'incoming'].includes(p.friendship ?? '') && (can.friend ? btn('friends.add', 'POST', base, 'default', 'user-plus') : <span class="pnote">{t('privacy.no_friend')}</span>)}
       {can.dm
-        ? <button type="button" class="pbtn" data-testid="pf-dm" onClick={() => void openDmByUsername(p.username, { displayName: p.displayName, avatarUrl: p.avatarUrl })}>{ic('chat-circle')}{t('dm.btn')}</button>
+        ? <Button data-testid="pf-dm" onClick={() => void openDmByUsername(p.username, { displayName: p.displayName, avatarUrl: p.avatarUrl })}>{ic('chat-circle')}{t('dm.btn')}</Button>
         : <span class="pnote">{t('privacy.no_dm')}</span>}
       {sent && <span class="pnote" role="status">{t('challenge.sent')}</span>}
       {dialog && <ChallengeDialog to={{ username: p.username, displayName: p.displayName }} onSent={() => setSent(true)} onClose={() => setDialog(false)} />}
@@ -216,8 +216,8 @@ function CopyLink({ username }: { username: string }) {
   }
   return (
     <div class="pactions">
-      <Link to="/settings" class="pbtn">{ic('pencil-simple')}<span>{t('profile.edit_btn')}</span></Link>
-      <button type="button" class="pbtn" data-testid="pf-copy" onClick={() => void copy()}>{ic('copy')}<span>{t('profile.copy_link')}</span></button>
+      <Button to="/settings">{ic('pencil-simple')}<span>{t('profile.edit_btn')}</span></Button>
+      <Button data-testid="pf-copy" onClick={() => void copy()}>{ic('copy')}<span>{t('profile.copy_link')}</span></Button>
       <span class="pnote" role="status">{note}</span>
     </div>
   );
@@ -394,7 +394,7 @@ export function ProfilePage() {
               </table>
             )}
             <div class="pf-foot">
-              {opps.length < (p.opponentTotal ?? 0) && <button type="button" class="pbtn" data-testid="pf-more" onClick={() => void moreOpponents()}>{ic('caret-down')}<span>{t('profile.load_more')}</span></button>}
+              {opps.length < (p.opponentTotal ?? 0) && <Button data-testid="pf-more" onClick={() => void moreOpponents()}>{ic('caret-down')}<span>{t('profile.load_more')}</span></Button>}
               {opps.length > 0 && <span class="pf-ref">{t('profile.h2h_hint')}</span>}
             </div>
           </section>

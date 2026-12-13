@@ -11,7 +11,7 @@ import {
   toggleNotifPanel, toasts, warmDmProfanity, type NotifItem,
 } from './shell-store';
 import { me } from './socket';
-import { Avatar, Icon } from './ui';
+import { Avatar, Button, Icon } from './ui';
 
 function NotifRow({ n }: { n: NotifItem }) {
   const p = n.payload ?? {};
@@ -24,10 +24,10 @@ function NotifRow({ n }: { n: NotifItem }) {
           {st.gone
             ? <span class="pbell__err">{t('notif.room_gone')}</span>
             : <>
-                <button type="button" class="pbell__act pbtn pbtn--primary" disabled={!!st.busy}
-                  onClick={() => void answerRoomInvite(p.inviteId!, true, n.id)}>{t('notif.room_accept')}</button>
-                <button type="button" class="pbell__act pbtn" disabled={!!st.busy}
-                  onClick={() => void answerRoomInvite(p.inviteId!, false, n.id)}>{t('notif.room_decline')}</button>
+                <Button variant="primary" class="pbell__act" disabled={!!st.busy}
+                  onClick={() => void answerRoomInvite(p.inviteId!, true, n.id)}>{t('notif.room_accept')}</Button>
+                <Button class="pbell__act" disabled={!!st.busy}
+                  onClick={() => void answerRoomInvite(p.inviteId!, false, n.id)}>{t('notif.room_decline')}</Button>
                 {st.err && <span class="pbell__err" role="status">{st.err}</span>}
               </>}
         </div>
@@ -43,10 +43,10 @@ function NotifRow({ n }: { n: NotifItem }) {
           {st.gone
             ? <span class="pbell__err">{t('v2.challenge_gone')}</span>
             : <>
-                <button type="button" class="pbell__act pbtn pbtn--primary" disabled={!!st.busy}
-                  onClick={() => void answerChallenge(p.challengeId!, true, n.id)}>{t('v2.challenge_accept')}</button>
-                <button type="button" class="pbell__act pbtn" disabled={!!st.busy}
-                  onClick={() => void answerChallenge(p.challengeId!, false, n.id)}>{t('v2.challenge_decline')}</button>
+                <Button variant="primary" class="pbell__act" disabled={!!st.busy}
+                  onClick={() => void answerChallenge(p.challengeId!, true, n.id)}>{t('v2.challenge_accept')}</Button>
+                <Button class="pbell__act" disabled={!!st.busy}
+                  onClick={() => void answerChallenge(p.challengeId!, false, n.id)}>{t('v2.challenge_decline')}</Button>
                 {st.err && <span class="pbell__err" role="status">{st.err}</span>}
               </>}
         </div>
@@ -149,10 +149,10 @@ export function DmDrawer() {
     <div class="v2-dm" role="dialog" aria-label={t('v2.dm_title')} data-testid="dm-drawer">
       <header class="v2-dm__head">
         {active
-          ? <button type="button" class="pbtn v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }}>← {t('v2.dm_back')}</button>
+          ? <Button class="v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }}>← {t('v2.dm_back')}</Button>
           : <b>{t('v2.dm_title')}</b>}
         {active && <span class="v2-dm__peer">{active.displayName}</span>}
-        <button type="button" class="pbtn v2-dm__close" aria-label={t('common.close_x')} onClick={() => toggleDmDrawer(false)}>×</button>
+        <Button class="v2-dm__close" aria-label={t('common.close_x')} onClick={() => toggleDmDrawer(false)}>×</Button>
       </header>
       {!active ? (
         <div class="v2-dm__list">
@@ -189,7 +189,7 @@ export function DmDrawer() {
             <input type="text" maxLength={500} value={draft} placeholder={t('private_chat.ph_input')}
               aria-label={t('private_chat.ph_input')} onFocus={warmDmProfanity}
               onInput={(e) => setDraft(e.currentTarget.value)} />
-            <button type="submit" class="pbtn pbtn--primary" disabled={!draft.trim()}>{t('private_chat.btn_send')}</button>
+            <Button type="submit" variant="primary" disabled={!draft.trim()}>{t('private_chat.btn_send')}</Button>
           </form>
         </>
       )}
@@ -214,26 +214,26 @@ export function ToastStack() {
               {item.sub && <p class="v2-toast__sub">{item.sub}</p>}
               {item.kind === 'room_invite' && item.inviteId && (
                 <div class="v2-toast__acts">
-                  <button type="button" class="pbtn pbtn--primary" disabled={busy}
-                    onClick={() => void answerRoomInvite(item.inviteId!, true, item.notifId, item.id)}>{t('notif.room_accept')}</button>
-                  <button type="button" class="pbtn" disabled={busy}
-                    onClick={() => void answerRoomInvite(item.inviteId!, false, item.notifId, item.id)}>{t('notif.room_decline')}</button>
+                  <Button variant="primary" disabled={busy}
+                    onClick={() => void answerRoomInvite(item.inviteId!, true, item.notifId, item.id)}>{t('notif.room_accept')}</Button>
+                  <Button disabled={busy}
+                    onClick={() => void answerRoomInvite(item.inviteId!, false, item.notifId, item.id)}>{t('notif.room_decline')}</Button>
                 </div>
               )}
               {item.kind === 'challenge' && item.challengeId && (
                 <div class="v2-toast__acts">
-                  <button type="button" class="pbtn pbtn--primary" disabled={busy}
-                    onClick={() => void answerChallenge(item.challengeId!, true, item.notifId, item.id)}>{t('v2.challenge_accept')}</button>
-                  <button type="button" class="pbtn" disabled={busy}
-                    onClick={() => void answerChallenge(item.challengeId!, false, item.notifId, item.id)}>{t('v2.challenge_decline')}</button>
+                  <Button variant="primary" disabled={busy}
+                    onClick={() => void answerChallenge(item.challengeId!, true, item.notifId, item.id)}>{t('v2.challenge_accept')}</Button>
+                  <Button disabled={busy}
+                    onClick={() => void answerChallenge(item.challengeId!, false, item.notifId, item.id)}>{t('v2.challenge_decline')}</Button>
                 </div>
               )}
               {item.kind === 'dm' && item.peerId && (
                 <div class="v2-toast__acts">
-                  <button type="button" class="pbtn pbtn--primary" onClick={() => {
+                  <Button variant="primary" onClick={() => {
                     dismissToast(item.id);
                     void openDm(item.peerId!, { displayName: item.peerName });
-                  }}>{t('v2.dm_open')}</button>
+                  }}>{t('v2.dm_open')}</Button>
                 </div>
               )}
             </div>

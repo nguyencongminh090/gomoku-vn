@@ -14,7 +14,7 @@ import { href, profilePath } from '../router';
 import { dmThreads, loadDmConversations, markNotifRead, notifications, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
 import { me } from '../socket';
 import type { Coded } from '../types';
-import { Avatar, Icon, Link } from '../ui';
+import { Avatar, Button, Icon, Link } from '../ui';
 
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
 const SEARCH_MIN = 2;
@@ -298,7 +298,7 @@ export function Social() {
               </div>
             )}
             <div class="sc-code"><span>{t('social.my_code')}</span> <code data-testid="sc-code">{code}</code>{' '}
-              <button type="button" class="pbtn pbtn--sm pbtn--ghost" onClick={() => void copyCode()}>{t(copied ? 'social.copied' : 'social.copy')}</button></div>
+              <Button variant="ghost" small onClick={() => void copyCode()}>{t(copied ? 'social.copied' : 'social.copy')}</Button></div>
           </div>
         </section>
 
@@ -327,7 +327,7 @@ function Notifs({ onBack }: { onBack: () => void }) {
       <header class="sc-th__head">
         <IconBtn icon="arrow-left" label={t('social.back')} lg onClick={onBack} />
         <h2 class="sc-th__name">{t('notif.title')}</h2>
-        {items.some((n) => !n.read) && <button type="button" class="pbtn pbtn--sm pbtn--ghost" onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</button>}
+        {items.some((n) => !n.read) && <Button variant="ghost" small onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</Button>}
       </header>
       <div class="sc-log prows prows--tickets" aria-live="polite">
         {items.length === 0 && <p class="sc-status">{t('notif.empty')}</p>}

@@ -8,7 +8,7 @@ import { lang, t } from '../i18n';
 import { markReady } from '../metrics';
 import { href, navigate, route } from '../router';
 import { me } from '../socket';
-import { Icon, Seg } from '../ui';
+import { Button, Icon, Seg } from '../ui';
 
 const CATEGORIES: RankingCategory[] = ['freestyle', 'standard', 'caro', 'renju'];
 const NO_FLAG_GLYPHS = /Windows/.test(navigator.userAgent); // shows two letters there, like v1
@@ -68,10 +68,10 @@ function Name({ p }: { p: RankingPlayer }) {
 
 function Challenge({ p }: { p: RankingPlayer }) {
   if (!p.canChallenge) return null;
-  return <button type="button" class="pbtn pbtn--sm rk-play" data-challenge={p.userId}
+  return <Button small class="rk-play" data-challenge={p.userId}
     aria-label={`${t('challenge.btn')} ${p.displayName}`} title={t('challenge.btn')}>
     <Icon name="ph-regular-boxing-glove" /><span>{t('challenge.btn')}</span>
-  </button>;
+  </Button>;
 }
 
 function Search({ query }: { query: Query }) {
@@ -231,9 +231,9 @@ export default function Rankings() {
         <div class="rk-results">
           <Board data={data} viewer={viewer} />
           {pages && pages.totalPages > 1 && <div class="ppager">
-            <button type="button" class="pbtn" disabled={pages.page <= 1} onClick={() => go({ page: pages.page - 1 })}>{t('rankings.prev')}</button>
+            <Button disabled={pages.page <= 1} onClick={() => go({ page: pages.page - 1 })}>{t('rankings.prev')}</Button>
             <span>{pages.page} / {pages.totalPages}</span>
-            <button type="button" class="pbtn" disabled={pages.page >= pages.totalPages} onClick={() => go({ page: pages.page + 1 })}>{t('rankings.next')}</button>
+            <Button disabled={pages.page >= pages.totalPages} onClick={() => go({ page: pages.page + 1 })}>{t('rankings.next')}</Button>
           </div>}
         </div>
       </div>}

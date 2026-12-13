@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { engine, runEngine } from './engine';
 import { OTHER_TAB } from './engine-manager';
+import { Button } from './ui';
 
 const cell = (c: { x: number; y: number }, size: number) => String.fromCharCode(65 + c.x) + (size - c.y);
 
@@ -19,11 +20,11 @@ export function EnginePanel({ gameId, boardSize, ply }: { gameId: string; boardS
   return (
     <section class="v2-engine" data-testid="engine" data-state={state}>
       <div class="v2-row">
-        <button type="button" class="pbtn pbtn--primary" data-testid="engine-run" disabled={busy} onClick={() => void runEngine(gameId, false, ply)}>{t('v2.analyze')}</button>
-        {active && <button type="button" class="pbtn" data-testid="engine-off" onClick={() => engine.dispose('user')}>{t('v2.engine_stop')}</button>}
+        <Button variant="primary" data-testid="engine-run" disabled={busy} onClick={() => void runEngine(gameId, false, ply)}>{t('v2.analyze')}</Button>
+        {active && <Button data-testid="engine-off" onClick={() => engine.dispose('user')}>{t('v2.engine_stop')}</Button>}
       </div>
       {error === OTHER_TAB || (state === 'disposed' && stopReason === 'stolen')
-        ? <p role="status">{t('v2.engine_elsewhere')} <button type="button" class="pbtn" data-testid="engine-take" onClick={() => void runEngine(gameId, true, ply)}>{t('v2.engine_take')}</button></p>
+        ? <p role="status">{t('v2.engine_elsewhere')} <Button data-testid="engine-take" onClick={() => void runEngine(gameId, true, ply)}>{t('v2.engine_take')}</Button></p>
         : error && <p class="v2-error" role="alert">{t('v2.engine_error', { code: error })}</p>}
       {state === 'loading' && <p role="status">{t('v2.engine_loading')}</p>}
       {state === 'searching' && <p role="status">{t('v2.engine_searching')}</p>}
