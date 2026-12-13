@@ -17,3 +17,4 @@ in the detail file / fix-log).
 - **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#639.** 5 e2e specs fail on v2 (stale homepage title + 4 unknown) `[Model: Sonnet]` — [detail](docs/todo/F639-e2e-v2-stale-specs.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
+- **#641.** Restyle v2 components from uberdesigner free library (pick one family first) `[Model: Sonnet]` — [detail](docs/todo/F641-uberdesigner-component-restyle.md)
