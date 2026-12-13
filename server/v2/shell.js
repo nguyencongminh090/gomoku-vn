@@ -34,7 +34,8 @@ const TABS = [['lobby', '/', 'ph-bold-house', 'shell.lobby'], ['rooms', '/#rooms
   ['rankings', '/rankings', 'ph-regular-crown-simple', 'lobby.rankings'], ['tournaments', '/tournaments', 'ph-regular-trophy', 'shell.tournaments_short'],
   ['me', '/login', 'ph-regular-user-circle', 'shell.me']];
 const ACTIVE = { home: 'lobby', rankings: 'rankings', tournament: 'tournaments', 'tournament-match': 'tournaments', clubs: 'clubs', club: 'clubs',
-  puzzles: 'learn', puzzles_mine: 'learn', puzzles_play: 'learn', puzzles_editor: 'learn', replay: 'learn' };
+  puzzles: 'learn', puzzles_mine: 'learn', puzzles_play: 'learn', puzzles_editor: 'learn', replay: 'learn',
+  settings: 'me', social: 'me', admin: 'me' };
 
 /** Same table as client-v2/src/router.ts PATHS. */
 const ROUTES = {

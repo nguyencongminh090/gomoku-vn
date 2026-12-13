@@ -48,6 +48,7 @@ test.each([
   const app = document.getElementById('app')!;
   const before = { nav: app.querySelector('header'), tabbar: app.querySelector('.ptabbar'), links: [...app.querySelectorAll('.pnav__links a, .ptabbar a')], h1: app.querySelector('h1'), banner: app.firstElementChild };
   const h1Text = before.h1?.textContent;
+  const litBefore = before.links.filter((a) => a.classList.contains('is-active')).map((a) => a.textContent); // text now: the nodes are reused and mutated by render
   navigate(path, { replace: true });
   await Promise.all([setLang(l), preloadPage(name)]);
 
@@ -60,7 +61,8 @@ test.each([
   expect(app.querySelector('h1')).toBe(before.h1);
   expect(app.querySelector('h1')!.textContent).toBe(h1Text);
   expect(app.querySelector('[aria-busy]')).toBeNull(); // no Suspense fallback
-  expect(app.querySelector('.pnav__links a.is-active')?.textContent ?? null).toBe(name === 'login' ? null : (before.links.find((a) => a.classList.contains('is-active'))?.textContent ?? null));
+  const lit = (root: ParentNode) => [...root.querySelectorAll('.pnav__links a.is-active, .ptabbar a.is-active')].map((a) => a.textContent);
+  expect(lit(app)).toEqual(name === 'login' ? [] : litBefore);
 });
 
 test.each([['/v2', '/v2/rankings'], ['', '/rankings']] as const)('#599: shell links under app base "%s" are the links App renders', async (base, at) => {
@@ -233,4 +235,24 @@ test('#641: only the signed-in member’s canonical profile keeps the mobile Me 
     me.value = null;
     myChip.value = original;
   }
+});
+
+test('#641: the Settings page keeps the mobile Me tab lit', async () => {
+  const { activeTab } = await import('../src/nav');
+  for (const name of ['settings', 'social', 'admin'] as const) expect(activeTab({ name, query: new URLSearchParams(), hash: '' })).toBe('me');
+});
+
+test('#641: leaving the lit mobile tab for a page with no tab clears the raised icon (--lift)', async () => {
+  document.body.innerHTML = '<div id="app"></div>';
+  const app = document.getElementById('app')!;
+  navigate('/rankings', { replace: true });
+  await Promise.all([setLang('vi'), preloadPage('rankings'), preloadPage('clubs')]);
+  render(<App />, app);
+  const tab = app.querySelector<HTMLElement>('.ptabbar a.is-active')!;
+  expect(tab).not.toBeNull();
+  tab.style.setProperty('--lift', '1'); // what FlowGlass's draw loop leaves on the lit tab
+  navigate('/clubs');
+  await new Promise((r) => setTimeout(r, 0));
+  expect(app.querySelector('.ptabbar a.is-active')).toBeNull();
+  expect(tab.style.getPropertyValue('--lift')).toBe('');
 });

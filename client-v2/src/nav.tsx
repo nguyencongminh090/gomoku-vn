@@ -52,6 +52,8 @@ export function activeTab(r: Route): string {
       const chip = myChip.value;
       return chip.id === me.value?.userId && chip.username === name ? 'me' : '';
     }
+    // Settings, Social and Admin sit in the account menu, so the mobile bar keeps Me lit instead of an empty crest.
+    case 'settings': case 'social': case 'admin': return 'me';
     default: return '';
   }
 }
