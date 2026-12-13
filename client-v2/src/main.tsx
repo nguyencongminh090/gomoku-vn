@@ -4,6 +4,7 @@ import '@shared/css/tokens.css';
 import '@shared/css/components.css';
 import '@shared/css/platform-shell.css';
 import '@shared/css/platform.css';
+import '@shared/css/flow-tabs.css';
 import './app.css';
 import '@shared/js/ui-mode.js';
 import { App, preloadPage } from './app';

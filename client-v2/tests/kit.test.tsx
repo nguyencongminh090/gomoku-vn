@@ -233,3 +233,23 @@ test('ToggleRow: label + switch on .toggle-row, id lands on the input, disabled 
   expect(rows[1]!.style.opacity).toBe('0.45');
   expect(host().querySelector<HTMLInputElement>('input#p')!.disabled).toBe(true);
 });
+
+test('Glass tabs keep names and settle on the selected icon with reduced motion, falling back for text-only tabs', () => {
+  const tabs = [{ id: 'a', label: 'First', icon: 'ranking' }, { id: 'b', label: 'Next', icon: 'bell' }];
+  const pick = vi.fn();
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  try {
+    show(<Tabs glass tabs={tabs} active="b" onPick={pick} label="Sections" />);
+    expect(host().querySelector('.flow-glass')?.getAttribute('aria-hidden')).toBe('true');
+    const selected = host().querySelector<HTMLElement>('[aria-selected=true]')!;
+    expect(selected.textContent).toBe('Next');
+    expect(selected.style.getPropertyValue('--lift')).toBe('1');
+    selected.click();
+    expect(pick).toHaveBeenCalledWith('b');
+    show(<Tabs glass tabs={[...tabs, { id: 'c', label: 'More' }]} active="c" onPick={pick} label="Sections" />);
+    expect(host().querySelector('.flow-glass')).toBeNull();
+    expect(host().querySelector('[aria-selected=true]')?.textContent).toBe('More');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -43,6 +43,7 @@ Generic notes: `CLAUDE.md`, `.claude/rules/*` and the `design-workflow` skill wi
 | [vbase-color](vbase-color.md) | Building a website color palette - harmony schemes, palette size, semantic roles, contrast targets… |
 | [vbase-depth-motion](vbase-depth-motion.md) | How depth (shadow, elevation, borders, layers) and small motion (transitions, micro-interactions)… |
 | [primary-buttons](primary-buttons.md) | **Project decision (#641)** — brand rim, glow and interaction states for primary kit actions |
+| [flow-tabs](flow-tabs.md) | **Project decision (#641)** — glass icon tabs, keyboard interaction and motion fallback |
 | [vbase-layout-spacing](vbase-layout-spacing.md) | Layout and spacing rules behind any style - grids and gutters, a spacing scale, proximity grouping,… |
 | [vbase-typography](vbase-typography.md) | Web typography rules behind any style - body size, line length, line height, type scale, font pairing… |
 | [letter-case](letter-case.md) | **Project decision (2026-12-02):** sentence case everywhere; uppercase only for emphasis tags or upper-case data; never on user names; Vietnamese stacked-mark reasons |

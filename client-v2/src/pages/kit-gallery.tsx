@@ -1,9 +1,37 @@
 /** kit-gallery.tsx — every kit component in every state, on /lab. Plain English on purpose: a dev page, not shipped copy. */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Badge, Button, Chip, DialogButton, EmptyState, IconButton, Modal, Notice, Row, SelectField, Seg, Stat, Switch, Tabs, Tag, TextArea, TextField, Tile } from '../ui';
 
+const demoTabs = [
+  { id: 'home', label: 'Home', icon: 'grid-four' },
+  { id: 'search', label: 'Search', icon: 'magnifying-glass' },
+  { id: 'insights', label: 'Insights', icon: 'ranking' },
+  { id: 'activity', label: 'Activity', icon: 'clock-counter-clockwise' },
+  { id: 'profile', label: 'Profile', icon: 'user-circle' },
+];
+
+const sequence = ['home', 'search', 'activity', 'insights', 'profile'];
+const holds = [2000, 1500, 1600, 1400, 1500];
+
+function FlowDemo() {
+  const [step, setStep] = useState(0);
+  const [first, setFirst] = useState(true);
+  const [manual, setManual] = useState<string>();
+  const active = manual ?? sequence[step]!;
+  useEffect(() => {
+    if (manual || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const timer = setTimeout(() => {
+      setFirst(false);
+      setStep((step + 1) % sequence.length);
+    }, first ? 800 : holds[step]);
+    return () => clearTimeout(timer);
+  }, [manual, step, first]);
+  return <div onFocusIn={() => setManual(current => current ?? active)}>
+    <Tabs glass label="Demo" active={active} onPick={setManual} tabs={demoTabs} />
+  </div>;
+}
+
 export function KitGallery() {
-  const [tab, setTab] = useState('a');
   const [on, setOn] = useState(true);
   const [chip, setChip] = useState(false);
   const [seg, setSeg] = useState('x');
@@ -43,7 +71,7 @@ export function KitGallery() {
         </form>
       </Tile>
       <Tile icon="squares-four" title="Tabs, notices, empty state, modal" span="wide">
-        <Tabs label="Demo" active={tab} onPick={setTab} tabs={[{ id: 'a', label: 'First', icon: 'user' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }]} />
+        <FlowDemo />
         <Notice>A neutral note.</Notice><Notice tone="error">Something went wrong.</Notice>
         <EmptyState title="Nothing here yet" hint="Create the first one" action={<Button variant="primary" onClick={() => setOpen(true)}>Open modal</Button>} />
       </Tile>
