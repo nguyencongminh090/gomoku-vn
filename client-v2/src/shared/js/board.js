@@ -525,6 +525,7 @@
       // thicker than its neighbours.
       const dpr = root.devicePixelRatio || 1;
       this._q = 0;
+      this._dpr = dpr;
       let g = this._computeGeometry();
       let q = Math.floor((size * dpr * P) / g.VW);
       if (q >= 8) {
@@ -979,13 +980,31 @@
       const count = paper ? n + 1 : n;
       const base = paper ? m : c(0);
       const end = base + (count - 1) * P;
-      const lines = [];
-      for (let i = 0; i < count; i++) {
-        const v = base + i * P;
-        const sw = i === 0 || i === count - 1 ? 2 : 1;
-        lines.push(`<line x1="${v}" y1="${base}" x2="${v}" y2="${end}" stroke-width="${sw}"/><line x1="${base}" y1="${v}" x2="${end}" y2="${v}" stroke-width="${sw}"/>`);
+      const gridColor = paper ? s.paper.grid : s.stone.line;
+      if (this._q && this._dpr) {
+        // Whole-device-pixel rects: the browser has no stroke to round, so every line is the same thickness.
+        const q = this._q, u = P / q, t = Math.max(1, Math.round(this._dpr));
+        const edge0 = (centre, w) => Math.floor(centre - w / 2 + 0.5 + 1e-9);
+        const at0 = [], wid = [];
+        for (let i = 0; i < count; i++) {
+          const w = i === 0 || i === count - 1 ? 2 * t : t;
+          wid.push(w); at0.push(edge0(((base + i * P) * q) / P, w));
+        }
+        const lo = at0[0], hi = at0[count - 1] + wid[count - 1];
+        const rects = [];
+        for (let i = 0; i < count; i++) {
+          rects.push(`<rect x="${at0[i] * u}" y="${lo * u}" width="${wid[i] * u}" height="${(hi - lo) * u}"/><rect x="${lo * u}" y="${at0[i] * u}" width="${(hi - lo) * u}" height="${wid[i] * u}"/>`);
+        }
+        out.push(`<g fill="${gridColor}" shape-rendering="crispEdges">${rects.join('')}</g>`);
+      } else {
+        const lines = [];
+        for (let i = 0; i < count; i++) {
+          const v = base + i * P;
+          const sw = i === 0 || i === count - 1 ? 2 : 1;
+          lines.push(`<line x1="${v}" y1="${base}" x2="${v}" y2="${end}" stroke-width="${sw}"/><line x1="${base}" y1="${v}" x2="${end}" y2="${v}" stroke-width="${sw}"/>`);
+        }
+        out.push(`<g stroke="${gridColor}" shape-rendering="crispEdges" vector-effect="non-scaling-stroke">${lines.join('')}</g>`);
       }
-      out.push(`<g stroke="${paper ? s.paper.grid : s.stone.line}" shape-rendering="crispEdges" vector-effect="non-scaling-stroke">${lines.join('')}</g>`);
       if (!paper) out.push(`<g fill="${s.stone.line}">${starPoints(n).map(([x, y]) => `<circle cx="${c(x)}" cy="${c(y)}" r="3.6"/>`).join('')}</g>`);
 
       // Coordinates
