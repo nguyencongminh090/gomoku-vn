@@ -1,0 +1,56 @@
+/**
+ * Board grid lines must all be the same thickness. With shape-rendering crispEdges that only holds when the
+ * cell pitch, the margin and the whole board are whole device pixels (and the corner sits on a pixel).
+ * Real rendering was checked in Chrome (stone theme, dpr 1.75 drew some lines 2 px); jsdom checks the arithmetic.
+ */
+import { afterEach, expect, test } from 'vitest';
+import src from '../src/shared/js/board.js?raw';
+
+(0, eval)(src);
+const BoardRenderer = (window as any).BoardRenderer;
+const BoardPrefs = (window as any).BoardPrefs;
+const P = 40;
+const near = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
+
+function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edge' | 'cell') {
+  Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+  document.body.innerHTML = '<div id="h"><svg id="s"></svg></div>';
+  const host = document.getElementById('h')!;
+  Object.defineProperty(host, 'clientWidth', { value: width, configurable: true });
+  Object.defineProperty(host, 'clientHeight', { value: 0, configurable: true });
+  host.getBoundingClientRect = () => ({ top: 10.37, left: 76.91, width, height: 0 }) as DOMRect;
+  const svg = document.getElementById('s') as unknown as SVGSVGElement;
+  svg.getBoundingClientRect = () => ({ top: 10.37, left: 76.91, width: 700, height: 700 }) as DOMRect;
+  const prefs = Object.assign({}, BoardPrefs.get(), { theme, coords });
+  const r = new BoardRenderer(svg, { boardSize: 19, prefs });
+  r.setState({ boardSize: 19, board: Array.from({ length: 19 }, () => Array(19).fill(0)), interactive: false });
+  r.resize();
+  return { r, svg };
+}
+
+afterEach(() => { document.body.innerHTML = ''; });
+
+for (const dpr of [1, 1.25, 1.5, 1.75, 2, 3]) {
+  for (const width of [640, 745, 766, 1003]) {
+    for (const theme of ['paper', 'stone'] as const) {
+      test(`dpr ${dpr}, width ${width}, ${theme}: margin, pitch and board are whole device px`, () => {
+        const { r } = make(width, dpr, theme, 'edge');
+        const q = r._q;
+        expect(q).toBeGreaterThanOrEqual(8);
+        const g = r.geo;
+        expect(near((g.m * q) / P)).toBe(true); // first grid line starts on a pixel
+        expect(near((g.VW * q) / P)).toBe(true);
+        expect(near(r.cssSize * dpr)).toBe(true);
+        expect(r.cssSize).toBeLessThanOrEqual(width + 1e-6); // snapping never overflows the container
+      });
+    }
+  }
+}
+
+test('the SVG corner is nudged onto a device pixel', () => {
+  const { svg } = make(745, 1.75, 'stone', 'edge');
+  const m = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(svg.style.transform);
+  expect(m).not.toBeNull();
+  expect(near((76.91 + Number(m![1])) * 1.75)).toBe(true);
+  expect(near((10.37 + Number(m![2])) * 1.75)).toBe(true);
+});

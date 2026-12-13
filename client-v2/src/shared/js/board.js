@@ -523,14 +523,41 @@
       // Make one cell a whole number of device pixels (as the reference board does):
       // with crispEdges every grid line then rounds the same way, so no line renders
       // thicker than its neighbours.
-      const g = this._computeGeometry();
       const dpr = root.devicePixelRatio || 1;
-      const q = Math.floor((size * dpr * P) / g.VW);
-      if (q >= 8) size = (g.VW * q) / P / dpr;
+      this._q = 0;
+      let g = this._computeGeometry();
+      let q = Math.floor((size * dpr * P) / g.VW);
+      if (q >= 8) {
+        // Snapping the margin can widen the board by < 1 device px: step q down until it fits.
+        for (; q >= 8; q--) {
+          this._q = q;
+          g = this._computeGeometry();
+          if ((g.VW * q) / P / dpr <= size + 1e-6) break;
+        }
+        if (q >= 8) size = (g.VW * q) / P / dpr;
+        else this._q = 0;
+      }
       svg.style.width = size + 'px';
       svg.style.height = size + 'px';
       this.cssSize = size;
+      this._alignToPixels(dpr);
       this._draw();
+    }
+
+    /**
+     * Size alone is not enough: a board centred in its container (flex, auto margins) sits at a
+     * fractional CSS offset, so its grid lines land on a different sub-pixel phase than the cell
+     * pitch assumes and some round to 2 device px while the rest stay 1. Nudge the SVG by the
+     * sub-pixel remainder so its top-left corner sits on a device-pixel boundary.
+     */
+    _alignToPixels(dpr) {
+      const svg = this.svg;
+      svg.style.transform = '';
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const dx = Math.round(r.left * dpr) / dpr - r.left;
+      const dy = Math.round(r.top * dpr) / dpr - r.top;
+      if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4) svg.style.transform = `translate(${dx}px, ${dy}px)`;
     }
 
     clearPending() { this._pendingCell = null; this._drawOverlay(); }
@@ -540,10 +567,15 @@
       const n = this.boardSize;
       const edge = this.prefs.coords !== 'cell';
       const compact = compactScreen();
-      const m = compact ? (edge ? 26 : 2) : (edge ? 34 : 12);
+      const m0 = compact ? (edge ? 26 : 2) : (edge ? 34 : 12);
+      // resize() sets _q = device px per cell. The margin is then rounded to a whole number of
+      // device px, so the first grid line (and every one after it) starts on a pixel boundary.
+      const q = this._q;
+      const snap = (u) => (q ? Math.round((u * q) / P) * P / q : u);
+      const m = snap(m0);
       const W = 2 * m + n * P;
       // Phones label only the left and bottom edges; crop the unlabelled margins to a hairline.
-      const cut = compact && edge ? m - 2 : 0;
+      const cut = compact && edge ? snap(m0 - 2) : 0;
       this.geo = { m, n, W, vx: 0, vy: cut, VW: W - cut, VH: W - cut, edge, compact };
       return this.geo;
     }
