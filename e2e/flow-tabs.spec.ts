@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { authAsMember } from './helpers/auth';
 
 for (const width of [375, 1280]) {
   test(`Flow Tabs keeps the indicator on the selected tab at ${width}px`, async ({ page }) => {
@@ -43,4 +44,46 @@ test('Glass demo keeps keyboard focus and the raised icon together with reduced 
   await expect(home).toHaveAttribute('aria-selected', 'true');
   await expect(home).toHaveCSS('--lift', '1');
   await expect(profile).toHaveCSS('--lift', '0');
+});
+
+test('Mobile Flow navigation follows the route and keeps all five link labels', async ({ context, page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await authAsMember(context, page, 'flow');
+  await page.goto('/');
+  const nav = page.locator('.ptabbar--flow');
+  const links = nav.getByRole('link');
+  await expect(links).toHaveCount(5);
+  const aligned = async (index: number) => {
+    await expect(links.nth(index)).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => nav.evaluate(el => {
+      const active = el.querySelector<HTMLElement>('a[aria-current]');
+      if (!active) return false;
+      const center = el.querySelector('.flow-glass radialGradient')?.getAttribute('cx');
+      return Math.abs(Number(center) - active.offsetLeft - active.offsetWidth / 2) < 1 &&
+        Number(active.style.getPropertyValue('--lift')) > .99;
+    })).toBe(true);
+  };
+  await aligned(0);
+  await expect(nav.locator('a use[href$="-linear"]')).toHaveCount(4);
+  await expect(nav.locator('a use[href$="-bold-duotone"]')).toHaveCount(1);
+  await expect.poll(() => nav.locator('a use').evaluateAll(nodes =>
+    nodes.every(node => (node as SVGUseElement).getBBox().width > 0))).toBe(true);
+  for (const i of [1, 2, 3, 4]) {
+    await links.nth(i).click();
+    await aligned(i);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page).toHaveURL(/\/u\//);
+  await page.goBack();
+  await aligned(3);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await aligned(3);
+  for (const label of await nav.locator('a span').all()) await expect(label).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(nav).toBeHidden();
+  await expect(page.locator('.pnav__links')).toBeVisible();
+  await page.goto('/lab');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('[aria-current], .flow-glass')).toHaveCount(0);
 });

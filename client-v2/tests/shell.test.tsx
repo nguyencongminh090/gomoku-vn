@@ -217,3 +217,20 @@ test.each([['clubs', '/clubs'], ['rankings', '/rankings'], ['puzzles', '/puzzles
   expect(h1!.textContent).toBe(words);
   expect(app.querySelector('.lang-alt')).toBeNull();
 });
+
+test('#641: only the signed-in member’s canonical profile keeps the mobile Me link active', async () => {
+  const { activeTab, myChip } = await import('../src/nav');
+  const original = myChip.value;
+  const profile = (u: string) => activeTab({ name: 'profile', query: new URLSearchParams({ u }), hash: '' });
+  try {
+    me.value = { userId: 'u1', displayName: 'Ana', isGuest: false };
+    myChip.value = { id: 'u1', username: 'ana1', rating: '', avatarUrl: null };
+    expect(profile('ana1')).toBe('me');
+    expect(profile('ana2')).toBe('');
+    me.value = null;
+    expect(profile('ana1')).toBe('');
+  } finally {
+    me.value = null;
+    myChip.value = original;
+  }
+});

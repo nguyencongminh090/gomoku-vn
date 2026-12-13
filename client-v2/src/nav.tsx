@@ -4,6 +4,8 @@
  */
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import solar from './assets/solar-nav.svg?no-inline';
+import { FlowGlass } from './flow-glass';
 import { t } from './i18n';
 import { navigate, route, type Route } from './router';
 import { canAdmin } from './shell-store';
@@ -14,7 +16,7 @@ import { Icon, Link } from './ui';
 const w = window as any;
 
 /** The member's picture and best rating on the account chip; settings writes the picture here after a change. */
-export const myChip = signal<{ id: string; avatarUrl: string | null; rating: string }>({ id: '', avatarUrl: null, rating: '' });
+export const myChip = signal<{ id: string; username?: string; avatarUrl: string | null; rating: string }>({ id: '', avatarUrl: null, rating: '' });
 
 const LINKS: Array<[string, string, string]> = [
   ['lobby', '/', 'shell.lobby'],
@@ -25,11 +27,11 @@ const LINKS: Array<[string, string, string]> = [
   ['learn', '/puzzles', 'shell.learn'],
 ];
 const TABS: Array<[string, string, string, string]> = [
-  ['lobby', '/', 'ph-bold-house', 'shell.lobby'],
-  ['rooms', '/#rooms', 'ph-regular-door-open', 'shell.rooms'],
-  ['rankings', '/rankings', 'ph-regular-crown-simple', 'lobby.rankings'],
-  ['tournaments', '/tournaments', 'ph-regular-trophy', 'shell.tournaments_short'],
-  ['me', '/login', 'ph-regular-user-circle', 'shell.me'],
+  ['lobby', '/', 'home-2', 'shell.lobby'],
+  ['rooms', '/#rooms', 'widget-2', 'shell.rooms'],
+  ['rankings', '/rankings', 'ranking', 'lobby.rankings'],
+  ['tournaments', '/tournaments', 'cup', 'shell.tournaments_short'],
+  ['me', '/login', 'user-rounded', 'shell.me'],
 ];
 const CATS = ['caro', 'standard', 'freestyle', 'renju'];
 
@@ -43,7 +45,13 @@ export function activeTab(r: Route): string {
     case 'tournament-match': return 'tournaments';
     case 'clubs': case 'club': return 'clubs';
     case 'puzzles': case 'puzzles_mine': case 'puzzles_play': case 'puzzles_editor': case 'replay': return 'learn';
-    case 'profile': return r.query.get('u') ? '' : 'me';
+    case 'profile': {
+      // /profile resolves to the same /u/:username URL as a public profile.
+      const name = r.query.get('u');
+      if (!name) return 'me';
+      const chip = myChip.value;
+      return chip.id === me.value?.userId && chip.username === name ? 'me' : '';
+    }
     default: return '';
   }
 }
@@ -90,7 +98,7 @@ function Account() {
     let live = true;
     void fetch('/api/rankings/me', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((m) => { if (live && m) myChip.value = { id: user.userId, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
+      .then((m) => { if (live && m) myChip.value = { id: user.userId, username: m.username, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
       .catch(() => { /* the chip keeps the initials */ });
     return () => { live = false; };
   }, [user.userId]);
@@ -153,12 +161,16 @@ export function Nav() {
           {user ? <Account /> : <Link to="/login" class="pnav__login">{t('shell.login')}</Link>}
         </div>
       </header>
-      <nav class="ptabbar" aria-label={t('shell.nav_mobile')}>
+      <nav class="ptabbar ptabbar--flow" aria-label={t('shell.nav_mobile')}>
         {TABS.map(([id, to, icon, key]) => (
           <Link key={id} to={id === 'me' && user && !user.isGuest ? '/profile' : to} {...mark(id)}>
-            <Icon name={icon} /><span>{t(key)}</span>
+            <svg class="icon" width="24" height="24" aria-hidden="true">
+              <use href={`${solar}#${icon}-${on === id ? 'bold-duotone' : 'linear'}`} />
+            </svg>
+            <span>{t(key)}</span>
           </Link>
         ))}
+        {TABS.some(([id]) => id === on) && <FlowGlass navigation active={on} count={TABS.length} />}
       </nav>
     </div>
   );

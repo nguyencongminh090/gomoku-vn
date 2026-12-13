@@ -1,9 +1,9 @@
 import { useId, useLayoutEffect, useRef } from 'preact/hooks';
 
 /** One continuous outline. The shoulders flatten and widen while the crest travels. */
-function outline(width: number, x: number, lift: number) {
-  const h = 5 + 24 * lift;
-  const r = (43 - 20 * lift) * Math.min(1.32, Math.max(1, width / 580));
+function outline(width: number, x: number, lift: number, navigation: boolean) {
+  const h = navigation ? 2 + 19 * lift : 5 + 24 * lift;
+  const r = navigation ? 35 - 13 * lift : (43 - 20 * lift) * Math.min(1.32, Math.max(1, width / 580));
   const start = Math.max(18, x - r * 1.6);
   const end = Math.min(width - 18, x + r * 1.6);
   return `M18 34 H${start}
@@ -14,17 +14,17 @@ function outline(width: number, x: number, lift: number) {
 }
 
 /** Decorative sibling of the real tabs. Only animate selection changes, never layout changes. */
-export function FlowGlass({ active, count }: { active: string; count: number }) {
+export function FlowGlass({ active, count, navigation = false }: { active: string; count: number; navigation?: boolean }) {
   const id = useId();
   const svg = useRef<SVGSVGElement>(null);
-  const previous = useRef(active);
+  const previous = useRef(-1);
   useLayoutEffect(() => {
     const surface = svg.current!;
     const row = surface.parentElement!;
-    const tabs = Array.from(row.querySelectorAll<HTMLElement>('[role=tab]'));
-    const target = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
-    const from = tabs.findIndex(tab => tab.id === 'tab-' + previous.current);
-    previous.current = active;
+    const tabs = Array.from(row.querySelectorAll<HTMLElement>(navigation ? 'a' : '[role=tab]'));
+    const target = tabs.findIndex(tab => navigation ? tab.hasAttribute('aria-current') : tab.getAttribute('aria-selected') === 'true');
+    const from = previous.current;
+    previous.current = target;
     if (target < 0) return;
 
     const path = surface.querySelector('path')!;
@@ -37,19 +37,20 @@ export function FlowGlass({ active, count }: { active: string; count: number }) 
     const layout = () => {
       const centers = tabs.map(tab => tab.offsetLeft + tab.offsetWidth / 2);
       const last = tabs.at(-1)!;
-      const width = Math.max(row.clientWidth, last.offsetLeft + last.offsetWidth + 10);
+      const width = navigation ? row.clientWidth : Math.max(row.clientWidth, last.offsetLeft + last.offsetWidth + 10);
+      if (navigation && !width) return; // hidden on desktop
       const key = [width, ...centers].join();
       if (key === geometry) return;
       cancelAnimationFrame(frame);
-      const animate = !geometry && !reduced && from >= 0 && from !== target;
+      const animate = !geometry && !reduced && from >= 0 && from < tabs.length && from !== target;
       geometry = key;
       surface.setAttribute('width', String(width));
       const destination = centers[target]!;
       const origin = animate ? Number(light.getAttribute('cx') ?? centers[from]) : destination;
       const distance = Math.abs(target - from);
-      const duration = distance === 1 ? 700 : distance < 4 ? 900 : 1000;
+      const duration = navigation ? 360 + Math.abs(destination - origin) * .75 : distance === 1 ? 700 : distance < 4 ? 900 : 1000;
       const start = performance.now();
-      if (animate) {
+      if (animate && !navigation) {
         tabs[target]!.querySelector('.icon')?.animate?.([
           { clipPath: 'inset(0)', offset: 0.25 },
           { clipPath: 'inset(0 100% 0 0)', offset: 0.5 },
@@ -62,21 +63,21 @@ export function FlowGlass({ active, count }: { active: string; count: number }) 
         const u = t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
         const x = origin + (destination - origin) * u;
         const age = Math.max(0, elapsed - duration);
-        const lift = age >= 900 ? 1 : 1 - .94 * Math.sin(Math.PI * t) + .06 * Math.sin(age / 45) * Math.exp(-age / 100);
-        path.setAttribute('d', outline(width, x, lift));
+        const lift = (navigation && t === 1) || age >= 900 ? 1 : 1 - .94 * Math.sin(Math.PI * t) + .06 * Math.sin(age / 45) * Math.exp(-age / 100);
+        path.setAttribute('d', outline(width, x, lift, navigation));
         light.setAttribute('cx', String(x));
         light.setAttribute('cy', String(63 - lift * 29));
         ring.setAttribute('cx', String(destination));
         ring.setAttribute('r', String(9 + elapsed / 22));
-        ring.style.opacity = String(Math.max(0, .45 - elapsed / 1000));
-        const progress = Math.min(1, age / 900);
+        ring.style.opacity = navigation ? '0' : String(Math.max(0, .45 - elapsed / 1000));
+        const progress = navigation ? 1 : Math.min(1, age / 900);
         sweep.setAttribute('x', String((width + 120) * progress - 90));
         sweep.style.opacity = String(.12 * Math.sin(progress * Math.PI));
         tabs.forEach((tab, i) => {
           const a = Math.max(0, 1 - Math.abs(centers[i]! - x) / 54) ** 1.5 * lift;
           tab.style.setProperty('--lift', String(a));
         });
-        if (progress < 1) frame = requestAnimationFrame(draw);
+        if (t < 1 || progress < 1) frame = requestAnimationFrame(draw);
       };
       draw(start);
     };
@@ -88,13 +89,13 @@ export function FlowGlass({ active, count }: { active: string; count: number }) 
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [active, count]);
+  }, [active, count, navigation]);
 
   return <svg class="flow-glass" ref={svg} height="96" aria-hidden="true" focusable="false">
     <defs>
-      <radialGradient id={id} gradientUnits="userSpaceOnUse" r="190">
-        <stop stop-color="currentColor" />
-        <stop offset=".24" stop-color="currentColor" stop-opacity=".48" />
+      <radialGradient id={id} gradientUnits="userSpaceOnUse" r={navigation ? 72 : 190}>
+        <stop stop-color="currentColor" stop-opacity={navigation ? .28 : 1} />
+        <stop offset=".24" stop-color="currentColor" stop-opacity={navigation ? .18 : .48} />
         <stop offset="1" stop-color="currentColor" stop-opacity="0" />
       </radialGradient>
       <linearGradient id={id + '-shade'} x2="0" y2="1">
@@ -114,7 +115,7 @@ export function FlowGlass({ active, count }: { active: string; count: number }) 
       <path id={id + '-bar'} />
       <clipPath id={id + '-clip'}><use href={'#' + id + '-bar'} /></clipPath>
     </defs>
-    <use href={'#' + id + '-bar'} fill="#11121df5" />
+    <use href={'#' + id + '-bar'} fill={navigation ? '#272d2efc' : '#11121df5'} />
     <use href={'#' + id + '-bar'} fill={`url(#${id})`} />
     <use href={'#' + id + '-bar'} fill={`url(#${id}-shade)`} stroke={`url(#${id}-rim)`} />
     <g clip-path={`url(#${id}-clip)`}>
