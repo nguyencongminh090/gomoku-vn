@@ -141,22 +141,22 @@ export function Field({ label, hint, error, skin = 'form', controlId, rowId, hin
 type InputAttrs = { maxLength?: number; placeholder?: string; disabled?: boolean; autoComplete?: string; name?: string; min?: number; max?: number; step?: number; 'data-testid'?: string };
 
 /** Text-like input. In the setting skin it sits in `.timer-input`: `unit` adds the grey unit after it; without a unit it is full width. */
-export function TextField({ value, onValue, type = 'text', unit, ...rest }: FieldBase & InputAttrs & {
-  value: string; onValue: (v: string) => void; type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'number' | 'date' | 'time'; unit?: string;
+export function TextField({ value, onValue, onCommit, type = 'text', unit, ...rest }: FieldBase & InputAttrs & {
+  value: string; onValue?: (v: string) => void; /** fires on the native `change` (blur / Enter / spinner), for fields that save each edit */ onCommit?: (v: string) => void; type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'number' | 'date' | 'time'; unit?: string;
 }) {
   const { label, hint, error, skin, controlId, rowId, hintId, hintHidden, dim, after, ...attrs } = rest;
   return <Field label={label} hint={hint} error={error} skin={skin} controlId={controlId} rowId={rowId} hintId={hintId} hintHidden={hintHidden} dim={dim} after={after}>{(p) => {
-    const input = <input {...p} {...attrs} type={type as 'text'} value={value} onInput={(e) => onValue(e.currentTarget.value)} />;
+    const input = <input {...p} {...attrs} type={type as 'text'} value={value} onInput={onValue && ((e) => onValue(e.currentTarget.value))} onChange={onCommit && ((e) => onCommit(e.currentTarget.value))} />;
     return skin === 'setting' ? <div class={unit ? 'timer-input' : 'timer-input timer-input--block'}>{input}{unit && <span class="unit">{unit}</span>}</div> : input;
   }}</Field>;
 }
 
 /** Native select; an option is [value, text] or [value, text, disabled]. */
-export function SelectField({ value, onValue, options, disabled, name, ...f }: FieldBase & {
-  value: string; onValue: (v: string) => void; options: Array<[string, string] | [string, string, boolean]>; disabled?: boolean; name?: string;
+export function SelectField({ value, onValue, options, disabled, name, 'data-testid': testid, ...f }: FieldBase & {
+  value: string; onValue: (v: string) => void; options: Array<[string, string] | [string, string, boolean]>; disabled?: boolean; name?: string; 'data-testid'?: string;
 }) {
   return <Field {...f}>{(p) => (
-    <select {...p} class={f.skin === 'setting' ? 'setting-select' : undefined} name={name} value={value} disabled={disabled} onChange={(e) => onValue(e.currentTarget.value)}>
+    <select {...p} class={f.skin === 'setting' ? 'setting-select' : undefined} name={name} data-testid={testid} value={value} disabled={disabled} onChange={(e) => onValue(e.currentTarget.value)}>
       {options.map(([v, text, off]) => <option key={v} value={v} disabled={off}>{text}</option>)}
     </select>
   )}</Field>;

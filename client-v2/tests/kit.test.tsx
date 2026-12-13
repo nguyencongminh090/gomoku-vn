@@ -207,3 +207,17 @@ test('DialogButton with `to` is an in-app link on the same skin', () => {
   expect(a.getAttribute('href')).toContain('/tournaments');
   expect(a.getAttribute('data-testid')).toBe('go');
 });
+
+test('TextField onCommit fires on the native change only; SelectField passes data-testid', () => {
+  const onCommit = vi.fn(); const onValue = vi.fn();
+  show(<><TextField skin="setting" type="number" label="T" value="30" onCommit={onCommit} data-testid="n" />
+    <SelectField skin="setting" label="S" value="a" onValue={onValue} options={[['a', 'A'], ['b', 'B']]} data-testid="s" /></>);
+  const n = host().querySelector<HTMLInputElement>('[data-testid=n]')!;
+  n.value = '45'; n.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(onCommit).not.toHaveBeenCalled();
+  n.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(onCommit).toHaveBeenCalledWith('45');
+  const s = host().querySelector<HTMLSelectElement>('select[data-testid=s]')!;
+  s.value = 'b'; s.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(onValue).toHaveBeenCalledWith('b');
+});
