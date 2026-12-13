@@ -64,6 +64,6 @@ async function runGomo(id, call, timeoutMs) {
   return { ok, ms: performance.now() - t0, api: r, events: h.events.map((e) => e.json), lines: h.lines.map((l) => l.text) };
 }
 
-window.spike = { open, runLegacy, runGomo, gcall: (id, c, ...a) => gcall(handles.get(id), c, ...a), handles, waitFor: (id, ms) => 0,
+window.spike = { open, runLegacy, runGomo, gcall: (id, c, ...a) => gcall(handles.get(id), c, ...a), handles, waitFor2: waitFor,
   close: (id) => { const h = handles.get(id); if (h) { h.worker.terminate(); handles.delete(id); } },
   info: () => ({ isolated: self.crossOriginIsolated, sab: typeof SharedArrayBuffer, hc: navigator.hardwareConcurrency }) };

@@ -10,6 +10,7 @@
 'use strict';
 let engine = null;
 let transport = null;
+let gomoMod = null;
 let sent = [];          // units that reached Rapfi, for assertions
 const pending = [];
 const post = (m) => self.postMessage(m);
@@ -23,6 +24,7 @@ self.onmessage = (e) => {
     let result; let error = null;
     try {
       if (msg.call === 'sent') { result = sent; sent = []; }
+      else if (msg.call === 'gomoMemory') result = gomoMod.HEAPU8.length;
       else if (msg.call === 'terminateSelf') { transport.terminate(); result = { ok: true }; }
       else result = transport[msg.call](...(msg.args || []));
     } catch (err) { error = String(err && err.message ? err.message : err); }
@@ -58,6 +60,7 @@ async function init({ variant, glue, wasm, data, dataName, gomo }) {
     if (gomo) {
       importScripts(gomo.glueUrl);
       const mod = await self.createGomoModule({ wasmBinary: gomo.wasm });
+      gomoMod = mod;
       transport = new WorkerTransport({
         module: mod, profileText: gomo.profile,
         sendCommand: (unit) => { sent.push(unit); engine.sendCommand(unit); },
