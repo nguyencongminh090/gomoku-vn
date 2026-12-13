@@ -16,7 +16,7 @@ import {
 } from '../puzzle-kit';
 import { puzzleEditPath, puzzlePath } from '../router';
 import { me } from '../socket';
-import { Icon, Link } from '../ui';
+import { Button, Icon, Link } from '../ui';
 
 function MineRow({
   p, onRenamed, onDeleted,
@@ -110,12 +110,12 @@ function MineRow({
                 else if (e.key === 'Escape') closeRename();
               }}
             />
-            <button type="button" class="mtbtn mtbtn--sm" disabled={saving} onClick={() => void saveRename()}>
+            <Button small disabled={saving} onClick={() => void saveRename()}>
               {t('puzzles.save')}
-            </button>
-            <button type="button" class="mtbtn mtbtn--quiet mtbtn--sm" onClick={closeRename}>
+            </Button>
+            <Button variant="quiet" small onClick={closeRename}>
               {t('modal.btn_cancel')}
-            </button>
+            </Button>
             <small class="pz-rename-form__err" role="alert">
               {renameErr && <><Icon name="ph-regular-warning" />{renameErr}</>}
             </small>
@@ -137,21 +137,21 @@ function MineRow({
       )}
 
       <div class="pactions">
-        <Link to={puzzleEditPath(p.id)} class="mtbtn mtbtn--sm">
+        <Button to={puzzleEditPath(p.id)} small>
           <Icon name="ph-regular-pencil-simple" />
           {t('puzzles.edit')}
-        </Link>
+        </Button>
         {p.status === 'approved' && (
-          <Link to={puzzlePath(p.id)} class="mtbtn mtbtn--quiet mtbtn--sm">{t('puzzles.view')}</Link>
+          <Button to={puzzlePath(p.id)} variant="quiet" small>{t('puzzles.view')}</Button>
         )}
         {!editing && (
-          <button ref={renameBtnRef} type="button" class="mtbtn mtbtn--quiet mtbtn--sm" onClick={openRename}>
+          <button ref={renameBtnRef} type="button" class="pbtn pbtn--quiet pbtn--sm" onClick={openRename}>
             {t('puzzles.rename')}
           </button>
         )}
-        <button type="button" class="mtbtn mtbtn--danger mtbtn--sm" disabled={deleting} onClick={() => void handleDelete()}>
+        <Button variant="soft-danger" small disabled={deleting} onClick={() => void handleDelete()}>
           {t('puzzles.delete')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -248,9 +248,9 @@ export default function PuzzlesMine() {
           {member && (
             <div id="mn-actions" class="pz-hero__actions">
               {reviewTotal !== null && (
-                <a id="mn-review" class="mtbtn" href="/admin#puzzles">{t('puzzles.review_link', { n: reviewTotal })}</a>
+                <a id="mn-review" class="pbtn" href="/admin#puzzles">{t('puzzles.review_link', { n: reviewTotal })}</a>
               )}
-              <Link to="/puzzles" class="mtbtn mtbtn--quiet">{t('puzzles.all')}</Link>
+              <Button to="/puzzles" variant="quiet">{t('puzzles.all')}</Button>
               <Link to="/puzzles/new" class="mbtn mbtn--primary">
                 <Icon name="ph-regular-plus-circle" />
                 <span>{t('puzzles.new')}</span>
@@ -293,19 +293,17 @@ export default function PuzzlesMine() {
         <div id="mn-pager" class="ppager">
           {pagination && pagination.totalPages > 1 && (
             <>
-              <button
-                type="button"
-                class="mtbtn mtbtn--quiet"
+              <Button
+                variant="quiet"
                 disabled={pagination.page <= 1}
                 onClick={() => { toTopRef.current = true; setPage(pagination.page - 1); }}
-              >{t('rankings.prev')}</button>
+              >{t('rankings.prev')}</Button>
               <span>{`${pagination.page} / ${pagination.totalPages}`}</span>
-              <button
-                type="button"
-                class="mtbtn mtbtn--quiet"
+              <Button
+                variant="quiet"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => { toTopRef.current = true; setPage(pagination.page + 1); }}
-              >{t('rankings.next')}</button>
+              >{t('rankings.next')}</Button>
             </>
           )}
         </div>

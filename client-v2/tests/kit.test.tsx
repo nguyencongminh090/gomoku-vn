@@ -36,7 +36,7 @@ test('IconButton: label is the accessible name and the tooltip', () => {
   const b = host().querySelector('button')!;
   expect(b.getAttribute('aria-label')).toBe('Delete');
   expect(b.title).toBe('Delete');
-  expect(b.className).toBe('pbtn pbtn--ghost');
+  expect(b.className).toBe('pbtn pbtn--ghost pbtn--icon');
 });
 
 test('Chip toggles with aria-pressed; Tag tones; Badge; Stat; Notice hides when empty and alerts on error', () => {
@@ -159,4 +159,16 @@ test('Modal leaves focus alone when the content already took it', async () => {
   show(<Modal title="T" closeLabel="C" onClose={() => {}}><Inner /></Modal>);
   await new Promise((r) => setTimeout(r, 30));
   expect(document.activeElement!.id).toBe('b');
+});
+
+test('Button variants map to the shared classes (mtbtn / tm4-btn parity); children render unwrapped without `icon`', () => {
+  show(<>
+    <Button variant="quiet" small>q</Button><Button variant="soft-danger">d</Button><Button variant="outline" large>o</Button>
+    <Button variant="outline-danger">od</Button><Button iconOnly aria-label="x"><span id="kid" /></Button><Button aria-busy="true" aria-disabled="true">b</Button>
+  </>);
+  const cls = [...host().querySelectorAll('button')].map((x) => x.className);
+  expect(cls).toEqual(['pbtn pbtn--quiet pbtn--sm', 'pbtn pbtn--danger-soft', 'pbtn pbtn--outline pbtn--lg', 'pbtn pbtn--outline pbtn--outline-danger', 'pbtn pbtn--icon', 'pbtn']);
+  expect(document.getElementById('kid')!.parentElement!.tagName).toBe('BUTTON');
+  const last = host().querySelectorAll('button')[5]!;
+  expect([last.getAttribute('aria-busy'), last.getAttribute('aria-disabled')]).toEqual(['true', 'true']);
 });

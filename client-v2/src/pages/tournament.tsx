@@ -20,7 +20,7 @@ import {
   type TournamentPairing, type TournamentSummary,
 } from '../tournament-core';
 import { CreateTournamentModal, ReasonModal, TimePickerModal, type CreateTournamentPayload } from '../tournament-modals';
-import { Avatar, Icon, Link } from '../ui';
+import { Avatar, Button, Icon, Link } from '../ui';
 import { SeedSummary } from '../seed';
 
 const READY_INTENT_KEY = 'gvn_tournament_ready_intent';
@@ -340,7 +340,7 @@ function TournamentListView() {
                 </div>
               </div>
               <div class="tm4-cta">
-                <a class="tm4-btn tm4-btn--primary tm4-btn--lg" href={href(to)} onClick={(e) => {
+                <a class="pbtn pbtn--primary pbtn--lg" href={href(to)} onClick={(e) => {
                   e.preventDefault();
                   if (isReady) storeReadyIntent(m.tournamentId, m.pairingId);
                   navigate(to);
@@ -372,7 +372,7 @@ function TournamentListView() {
           {renderDays(open, (x) => {
             if (x.format === 'team') {
               return x.registrationOpen !== false
-                ? <Link class="tm4-btn tm4-btn--tonal" to={tournamentPath(x.tournamentId)}>{t('tournaments.btn_choose_roster')}</Link>
+                ? <Button to={tournamentPath(x.tournamentId)}>{t('tournaments.btn_choose_roster')}</Button>
                 : <span class="tm4-sub">{t('tournaments.status_full')}</span>;
             }
             if (x.registrationOpen === false) {
@@ -385,16 +385,15 @@ function TournamentListView() {
             if (isPrimary) primaryLeft--;
             const busy = pending.get(x.tournamentId) === 'register';
             return (
-              <button
-                type="button"
-                class={`tm4-btn ${isPrimary ? 'tm4-btn--primary' : 'tm4-btn--tonal'}`}
+              <Button
+                variant={isPrimary ? 'primary' : 'default'}
                 data-action="register"
                 aria-disabled={busy ? 'true' : undefined}
                 aria-busy={busy ? 'true' : undefined}
                 onClick={() => { if (!busy) doRegister(x); }}
               >
                 {t('tournaments.btn_register')}
-              </button>
+              </Button>
             );
           })}
         </section>
@@ -1084,16 +1083,16 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
     const orgBtns: preact.ComponentChildren[] = [];
     if (isOrg) {
       if (p.state === 'Negotiating' || p.state === 'Paired' || (p.state === 'Reported' && !p.disputed)) {
-        orgBtns.push(<button key="adj" type="button" class="tm4-btn tm4-btn--quiet tm4-btn--danger" onClick={() => handleAction('adjust', p.pairingId)}>{t('tdetail.btn_adjust')}</button>);
+        orgBtns.push(<Button key="adj" variant="outline-danger" onClick={() => handleAction('adjust', p.pairingId)}>{t('tdetail.btn_adjust')}</Button>);
       } else if (p.state === 'Reported' && p.disputed) {
         orgBtns.push(
-          <button key="res" type="button" class="tm4-btn tm4-btn--tonal" onClick={() => handleAction('resolve', p.pairingId)}>{t('tdetail.btn_resolve')}</button>,
-          <button key="adj" type="button" class="tm4-btn tm4-btn--quiet tm4-btn--danger" onClick={() => handleAction('adjust', p.pairingId)}>{t('tdetail.btn_adjust')}</button>,
+          <Button key="res" onClick={() => handleAction('resolve', p.pairingId)}>{t('tdetail.btn_resolve')}</Button>,
+          <Button key="adj" variant="outline-danger" onClick={() => handleAction('adjust', p.pairingId)}>{t('tdetail.btn_adjust')}</Button>,
         );
       } else if (p.state === 'Ready' && p.rescheduleRequest) {
         orgBtns.push(
-          <button key="app" type="button" class="tm4-btn tm4-btn--tonal" onClick={() => handleAction('approve_reschedule', p.pairingId)}>{t('tdetail.btn_approve')}</button>,
-          <button key="den" type="button" class="tm4-btn tm4-btn--quiet" onClick={() => handleAction('deny_reschedule', p.pairingId)}>{t('tdetail.btn_deny')}</button>,
+          <Button key="app" onClick={() => handleAction('approve_reschedule', p.pairingId)}>{t('tdetail.btn_approve')}</Button>,
+          <Button key="den" variant="outline" onClick={() => handleAction('deny_reschedule', p.pairingId)}>{t('tdetail.btn_deny')}</Button>,
         );
       }
     }
@@ -1137,7 +1136,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
         {resultText && <div class="pairing-card__result">{t('tdetail.result_label')}: <span class="win">{resultText}</span></div>}
         {p.state === 'InProgress' && !mine && (
           <div class="pairing-card__actions">
-            <button type="button" class="tm4-btn tm4-btn--quiet" onClick={() => openMatch(p.pairingId)}>{t('tdetail.btn_watch_match')}</button>
+            <Button variant="outline" onClick={() => openMatch(p.pairingId)}>{t('tdetail.btn_watch_match')}</Button>
           </div>
         )}
         {orgBtns.length > 0 && (
@@ -1196,15 +1195,15 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
           <h1 id="detail-name">{tour.name}</h1>
           <div id="detail-cancel-slot" class="tm4-head__tools">
             {canStartTeam && (
-              <button type="button" class="tm4-btn tm4-btn--tonal" id="btn-start-team-tournament" onClick={() => getClient()?.emit('tournament:start', { tournamentId: tour.tournamentId })}>
+              <Button id="btn-start-team-tournament" onClick={() => getClient()?.emit('tournament:start', { tournamentId: tour.tournamentId })}>
                 {t('tdetail.team_start')}
-              </button>
+              </Button>
             )}
             {hasMenu && (
               <div class="manage-wrap">
-                <button type="button" class="tm4-btn tm4-btn--quiet manage-btn" id="btn-manage" aria-haspopup="menu" aria-expanded={manageOpen ? 'true' : 'false'} onClick={() => { setManageOpen((v) => !v); setDropMode(false); }}>
+                <Button variant="outline" class="manage-btn" id="btn-manage" aria-haspopup="menu" aria-expanded={manageOpen ? 'true' : 'false'} onClick={() => { setManageOpen((v) => !v); setDropMode(false); }}>
                   {t('tdetail.btn_manage')}<Icon name="ph-regular-caret-down" />
-                </button>
+                </Button>
                 {manageOpen && (
                   <div class="manage-menu" id="manage-menu" role="menu">
                     {!dropMode ? (
@@ -1275,7 +1274,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
               <b>{t(`tdetail.banner_${orgAttn.type}_title`)}</b>
               <span class="tm4-sub">{t(`tdetail.banner_${orgAttn.type}_sub`, { p1: entryName(orgAttn.pairing.player1EntryId), p2: entryName(orgAttn.pairing.player2EntryId) })}</span>
             </div>
-            <button type="button" class="tm4-btn tm4-btn--quiet" onClick={() => setPairingsOpen(true)}>{t('tdetail.banner_view')}</button>
+            <Button variant="outline" onClick={() => setPairingsOpen(true)}>{t('tdetail.banner_view')}</Button>
           </div>
         )}
       </div>
@@ -1287,7 +1286,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             myEnt ? (
               <>
                 <div class="tm4-cta">
-                  <span class="tm4-btn tm4-btn--tonal tm4-btn--lg tm4-status-btn" role="status"><Icon name="ph-regular-check-circle" />{t('tournaments.status_registered')}</span>
+                  <span class="pbtn pbtn--lg tm4-status-btn" role="status"><Icon name="ph-regular-check-circle" />{t('tournaments.status_registered')}</span>
                   <button type="button" class="tm4-quiet" id="btn-unregister" disabled={regPending} onClick={() => { setRegPending(true); getClient()?.emit('tournament:unregister', { tournamentId: tour.tournamentId }); }}>{t('tournaments.btn_unregister')}</button>
                 </div>
                 <p class="tm4-primary__note">
@@ -1303,11 +1302,11 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             ) : user ? (
               <>
                 <div class="tm4-cta">
-                  <button type="button" class="tm4-btn tm4-btn--primary tm4-btn--lg" id="btn-register" disabled={regPending} onClick={() => {
+                  <Button variant="primary" large id="btn-register" disabled={regPending} onClick={() => {
                     if (isAuto && !window.confirm(t('tdetail.auto_register_confirm'))) return;
                     setRegPending(true);
                     getClient()?.emit('tournament:register', { tournamentId: tour.tournamentId });
-                  }}>{t('tournaments.btn_register')}</button>
+                  }}>{t('tournaments.btn_register')}</Button>
                   {rs.maxPlayers
                     ? <span class="tm4-seats tm4-num"><b>{t('tdetail.seats_left', { n: Math.max(0, rs.maxPlayers - tour.entries.length) })}</b> <span class="tm4-sub">{t('tdetail.seats_of', { max: rs.maxPlayers })}</span></span>
                     : <span class="tm4-sub tm4-num">{t('tdetail.n_registered', { n: tour.entries.length })}</span>}
@@ -1317,9 +1316,9 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             ) : null
           ) : (!myEnt || tour.status === 'completed') ? (
             <div class="tm4-cta">
-              <button type="button" class="tm4-btn tm4-btn--primary tm4-btn--lg" onClick={() => { setBracketOpen(true); document.getElementById('bracket')?.scrollIntoView({ behavior: 'smooth' }); }}>
+              <Button variant="primary" large onClick={() => { setBracketOpen(true); document.getElementById('bracket')?.scrollIntoView({ behavior: 'smooth' }); }}>
                 {tour.format === 'double_elim' ? t('tdetail.btn_view_bracket') : t('tdetail.btn_view_standings')}
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -1347,10 +1346,10 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                       <span>{myEnt && p.player2EntryId === myEnt.entryId ? <span class="pairing-card__you">{t('tdetail.you')}</span> : entryName(p.player2EntryId)}</span>
                     </div>
                   </div>
-                  <button type="button" class="tm4-btn tm4-btn--tonal tm4-live-row__btn" onClick={() => openMatch(p.pairingId)}>
+                  <Button class="tm4-live-row__btn" onClick={() => openMatch(p.pairingId)}>
                     <Icon name={mine ? 'ph-regular-sword' : 'ph-regular-eye'} />
                     {mine ? t('tdetail.btn_enter_match') : t('tdetail.btn_watch_match')}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -1482,9 +1481,9 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                       {(primary || quiets.length > 0) && (
                         <div class="tm4-cta">
                           {primary && (
-                            <button type="button" class={`tm4-btn ${filled ? 'tm4-btn--primary' : 'tm4-btn--tonal'} tm4-btn--lg`} data-action={primary[0]} data-pairing-id={p.pairingId} onClick={() => handleAction(primary![0], p.pairingId)}>
+                            <Button variant={filled ? 'primary' : 'default'} large data-action={primary[0]} data-pairing-id={p.pairingId} onClick={() => handleAction(primary![0], p.pairingId)}>
                               {primary[1]}
-                            </button>
+                            </Button>
                           )}
                           {quiets.map(([act, lbl]) => (
                             <button key={act} type="button" class="tm4-quiet" data-action={act} data-pairing-id={p.pairingId} onClick={() => handleAction(act, p.pairingId)}>{lbl}</button>

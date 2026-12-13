@@ -405,6 +405,10 @@ a.prow:hover { background: var(--c-hover); }
 .mtbtn--danger:hover:not(:disabled) { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); }
 .pl a.mtbtn--quiet { color: var(--c-ink); }
 .mtbtn--icon { min-width: var(--ctl-h-md); padding: 0; }
+/* kit Button on an <a> inside .pl: `.pl a` (0,1,1) would otherwise take the colour back */
+.pl a.pbtn:not([class*="pbtn--"]) { color: var(--c-brand-text); }
+.pl a.pbtn--quiet, .pl a.pbtn--outline { color: var(--c-ink); }
+.pl a.pbtn--danger-soft, .pl a.pbtn--outline-danger { color: var(--c-error); }
 /* back pill */
 .mback, .pl a.mback { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--ctl-h-sm); padding: 0 12px 0 8px; border: 1px solid transparent; border-radius: var(--ctl-r-pill); background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface)); color: var(--c-ink-2); font-size: var(--text-sm); font-weight: 600; text-decoration: none; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), color var(--dur-fast); }
 .pl .mback:hover { background: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface)); color: var(--c-strong); }

@@ -22,7 +22,7 @@ import {
 } from '../puzzle-kit';
 import { href, puzzlePath, route } from '../router';
 import { me } from '../socket';
-import { Icon, Link } from '../ui';
+import { Button, Icon, Link } from '../ui';
 
 interface FilterState {
   level: PuzzleLevel | '';
@@ -111,9 +111,9 @@ function LevelHead({
           </p>
         </div>
         {onSeeAll && (
-          <button type="button" class="mtbtn mtbtn--quiet mtbtn--sm" onClick={onSeeAll}>
+          <Button variant="quiet" small onClick={onSeeAll}>
             {t('puzzles.shelf_all')}
-          </button>
+          </Button>
         )}
       </div>
       {solved !== null && count > 0 && (
@@ -273,11 +273,11 @@ export default function Puzzles() {
           <div class="pz-hero__actions">
             {member && (
               <div id="pz-actions" class="pz-row">
-                <Link to="/puzzles/mine" class="mtbtn mtbtn--quiet">{t('puzzles.mine')}</Link>
-                <Link to="/puzzles/new" class="mtbtn">
+                <Button to="/puzzles/mine" variant="quiet">{t('puzzles.mine')}</Button>
+                <Button to="/puzzles/new">
                   <Icon name="ph-regular-plus-circle" />
                   <span>{t('puzzles.new')}</span>
-                </Link>
+                </Button>
               </div>
             )}
             {continueLevel?.nextId && (
@@ -374,31 +374,28 @@ export default function Puzzles() {
 
         <div id="pz-empty" class="pz-empty" hidden={!statusKey}>
           <span ref={statusRef} id="pz-status" role="status" tabIndex={-1}>{statusKey ? t(statusKey) : ''}</span>
-          <button
+          <Button
             id="pz-clear-filters"
-            type="button"
-            class="mtbtn mtbtn--quiet"
+            variant="quiet"
             hidden={!canClear}
             onClick={clearFilters}
-          >{t('puzzles.clear_filters')}</button>
+          >{t('puzzles.clear_filters')}</Button>
         </div>
 
         <div id="pz-pager" class="ppager">
           {pagination && pagination.totalPages > 1 && (
             <>
-              <button
-                type="button"
-                class="mtbtn mtbtn--quiet"
+              <Button
+                variant="quiet"
                 disabled={pagination.page <= 1}
                 onClick={() => goPage(pagination.page - 1)}
-              >{t('rankings.prev')}</button>
+              >{t('rankings.prev')}</Button>
               <span>{`${pagination.page} / ${pagination.totalPages}`}</span>
-              <button
-                type="button"
-                class="mtbtn mtbtn--quiet"
+              <Button
+                variant="quiet"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => goPage(pagination.page + 1)}
-              >{t('rankings.next')}</button>
+              >{t('rankings.next')}</Button>
             </>
           )}
         </div>

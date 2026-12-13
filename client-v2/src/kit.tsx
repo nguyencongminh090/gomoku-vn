@@ -13,19 +13,27 @@ const ph = (name: string) => <Icon name={`ph-regular-${name}`} />;
 
 // ── Button ──────────────────────────────────────────────────────────────────
 
-export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'danger';
-interface ButtonBase { variant?: ButtonVariant; small?: boolean; icon?: string; loading?: boolean; class?: string; children?: ComponentChildren; 'data-testid'?: string }
-type ButtonProps = ButtonBase & { type?: 'button' | 'submit' | 'reset'; disabled?: boolean; title?: string; 'aria-label'?: string; 'aria-pressed'?: boolean; onClick?: (e: MouseEvent) => void } & { to?: undefined };
-type ButtonLinkProps = ButtonBase & { to: string; title?: string; 'aria-label'?: string };
+/** default = brand tonal pill; primary = brand fill; quiet = neutral tonal; ghost = no fill; outline = 1.5px ring;
+ *  danger = solid red; soft-danger = tonal red; outline-danger = ring + red text. */
+export type ButtonVariant = 'default' | 'primary' | 'quiet' | 'ghost' | 'outline' | 'danger' | 'soft-danger' | 'outline-danger';
+const VARIANT_CLASS: Record<ButtonVariant, string> = {
+  default: '', primary: 'pbtn--primary', quiet: 'pbtn--quiet', ghost: 'pbtn--ghost', outline: 'pbtn--outline', danger: 'pbtn--danger',
+  'soft-danger': 'pbtn--danger-soft', 'outline-danger': 'pbtn--outline pbtn--outline-danger',
+};
+type PassThrough = { id?: string; hidden?: boolean; title?: string; disabled?: boolean; onClick?: (e: MouseEvent) => void; [k: `aria-${string}`]: string | boolean | undefined; [k: `data-${string}`]: string | undefined };
+interface ButtonBase extends PassThrough { variant?: ButtonVariant; small?: boolean; large?: boolean; iconOnly?: boolean; icon?: string; loading?: boolean; class?: string; children?: ComponentChildren }
+type ButtonProps = ButtonBase & { type?: 'button' | 'submit' | 'reset'; to?: undefined };
+type ButtonLinkProps = ButtonBase & { to: string };
 
-/** Button, or an in-app link that looks like one when `to` is given. Icon names are Phosphor regular names ("sign-out"). */
+/** Button, or an in-app link that looks like one when `to` is given. `icon` is a Phosphor regular name ("sign-out") shown before the text;
+ *  without it children render as they are (put your own <Icon/> in them if you need to). */
 export function Button(props: ButtonProps | ButtonLinkProps) {
-  const { variant = 'default', small, icon, loading, class: extra, children, ...rest } = props;
-  const cls = cx('pbtn', variant !== 'default' && `pbtn--${variant}`, small && 'pbtn--sm', loading && 'is-loading', extra);
-  const body = <>{icon && ph(icon)}{children !== undefined && <span>{children}</span>}</>;
+  const { variant = 'default', small, large, iconOnly, icon, loading, class: extra, children, ...rest } = props;
+  const cls = cx('pbtn', VARIANT_CLASS[variant], small && 'pbtn--sm', large && 'pbtn--lg', iconOnly && 'pbtn--icon', loading && 'is-loading', extra);
+  const body = <>{icon && ph(icon)}{icon && children !== undefined ? <span>{children}</span> : children}</>;
   if ('to' in rest && rest.to) return <Link {...(rest as ButtonLinkProps)} class={cls}>{body}</Link>;
   const b = rest as ButtonProps;
-  return <button type="button" {...b} class={cls} disabled={b.disabled || loading} aria-busy={loading || undefined}>{body}</button>;
+  return <button type="button" {...b} class={cls} disabled={b.disabled || loading} aria-busy={loading ? true : (b['aria-busy'] as 'true' | 'false' | boolean | undefined)}>{body}</button>;
 }
 
 /** Icon-only button; `label` is required because it is the only accessible name. */
@@ -33,7 +41,7 @@ export function IconButton({ icon, label, variant = 'ghost', onClick, disabled, 
   icon: string; label: string; variant?: ButtonVariant; onClick?: (e: MouseEvent) => void; disabled?: boolean; class?: string; 'data-testid'?: string;
 }) {
   return (
-    <button type="button" {...rest} class={cx('pbtn', variant !== 'default' && `pbtn--${variant}`, extra)}
+    <button type="button" {...rest} class={cx('pbtn', VARIANT_CLASS[variant], 'pbtn--icon', extra)}
       aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ph(icon)}</button>
   );
 }
