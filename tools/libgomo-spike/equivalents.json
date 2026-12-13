@@ -1,0 +1,10 @@
+{
+  "info-key-case": "INFO keys differ only in case (Rapfi matches case-insensitively; JS uppercase, profile lowercase).",
+  "yxboard-vs-board": "YXBOARD (JS) and BOARD (profile) both load a position; BOARD also starts the search, as YXNBEST does after YXBOARD. Proven live in task 5.",
+  "walls-order": "JS sends walls first then stones; the profile sends stones then walls. Equivalent only if live parity (task 5) shows the same move.",
+  "empty-board-begin": "JS sends an empty YXBOARD DONE then YXNBEST; the profile sends BEGIN. Same first move required (review focus 1).",
+  "clearportals-dropped": "JS sends INFO CLEARPORTALS after START; the profile does not. Equivalent if START clears portals (checked live).",
+  "nbest-default-1": "JS sends YXNBEST 1 for single-PV purposes; the profile sends nothing and relies on the engine default of 1 PV.",
+  "pondering-default-0": "JS sends INFO PONDERING 0; the engine default is already 0.",
+  "stone-colour-relative": "JS numbers stones black=1/white=2 (absolute); the profile numbers them relative to the side to move (own=1). Same coordinates in the same order; equivalent only if Rapfi derives colour from move order (proved live, task 5)."
+}
