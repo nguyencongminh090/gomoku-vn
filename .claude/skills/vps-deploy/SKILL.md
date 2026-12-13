@@ -38,7 +38,7 @@ No new commits = exits after the backup with no restart. On any failure it stops
 - Websocket gate, the thing curl cannot see: `node .claude/skills/vps-deploy/ws-check.js https://play3cr.win https://play3cr.win` →
   when `TURNSTILE_ENABLED` is off: `ticket 200` + raw `AUTH_TICKET` + ticketed `PASS SOCKET CONNECTED`;
   when `TURNSTILE_ENABLED` is on: `ticket 403` + `PASS … AUTH_TICKET` (`ticket 503` = `TURNSTILE_*` missing = every browser refused);
-  with `https://evil.example` → `PASS … AUTH_ORIGIN`. (A plain polling curl is NOT proof: the origin check runs on connect.)
+  with `https://evil.example` → `PASS … AUTH_ORIGIN`. A step that hits a network failure (`fetch failed`, `websocket error`, timeout) is retried 2× and logged; 3 network failures = check the PC's connection first, not the server. (A plain polling curl is NOT proof: the origin check runs on connect.)
 - Real connect = browser: open `/`, `POST /api/socket-ticket` 200, pm2 out log shows `[Socket] Connected` for that IP.
 - `pm2 logs gomoku --err --lines 20 --nostream`: no new "bad origin"/crash lines for our own origins.
 - Redirect check if touched: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Sec-Fetch-Dest: document' https://play3cr.dpdns.org/` → 302 to play3cr.win.
