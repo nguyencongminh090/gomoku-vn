@@ -45,9 +45,6 @@ body.zen-lobby #btn-create-tournament { white-space: nowrap; background: transpa
 .tm4-champ { color: var(--c-ink); font-weight: 800; max-width: 50%; }
 
 /* ── Controls (widget-system heights: 40 desktop, 44 at ≤860) ── */
-  border: 0; border-radius: 999px; font: inherit; font-weight: 800; font-size: 16px; text-decoration: none; cursor: pointer; white-space: nowrap;
-  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-/* Never a filled brand button on --tm-brand-soft (2.9:1, DESIGN.md › Tokens): the tonal one is the outline tint. */
 .tm4-quiet { display: inline-flex; align-items: center; min-height: 44px; color: var(--c-ink-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .tm4 :focus-visible, .tm4-page :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
 .tm4-cta { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
