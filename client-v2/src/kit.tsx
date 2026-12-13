@@ -198,11 +198,11 @@ export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string
 // ── Modal ───────────────────────────────────────────────────────────────────
 
 /** Dialog button on the `.modal .btn` skin: confirm = the one fill, cancel = neutral, danger = tonal error. With `to` it is an in-app link. */
-export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, onClick, to, children, ...rest }: {
-  kind?: 'confirm' | 'cancel' | 'danger'; type?: 'button' | 'submit'; id?: string; disabled?: boolean; onClick?: (e: MouseEvent) => void; to?: string;
+export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, onClick, to, children, class: extra, ...rest }: {
+  class?: string; kind?: 'confirm' | 'cancel' | 'danger'; type?: 'button' | 'submit'; id?: string; disabled?: boolean; onClick?: (e: MouseEvent) => void; to?: string;
   children: ComponentChildren; 'data-testid'?: string;
 }) {
-  const cls = `btn btn-${kind}`;
+  const cls = cx(`btn btn-${kind}`, extra);
   if (to) return <Link {...rest} id={id} to={to} class={cls}>{children}</Link>;
   return <button {...rest} id={id} type={type} class={cls} disabled={disabled} onClick={onClick}>{children}</button>;
 }

@@ -166,7 +166,7 @@ body.zen-lobby .room-bar .lobby-bar__actions { flex-wrap: wrap; }
 }
 
 /* ── Shared components: Arena radius (pills → 5px) on every page ───────── */
-body .btn, body .btn-create, body .btn-secondary, body .btn-join,
+body .btn, body .btn-create, body .btn-join,
 body .state-badge, body .rule-chip, body .lobby__count, body .toast,
 body .pill-group, body .pill-group label { border-radius: var(--radius); }   /* .gset-*, .modal buttons + chips: components.css (#511, #543) */
 

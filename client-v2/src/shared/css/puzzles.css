@@ -1,9 +1,8 @@
 /* puzzles.css — puzzle list + solve + mine + editor (#203, #504 Modern controls).
-   Modern controls (.mbtn / .mtbtn / .mback / .mseg) and --m-* tokens are shared in platform.css (#505);
+   Modern controls (.mbtn / .mback / .mseg) and --m-* tokens are shared in platform.css (#505);
    this file keeps the Puzzle-only layout around them, so .pbtn and admin.html / forum.html stay untouched. */
 .pz-back { margin: 0 0 14px; }
 .pz-page .pz-tabs { margin-bottom: 18px; }
-.pz-page .pz-editor > .mtbtn { align-self: flex-start; }
 /* Tonal toggle chips — multi-select editor tags (0..3 active; never solid brand) */
 .pz-page .pz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pz-page .pz-chip .icon { flex: none; width: var(--icon-sm); height: var(--icon-sm); }
@@ -240,7 +239,7 @@
 .pz-mine--editing .pz-mine__main { flex: 1 1 100%; }
 .pz-mine--editing .pz-mine__main > :not(.pz-rename-form), .pz-mine--editing .pactions { display: none; }
 .pz-mine--editing .pz-rename { max-width: 420px; }
-.pz-rename-form .pz-rename, .pz-rename-form .pbtn, .pz-rename-form .mtbtn { box-sizing: border-box; height: 38px; min-height: 38px; margin: 0; padding-block: 0; line-height: 1; justify-content: center; }
+.pz-rename-form .pz-rename, .pz-rename-form .pbtn { box-sizing: border-box; height: 38px; min-height: 38px; margin: 0; padding-block: 0; line-height: 1; justify-content: center; }
 .pz-rename-form .pbtn { padding-inline: 14px; border: 1px solid transparent; }
 .pz-mine--editing { align-items: center; }
 .pz-rename:focus-visible { outline: 2px solid var(--c-focus, var(--c-border)); outline-offset: 1px; }
@@ -248,7 +247,7 @@
 .pz-rename[aria-invalid="true"] { border-color: var(--c-error); }
 .pz-rename-form__err { flex-basis: 100%; display: flex; align-items: center; gap: var(--space-1); color: var(--c-error); font-size: calc(14px * var(--fs-scale, 1)); }
 @media (max-width: 860px) {
-  .pz-rename, .pz-rename-form .pz-rename, .pz-rename-form .pbtn, .pz-rename-form .mtbtn { height: 44px; min-height: 44px; font-size: 16px; }
+  .pz-rename, .pz-rename-form .pz-rename, .pz-rename-form .pbtn { height: 44px; min-height: 44px; font-size: 16px; }
   .pz-page .pz-chip,
   .pz-page .pz-form input,
   .pz-page .pform input:not([type="checkbox"]):not([type="file"]),

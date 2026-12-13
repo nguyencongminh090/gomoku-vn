@@ -611,11 +611,11 @@ function TeamPanel({
                     <Link to={clubPath(tm.clubSlug)}>{tm.clubName}</Link>
                   </div>
                   {(isOrg || staffSlugs.has(tm.clubSlug)) && (
-                    <button type="button" class="btn-secondary btn-secondary--danger" onClick={() => {
+                    <Button variant="soft-danger" small onClick={() => {
                       if (window.confirm(t('tdetail.team_withdraw_confirm'))) {
                         getClient()?.emit('tournament:unregister_team', { tournamentId: tour.tournamentId, clubSlug: tm.clubSlug });
                       }
-                    }}>{t('tdetail.team_withdraw')}</button>
+                    }}>{t('tdetail.team_withdraw')}</Button>
                   )}
                 </div>
                 <div class="team-box__meta">
