@@ -108,7 +108,7 @@ describe('engine:* sockets', () => {
     expect(ack).toHaveBeenCalledWith({ ok: false, code: expect.stringMatching(/UNKNOWN_PURPOSE/) });
   });
 
-  test.each(['engine:ready', 'engine:line', 'engine:done', 'engine:error'])('%s: garbage / foreign lease is ignored silently', (ev) => {
+  test.each(['engine:ready', 'engine:event', 'engine:done', 'engine:error'])('%s: garbage / foreign lease is ignored silently', (ev) => {
     const s = mkSocket(); EngineHandler.register({}, s);
     for (const p of [undefined, [], {}, { leaseId: 5 }, { leaseId: 'ghost', jobId: 1 }]) {
       expect(() => s.h[ev](p)).not.toThrow();

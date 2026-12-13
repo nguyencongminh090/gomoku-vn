@@ -19,7 +19,7 @@ const database = require('../db/database');
 const roomManager = require('../managers/RoomManager');
 const EngineHandler = require('../socket/handlers/EngineHandler');
 const { tournamentGameMap } = require('../socket/tournamentState');
-const { stateFromGame, validateState } = require('../engine/RuleMapper');
+const { stateFromGame, validateState } = require('../engine/Job');
 const { ERR, RULE_IDS } = require('../engine/constants');
 
 const IN_LIVE_GAME = 'ENGINE_IN_LIVE_GAME';
@@ -110,7 +110,7 @@ async function analyze(socket, payload) {
   const b = r.result.best;
   return {
     ok: true, ply: pos.ply, variant: service.transport.variant, threads: service.transport.threads || 1,
-    best: b && { line: b.line.slice(0, 8), depth: b.depth, winrateBlack: b.evalBlack.winrate, mateIn: b.evalBlack.mateIn },
+    best: b && { line: b.line.slice(0, 8), depth: b.depth, winrateBlack: b.evalBlack.winrate, mateIn: b.evalBlack.mateIn, mateUnknown: b.evalBlack.mateUnknown },
     stats: r.result.stats,
   };
 }

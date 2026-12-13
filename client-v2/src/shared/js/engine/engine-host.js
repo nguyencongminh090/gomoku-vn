@@ -1,13 +1,7 @@
-// engine-host.js — browser side of the client-hosted engine (#405, features/rapfi-engine/backend-design.md §3–§4).
-// A dumb relay: no protocol logic. The server builds every command line and parses every result.
-//   start({purpose, gameId}) → engine:request → fetch lease-gated files → worker → engine:ready
-//   engine:job  → each command to the worker (server-grouped);  worker output → engine:line batches + engine:done (bare move line)
-//   engine:stop → {command}: pass it on (multi build, YXSTOP; the move still comes) | {hard}: terminate + respawn
-//   engine:end / disconnect → dispose.  Multi-thread build (#408) only on a cross-origin isolated page.
-export const ENGINE_WORKER_URL = '/js/engine/engine.worker.js?v=43ca8712';
+// Server owns the lease and jobs. The classic Worker hosts libgomo and Rapfi.
+export const ENGINE_WORKER_URL = '/js/engine/engine.worker.js?v=4249a84a';
 export const ENGINE_TOKEN_HEADER = 'X-Engine-Token';
-const MOVE_LINE = /^(\d{1,2},\d{1,2}( \d{1,2},\d{1,2})*|SWAP)$/;
-const MAX_BATCH = 256; // = server CLIENT_LIMITS.linesPerBatch
+const MAX_BATCH = 256; // = server CLIENT_LIMITS.eventsPerBatch
 const REQUEST_TIMEOUT_MS = 15000;
 const LOAD_TIMEOUT_MS = 90000;
 
@@ -104,8 +98,11 @@ export class EngineHost {
       return body;
     };
     const f = grant.files;
-    const [glue, wasm, data] = await Promise.all([get(f.js, 'text'), get(f.wasm, 'bin'), get(f.data, 'bin')]);
-    return { glue, wasm, data, dataName: f.data };
+    const [glue, wasm, data, gomoJs, gomoWasm, transport, profile] = await Promise.all([
+      get(f.js, 'text'), get(f.wasm, 'bin'), get(f.data, 'bin'), get(f.gomoJs, 'text'),
+      get(f.gomoWasm, 'bin'), get(f.transport, 'text'), get(f.profile, 'text'),
+    ]);
+    return { glue, wasm, data, dataName: f.data, gomo: { glue: gomoJs, wasm: gomoWasm, transport, profile } };
   }
 
   /** New worker from the cached files. Resolves on its 'ready'. */
@@ -126,9 +123,9 @@ export class EngineHost {
         if (w !== this.worker) return;
         const msg = e.data || {};
         if (msg.type === 'ready') { if (!settled) { settled = true; clearTimeout(t); resolve(); } }
-        else if (msg.type === 'line') this._onLine(String(msg.text));
+        else if (msg.type === 'event' || msg.type === 'done') this._onEvent(msg);
         else if (msg.type === 'error' || msg.type === 'exit') {
-          if (!settled) { settled = true; clearTimeout(t); reject(new Error(msg.text || 'exit')); } else this._crash();
+          if (!settled) { settled = true; clearTimeout(t); reject(new Error(msg.text || 'exit')); } else this._crash(msg.code);
         }
       };
       w.onerror = () => {
@@ -140,14 +137,17 @@ export class EngineHost {
   }
 
   _kill() {
+    clearTimeout(this._deadline);
+    clearTimeout(this._flushTimer);
+    this._flushTimer = null;
     if (this._cancelSpawn) { this._cancelSpawn(); this._cancelSpawn = null; }
     if (this.worker) { try { this.worker.terminate(); } catch (_) { /* gone */ } }
     this.worker = null;
   }
 
-  _crash() {
+  _crash(code = 'ENGINE_CLIENT_CRASH') {
     if (!this.leaseId) return;
-    this.socket.emit('engine:error', { leaseId: this.leaseId, jobId: this.jobId, code: 'ENGINE_CLIENT_CRASH' });
+    this.socket.emit('engine:error', { leaseId: this.leaseId, jobId: this.jobId, code });
     this.jobId = null;
     this._batch = [];
     this._respawn();
@@ -162,18 +162,17 @@ export class EngineHost {
     });
   }
 
-  _onLine(text) {
-    if (!this.jobId) return; // startup banners, output of a stopped job
-    const line = text.trim();
-    if (!line) return;
-    if (MOVE_LINE.test(line)) {
+  _onEvent(msg) {
+    if (!this.jobId || msg.jobId !== this.jobId) return;
+    if (msg.type === 'done') {
+      clearTimeout(this._deadline);
       this._flush();
       const jobId = this.jobId;
       this.jobId = null;
-      this.socket.emit('engine:done', { leaseId: this.leaseId, jobId, moveLine: line });
+      this.socket.emit('engine:done', { leaseId: this.leaseId, jobId, coord: msg.coord });
       return;
     }
-    this._batch.push(line);
+    this._batch.push(msg.event);
     if (this._batch.length >= MAX_BATCH) this._flush();
     else if (!this._flushTimer) this._flushTimer = setTimeout(() => this._flush(), this.flushMs);
   }
@@ -182,25 +181,28 @@ export class EngineHost {
     clearTimeout(this._flushTimer);
     this._flushTimer = null;
     if (!this._batch.length || !this.jobId) { this._batch = []; return; }
-    const lines = this._batch;
+    const events = this._batch;
     this._batch = [];
-    this.socket.emit('engine:line', { leaseId: this.leaseId, jobId: this.jobId, lines });
+    this.socket.emit('engine:event', { leaseId: this.leaseId, jobId: this.jobId, events });
   }
 
   _listen() {
     const mine = (p) => p && p.leaseId === this.leaseId;
     this._handlers = {
       'engine:job': (p) => {
-        if (!mine(p) || !Array.isArray(p.commands) || !this.worker) return;
+        if (!mine(p) || !p.request || !this.worker) return;
         this._flush();
         this.jobId = p.jobId;
-        // One postMessage = one sendCommand(); the server already grouped multi-line blocks.
-        for (const text of p.commands) this.worker.postMessage({ type: 'cmd', text: String(text) });
+        clearTimeout(this._deadline);
+        this._deadline = setTimeout(() => {
+          if (this.jobId === p.jobId) this._crash('ENGINE_TIMEOUT');
+        }, p.request.limits.turnTimeMs + p.graceMs);
+        this.worker.postMessage({ type: 'job', jobId: p.jobId, request: p.request });
       },
       'engine:stop': (p) => {
         if (!mine(p) || p.jobId !== this.jobId) return;
-        if (!p.hard && typeof p.command === 'string' && this.worker) {
-          this.worker.postMessage({ type: 'cmd', text: p.command }); // job stays current: its move line follows
+        if (!p.hard && this.worker) {
+          this.worker.postMessage({ type: 'stop', jobId: p.jobId });
           return;
         }
         this.jobId = null;

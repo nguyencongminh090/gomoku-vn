@@ -14,7 +14,7 @@
  * needs cleanup on disconnect. Kept out of config.js on purpose: tests mock ../config with a few keys.
  *
  * Exempt: socket.io lifecycle events, `net:ping` (liveness), `engine:*` (EngineHandler has its own
- * limiter, `engine:line` is legitimately ~30/s) and events that already carry a per-handler limit with
+ * limiter, `engine:event` is legitimately ~30/s) and events that already carry a per-handler limit with
  * its own error code (chat, reactions, DMs, lobby search) — a second, different refusal there would
  * only confuse the client.
  */

@@ -14,7 +14,7 @@ const { resolveBuild, ENGINE_FILE_NAME, ENGINE_BUILD_ID_RE } = require('../engin
 const { ERR } = require('../engine/constants');
 
 const CACHE = 'private, max-age=31536000, immutable';
-const TYPES = { js: 'text/javascript; charset=utf-8', wasm: 'application/wasm', data: 'application/octet-stream' };
+const TYPES = { ext: 'text/plain; charset=utf-8', js: 'text/javascript; charset=utf-8', wasm: 'application/wasm', data: 'application/octet-stream' };
 
 function createEngineFilesRouter({ getLeaseManager, dir, buildId = null }) {
   const router = express.Router();
@@ -37,7 +37,7 @@ function createEngineFilesRouter({ getLeaseManager, dir, buildId = null }) {
     if (!lease) return res.status(403).json({ code: ERR.BAD_TOKEN });
     lm.touch(lease.id);
     res.setHeader('Cache-Control', CACHE);
-    res.setHeader('Content-Type', TYPES[m[2]]);
+    res.setHeader('Content-Type', TYPES[path.extname(file).slice(1)]);
     return res.sendFile(path.join(b.dir, b.buildId, file), { dotfiles: 'deny', cacheControl: false, lastModified: false }, (err) => {
       if (err && !res.headersSent) res.status(404).json({ code: ERR.NO_BUILD });
     });

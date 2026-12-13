@@ -1,12 +1,11 @@
 'use strict';
 // App-side mapping a P4 gomoku-vn would own: (EngineGameState + purpose input) -> libgomo calls.
-// Everything here reuses the product Purpose objects for config values so the comparison tests the
+// Everything here reuses the P3 Purpose objects for config values so the comparison tests the
 // transport/profile, not a second copy of the difficulty table.
 const path = require('path');
-const root = path.resolve(__dirname, '../..');
-const { defaultRegistry } = require(path.join(root, 'server/engine/purposes'));
-const { JobFactory } = require(path.join(root, 'server/engine/Job'));
-const { hasWalls } = require(path.join(root, 'server/engine/RuleMapper'));
+const { defaultRegistry } = require(path.join(__dirname, 'vendor/legacy/server/engine/purposes'));
+const { JobFactory } = require(path.join(__dirname, 'vendor/legacy/server/engine/Job'));
+const { hasWalls } = require(path.join(__dirname, 'vendor/legacy/server/engine/RuleMapper'));
 const WALL_DIST = 4; // RuleMapper WALL_SECOND_MOVE_DISTANCE
 
 const P = defaultRegistry();

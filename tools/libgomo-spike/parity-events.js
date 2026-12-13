@@ -3,9 +3,9 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
-const { EngineOutputParser } = require(path.join(root, 'server/engine/EngineOutputParser'));
-const { defaultRegistry } = require(path.join(root, 'server/engine/purposes'));
-const { dedupeLine } = require(path.join(root, 'server/engine/normalizer'));
+const { EngineOutputParser } = require(path.join(__dirname, 'vendor/legacy/server/engine/EngineOutputParser'));
+const { defaultRegistry } = require(path.join(__dirname, 'vendor/legacy/server/engine/purposes'));
+const { dedupeLine } = require(path.join(__dirname, 'vendor/legacy/server/engine/normalizer'));
 const { replay } = require('./replay');
 
 const FIX = path.join(root, 'server/tests/fixtures/engine');

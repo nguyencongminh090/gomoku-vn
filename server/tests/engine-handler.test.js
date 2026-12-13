@@ -10,12 +10,14 @@ const EngineHandler = require('../socket/handlers/EngineHandler');
 const { LeaseManager } = require('../engine/LeaseManager');
 const { createEngineFilesRouter } = require('../routes/engine-files');
 
+const { info } = require('./fixtures/engine/events');
 const BUILD = 'abcdef012345';
 let dir;
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-files-'));
   fs.mkdirSync(path.join(dir, BUILD));
   for (const ext of ['js', 'wasm', 'data']) fs.writeFileSync(path.join(dir, BUILD, `rapfi-single-simd128.${ext}`), `${ext}-bytes`);
+  for (const f of ['gomo.js', 'gomo.wasm', 'worker_transport.js', 'rapfi-v3.ext']) fs.writeFileSync(path.join(dir, BUILD, f), f);
   fs.writeFileSync(path.join(dir, BUILD, 'secret.txt'), 'nope');
 });
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -61,7 +63,7 @@ describe('engine:request', () => {
     const s = fakeSocket();
     const r = await s.request({ purpose: 'analysis', gameId: 'g1' });
     expect(r).toMatchObject({ ok: true, variant: 'single', base: `/engine/${BUILD}/` });
-    expect(r.files).toEqual({ js: 'rapfi-single-simd128.js', wasm: 'rapfi-single-simd128.wasm', data: 'rapfi-single-simd128.data' });
+    expect(r.files).toEqual({ gomoJs: 'gomo.js', gomoWasm: 'gomo.wasm', transport: 'worker_transport.js', profile: 'rapfi-v3.ext', js: 'rapfi-single-simd128.js', wasm: 'rapfi-single-simd128.wasm', data: 'rapfi-single-simd128.data' });
     expect(EngineHandler.getLeaseManager().verifyToken(r.token).id).toBe(r.leaseId);
   });
 
@@ -96,7 +98,7 @@ describe('engine:request', () => {
       s.client('engine:ready', { leaseId: r.leaseId, info: { cores: 6 } });
       EngineHandler.getService(r.leaseId).submit('hint', { state: base() });
       await tick();
-      expect(s.last('engine:job').commands[0]).toBe('INFO THREAD_NUM 5');
+      expect(s.last('engine:job').request.options.threadCount).toBe(5);
     } finally {
       for (const ext of ['js', 'wasm', 'data']) fs.rmSync(path.join(dir, BUILD, `rapfi-multi-simd128.${ext}`));
       EngineHandler._configure({ buildOpts: { dir } });
@@ -222,8 +224,8 @@ describe('job flow', () => {
     await tick();
     const job = s.last('engine:job');
     expect(job.leaseId).toBe(r.leaseId);
-    s.client('engine:line', { leaseId: r.leaseId, jobId: job.jobId, lines: ['MESSAGE thinking'] });
-    s.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, moveLine: '8,8' });
+    s.client('engine:event', { leaseId: r.leaseId, jobId: job.jobId, events: [info()] });
+    s.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, coord: { x: 8, y: 8 } });
     expect(await p).toMatchObject({ ok: true, result: { move: { x: 8, y: 8 } } });
   });
 
@@ -238,9 +240,9 @@ describe('job flow', () => {
     const p = EngineHandler.getService(r.leaseId).submit('hint', { state: base() });
     await tick();
     const job = owner.last('engine:job');
-    thief.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, moveLine: '0,0' });
+    thief.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, coord: { x: 0, y: 0 } });
     thief.client('engine:error', { leaseId: r.leaseId, jobId: job.jobId });
-    owner.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, moveLine: '9,9' });
+    owner.client('engine:done', { leaseId: r.leaseId, jobId: job.jobId, coord: { x: 9, y: 9 } });
     expect((await p).result.move).toEqual({ x: 9, y: 9 });
     expect(thief.sent.filter(([e]) => e.startsWith('engine:job'))).toEqual([]);
   });
@@ -252,13 +254,13 @@ describe('job flow', () => {
     const p1 = svc.submit('hint', { state: base() });
     await tick();
     const j1 = s.last('engine:job');
-    s.client('engine:done', { leaseId: id, jobId: j1.jobId, moveLine: '1,1' });
+    s.client('engine:done', { leaseId: id, jobId: j1.jobId, coord: { x: 1, y: 1 } });
     await p1;
     const p2 = svc.submit('hint', { state: base() });
     await tick();
     const j2 = s.last('engine:job');
-    s.client('engine:done', { leaseId: id, jobId: j1.jobId, moveLine: '2,2' }); // late duplicate of job 1
-    s.client('engine:done', { leaseId: id, jobId: j2.jobId, moveLine: '3,3' });
+    s.client('engine:done', { leaseId: id, jobId: j1.jobId, coord: { x: 2, y: 2 } }); // late duplicate of job 1
+    s.client('engine:done', { leaseId: id, jobId: j2.jobId, coord: { x: 3, y: 3 } });
     expect((await p2).result.move).toEqual({ x: 3, y: 3 });
   });
 
@@ -280,18 +282,18 @@ describe('job flow', () => {
     EngineHandler.getService(id).submit('hint', { state: base() });
     await tick();
     const job = s.last('engine:job');
-    for (let i = 0; i < 3; i++) s.client('engine:line', { leaseId: id, jobId: job.jobId, lines: new Array(257).fill('x') });
+    for (let i = 0; i < 3; i++) s.client('engine:event', { leaseId: id, jobId: job.jobId, events: new Array(257).fill('x') });
     expect(s.last('engine:end')).toEqual({ leaseId: id, reason: 'abuse' });
   });
 
-  test('rate: 30 line batches then done → move still delivered (done is not rate-limited)', async () => {
+  test('rate: 30 event batches then done → move still delivered (done is not rate-limited)', async () => {
     const s = fakeSocket();
     const id = await readyLease(s);
     const p = EngineHandler.getService(id).submit('hint', { state: base() });
     await tick();
     const job = s.last('engine:job');
-    for (let i = 0; i < 30; i++) s.client('engine:line', { leaseId: id, jobId: job.jobId, lines: ['MESSAGE x'] });
-    s.client('engine:done', { leaseId: id, jobId: job.jobId, moveLine: '5,5' });
+    for (let i = 0; i < 30; i++) s.client('engine:event', { leaseId: id, jobId: job.jobId, events: [info()] });
+    s.client('engine:done', { leaseId: id, jobId: job.jobId, coord: { x: 5, y: 5 } });
     expect(await p).toMatchObject({ ok: true, result: { move: { x: 5, y: 5 } } });
   });
 
@@ -301,8 +303,8 @@ describe('job flow', () => {
     const p = EngineHandler.getService(id).submit('hint', { state: base() });
     await tick();
     const job = s.last('engine:job');
-    for (let i = 0; i < 31; i++) s.client('engine:line', { leaseId: id, jobId: job.jobId, lines: ['MESSAGE x'] });
-    s.client('engine:done', { leaseId: id, jobId: job.jobId, moveLine: '5,5' });
+    for (let i = 0; i < 31; i++) s.client('engine:event', { leaseId: id, jobId: job.jobId, events: [info()] });
+    s.client('engine:done', { leaseId: id, jobId: job.jobId, coord: { x: 5, y: 5 } });
     expect(await p).toMatchObject({ ok: false, code: 'ENGINE_ERROR' });
     expect(EngineHandler.getService(id)).not.toBeNull();
   });
@@ -313,9 +315,9 @@ describe('job flow', () => {
     const p = EngineHandler.getService(id).submit('analysis', { state: base() });
     await tick();
     const job = s.last('engine:job');
-    s.client('engine:line', { leaseId: id, jobId: job.jobId, lines: ['INFO PV 0', 'INFO EVAL 10', 'INFO BESTLINE 1,1', 'INFO PV DONE'] });
-    s.client('engine:line', { leaseId: id, jobId: job.jobId, lines: ['x'.repeat(2000)] });
-    s.client('engine:done', { leaseId: id, jobId: job.jobId, moveLine: '1,1' });
+    s.client('engine:event', { leaseId: id, jobId: job.jobId, events: [info()] });
+    s.client('engine:event', { leaseId: id, jobId: job.jobId, events: ['x'.repeat(2000)] });
+    s.client('engine:done', { leaseId: id, jobId: job.jobId, coord: { x: 1, y: 1 } });
     expect(await p).toMatchObject({ ok: false, code: 'ENGINE_ERROR' });
   });
 
@@ -409,6 +411,15 @@ describe('GET /engine/<build>/<file>', () => {
     expect(res.headers.get('content-type')).toBe('application/wasm');
     expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect(await res.text()).toBe('wasm-bytes');
+  });
+
+  test.each(['gomo.js', 'gomo.wasm', 'worker_transport.js', 'rapfi-v3.ext'])('%s needs a live lease', async (file) => {
+    const r = await fakeSocket().request({ purpose: 'analysis' });
+    const url = '/' + BUILD + '/' + file;
+    expect((await get(url)).status).toBe(403);
+    expect(await (await get(url, r.token)).text()).toBe(file);
+    EngineHandler.revokeLease(r.leaseId);
+    expect((await get(url, r.token)).status).toBe(403);
   });
 
   test('no / bad / revoked token → 403 no-store', async () => {

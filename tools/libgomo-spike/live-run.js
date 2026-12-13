@@ -8,7 +8,7 @@ const { start } = require('./serve');
 const { CASES } = require('./cases');
 const { jsJob, libgomoCall } = require('./libgomo-map');
 const { jsSide, lgSide, FATAL_ERROR } = require('./parity-events');
-const { groupCommands } = require(path.resolve(__dirname, '../../server/engine/transports/ClientWasmTransport'));
+const { groupCommands } = require(path.resolve(__dirname, 'vendor/legacy/server/engine/transports/ClientWasmTransport'));
 
 const TIMEOUT = 90000;
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));

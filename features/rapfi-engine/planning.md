@@ -13,12 +13,12 @@ Status: design. TODO items #404–#407 written 2026-11-16 (docs/todo/F404–F407
 - Caro: exact-five blocked on both ends is not a win in both engine and server (agreed). Overline (6+) still differs: engine 6+ always wins, server also blocks it — rare, accepted for now; confirm when implementing.
 - Bot games always on WALL/portal boards → styles act. Swap2 out of scope. Scope now: research + know-how only (no build).
 
-## Remaining open questions
-1. Rating of bot games (unrated assumed, [backend-design §5](backend-design.md)).
-2. Serve engine files from Express or a Cloudflare gate (reuse `GomokuBoardSite/gate`)? Single-thread build first to avoid COOP/COEP blast radius.
-3. Difficulty table (STRENGTH/MAX_NODE per level).
-4. GPL: offering MINT-P source next to served WASM.
-5. Step 2 of the original task was cut off.
+## Owner direction 2026-12-14
+- Restrict engine use to authorized roles and permissions on this platform. Prevent off-platform reuse and abuse. Leases stay disabled.
+- P5 must settle how to provide corresponding MINT-P source before any WASM release.
+- Step 2 (AI opponent, #407) is deferred, including bot rating and difficulty levels.
+- Owner chose A for #644. Run searches on client devices to keep CPU load off the web VPS. Express controls downloads and server jobs behind the existing Cloudflare Tunnel. Protocol secrecy cannot enforce revocation on downloaded copies.
+- P5 must define and verify the role/permission matrix before activation.
 
 ## Superseded (kept for history)
 

@@ -1,13 +1,10 @@
 'use strict';
 const { EventEmitter } = require('events');
-const { JobFactory } = require('./Job');
-const { EngineOutputParser } = require('./EngineOutputParser');
+const { JobFactory, isZoneFirstMove } = require('./Job');
 const { defaultRegistry } = require('./purposes');
-const { isZoneFirstMove } = require('./RuleMapper');
 const { ERR, EngineError } = require('./constants');
 
 const STOP_GRACE_MS = 1500;
-const PROGRESS_KINDS = new Set(['pv', 'progress', 'realtime']);
 
 /**
  * Facade: submit(purpose, input) for every use (bot move, analysis, puzzle verify, hint).
@@ -59,7 +56,6 @@ class EngineService extends EventEmitter {
 
   _run(job) {
     return new Promise((resolve, reject) => {
-      const parser = new EngineOutputParser();
       const events = [];
       let done = false;
       let stopTimer = null; let killTimer = null; let off = () => {};
@@ -67,23 +63,17 @@ class EngineService extends EventEmitter {
         if (done) return;
         done = true; clearTimeout(stopTimer); clearTimeout(killTimer); off(); fn(v);
       };
-      off = this.transport.onLine((line) => {
-        for (const ev of parser.feed(line)) {
-          events.push(ev);
-          if (PROGRESS_KINDS.has(ev.kind)) this.emit('progress', { job, event: ev });
-          if (ev.kind === 'error') {
-            const code = /^Unknown command/i.test(ev.text) ? ERR.DESYNC : ERR.ENGINE_ERROR;
-            return finish(reject, new EngineError(code, ev.text));
-          }
-          if (ev.kind === 'move') return finish(resolve, events);
-        }
-        return undefined;
+      off = this.transport.onEvent((ev) => {
+        if (ev.kind === 'error') return finish(reject, new EngineError(ev.code));
+        events.push(ev);
+        if (ev.kind === 'pv') this.emit('progress', { job, event: ev });
+        if (ev.kind === 'move') finish(resolve, events);
       });
       stopTimer = setTimeout(() => {
         this.transport.stop();
         killTimer = setTimeout(() => finish(reject, new EngineError(ERR.TIMEOUT, job.purpose)), this.stopGraceMs);
       }, job.deadlineMs);
-      try { this.transport.send(job.lines); } catch (e) { finish(reject, e); }
+      try { this.transport.send(job.request, this.stopGraceMs); } catch (e) { finish(reject, e); }
     });
   }
 
