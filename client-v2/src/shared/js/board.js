@@ -987,7 +987,9 @@
       const gridColor = paper ? s.paper.grid : s.stone.line;
       if (this._q && this._dpr) {
         // Whole-device-pixel rects: the browser has no stroke to round, so every line is the same thickness.
-        const q = this._q, u = P / q, t = Math.max(1, Math.round(this._dpr));
+        const q = this._q, u = P / q;
+        // Compact boards have smaller cells. Aim for half a CSS pixel, keeping at least one device pixel.
+        const t = Math.max(1, Math.round(this._dpr * (compact ? 0.5 : 1)));
         const edge0 = (centre, w) => Math.floor(centre - w / 2 + 0.5 + 1e-9);
         const at0 = [], wid = [];
         for (let i = 0; i < count; i++) {
