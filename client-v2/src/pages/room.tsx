@@ -18,7 +18,7 @@ import { href, lockBack, navigate, roomPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { DialogButton, Icon, Link, Seg } from '../ui';
+import { DialogButton, Icon, Link, Modal, Seg } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
@@ -533,9 +533,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((d) => { if (live) setPlayers(Array.isArray(d.players) ? d.players : []); })
       .catch(() => { if (live) setStatus(t('room.invite_error')); });
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    return () => { live = false; document.removeEventListener('keydown', key); };
+    return () => { live = false; };
   }, []);
   const invite = async (p: Online) => {
     setBusy(p.username);
@@ -553,20 +551,17 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
   const shown = (players ?? []).filter((p) => `${p.displayName} ${p.username}`.toLowerCase().includes(needle));
   const line = !players ? status : !players.length ? t('room.invite_none') : !shown.length ? t('room.invite_no_match') : '';
   return (
-    <div class="modal-overlay visible" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal rinv" role="dialog" aria-modal="true" aria-label={t('room.invite_title')} data-testid="invite">
-        <div class="rinv__head"><h2 class="rinv__title">{t('room.invite_title')}</h2><button type="button" class="rinv__x" aria-label={t('common.close_x')} onClick={onClose}>×</button></div>
-        <input class="rinv__search" type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        {line && <p class="rinv__status" role="status">{line}</p>}
-        {err && <p class="rinv__err" role="alert">{err}</p>}
-        <ul class="rinv__list">{shown.map((p) => (
-          <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
-            <DialogButton class="rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
-              {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</DialogButton></li>
-        ))}</ul>
-        <p class="rinv__hint">{t('room.invite_hint')}</p>
-      </div>
-    </div>
+    <Modal title={t('room.invite_title')} closeLabel={t('common.close_x')} onClose={onClose} class="rinv" testid="invite">
+      <input class="rinv__search" type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      {line && <p class="rinv__status" role="status">{line}</p>}
+      {err && <p class="rinv__err" role="alert">{err}</p>}
+      <ul class="rinv__list">{shown.map((p) => (
+        <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
+          <DialogButton class="rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
+            {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</DialogButton></li>
+      ))}</ul>
+      <p class="rinv__hint">{t('room.invite_hint')}</p>
+    </Modal>
   );
 }
 
