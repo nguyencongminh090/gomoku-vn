@@ -1,5 +1,5 @@
 # F643 — libgomo P3 spike: prove libgomo + Rapfi wasm matches the JS engine layer
-**Status:** OPEN — plan approved by owner 2026-12-13; to be implemented in another session.
+**Status:** ✅ DONE 2026-12-13 — spike result NO-GO for P4 until libgomo fixes G1 (`YXNBEST n`) + G2 (wall 2nd-move distance); report `features/rapfi-engine/p3-report.md`, harness `tools/libgomo-spike/` on `feature/libgomo-spike` (not merged/pushed).
 **Area:** tools/libgomo-spike/ (new), features/rapfi-engine/p3-report.md (new), features/rapfi-engine/libgomo-integration-plan.md. No server/, public/, client-v2/ edits.
 **From:** features/rapfi-engine/p3-spike-plan.md (owner "Approve plan", 2026-12-13); parent plan libgomo-integration-plan.md   **Depends:** libgomo 8594a3e (WKR-14 done)
 
