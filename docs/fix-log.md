@@ -520,3 +520,4 @@
 | 2026-12-12 16:50 | #633 Centre the Turnstile challenge in a full-width overlay so phones show the whole widget | [detail](fix-log/2026-12-12-633-turnstile-mobile-width.md) |
 | 2026-12-12 17:30 | #632 Forbid guests from registering in tournaments | [detail](fix-log/2026-12-12-632-forbid-guest-tournament-register.md) |
 | 2026-12-12 | Tournament-create modal (v2) showed raw i18n keys; remapped to v1 keys + key-existence test | [detail](fix-log/2026-12-12-tournament-modal-i18n-keys.md) |
+| 2026-12-13 | Board grid: uneven line thickness (margin + corner not on device px); snap in board.js | [detail](fix-log/2026-12-13-board-grid-uneven-lines.md) |
