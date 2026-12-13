@@ -1,6 +1,6 @@
 # Plan: replace the hand-written engine layer with libgomo (WASM, client-side)
 
-Status: P4 complete 2026-12-14 (#644). Leases remain disabled. P5 awaits owner review.
+Status: P4 complete 2026-12-14 (#644). Leases remain disabled. P5 policy approved. Implementation pending.
 Inputs: `libgomo-feedback-prompt.md`, PyGomo `docs/reports/libgomo-feedback-gomoku-vn-2026-12-02.md`, `libgomo-owner-answers.md`.
 
 ## Goal
@@ -25,12 +25,12 @@ Server-side engine; new gameplay (AI opponent UI stays F407); COOP/COEP site-wid
 - **P2 libgomo done (WKR-12..14):** JSON C API with handles, emcmake build, JS Worker transport glue; ship `gomo.wasm` + `gomo.js`.
 - **P3 DONE 2026-12-14.** GO on libgomo `151bf43` after the profile fixes. See [P3 results](p3-report.md).
 - **P4 DONE 2026-12-14.** Express checks the live lease for downloads. Server sends a structured search request. The classic Worker runs libgomo and Rapfi, batches detail frames through `engine:event` and returns a coordinate through `engine:done`. Server validates perspective, coordinates and limits, then computes Black win rate and NPS. Unknown mate distance stays explicit.
-- **P5 pending.** Agree on authorized roles, test permissions and settle the MINT-P source offer before enabling any page. AI opponent #407 stays deferred.
+- **P5 policy approved.** [Access and release](p5-access-release.md) · [Accuracy first](planning.md). Verify permissions, download lifecycle and corresponding source before activation.
 
 ## P4 build and verification
 
 - Keep Rapfi `d0373e3738fd` (0.43.02, source tree `840db974…f751e` per #406). The existing rapfi-6d single fallback and multi model match the P3 artifacts. Scaling factor remains 131.3979.
-- Pin libgomo `151bf43f5719aecdb979005db12bcbd2416db648`. Verify SHA-256 against the [artifact manifest](../../tools/libgomo-spike/SOURCE.md). Copy `gomo.js`, `gomo.wasm`, `worker_transport.js` and `rapfi-v3.ext` from the pinned vendor directory alongside Rapfi under `server/engine-files/d0373e3738fd/`. Keep all artifacts untracked. Future file changes need a fresh URL because of immutable caching.
+- Pin libgomo `151bf43f5719aecdb979005db12bcbd2416db648`. Verify SHA-256 against the [artifact manifest](../../tools/libgomo-spike/SOURCE.md). Copy `gomo.js`, `gomo.wasm`, `worker_transport.js` and `rapfi-v3.ext` from the pinned vendor directory alongside Rapfi under `server/engine-files/d0373e3738fd/`. Keep all artifacts untracked. P5 requires a fresh build URL to avoid legacy immutable entries and no-store for future downloads.
 - The Worker receives both modules from the page. Use `instantiateWasm` for libgomo because this glue ignores the `wasmBinary` option and its default network fetch violates the Worker CSP.
 - Run `node tools/engine-browser-check.js --exe /usr/bin/google-chrome` with and without `--multi` against the temporary DB. The historical spike requires `tools/libgomo-spike/build.sh` first to extract its old JS baseline from Git.
 
