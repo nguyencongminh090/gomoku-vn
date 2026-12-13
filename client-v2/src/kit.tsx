@@ -193,8 +193,27 @@ export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string
     onPick(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
   };
+  // #641 flow bar: one indicator slides under the selected tab; its box is measured into --flow-x/--flow-w.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const place = () => {
+      const on = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!on) return;
+      el.style.setProperty('--flow-x', `${on.offsetLeft}px`);
+      el.style.setProperty('--flow-w', `${on.offsetWidth}px`);
+      el.classList.add('is-placed');
+    };
+    place();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    ro?.observe(el);
+    // A label or font change can shift the selected tab without resizing the row.
+    el.querySelectorAll('[role="tab"]').forEach(tab => ro?.observe(tab, { box: 'border-box' }));
+    return () => ro?.disconnect();
+  }, [active, tabs]);
   return (
-    <div class="ptabs" role="tablist" aria-label={label}>
+    <div class="ptabs ptabs--flow" role="tablist" aria-label={label} ref={row}>
       {tabs.map((tab, i) => (
         <button key={tab.id} id={`tab-${tab.id}`} type="button" role="tab" class="ptab" aria-selected={tab.id === active}
           tabIndex={tab.id === active ? 0 : -1} onKeyDown={(e) => move(e, i)} onClick={() => onPick(tab.id)}>
