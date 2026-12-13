@@ -6,6 +6,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef } from 'preact/hooks';
+import { FlowGlass } from './flow-glass';
 import { Icon, Link } from './ui-base';
 
 const cx = (...p: Array<string | false | null | undefined>) => p.filter(Boolean).join(' ');
@@ -184,7 +185,8 @@ export function Form({ onSubmit, children }: { onSubmit?: (e: Event) => void; ch
 // ── Tabs ────────────────────────────────────────────────────────────────────
 
 /** Tab strip (role=tablist, arrow keys move). Panels are the caller's: give each `id` and use aria-labelledby={`tab-${id}`}. */
-export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string; label: string; icon?: string }>; active: string; onPick: (id: string) => void; label: string }) {
+export function Tabs({ tabs, active, onPick, label, glass = false }: { glass?: boolean; tabs: Array<{ id: string; label: string; icon?: string }>; active: string; onPick: (id: string) => void; label: string }) {
+  const liquid = glass && tabs.every(tab => tab.icon) && tabs.some(tab => tab.id === active);
   const move = (e: KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
@@ -213,7 +215,8 @@ export function Tabs({ tabs, active, onPick, label }: { tabs: Array<{ id: string
     return () => ro?.disconnect();
   }, [active, tabs]);
   return (
-    <div class="ptabs ptabs--flow" role="tablist" aria-label={label} ref={row}>
+    <div class={cx('ptabs ptabs--flow', liquid && 'ptabs--glass')} role="tablist" aria-label={label} ref={row}>
+      {liquid && <FlowGlass active={active} count={tabs.length} />}
       {tabs.map((tab, i) => (
         <button key={tab.id} id={`tab-${tab.id}`} type="button" role="tab" class="ptab" aria-selected={tab.id === active}
           tabIndex={tab.id === active ? 0 : -1} onKeyDown={(e) => move(e, i)} onClick={() => onPick(tab.id)}>

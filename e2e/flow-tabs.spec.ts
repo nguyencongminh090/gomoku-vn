@@ -28,3 +28,19 @@ for (const width of [375, 1280]) {
     await expect.poll(aligned).toBe(true);
   });
 }
+
+test('Glass demo keeps keyboard focus and the raised icon together with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/lab');
+  const bar = page.getByRole('tablist', { name: 'Demo' });
+  const home = bar.getByRole('tab', { name: 'Home' });
+  const profile = bar.getByRole('tab', { name: 'Profile' });
+  await expect(home).toHaveAttribute('aria-selected', 'true');
+  await profile.click();
+  await expect(profile).toHaveCSS('--lift', '1');
+  await page.keyboard.press('ArrowRight');
+  await expect(home).toBeFocused();
+  await expect(home).toHaveAttribute('aria-selected', 'true');
+  await expect(home).toHaveCSS('--lift', '1');
+  await expect(profile).toHaveCSS('--lift', '0');
+});

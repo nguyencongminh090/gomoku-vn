@@ -1,0 +1,69 @@
+/* #641. Leave space above the track for the raised icon, inside the scrollport. */
+.ptabs.ptabs--flow { flex-wrap: nowrap; }
+.ptabs.ptabs--glass {
+  --light: #926aff;
+  width: min(100%, 808px);
+  margin-inline: auto;
+  padding: 34px 10px 2px;
+  gap: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  isolation: isolate;
+}
+.ptabs--glass:has(.ptab:nth-of-type(5n+2)[aria-selected=true]) { --light: #35bbff; }
+.ptabs--glass:has(.ptab:nth-of-type(5n+3)[aria-selected=true]) { --light: #ff9f33; }
+.ptabs--glass:has(.ptab:nth-of-type(5n+4)[aria-selected=true]) { --light: #ff5599; }
+.ptabs--glass:has(.ptab:nth-of-type(5n)[aria-selected=true]) { --light: #4affb2; }
+.ptabs--glass .flow-glass {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  color: var(--light);
+  transition: color 750ms ease-in-out;
+}
+.ptabs.ptabs--glass.is-placed::before {
+  top: 34px;
+  bottom: 2px;
+  background: radial-gradient(ellipse, var(--light), transparent 70%);
+  box-shadow: none;
+  opacity: .52;
+  transition: transform 750ms ease-in-out, width 750ms ease-in-out;
+}
+.ptabs.ptabs--glass > .ptab,
+.ptabs.ptabs--glass > .ptab:is([aria-selected=true], :hover, :focus-visible) {
+  flex: 1 0 56px;
+  min-width: 56px;
+  height: 60px;
+  padding: 0;
+  background: transparent;
+  color: white;
+  box-shadow: none;
+  outline-offset: -4px;
+}
+.ptabs.ptabs--glass > .ptab:focus-visible { outline: 2px solid white; }
+.ptabs.ptabs--glass .ptab .icon {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translateY(calc(-34px * var(--lift, 0))) scale(calc(1 + .1 * var(--lift, 0)));
+  opacity: calc(.55 + var(--lift, 0) * .65);
+}
+.ptabs.ptabs--glass .ptab:is(:hover, :focus-visible) .icon { opacity: 1; }
+.ptabs.ptabs--glass .ptab span {
+  --show: clamp(0, calc(2.2 * var(--lift, 0) - 1.2), 1);
+  opacity: var(--show);
+  transform: translateY(calc(8px - 6px * var(--show)));
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+@media (max-width: 600px) {
+  .ptabs.ptabs--glass .ptab span { font-size: 11px; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 601px) {
+  .ptabs--glass .ptab span { filter: blur(calc(4px - 4px * var(--show))); }
+  .ptabs--glass .flow-glass { filter: drop-shadow(0 3px 4px rgb(0 0 0 / 25%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ptabs--glass .flow-glass { transition: none; }
+}

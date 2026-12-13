@@ -1,6 +1,8 @@
 # F641 — Restyle v2 components from uberdesigner free library
 **Status:** ✅ DONE 2026-12-13 on ui/button-glow, pending visual review. [Primary buttons](../knowledge/ui-ux/primary-buttons.md)
 
+[Flow Tabs](../knowledge/ui-ux/flow-tabs.md) follow-up on ui/flow-glass for visual review. See /lab and local design/641/glass-*.png.
+
 Verified build, cache hashes, npm test, kit jsdom and Chrome /lab at 375px and 1280px. Local captures in design/641/.
 **Area:** client-v2/src (UI kit from #640: buttons, nav/tabs, login card, widgets); client-v2 styles/tokens
 **From:** user 2026-12-13: "search UI component to decorate for webpage (update component design)", ref https://uberdesigner.ai/library?tier=free; handed to GPT Astra 6.3   **Depends:** F640
