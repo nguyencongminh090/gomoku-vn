@@ -1,5 +1,5 @@
 'use strict';
-// Run: node --test tools/libgomo-spike/   (not part of `npm test`: jest's testMatch only covers tests/ folders)
+// Run: node --test tools/libgomo-spike/parity-commands.test.js   (not part of `npm test`: jest's testMatch only covers tests/ folders)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runAll } = require('./parity-commands');
