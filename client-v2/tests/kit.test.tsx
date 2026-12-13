@@ -1,7 +1,7 @@
 /** The component kit: one markup per role (class contract with the shared CSS) + the behaviours screens rely on. */
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Badge, Button, Chip, DialogButton, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile } from '../src/kit';
+import { Badge, Button, Chip, DialogButton, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile, ToggleRow } from '../src/kit';
 
 const host = () => document.getElementById('app')!;
 const show = (v: preact.VNode) => render(v, host());
@@ -220,4 +220,16 @@ test('TextField onCommit fires on the native change only; SelectField passes dat
   const s = host().querySelector<HTMLSelectElement>('select[data-testid=s]')!;
   s.value = 'b'; s.dispatchEvent(new Event('change', { bubbles: true }));
   expect(onValue).toHaveBeenCalledWith('b');
+});
+
+test('ToggleRow: label + switch on .toggle-row, id lands on the input, disabled dims and blocks, change reports the boolean', () => {
+  const onChange = vi.fn();
+  show(<><ToggleRow id="w" label="Wall" checked={false} onChange={onChange} /><ToggleRow id="p" label="Portal" checked disabled onChange={onChange} /></>);
+  const rows = [...host().querySelectorAll<HTMLElement>('.toggle-row')];
+  expect(rows[0]!.querySelector('.toggle-name')!.textContent).toBe('Wall');
+  const w = host().querySelector<HTMLInputElement>('input#w[role=switch]')!;
+  w.checked = true; w.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(onChange).toHaveBeenCalledWith(true);
+  expect(rows[1]!.style.opacity).toBe('0.45');
+  expect(host().querySelector<HTMLInputElement>('input#p')!.disabled).toBe(true);
 });

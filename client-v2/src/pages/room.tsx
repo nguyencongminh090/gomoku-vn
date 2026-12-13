@@ -18,7 +18,7 @@ import { href, lockBack, navigate, roomPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { DialogButton, Icon, Link, Modal, Seg, SelectField, Switch, TextField } from '../ui';
+import { DialogButton, Icon, Link, Modal, Seg, SelectField, TextField, ToggleRow } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
@@ -361,16 +361,6 @@ function summary(s: RoomSettings): string {
 /** A save not yet echoed by the server; a second change made before the echo builds on it, not on the old set. */
 const PENDING_MS = 3000;
 const sameSettings = (a: RoomSettings, b: RoomSettings) => (Object.keys(a) as Array<keyof RoomSettings>).every((k) => (a[k] ?? null) === (b[k] ?? null));
-
-/** A labelled on/off row of the room form (kit Switch inside the shared `.toggle-row`). */
-function ToggleRow({ label, checked, disabled, onChange, children }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void; children?: preact.ComponentChildren }) {
-  return (
-    <div class="toggle-row" style={disabled ? 'opacity:0.45' : undefined}>
-      <span class="toggle-name">{label}{children}</span>
-      <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
-    </div>
-  );
-}
 
 function RoomForm({ r }: { r: RoomData }) {
   const pending = useRef<{ settings: RoomSettings; at: number } | null>(null);

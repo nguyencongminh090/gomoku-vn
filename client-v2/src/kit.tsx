@@ -97,8 +97,18 @@ export function EmptyState({ icon = 'tray', title, hint, action }: { icon?: stri
 // ── Form controls ───────────────────────────────────────────────────────────
 
 /** On/off switch. The label is the accessible name. */
-export function Switch({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <label class="pswitch"><input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} /><span /></label>;
+export function Switch({ label, checked, onChange, disabled, id }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; id?: string }) {
+  return <label class="pswitch"><input type="checkbox" role="switch" id={id} aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} /><span /></label>;
+}
+
+/** Switch on a `.toggle-row` (form rows in dialogs and the room panel): label left, switch right, dimmed when disabled. `id` lands on the input. */
+export function ToggleRow({ label, checked, onChange, disabled, id, children }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; id?: string; children?: ComponentChildren }) {
+  return (
+    <div class="toggle-row" style={disabled ? { opacity: '0.45' } : undefined}>
+      <span class="toggle-name">{label}{children}</span>
+      <Switch label={label} checked={checked} disabled={disabled} id={id} onChange={onChange} />
+    </div>
+  );
 }
 
 export type FieldSkin = 'form' | 'setting';
