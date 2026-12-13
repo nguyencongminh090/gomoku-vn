@@ -99,27 +99,27 @@ export function FlowGlass({ active, count, navigation = false }: { active: strin
         <stop offset="1" stop-color="currentColor" stop-opacity="0" />
       </radialGradient>
       <linearGradient id={id + '-shade'} x2="0" y2="1">
-        <stop stop-color="#060618" stop-opacity="0" />
-        <stop offset=".35" stop-color="#060618" stop-opacity=".15" />
-        <stop offset=".7" stop-color="#060618" stop-opacity=".48" />
-        <stop offset="1" stop-color="#060618" stop-opacity=".15" />
+        <stop stop-color="var(--flow-shade)" stop-opacity="0" />
+        <stop offset=".35" stop-color="var(--flow-shade)" stop-opacity=".15" />
+        <stop offset=".7" stop-color="var(--flow-shade)" stop-opacity=".48" />
+        <stop offset="1" stop-color="var(--flow-shade)" stop-opacity=".15" />
       </linearGradient>
       <linearGradient id={id + '-rim'} x2="0" y2="1">
-        <stop stop-color="white" /><stop offset=".36" stop-color="#cedcff" stop-opacity=".67" />
-        <stop offset=".73" stop-color="#b794ff" stop-opacity=".18" /><stop offset="1" stop-color="#91ebff" stop-opacity=".37" />
+        <stop stop-color="var(--flow-highlight)" /><stop offset=".36" stop-color="var(--flow-rim-top)" stop-opacity=".67" />
+        <stop offset=".73" stop-color="var(--flow-rim-middle)" stop-opacity=".18" /><stop offset="1" stop-color="var(--flow-rim-bottom)" stop-opacity=".37" />
       </linearGradient>
       <linearGradient id={id + '-shine'}>
-        <stop stop-color="white" stop-opacity="0" /><stop offset=".5" stop-color="white" />
-        <stop offset="1" stop-color="white" stop-opacity="0" />
+        <stop stop-color="var(--flow-highlight)" stop-opacity="0" /><stop offset=".5" stop-color="var(--flow-highlight)" />
+        <stop offset="1" stop-color="var(--flow-highlight)" stop-opacity="0" />
       </linearGradient>
       <path id={id + '-bar'} />
       <clipPath id={id + '-clip'}><use href={'#' + id + '-bar'} /></clipPath>
     </defs>
-    <use class="flow-base" href={'#' + id + '-bar'} fill={navigation ? '#272d2efc' : '#11121df5'} />
+    <use class="flow-base" href={'#' + id + '-bar'} fill={navigation ? 'var(--flow-nav-surface)' : 'var(--flow-tab-surface)'} />
     <use class="flow-glow" href={'#' + id + '-bar'} fill={`url(#${id})`} />
     <use class="flow-edge" href={'#' + id + '-bar'} fill={`url(#${id}-shade)`} stroke={`url(#${id}-rim)`} />
     <g clip-path={`url(#${id}-clip)`}>
-      <circle cy="64" fill="none" stroke="white" />
+      <circle cy="64" fill="none" stroke="var(--flow-highlight)" />
       <rect width="82" height="96" transform="skewX(-25)" fill={`url(#${id}-shine)`} />
     </g>
   </svg>;

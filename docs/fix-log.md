@@ -528,3 +528,12 @@
 | 2026-12-13 14:15 | #641 Keep the Flow Tabs indicator aligned during overflow and tab resizing | [detail](fix-log/2026-12-13-flow-tabs.md) |
 | 2026-12-13 14:56 | #641 Keep Me selected after the canonical profile redirect | [detail](fix-log/2026-12-13-flow-mobile-profile.md) |
 | 2026-12-13 15:14 | #641 Match Flow Tabs to light mode and the mobile homepage | [detail](fix-log/2026-12-13-flow-light.md) |
+| 2026-12-13 15:31 | UI audit F1 Keep mobile keyboard focus clear of Flow | [detail](fix-log/2026-12-13-ui-focus.md) |
+| 2026-12-13 15:31 | UI audit F2 Increase light Home icon contrast | [detail](fix-log/2026-12-13-ui-contrast.md) |
+| 2026-12-13 15:31 | UI audit F3 Use 16px phone Home prose | [detail](fix-log/2026-12-13-ui-body.md) |
+| 2026-12-13 15:31 | UI audit F4 Expand mobile Home tap targets | [detail](fix-log/2026-12-13-ui-targets.md) |
+| 2026-12-13 15:31 | UI audit F5 Make phone feature links visible | [detail](fix-log/2026-12-13-ui-links.md) |
+| 2026-12-13 15:31 | UI audit F6 Allow pausing the desktop sample game | [detail](fix-log/2026-12-13-ui-replay.md) |
+| 2026-12-13 15:31 | UI audit F7 Announce validation errors and focus the first invalid input | [detail](fix-log/2026-12-13-ui-forms.md) |
+| 2026-12-13 15:31 | UI audit F8 Center crops with a single tap | [detail](fix-log/2026-12-13-ui-crop.md) |
+| 2026-12-13 15:31 | UI audit F9 Share Flow glass color roles | [detail](fix-log/2026-12-13-ui-tokens.md) |

@@ -45,11 +45,15 @@ html body #public-landing.lp-about { display: block; box-sizing: border-box; } /
 @media (max-width: 860px) {
   html body #public-landing.lp-about { padding: 28px 16px calc(96px + env(safe-area-inset-bottom, 0px)); color: var(--hh-on-photo); }
   .lp-about .lp-title { font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--hh-on-photo); }
-  .lp-about .lp-pitch { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--hh-on-photo-2); }
+  .lp-about .lp-pitch { margin-top: 12px; font-size: 1rem; line-height: 1.6; color: var(--hh-on-photo-2); }
   .lp-about .lp-features { display: grid; gap: 10px; margin: 22px 0; }
-  .lp-about .lp-features li { padding: 16px 18px; border-radius: 14px; background: var(--hh-card); color: var(--hh-card-ink); }
+  .lp-about .lp-guides a { display: inline-flex; align-items: center; min-height: 44px; }
+  .lp-about .lp-features h2 a { text-decoration: underline; text-underline-offset: 3px; }
+  .lp-about .lp-features h2 a::after { content: ""; position: absolute; inset: 0; }
+  .lp-about .lp-features li:has(a:focus-visible) { outline: 3px solid var(--hh-on-photo); outline-offset: 2px; }
+  .lp-about .lp-features li { position: relative; padding: 16px 18px; border-radius: 14px; background: var(--hh-card); color: var(--hh-card-ink); }
   .lp-about .lp-features h2 { margin-bottom: 6px; font-size: 17px; font-weight: 800; color: inherit; }
-  .lp-about .lp-features p { font-size: 14px; line-height: 1.5; color: var(--hh-card-ink-2); }
+  .lp-about .lp-features p { font-size: 1rem; line-height: 1.5; color: var(--hh-card-ink-2); }
   .lp-about .lp-cta { flex-direction: column; gap: 10px; }
   .lp-about .pland__guest { background: linear-gradient(180deg, var(--hh-amber-1), var(--hh-amber-2)); color: var(--hh-amber-ink); font-weight: 800; }
   .lp-about .pland__signin { border-color: var(--hh-on-photo-2); color: var(--hh-on-photo); }

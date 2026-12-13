@@ -136,11 +136,14 @@
 /* Under the 3D tilt and the morph scale the face is resampled: crisp 1px grid lines alias (some vanish).
    Antialiased lines resample evenly. No will-change on .c2-fly either, so Chrome re-rasters at each scale. */
 .c2-face svg [shape-rendering="crispEdges"] { shape-rendering: geometricPrecision; }
+.c2-ssr .c2-cap button { visibility: hidden; }
+.c2-cap:focus-within { opacity: 1; }
+.c2-main .c2-cap button.hr-link { background: none; border: 0; cursor: pointer; text-decoration: underline; }
 .c2-cap { display: flex; align-items: center; gap: 10px; color: var(--c-ink-2); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; opacity: calc(1 - var(--flat) * 3); }
 
 .c2-main .c2-cue { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
   color: var(--c-ink-2); font-size: 14px; font-weight: 700; text-decoration: none; opacity: var(--cue, 1); }
-.c2-cue .icon { width: 16px; height: 16px; animation: c2-bob 1.8s var(--hr-ease) infinite; }
+.c2-cue .icon { width: 16px; height: 16px; animation: c2-bob 1.8s var(--hr-ease) 2; }
 @keyframes c2-bob { 0%, 100% { transform: none; } 50% { transform: translateY(4px); } }
 
 /* ── Slide 2: live strip, big thumbnails so the slab lands on something its size class ── */

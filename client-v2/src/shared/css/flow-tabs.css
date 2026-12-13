@@ -1,7 +1,32 @@
+:root {
+  --flow-tab-glow-1: #926aff;
+  --flow-tab-glow-2: #35bbff;
+  --flow-tab-glow-3: #ff9f33;
+  --flow-tab-glow-4: #ff5599;
+  --flow-tab-glow-5: #4affb2;
+  --flow-highlight: white;
+  --flow-shade: #060618;
+  --flow-rim-top: #cedcff;
+  --flow-rim-middle: #b794ff;
+  --flow-rim-bottom: #91ebff;
+  --flow-nav-surface: #272d2efc;
+  --flow-tab-surface: #11121df5;
+  --flow-track-top: #303539;
+  --flow-track-bottom: #191c22;
+  --flow-track-line: #ffffff36;
+  --flow-shadow: #0004;
+  --flow-tab-shadow: rgb(0 0 0 / 25%);
+  --flow-light-shadow: rgb(0 0 0 / 12%);
+  --flow-glow: #baff63;
+  --flow-idle: #bec3cd;
+  --flow-active: #c2f880;
+  --flow-active-icon: #e5ffb9;
+}
+
 /* #641. Leave space above the track for the raised icon, inside the scrollport. */
 .ptabs.ptabs--flow { flex-wrap: nowrap; }
 .ptabs.ptabs--glass {
-  --light: #926aff;
+  --light: var(--flow-tab-glow-1);
   width: min(100%, 808px);
   margin-inline: auto;
   padding: 34px 10px 2px;
@@ -11,10 +36,10 @@
   box-shadow: none;
   isolation: isolate;
 }
-.ptabs--glass:has(.ptab:nth-of-type(5n+2)[aria-selected=true]) { --light: #35bbff; }
-.ptabs--glass:has(.ptab:nth-of-type(5n+3)[aria-selected=true]) { --light: #ff9f33; }
-.ptabs--glass:has(.ptab:nth-of-type(5n+4)[aria-selected=true]) { --light: #ff5599; }
-.ptabs--glass:has(.ptab:nth-of-type(5n)[aria-selected=true]) { --light: #4affb2; }
+.ptabs--glass:has(.ptab:nth-of-type(5n+2)[aria-selected=true]) { --light: var(--flow-tab-glow-2); }
+.ptabs--glass:has(.ptab:nth-of-type(5n+3)[aria-selected=true]) { --light: var(--flow-tab-glow-3); }
+.ptabs--glass:has(.ptab:nth-of-type(5n+4)[aria-selected=true]) { --light: var(--flow-tab-glow-4); }
+.ptabs--glass:has(.ptab:nth-of-type(5n)[aria-selected=true]) { --light: var(--flow-tab-glow-5); }
 .ptabs--glass .flow-glass {
   position: absolute;
   inset: 0 auto auto 0;
@@ -37,11 +62,11 @@
   height: 60px;
   padding: 0;
   background: transparent;
-  color: white;
+  color: var(--flow-highlight);
   box-shadow: none;
   outline-offset: -4px;
 }
-.ptabs.ptabs--glass > .ptab:focus-visible { outline: 2px solid white; }
+.ptabs.ptabs--glass > .ptab:focus-visible { outline: 2px solid var(--flow-highlight); }
 .ptabs.ptabs--glass .ptab .icon {
   position: absolute;
   width: 24px;
@@ -62,7 +87,7 @@
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 601px) {
   .ptabs--glass .ptab span { filter: blur(calc(4px - 4px * var(--show))); }
-  .ptabs--glass .flow-glass { filter: drop-shadow(0 3px 4px rgb(0 0 0 / 25%)); }
+  .ptabs--glass .flow-glass { filter: drop-shadow(0 3px 4px var(--flow-tab-shadow)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ptabs--glass .flow-glass { transition: none; }
@@ -71,6 +96,7 @@
 /* #641: route links keep their labels and touch targets while the crest moves. */
 @media (max-width: 860px) {
   :root { --ptabbar-h: 94px; }
+  :root:has(.ptabbar--flow) { scroll-padding-bottom: calc(var(--ptabbar-h) + 10px + env(safe-area-inset-bottom)); }
   .ptabbar.ptabbar--flow {
     isolation: isolate;
     left: max(10px, env(safe-area-inset-left));
@@ -81,11 +107,11 @@
     background: none;
     border: none;
     border-radius: 19px;
-    box-shadow: 0 6px 18px #0004;
+    box-shadow: 0 6px 18px var(--flow-shadow);
   }
   .ptabbar--flow:not(:has(.is-active)) {
-    background: linear-gradient(#303539, #191c22);
-    box-shadow: inset 0 0 0 1px #ffffff36, 0 6px 18px #0004;
+    background: linear-gradient(var(--flow-track-top), var(--flow-track-bottom));
+    box-shadow: inset 0 0 0 1px var(--flow-track-line), 0 6px 18px var(--flow-shadow);
   }
   .ptabbar--flow .flow-glass {
     position: absolute;
@@ -95,7 +121,7 @@
     top: -34px;
     left: 0;
     pointer-events: none;
-    color: #baff63;
+    color: var(--flow-glow);
   }
   .ptabbar--flow a {
     min-width: 0;
@@ -107,15 +133,15 @@
     font-size: clamp(10px, 3vw, 12px);
     line-height: 1.25;
     font-weight: 700;
-    color: #bec3cd;
+    color: var(--flow-idle);
     text-align: center;
   }
-  .ptabbar--flow a.is-active { color: #c2f880; font-weight: 900; }
-  .ptabbar--flow a:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+  .ptabbar--flow a.is-active { color: var(--flow-active); font-weight: 900; }
+  .ptabbar--flow a:focus-visible { outline: 2px solid var(--flow-highlight); outline-offset: -2px; }
   .ptabbar--flow .icon {
     transform: translateY(calc(-17px * var(--lift, 0))) scale(calc(1 + .09 * var(--lift, 0)));
   }
-  .ptabbar--flow a.is-active .icon { color: #e5ffb9; }
+  .ptabbar--flow a.is-active .icon { color: var(--flow-active-icon); }
 }
 
 /* Light glass needs a visible edge and a softer glow behind dark glyphs. */
@@ -138,7 +164,7 @@
     --flow-glow: var(--c-brand);
     --flow-active: var(--c-brand-text);
     --flow-idle: var(--c-ink-2);
-    box-shadow: 0 5px 16px rgb(0 0 0 / 12%);
+    box-shadow: 0 5px 16px var(--flow-light-shadow);
   }
   :root[data-mode="light"] .is-home .ptabbar--flow {
     --flow-surface: var(--hh-card);
@@ -151,11 +177,8 @@
     background: var(--flow-surface);
     outline: 1px solid var(--flow-line);
   }
-  :root[data-mode="light"] .ptabbar--flow .flow-glass { color: var(--flow-glow); }
   :root[data-mode="light"] .ptabbar--flow a {
-    color: var(--flow-idle);
     outline-color: var(--flow-active);
   }
-  :root[data-mode="light"] .ptabbar--flow a.is-active { color: var(--flow-active); }
-  :root[data-mode="light"] .ptabbar--flow a.is-active .icon { color: inherit; }
+  :root[data-mode="light"] .ptabbar--flow a.is-active .icon { --flow-house-opacity: .65; color: inherit; }
 }

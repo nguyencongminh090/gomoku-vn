@@ -23,7 +23,7 @@ const SHELL_KEYS = [
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
   'landing.guides_nav', 'landing.guides_all', 'landing.guides_caro', 'landing.guides_renju', 'landing.guides_wp',
   'home.slogan',
-  'home2.lead_out', 'home2.play', 'home2.online', 'home2.sample', 'home2.board_alt', 'home2.scroll',
+  'home2.lead_out', 'home2.play', 'home2.online', 'home2.sample', 'home2.pause', 'home2.board_alt', 'home2.scroll',
   'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
 
@@ -109,9 +109,9 @@ function landingHtml(t, pre, alt, langPre = '') {
     + `<div class="c2-cta"><a class="hr-play" id="c2-play" data-testid="c2-play" href="${pre}/#rooms">${arrow('ph-regular-door-open')}<span>${t('home2.play')}</span></a></div>`
     + `<ul class="hr-stats" data-testid="home-stats"><li class="hr-stat"><span class="hr-dot" aria-hidden="true"></span><b>–</b><span>${t('home2.online')}</span></li></ul>`
     + '</div>'
-    + `<figure class="c2-stage" role="img" aria-label="${t('home2.board_alt')}"><div class="c2-fly"><div class="c2-tilt">`
+    + `<figure class="c2-stage"><div class="c2-fly" role="img" aria-label="${t('home2.board_alt')}"><div class="c2-tilt">`
     + '<span class="c2-slab c2-slab--front" aria-hidden="true"></span><span class="c2-slab c2-slab--right" aria-hidden="true"></span><div class="c2-face" inert></div></div></div>'
-    + `<figcaption class="c2-cap" aria-hidden="true"><span class="hr-pill">${t('home2.sample')}</span><span class="c2-mv"></span></figcaption></figure>`
+    + `<figcaption class="c2-cap"><span class="hr-pill">${t('home2.sample')}</span><span class="c2-mv"></span><button type="button" class="hr-link">${t('home2.pause')}</button></figcaption></figure>`
     + `<a class="c2-cue" href="#c2-s2">${t('home2.scroll')}${arrow('ph-regular-arrow-down')}</a>`
     + '</section></div>';
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
