@@ -522,3 +522,4 @@
 | 2026-12-12 | Tournament-create modal (v2) showed raw i18n keys; remapped to v1 keys + key-existence test | [detail](fix-log/2026-12-12-tournament-modal-i18n-keys.md) |
 | 2026-12-13 | Board grid: uneven line thickness (margin + corner not on device px); snap in board.js | [detail](fix-log/2026-12-13-board-grid-uneven-lines.md) |
 | 2026-12-13 10:13 | Refit the board grid when room settings change the cell count | [detail](fix-log/2026-12-13-board-grid-room-size.md) |
+| 2026-12-13 10:37 | Thin the mobile board grid while keeping whole device pixels | [detail](fix-log/2026-12-13-mobile-grid-weight.md) |

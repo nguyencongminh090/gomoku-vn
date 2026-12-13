@@ -3,7 +3,7 @@
  * cell pitch, the margin and the whole board are whole device pixels (and the corner sits on a pixel).
  * Real rendering was checked in Chrome (stone theme, dpr 1.75 drew some lines 2 px); jsdom checks the arithmetic.
  */
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import src from '../src/shared/js/board.js?raw';
 
 (0, eval)(src);
@@ -28,7 +28,7 @@ function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edg
   return { r, svg };
 }
 
-afterEach(() => { document.body.innerHTML = ''; });
+afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = ''; });
 
 for (const dpr of [1, 1.25, 1.5, 1.75, 2, 3]) {
   for (const width of [640, 745, 766, 1003]) {
@@ -80,5 +80,22 @@ for (const dpr of [1, 1.5, 2]) {
       const line = svg.querySelector('g[shape-rendering="crispEdges"] > rect:nth-child(3)')!;
       expect(Number(line.getAttribute('width')) * scale).toBeCloseTo(Math.round(dpr));
     }
+  });
+}
+
+for (const theme of ['stone', 'paper'] as const) {
+  test.each([
+    [360, 1, 1], [360, 2, 1], [390, 2.625, 1], [390, 3, 2], [768, 2, 1], [769, 2, 2],
+  ])(`${theme}: viewport %i at DPR %f uses %i device px inside the grid`, (width, dpr, expected) => {
+    vi.stubGlobal('innerWidth', width);
+    const { r, svg } = make(width, dpr, theme, 'edge');
+    const scale = parseFloat(svg.style.width) * dpr / r.geo.VW;
+    const lines = svg.querySelectorAll<SVGRectElement>('g[shape-rendering="crispEdges"] > rect');
+    expect(lines.length).toBe(theme === 'stone' ? 38 : 40);
+    lines.forEach((line, i) => {
+      const edge = i < 2 || i >= lines.length - 2;
+      const thickness = Number(line.getAttribute(i % 2 ? 'height' : 'width')) * scale;
+      expect(thickness).toBeCloseTo(edge ? expected * 2 : expected);
+    });
   });
 }
