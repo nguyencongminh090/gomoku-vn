@@ -306,71 +306,8 @@ html, body {
 }
 .field-error.visible { display: block; }
 
-/* ── Magnetic Buttons (Button-in-Button) ──────────────────────────────────── */
-.btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: var(--ctl-h-lg);
-  padding: 6px 8px 6px 20px;
-  font-size: var(--text-md);
-  font-weight: 700;
-  line-height: var(--lh-ctl);
-  font-family: var(--font);
-  border: var(--ctl-bw) solid transparent;
-  border-radius: var(--ctl-r-pill);
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.btn:active { transform: scale(0.97); }
-
-.btn-text {
-  flex: 1;
-  text-align: center;
-  margin-right: 14px;
-}
-
-.btn-icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--ctl-r-pill);
-  background: color-mix(in srgb, var(--c-on-brand) 18%, transparent);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.btn-icon {
-  width: 18px;
-  height: 18px;
-  transition: transform var(--dur-base) var(--ease-out);
-}
-
-.btn-primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  margin-top: 12px;
-  box-shadow: var(--shadow-sm);
-}
-.btn-primary:hover {
-  background: var(--c-brand-dark);
-}
-
-.btn-primary:hover .btn-icon-wrapper {
-  transform: translateX(-2px) scale(1.05);
-  background: color-mix(in srgb, var(--c-on-brand) 25%, transparent);
-}
-.btn-primary:hover .btn-icon {
-  transform: translate(2px, -1px);
-}
-
-.btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-}
+/* Magnetic buttons (button-in-button) live in components.css as .pbtn--magnetic (#640). */
+.panel .pbtn--primary { margin-top: 12px; }
 
 /* ── Guest Button ─────────────────────────────────────────────────────────── */
 .guest-section {
@@ -378,31 +315,6 @@ html, body {
   flex-direction: column;
   gap: 12px;
   padding: 0 40px 40px;
-}
-
-.btn-guest {
-  background: var(--c-surface);
-  color: var(--c-ink);
-  border: 1px solid var(--c-border-strong);
-  padding: 10px 10px 10px 24px;
-}
-
-.btn-guest .btn-icon-wrapper {
-  background: var(--c-bg);
-  border: 1px solid var(--c-border);
-}
-
-.btn-guest:hover {
-  background: var(--c-bg);
-  border-color: var(--c-ink-3);
-}
-
-.btn-guest:hover .btn-icon-wrapper {
-  transform: translateX(-2px) scale(1.05);
-  background: var(--c-fill);
-}
-.btn-guest:hover .btn-icon {
-  transform: translate(2px, -1px);
 }
 
 /* ── Divider ──────────────────────────────────────────────────────────────── */

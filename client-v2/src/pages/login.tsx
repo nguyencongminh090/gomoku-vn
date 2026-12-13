@@ -6,6 +6,7 @@
 import css from '@shared/css/login.css?inline';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang, setLang, t } from '../i18n';
+import { Button } from '../kit';
 import { navigate, roomPath, route, switchPrefix } from '../router';
 import { connect, disconnect, getClient, me, refreshDirectRoute } from '../socket';
 import type { User } from '../types';
@@ -129,7 +130,7 @@ function Field({
 }
 
 const Arrow = () => (
-  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <svg class="pbtn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M5 12h14M12 5l7 7-7 7" />
   </svg>
 );
@@ -138,7 +139,7 @@ const Arrow = () => (
 function Face({ label, loading, children }: { label: string; loading: boolean; children: preact.ComponentChildren }) {
   return loading
     ? <><span class="spinner" aria-hidden="true" />{label}...</>
-    : <><span class="btn-text">{label}</span><span class="btn-icon-wrapper">{children}</span></>;
+    : <><span class="pbtn__text">{label}</span><span class="pbtn__chip">{children}</span></>;
 }
 
 /** Also shown in place of /room?id= for a signed-out visitor: signing in then opens that room. */
@@ -302,9 +303,9 @@ export function Login() {
                   onBlur={() => setErr('username', username.trim() ? '' : t('login.err_username'))} />
                 <Field id="login-password" name="password" password label={t('login.password')} placeholder={t('login.ph_password')}
                   autoComplete="current-password" value={password} onInput={setPassword} error={fieldErrs.password} />
-                <button id="btn-login" type="submit" class="btn btn-primary magnetic-btn group" disabled={!!busy}>
+                <Button id="btn-login" type="submit" variant="primary" magnetic disabled={!!busy}>
                   <Face label={t('login.btn_login')} loading={busy === 'login'}><Arrow /></Face>
-                </button>
+                </Button>
               </form>
             </section>
 
@@ -320,34 +321,34 @@ export function Login() {
                 <Field id="reg-confirm" name="confirmPassword" password label={t('login.confirm_pass')} placeholder={t('login.ph_confirm')}
                   autoComplete="new-password" value={regConfirm} error={fieldErrs.regConfirm}
                   onInput={(v) => { setRegConfirm(v); setErr('regConfirm', regPass && v && regPass !== v ? t('login.err_confirm') : ''); }} />
-                <button id="btn-register" type="submit" class="btn btn-primary magnetic-btn group" data-testid="btn-register" disabled={!!busy}>
+                <Button id="btn-register" type="submit" variant="primary" magnetic data-testid="btn-register" disabled={!!busy}>
                   <Face label={t('login.btn_register')} loading={busy === 'register'}><Arrow /></Face>
-                </button>
+                </Button>
               </form>
             </section>
 
             <div class="divider"><span>{t('login.divider')}</span></div>
             <div class="guest-section">
-              <a href="/api/auth/google" id="btn-google" class="btn btn-guest magnetic-btn group" data-testid="google-login">
-                <span class="btn-text">{t('login.btn_google')}</span>
-                <span class="btn-icon-wrapper">
-                  <svg class="btn-icon" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+              <Button href="/api/auth/google" id="btn-google" variant="outline" magnetic data-testid="google-login">
+                <span class="pbtn__text">{t('login.btn_google')}</span>
+                <span class="pbtn__chip">
+                  <svg class="pbtn__arrow" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
                     <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z" />
                     <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4c-7.7 0-14.3 4.4-17.7 10.7z" />
                     <path fill="#4CAF50" d="M24 44c5.5 0 10.5-2.1 14.3-5.5l-6.6-5.6C29.6 34.6 26.9 35.5 24 35.5c-5.3 0-9.7-3.3-11.3-8l-6.6 5.1C9.6 39.6 16.2 44 24 44z" />
                     <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-1 2.7-2.7 4.9-4.9 6.4l6.6 5.6C40.9 37.4 44 31.9 44 24c0-1.3-.1-2.7-.4-3.5z" />
                   </svg>
                 </span>
-              </a>
-              <button id="btn-guest" class="btn btn-guest magnetic-btn group" type="button" data-testid="guest" disabled={!!busy}
+              </Button>
+              <Button id="btn-guest" variant="outline" magnetic data-testid="guest" disabled={!!busy}
                 onClick={() => void auth('guest', {}, 'login.err_guest_fail')}>
                 <Face label={t('login.btn_guest')} loading={busy === 'guest'}>
-                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="pbtn__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
                   </svg>
                 </Face>
-              </button>
+              </Button>
             </div>
           </div>
         </div>
