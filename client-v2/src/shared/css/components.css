@@ -116,6 +116,22 @@
   border-color: transparent;
 }
 
+/* Magnetic (button-in-button): full-width pill with a label and a round icon chip that nudges on hover (login). Kit: Button magnetic. */
+.pbtn--magnetic { display: flex; gap: 0; width: 100%; min-height: var(--ctl-h-lg); padding: 6px 8px 6px 20px; font-size: var(--text-md); }
+.pbtn--magnetic.pbtn--outline { padding: 10px 10px 10px 24px; background-color: var(--c-surface); box-shadow: none; border: 1px solid var(--c-border-strong); color: var(--c-ink); }
+.pbtn--magnetic.pbtn--outline:hover:not(:disabled) { background-color: var(--c-bg); border-color: var(--c-ink-3); }
+.pbtn--magnetic.pbtn--primary { box-shadow: var(--shadow-sm); }
+.pbtn__text { flex: 1; text-align: center; margin-right: 14px; }
+.pbtn__chip {
+  display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--ctl-r-pill);
+  background: color-mix(in srgb, var(--c-on-brand) 18%, transparent); transition: transform var(--dur-base) var(--ease-out);
+}
+.pbtn--outline .pbtn__chip { background: var(--c-bg); border: 1px solid var(--c-border); }
+.pbtn__arrow { width: 18px; height: 18px; transition: transform var(--dur-base) var(--ease-out); }
+.pbtn--magnetic:hover:not(:disabled) .pbtn__chip { transform: translateX(-2px) scale(1.05); background: color-mix(in srgb, var(--c-on-brand) 25%, transparent); }
+.pbtn--magnetic.pbtn--outline:hover:not(:disabled) .pbtn__chip { background: var(--c-fill); }
+.pbtn--magnetic:hover:not(:disabled) .pbtn__arrow { transform: translate(2px, -1px); }
+
 /* Primary stays flat like the rest of the family: depth comes from the solid brand fill, not from rim/sheen.
    Hover/focus add a soft brand glow only; press scales. (Flow Tabs pill keeps its own sheen.) */
 .pbtn--primary:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"], .is-loading)) {

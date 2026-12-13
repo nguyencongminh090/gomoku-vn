@@ -253,3 +253,14 @@ test('Glass tabs keep names and settle on the selected icon with reduced motion,
     vi.unstubAllGlobals();
   }
 });
+
+test('Button magnetic adds the full-width class; href renders a plain external <a> with the same classes', () => {
+  show(<><Button magnetic variant="primary" id="m1">Go</Button><Button magnetic variant="outline" href="/api/auth/google" id="m2" data-testid="g">G</Button></>);
+  const m1 = document.getElementById('m1')!;
+  expect(m1.className).toBe('pbtn pbtn--primary pbtn--magnetic');
+  const m2 = document.getElementById('m2') as HTMLAnchorElement;
+  expect(m2.tagName).toBe('A');
+  expect(m2.getAttribute('href')).toBe('/api/auth/google');
+  expect(m2.className).toBe('pbtn pbtn--outline pbtn--magnetic');
+  expect(m2.getAttribute('data-testid')).toBe('g');
+});
