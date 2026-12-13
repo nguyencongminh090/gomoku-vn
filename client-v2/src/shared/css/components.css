@@ -116,6 +116,26 @@
   border-color: transparent;
 }
 
+/* #641 — primary actions, including links and upload labels. Keep the
+   highlight above the text and leave the focus outline independent. */
+.pbtn--primary:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"], .is-loading)) {
+  background-image: var(--btn-sheen);
+  box-shadow: var(--btn-rim), 0 3px 8px -3px var(--btn-glow);
+  transition-property: background-color, border-color, color, transform, box-shadow;
+
+  &:focus-visible {
+    box-shadow: var(--btn-rim), 0 0 14px var(--btn-glow);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: var(--btn-rim), 0 0 14px var(--btn-glow);
+    }
+  }
+  &:active {
+    box-shadow: var(--btn-pressed);
+  }
+}
+
 /* neutral tonal (secondary / quiet): ink-tinted fill, ink text */
 .ui-btn--secondary,
 .gset-btn--secondary,
