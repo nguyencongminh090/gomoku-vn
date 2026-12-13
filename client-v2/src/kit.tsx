@@ -101,42 +101,69 @@ export function Switch({ label, checked, onChange, disabled }: { label: string; 
   return <label class="pswitch"><input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} /><span /></label>;
 }
 
-/** Label + control + hint/error wired together with ids (.pfield). Pass the control as a function to get its id and aria props. */
-export function Field({ label, hint, error, children }: {
+export type FieldSkin = 'form' | 'setting';
+type ControlProps = { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true };
+interface FieldBase {
   label: string; hint?: string; error?: string;
-  children: (p: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ComponentChildren;
-}) {
-  const id = useId();
-  const note = error ? `${id}-e` : hint ? `${id}-h` : undefined;
+  /** form = `.pfield` (platform pages); setting = `.setting-row` (lobby / modal forms: create room, create tournament). */
+  skin?: FieldSkin;
+  /** The control's id (default: generated). Set it where tests, e2e or CSS already address the control. */
+  controlId?: string;
+  /** setting skin: id of the row, id of the hint, a hidden hint, dimmed row, extra nodes after the hint. */
+  rowId?: string; hintId?: string; hintHidden?: boolean; dim?: boolean; after?: ComponentChildren;
+}
+
+/** Label + control + hint/error wired together with ids. Pass the control as a function to get its id and aria props. */
+export function Field({ label, hint, error, skin = 'form', controlId, rowId, hintId, hintHidden, dim, after, children }: FieldBase & { children: (p: ControlProps) => ComponentChildren }) {
+  const gen = useId();
+  const id = controlId ?? gen;
+  const note = error ? `${id}-e` : hint ? (hintId ?? `${id}-h`) : undefined;
+  const props: ControlProps = { id, 'aria-describedby': note, 'aria-invalid': error ? true : undefined };
+  if (skin === 'setting') {
+    return (
+      <div class="setting-row" id={rowId} style={dim ? { opacity: '0.45' } : undefined}>
+        <label class="setting-label" for={id}>{label}</label>
+        {children(props)}
+        {error ? <p id={note} class="pnote pnote--error" role="alert">{error}</p> : hint ? <p class="setting-hint" id={note} hidden={hintHidden}>{hint}</p> : null}
+        {after}
+      </div>
+    );
+  }
   return (
     <div class="pfield">
       <label for={id} class="pform__label">{label}</label>
-      {children({ id, 'aria-describedby': note, 'aria-invalid': error ? true : undefined })}
+      {children(props)}
       {error ? <p id={note} class="pnote pnote--error" role="alert">{error}</p> : hint ? <small id={note} class="pform__hint">{hint}</small> : null}
     </div>
   );
 }
 
-/** Text input that lives in a `.pform` (or `.pfield`) so the shared control styling applies. */
-export function TextField({ label, hint, error, value, onValue, type = 'text', ...rest }: {
-  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void;
-  type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'number'; maxLength?: number; placeholder?: string; disabled?: boolean; autoComplete?: string; 'data-testid'?: string;
+type InputAttrs = { maxLength?: number; placeholder?: string; disabled?: boolean; autoComplete?: string; name?: string; min?: number; max?: number; step?: number; 'data-testid'?: string };
+
+/** Text-like input. In the setting skin it sits in `.timer-input`: `unit` adds the grey unit after it; without a unit it is full width. */
+export function TextField({ value, onValue, type = 'text', unit, ...rest }: FieldBase & InputAttrs & {
+  value: string; onValue: (v: string) => void; type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'number' | 'date' | 'time'; unit?: string;
 }) {
-  return <Field label={label} hint={hint} error={error}>{(p) => <input {...p} {...rest} type={type as 'text'} value={value} onInput={(e) => onValue(e.currentTarget.value)} />}</Field>;
+  const { label, hint, error, skin, controlId, rowId, hintId, hintHidden, dim, after, ...attrs } = rest;
+  return <Field label={label} hint={hint} error={error} skin={skin} controlId={controlId} rowId={rowId} hintId={hintId} hintHidden={hintHidden} dim={dim} after={after}>{(p) => {
+    const input = <input {...p} {...attrs} type={type as 'text'} value={value} onInput={(e) => onValue(e.currentTarget.value)} />;
+    return skin === 'setting' ? <div class={unit ? 'timer-input' : 'timer-input timer-input--block'}>{input}{unit && <span class="unit">{unit}</span>}</div> : input;
+  }}</Field>;
 }
 
-export function SelectField({ label, hint, error, value, onValue, options, disabled }: {
-  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void; options: Array<[string, string]>; disabled?: boolean;
+/** Native select; an option is [value, text] or [value, text, disabled]. */
+export function SelectField({ value, onValue, options, disabled, name, ...f }: FieldBase & {
+  value: string; onValue: (v: string) => void; options: Array<[string, string] | [string, string, boolean]>; disabled?: boolean; name?: string;
 }) {
-  return <Field label={label} hint={hint} error={error}>{(p) => (
-    <select {...p} value={value} disabled={disabled} onChange={(e) => onValue(e.currentTarget.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
+  return <Field {...f}>{(p) => (
+    <select {...p} class={f.skin === 'setting' ? 'setting-select' : undefined} name={name} value={value} disabled={disabled} onChange={(e) => onValue(e.currentTarget.value)}>
+      {options.map(([v, text, off]) => <option key={v} value={v} disabled={off}>{text}</option>)}
+    </select>
   )}</Field>;
 }
 
-export function TextArea({ label, hint, error, value, onValue, rows = 4, maxLength }: {
-  label: string; hint?: string; error?: string; value: string; onValue: (v: string) => void; rows?: number; maxLength?: number;
-}) {
-  return <Field label={label} hint={hint} error={error}>{(p) => <textarea {...p} rows={rows} maxLength={maxLength} value={value} onInput={(e) => onValue(e.currentTarget.value)} />}</Field>;
+export function TextArea({ value, onValue, rows = 4, maxLength, ...f }: FieldBase & { value: string; onValue: (v: string) => void; rows?: number; maxLength?: number }) {
+  return <Field {...f}>{(p) => <textarea {...p} rows={rows} maxLength={maxLength} value={value} onInput={(e) => onValue(e.currentTarget.value)} />}</Field>;
 }
 
 /** Row of `.pform` fields; wrap forms in it so inputs get the shared look. */

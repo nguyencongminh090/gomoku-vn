@@ -14,7 +14,7 @@ import { createRoom, elsewhere } from '../room-store';
 import { navigate, route } from '../router';
 import { connect, me, onClient, refreshDirectRoute } from '../socket';
 import type { RoomSettings, User } from '../types';
-import { DialogButton, Icon, Link, Modal } from '../ui';
+import { DialogButton, Icon, Link, Modal, SelectField, TextField } from '../ui';
 import { LangLink } from '../seed';
 import { GvnSession } from '../v1';
 
@@ -149,45 +149,21 @@ function CreateRoomModal({
   return (
     // v1's #modal-create markup (client/index.html) and its hint logic (client/js/lobby.js), #604 mimic (b).
     <Modal id="modal-create" testid="modal-create-room" title={t('modal.title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit}>
-          <div class="setting-row">
-            <label class="setting-label" for="room-name">{t('modal.room_name')}</label>
-            <div class="timer-input timer-input--block">
-              <input type="text" id="room-name" maxLength={30} value={form.roomName} placeholder={t('modal.ph_room_name')}
-                onInput={(e) => patch({ roomName: e.currentTarget.value })} />
-            </div>
-          </div>
+          <TextField skin="setting" label={t('modal.room_name')} controlId="room-name" maxLength={30} value={form.roomName} placeholder={t('modal.ph_room_name')}
+            onValue={(v) => patch({ roomName: v })} />
 
-          <div class="setting-row">
-            <label class="setting-label" for="rm-select">{t('modal.mode')}</label>
-            <select class="setting-select" id="rm-select" name="roomMode" value={form.ranked === false || isGuest ? 'friendly' : 'rated'} disabled={isGuest}
-              onChange={(e) => patch({ ranked: e.currentTarget.value !== 'friendly' })}>
-              <option value="rated">{t('room.mode_rated')}</option>
-              <option value="friendly">{t('room.mode_friendly')}</option>
-            </select>
-            <p class="setting-hint" id="rm-hint">{t(form.ranked === false || isGuest ? 'modal.mode_friendly_desc' : 'modal.mode_rated_desc')}</p>
-            <p class="setting-hint">{t('modal.mode_guest_note')}</p>
-          </div>
+          <SelectField skin="setting" label={t('modal.mode')} controlId="rm-select" name="roomMode" value={form.ranked === false || isGuest ? 'friendly' : 'rated'} disabled={isGuest}
+            onValue={(v) => patch({ ranked: v !== 'friendly' })} options={[['rated', t('room.mode_rated')], ['friendly', t('room.mode_friendly')]]}
+            hintId="rm-hint" hint={t(form.ranked === false || isGuest ? 'modal.mode_friendly_desc' : 'modal.mode_rated_desc')}
+            after={<p class="setting-hint">{t('modal.mode_guest_note')}</p>} />
 
-          <div class="setting-row">
-            <label class="setting-label" for="ps-select">{t('modal.player_scope')}</label>
-            <select class="setting-select" id="ps-select" name="playerScope" aria-describedby="ps-hint" value={scopeAllowed ? form.playerScope : 'all'}
-              onChange={(e) => patch({ playerScope: e.currentTarget.value === 'clubs' ? 'clubs' : 'all' })}>
-              <option value="all">{t('modal.scope_all')}</option>
-              <option value="clubs" disabled={!scopeAllowed}>{t('modal.scope_clubs')}</option>
-            </select>
-            <p class="setting-hint" id="ps-hint">{t(!scopeAllowed ? (isGuest ? 'modal.scope_need_account' : 'modal.scope_need_club')
-              : form.playerScope === 'clubs' ? 'modal.scope_clubs_desc' : 'modal.scope_all_desc')}</p>
-          </div>
+          <SelectField skin="setting" label={t('modal.player_scope')} controlId="ps-select" name="playerScope" value={scopeAllowed ? form.playerScope : 'all'}
+            onValue={(v) => patch({ playerScope: v === 'clubs' ? 'clubs' : 'all' })} options={[['all', t('modal.scope_all')], ['clubs', t('modal.scope_clubs'), !scopeAllowed]]}
+            hintId="ps-hint" hint={t(!scopeAllowed ? (isGuest ? 'modal.scope_need_account' : 'modal.scope_need_club')
+              : form.playerScope === 'clubs' ? 'modal.scope_clubs_desc' : 'modal.scope_all_desc')} />
 
-          <div class="setting-row">
-            <label class="setting-label" for="bs-select">{t('modal.board_size')}</label>
-            <select class="setting-select" id="bs-select" name="boardSize" value={String(form.boardSize)} onChange={(e) => patch({ boardSize: Number(e.currentTarget.value) })}>
-              <option value="15">15×15</option>
-              <option value="17">17×17</option>
-              <option value="19">19×19</option>
-              <option value="20">20×20</option>
-            </select>
-          </div>
+          <SelectField skin="setting" label={t('modal.board_size')} controlId="bs-select" name="boardSize" value={String(form.boardSize)} onValue={(v) => patch({ boardSize: Number(v) })}
+            options={[['15', '15×15'], ['17', '17×17'], ['19', '19×19'], ['20', '20×20']]} />
 
           <div class="setting-row">
             <span class="setting-label">{t('modal.special_rules')}</span>
@@ -209,14 +185,8 @@ function CreateRoomModal({
             </div>
           </div>
 
-          <div class="setting-row">
-            <label class="setting-label" for="tm-select">{t('modal.timer_mode')}</label>
-            <select class="setting-select" id="tm-select" name="timerMode" value={form.timerMode} onChange={(e) => patch({ timerMode: e.currentTarget.value })}>
-              <option value="per_move">{t('modal.per_move')}</option>
-              <option value="per_game">{t('modal.per_game')}</option>
-              <option value="blitz">{t('modal.blitz')}</option>
-            </select>
-          </div>
+          <SelectField skin="setting" label={t('modal.timer_mode')} controlId="tm-select" name="timerMode" value={form.timerMode ?? 'per_move'} onValue={(v) => patch({ timerMode: v })}
+            options={[['per_move', t('modal.per_move')], ['per_game', t('modal.per_game')], ['blitz', t('modal.blitz')]]} />
 
           <div class="setting-row setting-row--pair">
             <div>
@@ -237,26 +207,12 @@ function CreateRoomModal({
             </div>
           </div>
 
-          <div class="setting-row">
-            <label class="setting-label" for="wr-select">{t('modal.win_rule')}</label>
-            <select class="setting-select" id="wr-select" name="winRule" value={form.winningRule} onChange={(e) => patch({ winningRule: e.currentTarget.value })}>
-              <option value="freestyle">{t('rule.freestyle')}</option>
-              <option value="standard">{t('rule.standard')}</option>
-              <option value="caro">{t('rule.caro')}</option>
-              <option value="renju">{t('rule.renju')}</option>
-            </select>
-          </div>
+          <SelectField skin="setting" label={t('modal.win_rule')} controlId="wr-select" name="winRule" value={form.winningRule ?? 'freestyle'} onValue={(v) => patch({ winningRule: v })}
+            options={[['freestyle', t('rule.freestyle')], ['standard', t('rule.standard')], ['caro', t('rule.caro')], ['renju', t('rule.renju')]]} />
 
-          <div class="setting-row">
-            <label class="setting-label" for="or-select">{t('modal.opening')}</label>
-            <select class="setting-select" id="or-select" name="openRule" value={effectiveOpen} onChange={(e) => patch({ openRule: e.currentTarget.value })}>
-              <option value="none">{t('rule.none')}</option>
-              <option value="swap2">Swap2</option>
-              <option value="taraguchi10" disabled={!renju15}>{t('rule.opening_taraguchi10')}</option>
-              <option value="yamaguchi" disabled={!renju15}>{t('rule.opening_yamaguchi')}</option>
-            </select>
-            <p class="setting-hint" id="or-renju-hint" hidden={renju15 || form.winningRule !== 'renju'}>{t('modal.opening_renju_hint')}</p>
-          </div>
+          <SelectField skin="setting" label={t('modal.opening')} controlId="or-select" name="openRule" value={effectiveOpen} onValue={(v) => patch({ openRule: v })}
+            options={[['none', t('rule.none')], ['swap2', 'Swap2'], ['taraguchi10', t('rule.opening_taraguchi10'), !renju15], ['yamaguchi', t('rule.opening_yamaguchi'), !renju15]]}
+            hintId="or-renju-hint" hint={t('modal.opening_renju_hint')} hintHidden={renju15 || form.winningRule !== 'renju'} />
 
           <div class="modal__actions">
             <DialogButton kind="cancel" id="modal-cancel" onClick={onClose}>{t('modal.btn_cancel')}</DialogButton>

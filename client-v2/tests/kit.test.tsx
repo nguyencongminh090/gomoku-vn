@@ -172,3 +172,30 @@ test('Button variants map to the shared classes (mtbtn / tm4-btn parity); childr
   const last = host().querySelectorAll('button')[5]!;
   expect([last.getAttribute('aria-busy'), last.getAttribute('aria-disabled')]).toEqual(['true', 'true']);
 });
+
+test('Field skin="setting" keeps the lobby markup: row, label, .timer-input / .setting-select, hint ids, dim', () => {
+  const v = vi.fn();
+  show(<>
+    <TextField skin="setting" label="Name" controlId="nm" rowId="nm-row" value="a" onValue={v} />
+    <TextField skin="setting" label="Time" controlId="tm" type="number" unit="s" min={5} value="60" onValue={v} dim />
+    <SelectField skin="setting" label="Mode" controlId="md" name="mode" value="a" onValue={v} hintId="md-hint" hint="Explained" hintHidden
+      after={<p id="aft">x</p>} options={[['a', 'A'], ['b', 'B', true]]} />
+  </>);
+  const rows = [...host().querySelectorAll('.setting-row')] as HTMLElement[];
+  expect(rows).toHaveLength(3);
+  expect(rows[0]!.id).toBe('nm-row');
+  expect(rows[0]!.querySelector('label.setting-label')!.getAttribute('for')).toBe('nm');
+  expect(rows[0]!.querySelector('.timer-input.timer-input--block > input#nm')).not.toBeNull();
+  expect(rows[1]!.style.opacity).toBe('0.45');
+  expect(rows[1]!.querySelector('.timer-input:not(.timer-input--block) .unit')!.textContent).toBe('s');
+  expect(rows[1]!.querySelector<HTMLInputElement>('input#tm')!.min).toBe('5');
+  const sel = rows[2]!.querySelector<HTMLSelectElement>('select.setting-select#md')!;
+  expect(sel.name).toBe('mode');
+  expect(sel.getAttribute('aria-describedby')).toBe('md-hint');
+  expect(sel.options[1]!.disabled).toBe(true);
+  expect(rows[2]!.querySelector<HTMLElement>('p.setting-hint#md-hint')!.hidden).toBe(true);
+  expect(rows[2]!.querySelector('#aft')).not.toBeNull();
+  sel.value = 'b';
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(v).toHaveBeenCalledWith('b');
+});
