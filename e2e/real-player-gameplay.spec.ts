@@ -47,7 +47,12 @@ test.describe('real-player gameplay simulation', () => {
       console.log(`[${((now - t0) / 1000).toFixed(2)}s] [${actor}] ${event}${detail ? ' ' + JSON.stringify(detail) : ''}`);
     };
 
+    const challengeCount: Record<string, number> = {};
     function wireDiagnostics(page: Page, actor: string) {
+      // With Turnstile on (E2E_TURNSTILE=1) the first /api/socket-ticket POST of a session is answered 403 {sitekey}
+      // by design: it is the challenge the client then solves. The browser also logs a bare "Failed to load
+      // resource ... 403" console.error without a URL, so each challenge excuses exactly one such line.
+      // The console line can arrive before the response event, so excuse them together after the game.
       page.on('console', (msg) => {
         const type = msg.type();
         // Browsers themselves log a console.error for any request that fails
@@ -60,7 +65,11 @@ test.describe('real-player gameplay simulation', () => {
       page.on('pageerror', (err) => {
         issues.push({ actor, kind: 'pageerror', detail: err.message });
       });
-      page.on('response', (res) => {
+      page.on('response', async (res) => {
+        if (res.status() === 403 && new URL(res.url()).pathname === '/api/socket-ticket' && res.request().method() === 'POST') {
+          const body = await res.json().catch(() => null);
+          if (body && body.sitekey) { challengeCount[actor] = (challengeCount[actor] || 0) + 1; return; }
+        }
         if (res.status() >= 400) {
           issues.push({ actor, kind: 'http', detail: `${res.status()} ${res.url()}` });
         }
@@ -298,7 +307,12 @@ test.describe('real-player gameplay simulation', () => {
     // Fail loudly if the app logged anything to console.error, threw an
     // uncaught error, or a request came back >=400 during a completely
     // ordinary game — this is the "detect potential issues" gate.
-    const hardIssues = issues.filter((i) => i.kind !== 'console.warning');
+    const excuse = { ...challengeCount };
+    const hardIssues = issues.filter((i) => {
+      if (i.kind === 'console.warning') return false;
+      if (i.kind === 'console.error' && /Failed to load resource.*403/.test(i.detail) && excuse[i.actor] > 0) { excuse[i.actor]--; return false; }
+      return true;
+    });
     if (hardIssues.length > 0) {
       console.log('Issues detected during gameplay simulation:', JSON.stringify(hardIssues, null, 2));
     }

@@ -58,7 +58,7 @@ test.describe('room topnav is a minimal always-on bar on phones (TODO.md #144)',
       // Functional, not just visible: leaving actually leaves the room.
       // No confirm() dialog fires pre-game (mySlot is null at this point).
       await leave.click();
-      await page.waitForURL(/index\.html|\/$/, { timeout: 10000 });
+      await page.waitForURL(/index\.html|\/(#.*)?$/, { timeout: 10000 });
 
       await ctx.close();
     });
