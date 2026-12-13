@@ -6,7 +6,7 @@ import { LAB } from '../engine';
 import { t } from '../i18n';
 import { engineRun, moveAckMs, movePaintMs, percentile, ready } from '../metrics';
 import { me, request } from '../socket';
-import { Link } from '../ui';
+import { Button, Link } from '../ui';
 import { KitGallery } from './kit-gallery';
 
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v)} ms`);
@@ -74,8 +74,8 @@ export default function Lab() {
       <h1>{t('v2.lab')}</h1>
       <dl class="v2-facts" data-testid="lab">{facts.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
       <div class="v2-row">
-        {signedIn && <button type="button" class="pbtn" data-testid="ping" disabled={pinging} onClick={() => void ping()}>Ping ×20</button>}
-        <button type="button" class="pbtn" data-testid="copy" onClick={() => void copy()}>{t(copied ? 'v2.copied' : 'v2.copy')}</button>
+        {signedIn && <Button data-testid="ping" disabled={pinging} onClick={() => void ping()}>Ping ×20</Button>}
+        <Button data-testid="copy" onClick={() => void copy()}>{t(copied ? 'v2.copied' : 'v2.copy')}</Button>
       </div>
       {signedIn
         ? <EnginePanel gameId={LAB} boardSize={15} />

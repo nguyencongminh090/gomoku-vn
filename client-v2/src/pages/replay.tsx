@@ -824,7 +824,7 @@ export default function Replay() {
               />
               <p id="rr-msg" class="pnote" role="status" hidden={!reportMsg}>{reportMsg}</p>
               <div class="pactions">
-                <button type="submit" id="rr-submit" class="pbtn pbtn--primary pbtn--sm" disabled={reportBusy}>{t('replay.report_send')}</button>
+                <Button type="submit" id="rr-submit" variant="primary" small disabled={reportBusy}>{t('replay.report_send')}</Button>
               </div>
             </form>
           </div>

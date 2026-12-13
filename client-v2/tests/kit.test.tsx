@@ -199,3 +199,11 @@ test('Field skin="setting" keeps the lobby markup: row, label, .timer-input / .s
   sel.dispatchEvent(new Event('change', { bubbles: true }));
   expect(v).toHaveBeenCalledWith('b');
 });
+
+test('DialogButton with `to` is an in-app link on the same skin', () => {
+  show(<DialogButton to="/tournaments" data-testid="go">Back</DialogButton>);
+  const a = host().querySelector('a')!;
+  expect(a.className).toBe('btn btn-confirm');
+  expect(a.getAttribute('href')).toContain('/tournaments');
+  expect(a.getAttribute('data-testid')).toBe('go');
+});

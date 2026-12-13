@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
+import { Button } from '../ui';
 
 const ROLES = ['member', 'moderator', 'admin'] as const;
 
@@ -210,10 +211,9 @@ export function UsersTab() {
             {u.avatarUrl && (
               <div id="us-avatar" class="us-avatar">
                 <img id="us-avatar-img" src={u.avatarUrl} width={64} height={64} alt="" />
-                <button
-                  type="button"
+                <Button
                   id="us-avatar-remove"
-                  class="pbtn pbtn--ghost pbtn--sm"
+                  variant="ghost" small
                   disabled={busy}
                   onClick={() => {
                     if (!window.confirm(t('admin.u_avatar_confirm'))) return;
@@ -221,7 +221,7 @@ export function UsersTab() {
                   }}
                 >
                   {t('admin.u_avatar_remove')}
-                </button>
+                </Button>
               </div>
             )}
             <div class="pform">
@@ -246,10 +246,9 @@ export function UsersTab() {
               )}
               {status && <p id="us-result" class={`pz-result ${status.good ? 'is-right' : 'is-wrong'}`} role="status">{status.msg}</p>}
               <div class="pactions">
-                <button
-                  type="button"
+                <Button
                   id="us-lock"
-                  class="pbtn pbtn--ghost"
+                  variant="ghost"
                   disabled={busy}
                   onClick={() => void applyChange(() => adminFetch('POST', `/api/admin/users/${encodeURIComponent(u.id)}/lock`, {
                     locked: !u.locked,
@@ -257,7 +256,7 @@ export function UsersTab() {
                   }))}
                 >
                   {t(u.locked ? 'admin.u_unlock' : 'admin.u_lock')}
-                </button>
+                </Button>
               </div>
             </div>
             <h3>{t('admin.u_graph')}</h3>

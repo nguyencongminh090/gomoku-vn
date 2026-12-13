@@ -10,6 +10,7 @@ import { navigate, roomPath, route, tournamentMatchPath, type RouteName } from '
 import { me, onClient, onDisconnect } from './socket';
 import { scopeRouteCss } from './route-css';
 import { DmDrawer, ToastStack } from './shell-ui';
+import { Button } from './ui';
 
 /**
  * preact/compat's lazy() suspends on its first render even when the chunk is already loaded, and the Suspense
@@ -38,7 +39,7 @@ function LoadFailed({ onUnmount }: { onUnmount: () => void }) {
     <main class="papp" data-testid="page-load-failed">
       <div role="alert">
         <h1>{t('v2.page_load_failed')}</h1>
-        <button type="button" class="pbtn pbtn--primary" onClick={() => location.reload()}>{t('v2.reload')}</button>
+        <Button variant="primary" onClick={() => location.reload()}>{t('v2.reload')}</Button>
       </div>
     </main>
   );
@@ -226,13 +227,13 @@ export function App() {
       {elsewhere.value && (
         <div class="v2-return" role="alert">
           <span>{t('v2.back_to_game')}</span>
-          <button type="button" class="pbtn pbtn--primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</button>
+          <Button variant="primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</Button>
         </div>
       )}
       {tmatchElsewhere.value && (
         <div class="v2-return" role="alert" data-testid="tmatch-return">
           <span>{t('v2.back_to_game')}</span>
-          <button type="button" class="pbtn pbtn--primary" onClick={() => navigate(tournamentMatchPath(tmatchElsewhere.value!.tournamentId, tmatchElsewhere.value!.pairingId))}>{t('v2.back')}</button>
+          <Button variant="primary" onClick={() => navigate(tournamentMatchPath(tmatchElsewhere.value!.tournamentId, tmatchElsewhere.value!.pairingId))}>{t('v2.back')}</Button>
         </div>
       )}
       {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}

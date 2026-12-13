@@ -281,9 +281,9 @@ export default function Puzzles() {
               </div>
             )}
             {continueLevel?.nextId && (
-              <Link id="pz-continue" to={puzzlePath(continueLevel.nextId)} class="mbtn mbtn--primary">
+              <Button id="pz-continue" to={puzzlePath(continueLevel.nextId)} variant="primary">
                 {continueCard ? t('puzzles.continue', { title: continueCard.title }) : t('puzzles.continue_plain')}
-              </Link>
+              </Button>
             )}
           </div>
         </section>

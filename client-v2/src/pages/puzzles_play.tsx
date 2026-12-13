@@ -412,10 +412,10 @@ export default function PuzzlesPlay() {
                         onInput={(e) => setInputText(e.currentTarget.value)}
                       />
                       <div class="pactions">
-                        <button type="submit" id="pz-submit" class="mbtn mbtn--primary" disabled={exploring || submitting}>
+                        <Button type="submit" id="pz-submit" variant="primary" disabled={exploring || submitting}>
                           <Icon name="ph-regular-check-circle" />
                           <span>{t('puzzles.check')}</span>
-                        </button>
+                        </Button>
                         <Button
                           id="pz-clear"
                           variant="soft-danger"
@@ -449,11 +449,11 @@ export default function PuzzlesPlay() {
                     <p id="pz-explore-note" class="pz-help" hidden={!exploring}>{t('puzzles.explore_note')}</p>
                     <div class="pactions">
                       <div id="pz-next" class="pactions" hidden={!solved}>
-                        <Link
+                        <Button
                           id="pz-next-link"
                           to={pos?.nextId ? puzzlePath(pos.nextId) : '/puzzles'}
-                          class="mbtn mbtn--primary"
-                        >{pos?.nextId ? t('puzzles.next') : t('puzzles.more')}</Link>
+                          variant="primary"
+                        >{pos?.nextId ? t('puzzles.next') : t('puzzles.more')}</Button>
                       </div>
                       <Button
                         id="pz-reset"

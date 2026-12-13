@@ -8,7 +8,7 @@ import type { ClubData, Msg, Person, Poll } from './club-util';
 import { P, dayKey, dayLabel, decode, fmtWhen, ic } from './club-util';
 import { lang, t } from './i18n';
 import { profilePath } from './router';
-import { Link } from './ui';
+import { Button, Link } from './ui';
 
 export type Act = (method: string, path: string, body?: unknown, confirmKey?: string) => Promise<Record<string, any> | null>;
 
@@ -437,7 +437,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
       <div id="cb-chat" class="cl-chat">
         <div class="cl-stream" id="cb-stream" ref={scroller}>
           {club.announcement && <div class="cl-pinned" id="cb-announce">{ic('megaphone')}<div><b>{t('clubs.pinned')}</b><p id="cb-announce-text">{club.announcement}</p></div></div>}
-          {older && <button type="button" class="pbtn pbtn--sm cl-older" id="cb-chat-older" onClick={() => void fetchChat('older')}>{t('clubs.chat_older')}</button>}
+          {older && <Button small class="cl-older" id="cb-chat-older" onClick={() => void fetchChat('older')}>{t('clubs.chat_older')}</Button>}
           <div id="cb-chat-log" class="cl-log" role="log" aria-live="polite">{rows}</div>
           {loaded && !msgs.length && <p id="cb-chat-empty" class="pnote cl-empty">{t('clubs.chat_empty')}</p>}
         </div>
@@ -448,14 +448,14 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
             <input id="cb-question" maxLength={140} autoComplete="off" value={question} onInput={(e) => setQuestion(e.currentTarget.value)} />
             <span class="pform__label">{t('clubs.options')}</span>
             {options.map((o, i) => <input key={i} aria-label={`${t('clubs.options')} ${i + 1}`} maxLength={50} autoComplete="off" value={o} onInput={(e) => setOptions(options.map((x, j) => (j === i ? e.currentTarget.value : x)))} />)}
-            {options.length < 6 && <button type="button" class="pbtn pbtn--sm" id="cb-add-option" onClick={() => setOptions([...options, ''])}>{t('clubs.add_option')}</button>}
+            {options.length < 6 && <Button small id="cb-add-option" onClick={() => setOptions([...options, ''])}>{t('clubs.add_option')}</Button>}
             <div class="cb-preview" id="cb-poll-preview">
               <span class="cb-preview__label">{t('clubs.preview')}</span>
               <div class="cb-poll"><div class="cb-poll__q cb-chat__text">{question || '…'}</div>
                 <div class="cb-poll__opts">{options.filter((o) => o.trim()).map((o, i) => <button key={i} type="button" class="cb-poll__opt" disabled style={{ '--pct': '0%' }}><span class="cb-poll__label">{o}</span><span class="cb-poll__n">{t('clubs.poll_votes', { n: 0 })}</span></button>)}</div></div>
             </div>
             <p class="cb-warn">{t('clubs.poll_note')}</p>
-            <div class="pform__row"><button type="submit" class="pbtn pbtn--primary">{t('clubs.publish_poll')}</button><button type="button" class="pbtn" id="cb-poll-cancel" onClick={() => setPollOpen(false)}>{t('clubs.cancel_draft')}</button></div>
+            <div class="pform__row"><Button type="submit" variant="primary">{t('clubs.publish_poll')}</Button><Button id="cb-poll-cancel" onClick={() => setPollOpen(false)}>{t('clubs.cancel_draft')}</Button></div>
           </form>
         )}
         {delMsg && (
@@ -463,7 +463,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
             <h3 id="cb-dlg-delete-h" class="ph2">{t('clubs.delete_title_other', { name: delMsg.displayName })}</h3>
             <div class="cb-quote">{decode(delMsg.text)}</div>
             <p class="cb-warn">{t(delMsg.mine ? 'clubs.delete_warn_own' : 'clubs.delete_warn_staff')}</p>
-            <div class="pform__row"><button type="button" class="pbtn pbtn--danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</button><button type="button" class="pbtn" onClick={() => setDelMsg(null)}>{t('clubs.cancel_draft')}</button></div>
+            <div class="pform__row"><Button variant="danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</Button><Button onClick={() => setDelMsg(null)}>{t('clubs.cancel_draft')}</Button></div>
           </div>
         )}
         {report && (
@@ -476,7 +476,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
             {why === 'other' && <label class="cb-field" id="cb-report-more"><span class="cb-field__top"><span>{t('clubs.report_more')}</span> <small id="cb-report-count">{more.length}/200</small></span><textarea class="cb-in" id="cb-report-text" maxLength={200} value={more} onInput={(e) => setMore(e.currentTarget.value)} /></label>}
             <p class="cb-err" id="cb-report-error" role="alert">{repErr}</p>
             <p class="cb-warn">{t('clubs.report_note')}</p>
-            <div class="pform__row"><button type="submit" class="pbtn pbtn--primary">{t('clubs.report_send')}</button><button type="button" class="pbtn" onClick={() => setReport(null)}>{t('clubs.cancel_draft')}</button></div>
+            <div class="pform__row"><Button type="submit" variant="primary">{t('clubs.report_send')}</Button><Button onClick={() => setReport(null)}>{t('clubs.cancel_draft')}</Button></div>
           </form>
         )}
         <form id="cb-chat-form" class="cl-compose" onSubmit={send}>

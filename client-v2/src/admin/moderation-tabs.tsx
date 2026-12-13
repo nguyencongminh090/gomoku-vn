@@ -4,6 +4,7 @@ import EscapeUtilsModule from '@shared/js/escape-utils.js';
 import { t } from '../i18n';
 import { href, replayPath } from '../router';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
+import { Button } from '../ui';
 
 const EscapeUtils = EscapeUtilsModule as unknown as { decodeChatText(s: string): string };
 const decodeClubText = (txt: string | null | undefined) => (txt ? EscapeUtils.decodeChatText(txt) : '');
@@ -70,9 +71,9 @@ export function ReportsTab({ onJumpTab }: { onJumpTab: (tab: string) => void }) 
                   <td>{r.reporter}</td>
                   <td><time class="muted small">{new Date(r.at).toLocaleString()}</time></td>
                   <td>
-                    <button type="button" class="pbtn pbtn--ghost pbtn--sm" onClick={() => onJumpTab(r.kind)}>
+                    <Button variant="ghost" small onClick={() => onJumpTab(r.kind)}>
                       {t('admin.r_review')}
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -155,12 +156,12 @@ export function CheatTab({ onCount }: { onCount?: (n: number) => void }) {
             )}
             <p class="pnote">{t('admin.c_reason', { reason: r.reason })}</p>
             <div class="pactions">
-              <button type="button" class="pbtn pbtn--ghost pbtn--sm" disabled={busyId === r.id} onClick={() => void resolve(r.id, false)}>
+              <Button variant="ghost" small disabled={busyId === r.id} onClick={() => void resolve(r.id, false)}>
                 {t('admin.c_dismiss')}
-              </button>
-              <button type="button" class="pbtn pbtn--primary pbtn--sm" disabled={busyId === r.id} onClick={() => void resolve(r.id, true)}>
+              </Button>
+              <Button variant="primary" small disabled={busyId === r.id} onClick={() => void resolve(r.id, true)}>
                 {t('admin.c_confirm')}
-              </button>
+              </Button>
             </div>
           </div>
         ))}
@@ -262,9 +263,9 @@ export function ClubsTab() {
   const ActBtn = ({ slug, kind, id }: { slug: string; kind: string; id?: number }) => {
     const key = `${slug}:${kind}:${id ?? ''}`;
     return (
-      <button type="button" class="pbtn pbtn--sm" disabled={busyKey === key} onClick={() => void runAction(slug, kind, id)}>
+      <Button small disabled={busyKey === key} onClick={() => void runAction(slug, kind, id)}>
         {CLUB_LABELS[kind] || kind}
-      </button>
+      </Button>
     );
   };
 
@@ -274,20 +275,20 @@ export function ClubsTab() {
         <label for="ac-query">Tìm hội nhóm</label>
         <div class="pform__row">
           <input id="ac-query" type="search" maxLength={60} value={queryInput} onInput={(e) => setQueryInput(e.currentTarget.value)} />
-          <button type="submit" class="pbtn">Tìm</button>
+          <Button type="submit">Tìm</Button>
         </div>
       </form>
       <p id="ac-status" role="status">{status}</p>
       <div id="ac-list" class="prows">
         {(dir?.clubs ?? []).map((c) => (
-          <button key={c.slug} type="button" class="pbtn pbtn--sm" onClick={() => void openClub(c.slug)}>
+          <Button key={c.slug} small onClick={() => void openClub(c.slug)}>
             {c.name + (c.hidden ? ' · Đã ẩn' : '') + (c.locked ? ' · Đã khóa' : '')}
-          </button>
+          </Button>
         ))}
       </div>
       <div id="ac-pages" class="pactions">
-        {page > 1 && <button type="button" class="pbtn pbtn--sm" onClick={() => setPage((p) => p - 1)}>Trang trước</button>}
-        {dir && page * 30 < dir.total && <button type="button" class="pbtn pbtn--sm" onClick={() => setPage((p) => p + 1)}>Trang sau</button>}
+        {page > 1 && <Button small onClick={() => setPage((p) => p - 1)}>Trang trước</Button>}
+        {dir && page * 30 < dir.total && <Button small onClick={() => setPage((p) => p + 1)}>Trang sau</Button>}
       </div>
       <h3>Báo cáo đang chờ</h3>
       <div id="ac-reports" class="prows">
@@ -415,13 +416,13 @@ export function NewsTab() {
         <label for="nw-link">{t('admin.n_link')}</label>
         <input id="nw-link" type="text" maxLength={200} autocomplete="off" placeholder="/puzzles" value={link} onInput={(e) => setLink(e.currentTarget.value)} />
         <div class="pactions">
-          <button type="submit" id="nw-save" class="pbtn pbtn--primary" disabled={busy}>
+          <Button type="submit" id="nw-save" variant="primary" disabled={busy}>
             {t(editing ? 'admin.n_update' : 'admin.n_publish')}
-          </button>
+          </Button>
           {editing && (
-            <button type="button" id="nw-cancel" class="pbtn pbtn--ghost" onClick={resetForm}>
+            <Button id="nw-cancel" variant="ghost" onClick={resetForm}>
               {t('admin.n_cancel')}
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -439,8 +440,8 @@ export function NewsTab() {
               </div>
             </div>
             <div class="pactions">
-              <button type="button" class="pbtn pbtn--ghost pbtn--sm" onClick={() => startEdit(item)}>{t('admin.n_edit')}</button>
-              <button type="button" class="pbtn pbtn--ghost pbtn--sm" disabled={busy} onClick={() => void removeItem(item.id)}>{t('admin.n_delete')}</button>
+              <Button variant="ghost" small onClick={() => startEdit(item)}>{t('admin.n_edit')}</Button>
+              <Button variant="ghost" small disabled={busy} onClick={() => void removeItem(item.id)}>{t('admin.n_delete')}</Button>
             </div>
           </div>
         ))}
