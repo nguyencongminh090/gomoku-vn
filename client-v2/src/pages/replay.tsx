@@ -14,7 +14,7 @@ import { MoveNode, MoveTree, type MoveColor, type PortalPair, type WallCell } fr
 import { navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
 import type { BoardApi } from '../types';
-import { Icon, Link } from '../ui';
+import { Button, Icon, Link } from '../ui';
 import { RankAvatar } from '../rank-avatar';
 import { BoardRenderer } from '../v1';
 
@@ -723,10 +723,10 @@ export default function Replay() {
               );
             })}
           </div>
-          <button id="rp-share" type="button" class="mtbtn" title={t('replay.share_title')} onClick={() => void shareLink()}>
+          <Button id="rp-share" title={t('replay.share_title')} onClick={() => void shareLink()}>
             {ic('link')}
             <span>{t('replay.share')}</span>
-          </button>
+          </Button>
         </div>
 
         <div class="rp-listhead">
@@ -792,22 +792,21 @@ export default function Replay() {
         </div>
 
         <div class="rp-foot">
-          <button
+          <Button
             id="btn-delete-branch"
-            type="button"
-            class="mtbtn mtbtn--danger"
+            variant="soft-danger"
             title={t('replay.delete_branch_title')}
             disabled={!onVariation}
             onClick={deleteBranch}
           >
             {ic('trash')}
             <span>{t('replay.delete_branch')}</span>
-          </button>
+          </Button>
           <div id="replay-report" class="rp-report" hidden={!canReport}>
-            <button type="button" id="rr-open" class="mtbtn mtbtn--quiet" onClick={() => setReportOpen((o) => !o)}>
+            <Button id="rr-open" variant="quiet" onClick={() => setReportOpen((o) => !o)}>
               {ic('flag')}
               <span>{t('replay.report_open')}</span>
-            </button>
+            </Button>
             <form id="rr-form" class="pform" hidden={!reportOpen} onSubmit={(e) => void submitReport(e)}>
               <label for="rr-side">{t('replay.report_who')}</label>
               <select id="rr-side" value={reportSide} onChange={(e) => setReportSide((e.target as HTMLSelectElement).value as MoveColor)}>

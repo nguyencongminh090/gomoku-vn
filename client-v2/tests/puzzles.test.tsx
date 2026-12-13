@@ -295,7 +295,7 @@ describe('v2 PuzzlesMine (F595)', () => {
 
     // Delete rejected puzzle.
     const rejRow = root.querySelectorAll('.pz-mine-sec')[0]!.querySelector('.pz-mine')!;
-    const delBtn = rejRow.querySelector('.mtbtn--danger') as HTMLButtonElement;
+    const delBtn = rejRow.querySelector('.pbtn--danger-soft') as HTMLButtonElement;
     delBtn.click();
     await flush();
     expect(root.querySelectorAll('.pz-mine-sec')).toHaveLength(1);

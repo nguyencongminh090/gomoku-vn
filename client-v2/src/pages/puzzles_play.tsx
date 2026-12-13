@@ -23,7 +23,7 @@ import {
 import { profilePath, puzzlePath, route } from '../router';
 import { me } from '../socket';
 import type { BoardApi, Cell, Color } from '../types';
-import { Avatar, Icon, Link } from '../ui';
+import { Avatar, Button, Icon, Link } from '../ui';
 import { SeedSummary } from '../seed';
 import { BoardRenderer } from '../v1';
 
@@ -416,13 +416,12 @@ export default function PuzzlesPlay() {
                           <Icon name="ph-regular-check-circle" />
                           <span>{t('puzzles.check')}</span>
                         </button>
-                        <button
-                          type="button"
+                        <Button
                           id="pz-clear"
-                          class="mtbtn mtbtn--danger"
+                          variant="soft-danger"
                           disabled={exploring || (!moves.length && !inputText.trim())}
                           onClick={handleClear}
-                        >{t('puzzles.clear')}</button>
+                        >{t('puzzles.clear')}</Button>
                       </div>
                     </form>
                     <p id="pz-attempts" class="pz-help" hidden={!member || solved || attemptsLeft === null}>
@@ -456,17 +455,15 @@ export default function PuzzlesPlay() {
                           class="mbtn mbtn--primary"
                         >{pos?.nextId ? t('puzzles.next') : t('puzzles.more')}</Link>
                       </div>
-                      <button
-                        type="button"
+                      <Button
                         id="pz-reset"
-                        class="mtbtn"
                         hidden={!exploring}
                         disabled={!study.length && !moves.length}
                         onClick={handleReset}
                       >
                         <Icon name="ph-regular-arrow-counter-clockwise" />
                         <span>{t('puzzles.reset_board')}</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </li>

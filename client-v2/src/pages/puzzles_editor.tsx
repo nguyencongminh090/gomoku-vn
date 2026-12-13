@@ -34,7 +34,7 @@ import {
 import { navigate, registerNavGuard, route } from '../router';
 import { me } from '../socket';
 import type { BoardApi, Cell, Color } from '../types';
-import { Icon, Link } from '../ui';
+import { Button, Icon, Link } from '../ui';
 import { BoardRenderer } from '../v1';
 
 type ToolId = 'AUTO' | 'WALL' | 'PORTAL' | 'ERASE' | 'ANSWER';
@@ -700,9 +700,8 @@ export default function PuzzlesEditor() {
                         }}
                       />
                       {answers.length > 1 && (
-                        <button
-                          type="button"
-                          class="mtbtn mtbtn--danger mtbtn--icon"
+                        <Button
+                          variant="soft-danger" iconOnly
                           aria-label={t('puzzles.remove_answer')}
                           onClick={() => {
                             markDirty();
@@ -714,15 +713,14 @@ export default function PuzzlesEditor() {
                           }}
                         >
                           <Icon name="ph-regular-trash" />
-                        </button>
+                        </Button>
                       )}
                     </div>
                   ))}
                 </div>
-                <button
-                  type="button"
+                <Button
                   id="ed-add-answer"
-                  class="mtbtn mtbtn--sm"
+                  small
                   onClick={() => {
                     markDirty();
                     setAnswers((prev) => {
@@ -734,7 +732,7 @@ export default function PuzzlesEditor() {
                 >
                   <Icon name="ph-regular-plus-circle" />
                   <span>{t('puzzles.add_answer')}</span>
-                </button>
+                </Button>
               </div>
 
               <p id="ed-edit-note" class="pnote" hidden={!editId || editStatus === 'pending'}>{t('puzzles.edit_requeue')}</p>
@@ -746,7 +744,7 @@ export default function PuzzlesEditor() {
               >{result?.msg ?? ''}</p>
 
               <div class="pz-ed-foot">
-                <Link to="/puzzles/mine" class="mtbtn mtbtn--quiet">{t('modal.btn_cancel')}</Link>
+                <Button to="/puzzles/mine" variant="quiet">{t('modal.btn_cancel')}</Button>
                 <button
                   type="button"
                   id="ed-next"
