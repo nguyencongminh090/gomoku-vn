@@ -87,3 +87,39 @@ test('Mobile Flow navigation follows the route and keeps all five link labels', 
   await expect(nav).toBeVisible();
   await expect(nav.locator('[aria-current], .flow-glass')).toHaveCount(0);
 });
+
+test('Flow surfaces follow the mode toggle and the mobile home palette', async ({ context, page }) => {
+  await authAsMember(context, page, 'palette');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const toggle = page.locator('.pnav__mode:not(.pbell__btn)');
+  const nav = page.locator('.ptabbar--flow');
+  const base = nav.locator('.flow-base');
+  await expect(base).toBeVisible();
+  if (await page.locator('html').getAttribute('data-mode') === 'light') await toggle.click();
+  const dark = await base.evaluate(el => getComputedStyle(el).fill);
+  await toggle.click();
+  await expect(base).toHaveCSS('fill', 'rgba(250, 244, 234, 0.95)');
+  await expect(nav.locator('a.is-active')).toHaveCSS('color', 'rgb(42, 33, 24)');
+  await toggle.click();
+  await expect(base).toHaveCSS('fill', dark);
+  await toggle.click();
+
+  await nav.getByRole('link').nth(1).click();
+  await expect(base).toHaveCSS('fill', 'rgb(255, 255, 255)');
+  for (const [skin, color] of Object.entries({
+    arena: 'rgb(61, 100, 24)', zen: 'rgb(28, 28, 28)', bento: 'rgb(67, 56, 202)',
+  })) {
+    await page.evaluate(skin => document.documentElement.dataset.skin = skin, skin);
+    await expect(nav.locator('a.is-active')).toHaveCSS('color', color);
+  }
+
+  await page.goto('/lab');
+  const demo = page.getByRole('tablist', { name: 'Demo' });
+  const track = demo.locator('.flow-base');
+  await expect(track).toHaveCSS('fill', 'rgb(255, 255, 255)');
+  await expect(nav).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await toggle.click();
+  await expect(track).toHaveCSS('fill', 'rgba(17, 18, 29, 0.96)');
+});

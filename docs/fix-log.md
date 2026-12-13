@@ -527,3 +527,4 @@
 | 2026-12-13 10:37 | Thin the mobile board grid while keeping whole device pixels | [detail](fix-log/2026-12-13-mobile-grid-weight.md) |
 | 2026-12-13 14:15 | #641 Keep the Flow Tabs indicator aligned during overflow and tab resizing | [detail](fix-log/2026-12-13-flow-tabs.md) |
 | 2026-12-13 14:56 | #641 Keep Me selected after the canonical profile redirect | [detail](fix-log/2026-12-13-flow-mobile-profile.md) |
+| 2026-12-13 15:14 | #641 Match Flow Tabs to light mode and the mobile homepage | [detail](fix-log/2026-12-13-flow-light.md) |

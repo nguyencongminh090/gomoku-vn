@@ -115,9 +115,9 @@ export function FlowGlass({ active, count, navigation = false }: { active: strin
       <path id={id + '-bar'} />
       <clipPath id={id + '-clip'}><use href={'#' + id + '-bar'} /></clipPath>
     </defs>
-    <use href={'#' + id + '-bar'} fill={navigation ? '#272d2efc' : '#11121df5'} />
-    <use href={'#' + id + '-bar'} fill={`url(#${id})`} />
-    <use href={'#' + id + '-bar'} fill={`url(#${id}-shade)`} stroke={`url(#${id}-rim)`} />
+    <use class="flow-base" href={'#' + id + '-bar'} fill={navigation ? '#272d2efc' : '#11121df5'} />
+    <use class="flow-glow" href={'#' + id + '-bar'} fill={`url(#${id})`} />
+    <use class="flow-edge" href={'#' + id + '-bar'} fill={`url(#${id}-shade)`} stroke={`url(#${id}-rim)`} />
     <g clip-path={`url(#${id}-clip)`}>
       <circle cy="64" fill="none" stroke="white" />
       <rect width="82" height="96" transform="skewX(-25)" fill={`url(#${id}-shine)`} />

@@ -47,7 +47,7 @@
   width: 24px;
   height: 24px;
   transform: translateY(calc(-34px * var(--lift, 0))) scale(calc(1 + .1 * var(--lift, 0)));
-  opacity: calc(.55 + var(--lift, 0) * .65);
+  opacity: calc(var(--flow-idle-opacity, .55) + var(--lift, 0) * .65);
 }
 .ptabs.ptabs--glass .ptab:is(:hover, :focus-visible) .icon { opacity: 1; }
 .ptabs.ptabs--glass .ptab span {
@@ -116,4 +116,46 @@
     transform: translateY(calc(-17px * var(--lift, 0))) scale(calc(1 + .09 * var(--lift, 0)));
   }
   .ptabbar--flow a.is-active .icon { color: #e5ffb9; }
+}
+
+/* Light glass needs a visible edge and a softer glow behind dark glyphs. */
+:root[data-mode="light"] .flow-base { fill: var(--flow-surface, var(--c-surface)); }
+:root[data-mode="light"] .flow-edge {
+  fill-opacity: .1;
+  stroke: var(--flow-line, var(--c-border));
+}
+:root[data-mode="light"] .ptabs--glass .flow-glow { opacity: .3; }
+:root[data-mode="light"] .ptabs.ptabs--glass > .ptab {
+  --flow-idle-opacity: .72;
+  color: var(--c-ink);
+  outline-color: var(--c-focus);
+}
+
+@media (max-width: 860px) {
+  :root[data-mode="light"] .ptabbar--flow {
+    --flow-surface: var(--c-surface);
+    --flow-line: var(--c-border);
+    --flow-glow: var(--c-brand);
+    --flow-active: var(--c-brand-text);
+    --flow-idle: var(--c-ink-2);
+    box-shadow: 0 5px 16px rgb(0 0 0 / 12%);
+  }
+  :root[data-mode="light"] .is-home .ptabbar--flow {
+    --flow-surface: var(--hh-card);
+    --flow-line: var(--hh-card-line);
+    --flow-glow: var(--hh-amber-2);
+    --flow-active: var(--hh-card-ink);
+    --flow-idle: var(--hh-card-ink-2);
+  }
+  :root[data-mode="light"] .ptabbar--flow:not(:has(.is-active)) {
+    background: var(--flow-surface);
+    outline: 1px solid var(--flow-line);
+  }
+  :root[data-mode="light"] .ptabbar--flow .flow-glass { color: var(--flow-glow); }
+  :root[data-mode="light"] .ptabbar--flow a {
+    color: var(--flow-idle);
+    outline-color: var(--flow-active);
+  }
+  :root[data-mode="light"] .ptabbar--flow a.is-active { color: var(--flow-active); }
+  :root[data-mode="light"] .ptabbar--flow a.is-active .icon { color: inherit; }
 }
