@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { openDm } from '../shell-store';
 import { me } from '../socket';
-import { Icon } from '../ui';
+import { Modal } from '../ui';
 
 interface ProfileCard {
   username: string; displayName: string; avatarUrl?: string | null; isSelf?: boolean;
@@ -73,23 +73,11 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
   }, [userId, rev]);
 
   useEffect(() => { actions.current?.querySelector('button')?.focus(); }, [card]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
 
   if (card === undefined) return null;
   const name = card?.displayName || fallbackName || userId;
   return (
-    <div class="modal-overlay ucard-overlay visible" id="modal-user-card" role="dialog" aria-modal="true" aria-label={t('card.title')}
-      data-testid="modal-user-card" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal ucard">
-        <div class="modal__header">
-          <h2 class="modal__title">{t('card.title')}</h2>
-          <button type="button" class="modal__close" aria-label={t('card.close')} onClick={onClose}><Icon name="ph-bold-x" /></button>
-        </div>
-        <div class="modal__body ucard__body">
+    <Modal id="modal-user-card" testid="modal-user-card" title={t('card.title')} closeLabel={t('card.close')} onClose={onClose} class="ucard" overlayClass="ucard-overlay" bodyClass="ucard__body">
           <div class="ucard__who">
             <span class="online-users-list__avatar ucard__avatar" style={{ '--h': String(hueOf(userId || name)) }}>
               {card?.avatarUrl ? <img src={card.avatarUrl} alt="" /> : initials(name)}
@@ -125,8 +113,6 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
               : <span class="ucard__note">{t('privacy.no_dm')}</span>}
           </div>
           {card && <div class="ucard__hint">{t('card.dm_kept')}</div>}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

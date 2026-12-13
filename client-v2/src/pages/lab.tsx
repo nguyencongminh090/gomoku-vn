@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { engineRun, moveAckMs, movePaintMs, percentile, ready } from '../metrics';
 import { me, request } from '../socket';
 import { Link } from '../ui';
+import { KitGallery } from './kit-gallery';
 
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v)} ms`);
 
@@ -79,6 +80,7 @@ export default function Lab() {
       {signedIn
         ? <EnginePanel gameId={LAB} boardSize={15} />
         : <p class="v2-box" data-testid="lab-login"><Link to="/login">{t('login.btn_login')}</Link></p>}
+      <KitGallery />
     </main>
   );
 }

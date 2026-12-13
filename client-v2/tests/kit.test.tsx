@@ -1,0 +1,162 @@
+/** The component kit: one markup per role (class contract with the shared CSS) + the behaviours screens rely on. */
+import { render } from 'preact';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { Badge, Button, Chip, DialogButton, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile } from '../src/kit';
+
+const host = () => document.getElementById('app')!;
+const show = (v: preact.VNode) => render(v, host());
+beforeEach(() => { document.body.innerHTML = '<div id="app"></div>'; });
+afterEach(() => render(null, host()));
+
+test('Button: variant/size/icon/loading map to the shared classes; loading disables and sets aria-busy', () => {
+  show(<Button variant="primary" small icon="check" loading data-testid="b">Save</Button>);
+  const b = host().querySelector('button')!;
+  expect(b.className).toBe('pbtn pbtn--primary pbtn--sm is-loading');
+  expect(b.disabled).toBe(true);
+  expect(b.getAttribute('aria-busy')).toBe('true');
+  expect(b.type).toBe('button');
+  expect(b.textContent).toBe('Save');
+  expect(b.querySelector('use')!.getAttribute('href')).toContain('#ph-regular-check');
+});
+
+test('Button: default variant adds no modifier; `to` renders a link; submit type passes through; click fires', () => {
+  const onClick = vi.fn();
+  show(<><Button onClick={onClick}>A</Button><Button to="/login" variant="ghost">B</Button><Button type="submit">C</Button></>);
+  const [a, link, c] = [...host().querySelectorAll('.pbtn')] as HTMLElement[];
+  expect(a!.className).toBe('pbtn');
+  (a as HTMLButtonElement).click();
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(link!.tagName).toBe('A');
+  expect(link!.className).toBe('pbtn pbtn--ghost');
+  expect((c as HTMLButtonElement).type).toBe('submit');
+});
+
+test('IconButton: label is the accessible name and the tooltip', () => {
+  show(<IconButton icon="trash" label="Delete" />);
+  const b = host().querySelector('button')!;
+  expect(b.getAttribute('aria-label')).toBe('Delete');
+  expect(b.title).toBe('Delete');
+  expect(b.className).toBe('pbtn pbtn--ghost');
+});
+
+test('Chip toggles with aria-pressed; Tag tones; Badge; Stat; Notice hides when empty and alerts on error', () => {
+  const on = vi.fn();
+  show(<><Chip active={false} onToggle={on}>All</Chip><Tag>n</Tag><Tag tone="error">e</Tag><Badge icon="user">3</Badge><Stat label="Wins" value={7} note="n" /><Notice /><Notice tone="error">bad</Notice></>);
+  const chip = host().querySelector<HTMLButtonElement>('.pchip')!;
+  expect(chip.getAttribute('aria-pressed')).toBe('false');
+  chip.click();
+  expect(on).toHaveBeenCalledWith(true);
+  expect([...host().querySelectorAll('.ui-tag')].map((x) => x.className)).toEqual(['ui-tag', 'ui-tag ui-tag--error']);
+  expect(host().querySelector('.pbadge svg')).not.toBeNull();
+  expect(host().querySelector('.pcard b')!.textContent).toBe('7');
+  expect(host().querySelectorAll('.pnote')).toHaveLength(1);
+  expect(host().querySelector('.pnote--error')!.getAttribute('role')).toBe('alert');
+});
+
+test('Tile + Row + EmptyState markup', () => {
+  show(<Tile icon="gear" title="T" span="wide"><Row icon="user" label="L" hint="H"><b>x</b></Row><EmptyState title="Nothing" hint="Try" /></Tile>);
+  expect(host().querySelector('section.ptile.ptile--wide .ptile__h')!.textContent).toBe('T');
+  expect(host().querySelector('.psrow .psrow__t span')!.textContent).toBe('L');
+  expect(host().querySelector('.psrow small')!.textContent).toBe('H');
+  expect(host().textContent).toContain('Nothing');
+});
+
+test('Switch reports the new value and is named by its label', () => {
+  const on = vi.fn();
+  show(<Switch label="Sound" checked={false} onChange={on} />);
+  const i = host().querySelector('input')!;
+  expect(i.getAttribute('aria-label')).toBe('Sound');
+  i.click();
+  expect(on).toHaveBeenCalledWith(true);
+});
+
+test('Field wires label, hint and error to the control; the error wins over the hint', () => {
+  const v = vi.fn();
+  show(<><TextField label="Name" hint="Public" value="a" onValue={v} /><TextField label="Mail" hint="h" error="Invalid" value="" onValue={v} /></>);
+  const [n, m] = [...host().querySelectorAll('input')] as HTMLInputElement[];
+  expect(host().querySelector<HTMLLabelElement>(`label[for="${n!.id}"]`)!.textContent).toBe('Name');
+  expect(document.getElementById(n!.getAttribute('aria-describedby')!)!.textContent).toBe('Public');
+  expect(n!.hasAttribute('aria-invalid')).toBe(false);
+  expect(m!.getAttribute('aria-invalid')).toBe('true');
+  expect(document.getElementById(m!.getAttribute('aria-describedby')!)!.textContent).toBe('Invalid');
+  expect(n!.id).not.toBe(m!.id);
+  n!.value = 'ab';
+  n!.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(v).toHaveBeenCalledWith('ab');
+});
+
+test('SelectField lists options and reports the pick; Field works with any control', () => {
+  const v = vi.fn();
+  show(<><SelectField label="Fmt" value="a" onValue={v} options={[['a', 'A'], ['b', 'B']]} /><Field label="X">{(p) => <output {...p} />}</Field></>);
+  const s = host().querySelector('select')!;
+  expect(s.options).toHaveLength(2);
+  s.value = 'b';
+  s.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(v).toHaveBeenCalledWith('b');
+});
+
+test('Tabs: tablist roles, selection, roving tabindex, arrow keys wrap', () => {
+  const pick = vi.fn();
+  const tabs = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }];
+  show(<Tabs tabs={tabs} active="a" onPick={pick} label="Sections" />);
+  const t = [...host().querySelectorAll<HTMLElement>('[role=tab]')];
+  expect(host().querySelector('[role=tablist]')!.getAttribute('aria-label')).toBe('Sections');
+  expect(t.map((x) => x.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+  expect(t.map((x) => x.tabIndex)).toEqual([0, -1, -1]);
+  t[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  expect(pick).toHaveBeenLastCalledWith('c');
+  t[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(pick).toHaveBeenLastCalledWith('b');
+  t[1]!.click();
+  expect(pick).toHaveBeenLastCalledWith('b');
+});
+
+test('Modal: dialog roles, focus goes in then back, Escape / scrim / X close, clicks inside do not', async () => {
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  const onClose = vi.fn();
+  show(<Modal title="Hello" closeLabel="Close" onClose={onClose} actions={<Button variant="primary">OK</Button>}><input id="in" /></Modal>);
+  const ov = host().querySelector<HTMLElement>('.modal-overlay')!;
+  expect(ov.getAttribute('role')).toBe('dialog');
+  expect(ov.getAttribute('aria-modal')).toBe('true');
+  expect(document.getElementById(ov.getAttribute('aria-labelledby')!)!.textContent).toBe('Hello');
+  await vi.waitFor(() => expect(document.activeElement!.id).toBe('in'));
+  host().querySelector<HTMLElement>('.modal__body')!.click();
+  expect(onClose).not.toHaveBeenCalled();
+  ov.click();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  host().querySelector<HTMLElement>('.modal__close')!.click();
+  expect(onClose).toHaveBeenCalledTimes(2);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(onClose).toHaveBeenCalledTimes(3);
+  render(null, host());
+  await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(onClose).toHaveBeenCalledTimes(3); // listener removed on unmount
+});
+
+test('DialogButton keeps the modal skin: kind picks the class, submit type passes through', () => {
+  show(<><DialogButton kind="cancel">A</DialogButton><DialogButton type="submit">B</DialogButton><DialogButton kind="danger" disabled>C</DialogButton></>);
+  const b = [...host().querySelectorAll('button')];
+  expect(b.map((x) => x.className)).toEqual(['btn btn-cancel', 'btn btn-confirm', 'btn btn-danger']);
+  expect([b[0]!.type, b[1]!.type, b[2]!.disabled]).toEqual(['button', 'submit', true]);
+});
+
+test('Modal with onSubmit is a form: submit calls back once, ids/classes land where CSS and tests look', () => {
+  const onSubmit = vi.fn();
+  show(<Modal id="m" testid="t" class="x" overlayClass="o" bodyClass="b" title="T" closeLabel="C" onClose={() => {}} onSubmit={onSubmit}>body</Modal>);
+  const ov = host().querySelector('.modal-overlay')!;
+  expect([ov.id, ov.getAttribute('data-testid'), ov.classList.contains('o')]).toEqual(['m', 't', true]);
+  const f = ov.querySelector('form.modal.x')!;
+  expect(host().querySelector('.modal__body.b')!.textContent).toBe('body');
+  f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  expect(onSubmit).toHaveBeenCalledOnce();
+});
+
+test('Modal leaves focus alone when the content already took it', async () => {
+  const Inner = () => <><input id="a" /><button id="b" ref={(el) => el?.focus()}>b</button></>;
+  show(<Modal title="T" closeLabel="C" onClose={() => {}}><Inner /></Modal>);
+  await new Promise((r) => setTimeout(r, 30));
+  expect(document.activeElement!.id).toBe('b');
+});
