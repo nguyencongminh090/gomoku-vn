@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from './i18n';
 import { movesView } from './room-dom';
 import { qrSvg } from './room-kit';
-import { DialogButton } from './ui';
+import { DialogButton, Modal } from './ui';
 import { getClickMode, setClickMode } from './click-mode';
 import * as store from './room-store';
 import type { RoomData, RoomSettings, RoomUser, ScoreEntry } from './types';
@@ -38,25 +38,18 @@ export function QrDialog({ code, url, onClose }: { code: string; url: string; on
   const [svg, setSvg] = useState('');
   const [copied, setCopied] = useState(false);
   useEffect(() => { let live = true; void qrSvg(url).then((s) => { if (live) setSvg(s); }); return () => { live = false; }; }, [url]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, []);
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch { /* no clipboard */ } };
   return (
-    <div class="modal-overlay visible" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal room-qr" role="dialog" aria-modal="true" aria-label={t('room.qr_title')} data-testid="qr">
-        <div class="room-qr__code">{code}</div>
-        {/* qrcode-generator's own markup; the text is the room URL */}
-        <div class="room-qr__img" dangerouslySetInnerHTML={{ __html: svg }} />
-        <div class="room-qr__hint">{t('room.qr_hint')}</div>
-        <div class="room-qr__actions">
-          <DialogButton onClick={copy}>{t(copied ? 'room.code_copied' : 'room.link_copy')}</DialogButton>
-          <DialogButton kind="cancel" onClick={onClose}>{t('common.close_x')}</DialogButton>
-        </div>
-      </div>
-    </div>
+    <Modal title={t('room.qr_title')} closeLabel={t('common.close_x')} onClose={onClose} class="room-qr" testid="qr"
+      actions={<>
+        <DialogButton onClick={copy}>{t(copied ? 'room.code_copied' : 'room.link_copy')}</DialogButton>
+        <DialogButton kind="cancel" onClick={onClose}>{t('common.close_x')}</DialogButton>
+      </>}>
+      <div class="room-qr__code">{code}</div>
+      {/* qrcode-generator's own markup; the text is the room URL */}
+      <div class="room-qr__img" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div class="room-qr__hint">{t('room.qr_hint')}</div>
+    </Modal>
   );
 }
 

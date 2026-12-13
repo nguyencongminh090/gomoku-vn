@@ -14,7 +14,7 @@ import { createRoom, elsewhere } from '../room-store';
 import { navigate, route } from '../router';
 import { connect, me, onClient, refreshDirectRoute } from '../socket';
 import type { RoomSettings, User } from '../types';
-import { DialogButton, Icon, Link, Modal, SelectField, TextField } from '../ui';
+import { DialogButton, Icon, Link, Modal, SelectField, TextField, ToggleRow } from '../ui';
 import { LangLink } from '../seed';
 import { GvnSession } from '../v1';
 
@@ -167,22 +167,8 @@ function CreateRoomModal({
 
           <div class="setting-row">
             <span class="setting-label">{t('modal.special_rules')}</span>
-            <div class="toggle-row" style={plainOpening ? { opacity: 0.45 } : undefined}>
-              <span class="toggle-name">{t('modal.rule_wall')}</span>
-              <label class="toggle-switch">
-                <input type="checkbox" id="rule-wall" aria-label={t('modal.rule_wall')} checked={!plainOpening && !!form.ruleWall} disabled={plainOpening}
-                  onChange={(e) => patch({ ruleWall: e.currentTarget.checked })} />
-                <span class="toggle-slider" />
-              </label>
-            </div>
-            <div class="toggle-row" style={plainOpening ? { opacity: 0.45 } : undefined}>
-              <span class="toggle-name">{t('modal.rule_portal')}</span>
-              <label class="toggle-switch">
-                <input type="checkbox" id="rule-portal" aria-label={t('modal.rule_portal')} checked={!plainOpening && !!form.rulePortal} disabled={plainOpening}
-                  onChange={(e) => patch({ rulePortal: e.currentTarget.checked })} />
-                <span class="toggle-slider" />
-              </label>
-            </div>
+            <ToggleRow id="rule-wall" label={t('modal.rule_wall')} checked={!plainOpening && !!form.ruleWall} disabled={plainOpening} onChange={(on) => patch({ ruleWall: on })} />
+            <ToggleRow id="rule-portal" label={t('modal.rule_portal')} checked={!plainOpening && !!form.rulePortal} disabled={plainOpening} onChange={(on) => patch({ rulePortal: on })} />
           </div>
 
           <SelectField skin="setting" label={t('modal.timer_mode')} controlId="tm-select" name="timerMode" value={form.timerMode ?? 'per_move'} onValue={(v) => patch({ timerMode: v })}

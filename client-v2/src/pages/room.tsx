@@ -18,7 +18,7 @@ import { href, lockBack, navigate, roomPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { DialogButton, Icon, Link, Seg } from '../ui';
+import { DialogButton, Icon, Link, Modal, Seg, SelectField, TextField, ToggleRow } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
@@ -362,18 +362,6 @@ function summary(s: RoomSettings): string {
 const PENDING_MS = 3000;
 const sameSettings = (a: RoomSettings, b: RoomSettings) => (Object.keys(a) as Array<keyof RoomSettings>).every((k) => (a[k] ?? null) === (b[k] ?? null));
 
-function Switch({ label, checked, disabled, onChange, children }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void; children?: preact.ComponentChildren }) {
-  return (
-    <div class="toggle-row" style={disabled ? 'opacity:0.45' : undefined}>
-      <span class="toggle-name">{label}{children}</span>
-      <label class="toggle-switch">
-        <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
-        <span class="toggle-slider" />
-      </label>
-    </div>
-  );
-}
-
 function RoomForm({ r }: { r: RoomData }) {
   const pending = useRef<{ settings: RoomSettings; at: number } | null>(null);
   const current = () => {
@@ -399,47 +387,33 @@ function RoomForm({ r }: { r: RoomData }) {
     pending.current = { settings: out, at: Date.now() };
     store.saveSettings(out);
   };
-  const val = (e: Event) => (e.target as HTMLInputElement).value;
-  const select = (label: string, value: string, testid: string | undefined, onChange: (v: string) => void, options: preact.ComponentChildren, hint?: string) => (
-    <div class="setting-row">
-      <label class="setting-label">{label}</label>
-      <select class="setting-select" aria-label={label} value={value} data-testid={testid} onChange={(e) => onChange(val(e))}>{options}</select>
-      {hint && <small class="setting-hint">{hint}</small>}
-    </div>
+  const select = (label: string, value: string, testid: string | undefined, onChange: (v: string) => void, options: Array<[string, string] | [string, string, boolean]>, hint?: string) => (
+    <SelectField skin="setting" label={label} value={value} data-testid={testid} onValue={onChange} options={options} hint={hint} />
   );
   const number = (label: string, value: number, min: number, max: number, step: number, testid: string | undefined, onChange: (n: number) => void, disabled = false) => (
-    <div class="setting-row" style={disabled ? 'opacity:0.45' : undefined}>
-      <span class="setting-label">{label}</span>
-      <div class="timer-input">
-        <input type="number" aria-label={label} min={min} max={max} step={step} value={value} disabled={disabled} data-testid={testid} onChange={(e) => onChange(parseInt(val(e), 10))} />
-        <span class="unit">{t('modal.time_unit')}</span>
-      </div>
-    </div>
+    <TextField skin="setting" type="number" label={label} value={String(value)} min={min} max={max} step={step} disabled={disabled} dim={disabled}
+      data-testid={testid} unit={t('modal.time_unit')} onCommit={(v) => onChange(parseInt(v, 10))} />
   );
   return (
     <div class="v2-contents" data-testid="settings-form">
-      {select(t('modal.board_size'), String(s.boardSize), 'set-board', (v) => save({ boardSize: parseInt(v, 10) }), [15, 17, 19, 20].map((n) => <option key={n} value={n}>{n}×{n}</option>))}
-      {select(t('modal.win_rule'), s.winningRule || 'freestyle', 'set-rule', (v) => save({ winningRule: v }), RULES.map((k) => <option key={k} value={k}>{t(`rule.${k}`)}</option>))}
+      {select(t('modal.board_size'), String(s.boardSize), 'set-board', (v) => save({ boardSize: parseInt(v, 10) }), [15, 17, 19, 20].map((n): [string, string] => [String(n), `${n}×${n}`]))}
+      {select(t('modal.win_rule'), s.winningRule || 'freestyle', 'set-rule', (v) => save({ winningRule: v }), RULES.map((k): [string, string] => [k, t(`rule.${k}`)]))}
       <div class="setting-row">
-        <Switch label={t('modal.rule_wall')} checked={!!s.ruleWall} disabled={opening} onChange={(on) => save({ ruleWall: on })} />
-        <Switch label={t('modal.rule_portal')} checked={!!s.rulePortal} disabled={opening} onChange={(on) => save({ rulePortal: on })} />
+        <ToggleRow label={t('modal.rule_wall')} checked={!!s.ruleWall} disabled={opening} onChange={(on) => save({ ruleWall: on })} />
+        <ToggleRow label={t('modal.rule_portal')} checked={!!s.rulePortal} disabled={opening} onChange={(on) => save({ rulePortal: on })} />
       </div>
-      {select(t('modal.opening'), openingOf(s), 'set-opening', (v) => save({ opening: v }), <>
-        <option value="none">{t('rule.none')}</option>
-        <option value="swap2">Swap2</option>
-        <option value="taraguchi10" disabled={!renju15}>{t('rule.opening_taraguchi10')}</option>
-        <option value="yamaguchi" disabled={!renju15}>{t('rule.opening_yamaguchi')}</option>
-      </>, s.winningRule === 'renju' && !renju15 ? t('modal.opening_renju_hint') : undefined)}
+      {select(t('modal.opening'), openingOf(s), 'set-opening', (v) => save({ opening: v }), [
+        ['none', t('rule.none')], ['swap2', 'Swap2'],
+        ['taraguchi10', t('rule.opening_taraguchi10'), !renju15], ['yamaguchi', t('rule.opening_yamaguchi'), !renju15],
+      ], s.winningRule === 'renju' && !renju15 ? t('modal.opening_renju_hint') : undefined)}
       <div class="setting-row">
-        <Switch label={t('room.ranked')} checked={s.ranked !== false} disabled={rankedBlocked} onChange={(on) => save({ ranked: on })}>
+        <ToggleRow label={t('room.ranked')} checked={s.ranked !== false} disabled={rankedBlocked} onChange={(on) => save({ ranked: on })}>
           {rankedBlocked && <small> ({t('room.ranked_guest_hint')})</small>}
-        </Switch>
+        </ToggleRow>
       </div>
-      {select(t('modal.timer_mode'), s.timerMode ?? 'per_move', undefined, (v) => save({ timerMode: v as RoomSettings['timerMode'] }), <>
-        <option value="per_move">{t('modal.per_move')}</option>
-        <option value="per_game">{t('modal.per_game')}</option>
-        <option value="blitz">{t('modal.blitz')}</option>
-      </>)}
+      {select(t('modal.timer_mode'), s.timerMode ?? 'per_move', undefined, (v) => save({ timerMode: v as RoomSettings['timerMode'] }), [
+        ['per_move', t('modal.per_move')], ['per_game', t('modal.per_game')], ['blitz', t('modal.blitz')],
+      ])}
       {number(t('modal.time_label'), s.timerSeconds ?? 60, 5, 3600, 5, 'set-timer', (n) => save({ timerSeconds: n }))}
       {number(t('modal.time_plus'), s.timerIncrementSeconds ?? 0, 0, 600, 1, undefined, (n) => save({ timerIncrementSeconds: n }), s.timerMode !== 'blitz')}
     </div>
@@ -533,9 +507,7 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((d) => { if (live) setPlayers(Array.isArray(d.players) ? d.players : []); })
       .catch(() => { if (live) setStatus(t('room.invite_error')); });
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    return () => { live = false; document.removeEventListener('keydown', key); };
+    return () => { live = false; };
   }, []);
   const invite = async (p: Online) => {
     setBusy(p.username);
@@ -553,20 +525,17 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
   const shown = (players ?? []).filter((p) => `${p.displayName} ${p.username}`.toLowerCase().includes(needle));
   const line = !players ? status : !players.length ? t('room.invite_none') : !shown.length ? t('room.invite_no_match') : '';
   return (
-    <div class="modal-overlay visible" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="modal rinv" role="dialog" aria-modal="true" aria-label={t('room.invite_title')} data-testid="invite">
-        <div class="rinv__head"><h2 class="rinv__title">{t('room.invite_title')}</h2><button type="button" class="rinv__x" aria-label={t('common.close_x')} onClick={onClose}>×</button></div>
-        <input class="rinv__search" type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-        {line && <p class="rinv__status" role="status">{line}</p>}
-        {err && <p class="rinv__err" role="alert">{err}</p>}
-        <ul class="rinv__list">{shown.map((p) => (
-          <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
-            <DialogButton class="rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
-              {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</DialogButton></li>
-        ))}</ul>
-        <p class="rinv__hint">{t('room.invite_hint')}</p>
-      </div>
-    </div>
+    <Modal title={t('room.invite_title')} closeLabel={t('common.close_x')} onClose={onClose} class="rinv" testid="invite">
+      <input class="rinv__search" type="search" autoFocus value={q} placeholder={t('room.invite_search')} aria-label={t('room.invite_search')} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      {line && <p class="rinv__status" role="status">{line}</p>}
+      {err && <p class="rinv__err" role="alert">{err}</p>}
+      <ul class="rinv__list">{shown.map((p) => (
+        <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
+          <DialogButton class="rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
+            {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</DialogButton></li>
+      ))}</ul>
+      <p class="rinv__hint">{t('room.invite_hint')}</p>
+    </Modal>
   );
 }
 

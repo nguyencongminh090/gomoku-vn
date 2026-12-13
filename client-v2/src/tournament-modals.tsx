@@ -8,7 +8,7 @@ import {
   describePickedTime, partsToDate, quickTimes, toDateTimeParts,
   type TournamentFormat, type TournamentRuleSet,
 } from './tournament-core';
-import { DialogButton, Icon, Modal, SelectField, TextField } from './ui';
+import { DialogButton, Icon, Modal, SelectField, TextField, ToggleRow } from './ui';
 
 export interface CreateTournamentPayload {
   name?: string;
@@ -164,20 +164,8 @@ export function CreateTournamentModal({
 
           <div class="setting-row" style={disableBoardMods ? { opacity: '0.45' } : undefined}>
             <span class="setting-label">{t('modal.special_rules')}</span>
-            <div class="toggle-row">
-              <span class="toggle-name">{t('modal.rule_wall')}</span>
-              <label class="toggle-switch">
-                <input type="checkbox" id="t-rule-wall" aria-label={t('modal.rule_wall')} checked={!disableBoardMods && ruleWall} disabled={disableBoardMods} onChange={(e) => setRuleWall((e.target as HTMLInputElement).checked)} />
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="toggle-row">
-              <span class="toggle-name">{t('modal.rule_portal')}</span>
-              <label class="toggle-switch">
-                <input type="checkbox" id="t-rule-portal" aria-label={t('modal.rule_portal')} checked={!disableBoardMods && rulePortal} disabled={disableBoardMods} onChange={(e) => setRulePortal((e.target as HTMLInputElement).checked)} />
-                <span class="toggle-slider"></span>
-              </label>
-          </div>
+            <ToggleRow id="t-rule-wall" label={t('modal.rule_wall')} checked={!disableBoardMods && ruleWall} disabled={disableBoardMods} onChange={setRuleWall} />
+            <ToggleRow id="t-rule-portal" label={t('modal.rule_portal')} checked={!disableBoardMods && rulePortal} disabled={disableBoardMods} onChange={setRulePortal} />
         </div>
 
           <SelectField skin="setting" label={t('modal.timer_mode')} controlId="t-timer-mode" name="tTimerMode" value={timerMode} onValue={(v) => setTimerMode(v)}
