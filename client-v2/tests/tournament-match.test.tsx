@@ -8,6 +8,7 @@
  *   - F573 multi-tab control (view-only, takeover, single-tab sound)
  *   - Swap2 opening & Renju forbidden points
  *   - Draw offer, two-tap resign, chat & spectator presence, #561 chained assignment
+ *   - F642 auto-queue: straight to the match page, waiting state, casual-game banner, next-match auto-move
  */
 import { options, render } from 'preact';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -73,7 +74,7 @@ vi.mock('../src/v1', async (orig) => {
       clearUser() {},
       hasBelievedSession: () => true,
       logout: async () => true,
-      assignedMatchUrl: (a: any) => (a ? `tournament.html?id=${a.tournamentId}&ready=${a.pairingId}` : null),
+      assignedMatchUrl: (a: any) => (a ? `/tournament-match?tournamentId=${a.tournamentId}&pairingId=${a.pairingId}` : null),
     },
     SocketClient: h.SocketClientStub,
   };
@@ -84,6 +85,7 @@ const { navigate, parse, route, tournamentMatchPath, tournamentPath } = await im
 const { connect, disconnect, me, pageForRoute } = await import('../src/socket');
 const { MovedCodec } = await import('../src/v1');
 const store = await import('../src/tmatch-store');
+const roomStoreMod = await import('../src/room-store');
 const { default: TournamentMatchPage } = await import('../src/pages/tournament-match');
 
 const encode = (MovedCodec as any).encode as (p: object) => unknown[];
@@ -507,12 +509,138 @@ describe('F573 multi-tab control, draw/resign, chat, spectators, #561 assignment
     await flush();
     expect(host.querySelector('[data-testid="tmatch-next-note"]')?.textContent).toContain('Carol');
 
-    // On lobby -> assignmentHandler SPA-navigates to /tournament?id=T1&ready=P3
+    // On lobby -> F642: assignmentHandler SPA-navigates straight to the match page (no ?ready= stopover)
     navigate('/');
     const handled2 = h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P3', opponentName: 'Dave' });
     expect(handled2).toBe(true);
+    expect(route.value.name).toBe('tournament-match');
+    expect([route.value.query.get('tournamentId'), route.value.query.get('pairingId')]).toEqual(['T1', 'P3']);
+  });
+
+  test('F642 decision 4: the result overlay moves on to the next match after 10 s', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit());
+    await flush();
+    h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P2', opponentName: 'Carol' });
+    await vi.advanceTimersByTimeAsync(15_000); // assigned mid-game: no countdown before the result
+    expect(route.value.query.get('pairingId')).toBe('P1');
+    h.fire('tmatch:ended', { pairingId: 'P1', result: { winner: 'u1', reason: 'win' } });
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-auto-next"]')?.textContent).toMatch(/next match in 10 s/);
+    expect(host.querySelector('[data-testid="tmatch-go-next"]')?.getAttribute('href')).toContain('pairingId=P2');
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(route.value.query.get('pairingId')).toBe('P1');
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect([route.value.name, route.value.query.get('pairingId')]).toEqual(['tournament-match', 'P2']);
+    expect(h.client.enter).toHaveBeenLastCalledWith({ tournamentId: 'T1', pairingId: 'P2' });
+  });
+
+  test('F642 decision 1: seated in a live casual game -> banner with Join, no navigation', async () => {
+    const roomStore = await import('../src/room-store');
+    const { App } = await import('../src/app');
+    roomStore.elsewhere.value = 'R1'; // left the casual room mid-game
+    navigate('/');
+    render(<App />, host);
+    await flush();
+    const handled = h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P5', opponentName: 'Eve', noShowAt: Date.now() + 600_000 });
+    expect(handled).toBe(true);
+    expect(route.value.name).toBe('home');
+    await flush();
+    const banner = host.querySelector('[data-testid="tmatch-pending"]');
+    expect(banner?.textContent).toContain('Eve');
+    expect(host.querySelector('[data-testid="tmatch-pending-countdown"]')?.textContent).toBe('10:00 left to join.');
+    (host.querySelector('[data-testid="tmatch-pending-join"]') as HTMLElement).click();
+    await flush();
+    expect([route.value.name, route.value.query.get('pairingId')]).toEqual(['tournament-match', 'P5']);
+    expect(store.pendingMatch.value).toBeNull();
+    roomStore.elsewhere.value = null;
+  });
+
+  test('F642 decision 1: the banner survives a reload until the no-show time', () => {
+    const roomStore = roomStoreMod;
+    roomStore.elsewhere.value = 'R1';
+    h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P7', opponentName: 'Gus', noShowAt: Date.now() + 60_000 });
+    expect(store.pendingMatch.value?.pairingId).toBe('P7');
+    store.pendingMatch.value = null; // "reload": the signal is gone, sessionStorage is not
+    sessionStorage.setItem('gvn_aq_pending', JSON.stringify({ tournamentId: 'T1', pairingId: 'P7', opponentName: 'Gus', noShowAt: Date.now() + 60_000 }));
+    store.restorePending();
+    expect(store.pendingMatch.peek()?.pairingId).toBe('P7');
+    store.pendingMatch.value = null;
+    sessionStorage.setItem('gvn_aq_pending', JSON.stringify({ tournamentId: 'T1', pairingId: 'P7', noShowAt: Date.now() - 1 }));
+    store.restorePending();
+    expect(store.pendingMatch.value).toBeNull();
+    expect(sessionStorage.getItem('gvn_aq_pending')).toBeNull();
+    roomStore.elsewhere.value = null;
+  });
+
+  test('F642 decision 1: the banner drops itself at the no-show time', async () => {
+    const { App } = await import('../src/app');
+    const roomStore = await import('../src/room-store');
+    roomStore.game.value = { gameId: 'G', status: 'ongoing', players: [{ userId: 'u1', displayName: 'Alice', color: 'BLACK' }], rated: true, result: null, opening: false } as any;
+    navigate('/room?id=R1');
+    expect(route.value.name).toBe('room');
+    render(<App />, host);
+    h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P6', opponentName: 'Fay', noShowAt: Date.now() + 3_000 });
+    expect(route.value.name).toBe('room');
+    await flush();
+    expect(host.querySelector('[data-testid="tmatch-pending"]')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(store.pendingMatch.value).toBeNull();
+    roomStore.game.value = null;
+  });
+
+  test('F642 waiting state: card with opponent + countdown, cleared by tmatch:init', async () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:waiting', { tournamentId: 'T1', pairingId: 'P1', tournamentName: 'Cup', noShowAt: Date.now() + 125_000, opponent: { displayName: 'Bob' } });
+    await flush();
+    const card = host.parentElement!.querySelector('[data-testid="tmatch-waiting"]') ?? document.querySelector('[data-testid="tmatch-waiting"]');
+    expect(card?.textContent).toContain('Opponent: Bob');
+    expect(card?.textContent).toContain('Cup');
+    expect(document.querySelector('[data-testid="tmatch-waiting-countdown"]')?.textContent).toBe('Your opponent has 2:05 to join or forfeits');
+    expect(route.value.name).toBe('tournament-match');
+
+    h.fire('tmatch:init', makeInit());
+    await flush();
+    expect(document.querySelector('[data-testid="tmatch-waiting"]')).toBeNull();
+    expect(store.waiting.value).toBeNull();
+    expect(document.querySelector('[data-testid="tournament-match-page"]')?.getAttribute('data-status')).toBe('ongoing');
+  });
+
+  test('F642 waiting for another pairing or after init is ignored', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:waiting', { tournamentId: 'T1', pairingId: 'P9', noShowAt: null, opponent: null });
+    expect(store.waiting.value).toBeNull();
+    h.fire('tmatch:init', makeInit());
+    h.fire('tmatch:waiting', { tournamentId: 'T1', pairingId: 'P1', noShowAt: null, opponent: null });
+    expect(store.waiting.value).toBeNull();
+  });
+
+  test('F642 walkover while waiting: toast + back to the tournament', async () => {
+    const { toasts } = await import('../src/shell-store');
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:waiting', { tournamentId: 'T1', pairingId: 'P1', noShowAt: Date.now() + 1000, opponent: { displayName: 'Bob' } });
+    h.fire('tmatch:waiting_closed', { tournamentId: 'T1', pairingId: 'P1', state: 'Walkover', reason: 'walkover', winnerUserId: 'u1' });
+    expect(toasts.value.at(-1)?.text).toBe('Your opponent did not show up: you win by walkover.');
+    expect([route.value.name, route.value.query.get('id')]).toEqual(['tournament', 'T1']);
+  });
+
+  test('F642 walkover close arriving after the next assignment already moved the player: toast only', async () => {
+    const { toasts } = await import('../src/shell-store');
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:waiting', { tournamentId: 'T1', pairingId: 'P1', noShowAt: null, opponent: null });
+    h.SocketClientStub.assignmentHandler({ tournamentId: 'T1', pairingId: 'P2', opponentName: 'Carol' });
+    expect(route.value.query.get('pairingId')).toBe('P2');
+    h.fire('tmatch:waiting_closed', { tournamentId: 'T1', pairingId: 'P1', state: 'Walkover', reason: 'walkover', winnerUserId: 'u1' });
+    expect(toasts.value.at(-1)?.text).toBe('Your opponent did not show up: you win by walkover.');
+    expect(route.value.query.get('pairingId')).toBe('P2');
+  });
+
+  test('F642 a refused check-in before any game leaves the empty page', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:error', { code: 'LIVE_GAME_CONFLICT', message: 'busy' });
     expect(route.value.name).toBe('tournament');
-    expect(route.value.query.get('ready')).toBe('P3');
   });
 
   test('NO_ACTIVE_MATCH and tournament_cancelled redirect back to tournament detail', () => {

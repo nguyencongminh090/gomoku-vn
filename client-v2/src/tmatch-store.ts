@@ -10,6 +10,7 @@
  *   - #558 series between-games transition & absence countdown (`absenceUntil`)
  *   - #570 audience chat isolation (server-enforced spectator room + clean per-match chat reset)
  *   - #561 auto-queue chained assignment handler (SPA navigation without reload)
+ *   - F642 auto-queue waiting room: opening the match page is the check-in (`tmatch:waiting` until `tmatch:init`)
  *   - F573 multi-tab controlling tab (view-only siblings + `tmatch:take_control` + single-tab audio)
  */
 import { batch, effect, signal, untracked } from '@preact/signals';
@@ -20,6 +21,7 @@ import { serverMessage, t } from './i18n';
 import { getClickMode } from './click-mode';
 import { navigate, route, tournamentMatchPath, tournamentPath } from './router';
 import { pushToast } from './shell-store';
+import { elsewhere as roomElsewhere, game as roomGame } from './room-store';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, GvnSession, MovedCodec, pieceSvg, SocketClient } from './v1';
 import type {
@@ -97,6 +99,16 @@ export interface NextAssignment {
   tournamentId: string;
   pairingId: string;
   opponentName?: string;
+  noShowAt?: number | null;
+}
+
+/** F642: an assigned auto-queue match waiting for the opponent on this page (server `tmatch:waiting`). */
+export interface TMatchWaiting {
+  tournamentId: string;
+  pairingId: string;
+  tournamentName?: string | null;
+  noShowAt: number | null;
+  opponent: { displayName: string; avatarUrl?: string | null } | null;
 }
 
 export const matchMeta = signal<TMatchMeta | null>(null);
@@ -110,6 +122,27 @@ export const finalOutcome = signal<FinalOutcome | null>(null);
 export const seriesTransition = signal<SeriesTransition | null>(null);
 export const nextAssignment = signal<NextAssignment | null>(null);
 export const tmatchElsewhere = signal<TMatchTarget | null>(null);
+export const waiting = signal<TMatchWaiting | null>(null);
+/** F642 decision 1: assigned while seated in a live casual game — offered, not forced (app banner). */
+export const pendingMatch = signal<NextAssignment | null>(null);
+// The assignment's once-per-tab redirect slot is spent on the banner, so the banner itself survives a reload.
+const PENDING_KEY = 'gvn_aq_pending';
+effect(() => {
+  const p = pendingMatch.value;
+  try {
+    if (p) sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch { /* storage blocked */ }
+});
+export function restorePending(): void {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null') as NextAssignment | null;
+    if (p && p.tournamentId && p.pairingId && typeof p.noShowAt === 'number' && p.noShowAt > Date.now()) pendingMatch.value = p;
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch { /* storage blocked or bad JSON */ }
+}
+/** F642 decision 4: the result overlay moves on to the next assigned match after this long. */
+export const NEXT_MATCH_AUTO_MS = 10_000;
 export const clock = new RoomClock();
 
 interface TMatchGameState extends Omit<GameState, 'players'> {
@@ -127,6 +160,7 @@ let lastStone: Cell | null = null;
 let awayPlayers = new Map<string, string>();
 let tabLimited = false;
 let started = false;
+let waitedPairingId: string | null = null; // F642: kept across reset() so a close arriving after the next redirect still tells the player
 
 const myId = () => me.value?.userId ?? '';
 const mine = (): TMatchPlayer | undefined => gs?.players.find((p) => p.userId === myId());
@@ -447,6 +481,7 @@ function reset(): void {
     finalOutcome.value = null;
     seriesTransition.value = null;
     nextAssignment.value = null;
+    waiting.value = null;
   });
 }
 
@@ -477,6 +512,7 @@ function follow(target: TMatchTarget | null): void {
   current = target;
   if (target) {
     if (tmatchElsewhere.value?.pairingId === target.pairingId) tmatchElsewhere.value = null;
+    if (pendingMatch.value?.pairingId === target.pairingId) pendingMatch.value = null;
     c.enter({ tournamentId: target.tournamentId, pairingId: target.pairingId });
   } else if (left) {
     // Avoid clobbering a casual room that room-store just entered in the same route change.
@@ -512,6 +548,7 @@ function onInit(data: TMatchGameState & { series?: SeriesInfo | null; disconnect
   if (awayPlayers.size && gs.status === 'ongoing') gs.status = 'interrupted';
 
   batch(() => {
+    waiting.value = null;
     series.value = data.series ?? null;
     drawOffer.value = null;
     finalOutcome.value = null;
@@ -648,10 +685,34 @@ function installAssignmentHandler(): void {
     // Otherwise check v1's once-per-browser dedupe, then SPA-navigate instead of hard page reload.
     const url = (GvnSession as any).assignedMatchUrl?.(a);
     if (!url) return true;
+    // F642 decision 1: never pull a player out of a live casual game; the app banner offers the match instead.
+    if (inCasualGame()) {
+      pendingMatch.value = { tournamentId: a.tournamentId, pairingId: a.pairingId, opponentName: a.opponentName, noShowAt: a.noShowAt ?? null };
+      return true;
+    }
     pushToast({ kind: 'info', text: t('tournaments.match_assigned_toast', { name: a.opponentName || '' }) });
-    navigate(tournamentPath(a.tournamentId, { ready: a.pairingId }));
+    navigate(tournamentMatchPath(a.tournamentId, a.pairingId));
     return true;
   };
+}
+
+/** Seated in an undecided casual game, on its page or away from it (room-store `elsewhere`). */
+function inCasualGame(): boolean {
+  if (roomElsewhere.value) return true;
+  const g = roomGame.value;
+  return route.value.name === 'room' && !!g && (g.status === 'ongoing' || g.status === 'interrupted')
+    && g.players.some((p) => p.userId === myId());
+}
+
+function onWaitingClosed(d: { tournamentId: string; pairingId: string; state?: string; winnerUserId?: string | null }): void {
+  if (!d || d.pairingId !== waitedPairingId) return;
+  waitedPairingId = null;
+  const key = d.winnerUserId === myId() ? 'tmatch.waiting_walkover_won'
+    : d.state === 'DoubleNoShow' || d.state === 'Cancelled' ? 'tmatch.waiting_void' : 'tmatch.waiting_closed';
+  pushToast({ kind: 'info', text: t(key) });
+  if (current?.pairingId !== d.pairingId) return; // already sent on to the next match
+  waiting.value = null;
+  navigate(tournamentPath(d.tournamentId), { replace: true });
 }
 
 // ── Wire socket client ──────────────────────────────────────────────────────
@@ -701,6 +762,12 @@ onClient((c) => {
     drawOffer.value = null;
   });
   c.on('tmatch:ended', onEnded);
+  c.on('tmatch:waiting', (d: TMatchWaiting) => {
+    if (!current || !d || d.pairingId !== current.pairingId || gs) return;
+    waitedPairingId = d.pairingId;
+    waiting.value = d;
+  });
+  c.on('tmatch:waiting_closed', onWaitingClosed);
   c.on('tmatch:presence', (d: { pairingId: string; spectators?: TMatchSpectator[] }) => {
     if (!current || d.pairingId !== current.pairingId) return;
     spectators.value = d.spectators || [];
@@ -713,7 +780,8 @@ onClient((c) => {
   c.on('tmatch:error', (d: Coded) => {
     if (!current) return;
     pushToast({ kind: 'info', text: serverMessage(d) });
-    if (d?.code === 'NO_ACTIVE_MATCH') {
+    // F642: a refused check-in (e.g. LIVE_GAME_CONFLICT) also leaves an empty page behind.
+    if (d?.code === 'NO_ACTIVE_MATCH' || (!gs && !waiting.value)) {
       const tid = current.tournamentId;
       tmatchElsewhere.value = null;
       navigate(tournamentPath(tid), { replace: true });
@@ -749,6 +817,7 @@ clock.onTick = () => {
 
 export function startTMatchStore(): void {
   started = true;
+  restorePending();
   installAssignmentHandler();
   effect(() => {
     const target = routeTarget();

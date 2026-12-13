@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n';
 import { Nav } from './nav';
 import { elsewhere, notice } from './room-store';
-import { tmatchElsewhere } from './tmatch-store';
+import { pendingMatch, tmatchElsewhere } from './tmatch-store';
+import { Countdown, mmss } from './countdown';
 import { navigate, roomPath, route, tournamentMatchPath, type RouteName } from './router';
 import { me, onClient, onDisconnect } from './socket';
 import { scopeRouteCss } from './route-css';
@@ -234,6 +235,16 @@ export function App() {
         <div class="v2-return" role="alert" data-testid="tmatch-return">
           <span>{t('v2.back_to_game')}</span>
           <Button variant="primary" onClick={() => navigate(tournamentMatchPath(tmatchElsewhere.value!.tournamentId, tmatchElsewhere.value!.pairingId))}>{t('v2.back')}</Button>
+        </div>
+      )}
+      {pendingMatch.value && (
+        <div class="v2-return" role="alert" data-testid="tmatch-pending">
+          <span>
+            {t('tmatch.pending_match', { name: pendingMatch.value.opponentName || '—' })}{' '}
+            <Countdown until={pendingMatch.value.noShowAt ?? null} text={(ms) => t('tmatch.pending_left', { time: mmss(ms) })}
+              onEnd={() => { pendingMatch.value = null; }} testid="tmatch-pending-countdown" />
+          </span>
+          <Button variant="primary" data-testid="tmatch-pending-join" onClick={() => navigate(tournamentMatchPath(pendingMatch.value!.tournamentId, pendingMatch.value!.pairingId))}>{t('tmatch.pending_join')}</Button>
         </div>
       )}
       {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}

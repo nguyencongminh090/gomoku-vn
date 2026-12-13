@@ -21,6 +21,7 @@ const mockTournamentManager = {
   getTournament: jest.fn(),
   getPairing: jest.fn(),
   recordPairingResult: jest.fn(),
+  isAutoQueueWaiting: jest.fn(() => false), // F642: real behaviour in tournament-auto-queue-waiting.test.js
 };
 jest.mock('../managers/tournament/TournamentManager', () => mockTournamentManager);
 

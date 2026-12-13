@@ -1,3 +1,4 @@
+- ✅ **#642.** Tournament auto-pairing: move paired players straight to the match room without clicking Start `[Model: Opus]` — [detail](docs/todo/F642-auto-queue-move-to-match-room.md)
 - ✅ **#639.** 5 e2e specs fail on v2 (stale homepage title + 4 unknown) `[Model: Sonnet]` — [detail](F639-e2e-v2-stale-specs.md)
 - ✅ **#641.** Restyle v2 components from uberdesigner free library (pick one family first) `[Model: Sonnet]` — [detail](docs/todo/F641-uberdesigner-component-restyle.md)
 - ✅ **#638.** Retire v1 stage 4: drop V2_ROOT rollback, move shared assets/SEO templates, delete client/ `[Model: Opus]` — [detail](docs/todo/F638-retire-v1-stage4.md)

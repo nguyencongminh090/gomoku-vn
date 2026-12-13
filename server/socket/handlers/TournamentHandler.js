@@ -268,7 +268,10 @@ function init(io) {
   tournamentManager.on('pairing_changed', ({ tournamentId, pairingId }) => {
     const pairing = tournamentManager.getPairing(pairingId);
     if (!pairing) return;
-    if (TERMINAL_STATES.has(pairing.state)) getTournamentMatchHandler().releasePairing(pairingId); // F573
+    if (TERMINAL_STATES.has(pairing.state)) {
+      getTournamentMatchHandler().releasePairing(pairingId); // F573
+      getTournamentMatchHandler().closeWaiting(io, pairingId); // F642
+    }
     _queuePairingChanged(io, tournamentId, tournamentManager.serializePairing(pairing));
   });
 
