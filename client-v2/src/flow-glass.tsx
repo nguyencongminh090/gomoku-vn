@@ -88,6 +88,8 @@ export function FlowGlass({ active, count, navigation = false }: { active: strin
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
+      // The glass unmounts on routes with no lit tab; a left-over --lift would keep that tab's icon raised with no crest.
+      tabs.forEach(tab => tab.style.removeProperty('--lift'));
     };
   }, [active, count, navigation]);
 

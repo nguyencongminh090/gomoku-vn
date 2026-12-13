@@ -537,3 +537,4 @@
 | 2026-12-13 15:31 | UI audit F7 Announce validation errors and focus the first invalid input | [detail](fix-log/2026-12-13-ui-forms.md) |
 | 2026-12-13 15:31 | UI audit F8 Center crops with a single tap | [detail](fix-log/2026-12-13-ui-crop.md) |
 | 2026-12-13 15:31 | UI audit F9 Share Flow glass color roles | [detail](fix-log/2026-12-13-ui-tokens.md) |
+| 2026-12-13 16:25 | #641 Mobile nav: Me lit on Settings/Social/Admin; clear stuck FlowGlass --lift | [detail](fix-log/2026-12-13-mobile-nav-settings.md) |
