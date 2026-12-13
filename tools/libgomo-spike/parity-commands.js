@@ -80,7 +80,8 @@ function compareCase(c, lg) {
 
   // board
   const ba = a.find((x) => x.bucket === 'board'); const bb = b.find((x) => x.bucket === 'board');
-  if (!bb) add('board-missing', 'GAP', 'libgomo sent no board');
+  if (!bb && ba && !ba.walls.length && !ba.stones.length) add('empty-board-omitted', 'equivalent', 'libgomo sends no board for an empty position (live run must confirm the move)');
+  else if (!bb) add('board-missing', 'GAP', 'libgomo sent no board');
   else {
     const empty = !ba.walls.length && !ba.stones.length;
     if (empty && bb.head === 'BEGIN') add('empty-board-begin', 'equivalent', 'YXBOARD DONE vs BEGIN');
@@ -97,10 +98,10 @@ function compareCase(c, lg) {
   if ((ka && ka.val) !== (kb && kb.val)) add('blocked-differs', 'GAP', `JS ${ka && ka.val}; libgomo ${kb && kb.val}`);
 
   // search command
-  const qa = a.find((x) => x.bucket === 'search');
-  if (qa.val === 'YXNBEST 1') add('nbest-default-1', 'equivalent', qa.val);
-  else if (/^YXNBEST/.test(qa.val)) add('nbest-missing', 'GAP', `JS ${qa.val}; the profile cannot request multi-PV`);
-  else add(`${qa.val.split(' ')[0].toLowerCase()}-missing`, 'GAP', `JS ${qa.val}; the profile has no equivalent`);
+  const qa = a.find((x) => x.bucket === 'search'); const qb = b.find((x) => x.bucket === 'search');
+  if (qb && qa.val === qb.val) { if (qa.val !== 'YXNBEST 1') add('search-cmd', 'equal', qa.val); }
+  else if (qa.val === 'YXNBEST 1') add('nbest-default-1', 'equivalent', qa.val);
+  else add(`${qa.val.split(' ')[0].toLowerCase()}-differs`, 'GAP', `JS ${qa.val}; libgomo ${qb && qb.val}`);
 
   const status = diffs.some((d) => d.kind === 'GAP') ? 'GAP' : diffs.length ? 'equivalent' : 'equal';
   return { id: c.id, status, diffs, jsLines: js.lines, lgUnits: lg.units };

@@ -6,6 +6,8 @@ const path = require('path');
 const root = path.resolve(__dirname, '../..');
 const { defaultRegistry } = require(path.join(root, 'server/engine/purposes'));
 const { JobFactory } = require(path.join(root, 'server/engine/Job'));
+const { hasWalls } = require(path.join(root, 'server/engine/RuleMapper'));
+const WALL_DIST = 4; // RuleMapper WALL_SECOND_MOVE_DISTANCE
 
 const P = defaultRegistry();
 
@@ -23,6 +25,7 @@ function libgomoCall(c) {
     ? { board: 'freestyle', opening: 'free', extensions: { variant: 'caro' } }
     : { board: s.winningRule, opening: 'free' };
   const options = { strength: cfg.STRENGTH, style: cfg.STYLE, showDetail: cfg.SHOW_DETAIL, timeoutMatch: 0 };
+  if (cfg.STYLE_MARGIN !== undefined) options.styleMargin = cfg.STYLE_MARGIN; // profile option added in libgomo 5961564 (G3)
   if (c.blocked && c.blocked.length) options.rootExclusions = { type: 'coords', value: c.blocked };
   const position = { width: s.boardSize, height: s.boardSize, moves: s.moves.map((m) => ({ x: m.x, y: m.y })) };
   const layout = {};
@@ -32,6 +35,11 @@ function libgomoCall(c) {
   if (Object.keys(layout).length) position.layout = layout;
   const limits = {};
   if (cfg.MAX_NODE) limits.maxNodes = cfg.MAX_NODE;
+  // libgomo 151bf43: multiPv replaces YXNBEST n; minSecondMoveDistance replaces YXPLAYSELF/YXOPPDIST (#643 G1/G2).
+  // Same rule as RuleMapper.searchCommand: only constrained purposes, walls, 1 or 2 stones.
+  const n = s.moves.length;
+  if (search.constrained && hasWalls(s) && (n === 1 || n === 2)) limits.minSecondMoveDistance = WALL_DIST;
+  else limits.multiPv = search.nbest;
   return { rules, options, position, limits, nbest: search.nbest, deadlineMs: search.deadlineMs, cfg };
 }
 

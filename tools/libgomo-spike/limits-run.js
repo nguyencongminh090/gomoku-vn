@@ -62,7 +62,7 @@ async function main() {
   }
 
   // size and overhead
-  const wasm = fs.readFileSync(`${__dirname}/vendor/gomo.wasm`); const glue = fs.readFileSync(`${__dirname}/vendor/gomo.js`); const tr = fs.readFileSync(`${__dirname}/vendor/worker_transport.mjs`);
+  const wasm = fs.readFileSync(`${__dirname}/vendor/gomo.wasm`); const glue = fs.readFileSync(`${__dirname}/vendor/gomo.js`); const tr = fs.readFileSync(`${__dirname}/vendor/worker_transport.js`);
   out.size = { gomoWasmRaw: wasm.length, gomoWasmGzip: zlib.gzipSync(wasm).length, gomoGlueRaw: glue.length, gomoGlueGzip: zlib.gzipSync(glue).length, transportRaw: tr.length };
   out.size.totalRaw = out.size.gomoWasmRaw + out.size.gomoGlueRaw + out.size.transportRaw;
   out.size.totalGzip = out.size.gomoWasmGzip + out.size.gomoGlueGzip + zlib.gzipSync(tr).length;

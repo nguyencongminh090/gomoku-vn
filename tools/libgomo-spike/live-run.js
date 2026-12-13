@@ -53,7 +53,7 @@ async function main() {
       row.legacyBest = a1.best; row.gomoBest = g.best; row.legacyMs = Math.round(a1.ms); row.gomoMs = Math.round(g.ms);
       row.apiOk = ['setRules', 'setOptions', 'startSearch'].every((k) => g.api[k] && g.api[k].ok);
       if (!row.apiOk) row.notes.push(`API: ${JSON.stringify(g.api)}`);
-      row.boardUnits = g.api.sent.filter((u) => u.startsWith('BOARD\n')).length;
+      row.boardUnits = g.api.sent.filter((u) => /^(YX)?BOARD\n/.test(u)).length;
       // same-search comparison
       const randomByDesign = g.call.cfg.STRENGTH < 100; // Rapfi weakens by random move choice
       const mateOnly = !row.legacyStable || randomByDesign;

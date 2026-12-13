@@ -6,6 +6,10 @@ Re-run: `tools/libgomo-spike/sync.sh && build.sh`, then `node parity-commands.js
 
 ## Decision
 
+**Update 2026-12-14: GO for P4** against libgomo `151bf43` (wasm rebuilt at HEAD by the libgomo session, sha256 `ccc97baf…`, 498151 B). The text below is the original 2026-12-13 NO-GO against pin `8594a3e`.
+Re-run result: commands 12/12 unit checks green, no GAP; live parity **20 PASS, 2 TOLERANCE (STRENGTH<100 random by design), 0 GAP, 0 FAIL** of 22 (the 9 `GAP-nbest` cases and both wall-distance cases now match: dist 4/4, PV 3/3). Size 523259 B raw, **1029 B under the 512 KiB budget** (G8 closed), gzip 220711 B.
+Closed in libgomo: G1 `multiPv` and G2 `minSecondMoveDistance` (limits fields of `startSearch`, app maps them like `RuleMapper.searchCommand`), G3 `styleMargin` option, G4 `fatal regex="^ERROR"`, G5 classic `worker_transport.js`, G8 size. Open and app-side for P4: G6, G7. New facts: libgomo now sends `YXBOARD…DONE` (was `BOARD`) and omits the board for an empty position (move equal in live run).
+
 **NO-GO for P4 as written; GO after two profile fixes in libgomo (G1, G2).** Everything else is equal, equivalent, or an app-side task P4 already owns.
 Why: with the same position, libgomo plays the **same move, eval and PV as the JS layer** in every case except where the profile cannot send two commands the JS layer sends (`YXNBEST n` for n>1, `YXPLAYSELF/YXOPPDIST 4`). Those change engine moves, so they gate P4. Isolated proof: rerunning the legacy path with `YXNBEST 1` makes all 9 multi-PV analysis cases identical to libgomo (move, eval, PV).
 
@@ -50,14 +54,14 @@ Identical on all four: best move, rank, move, cp, mate plies (Black view), win r
 ## Gap list
 | # | Gap | Effect | Owner | One-line fix |
 |---|---|---|---|---|
-| G1 | profile sends no `YXNBEST n` | analysis (3 PV) searches differently, other PV ranks missing; blocks P4 | libgomo profile `rapfi-v3.ext` | add a request line using the PV count (`maxMultiPv` is 0 in capabilities now) |
-| G2 | no `YXPLAYSELF 4` / `YXOPPDIST 4` on wall boards | bot plays illegal wall-rule 2nd move; blocks P4 | libgomo profile | conditional request line `when=walls` + move count 1/2, or a typed option in the search request |
-| G3 | no `INFO STYLE_MARGIN` | Troll margin (default 60) not tunable; live case passed at default | libgomo profile | add `option styleMargin … setter="INFO STYLE_MARGIN {value}"` |
-| G4 | `ERROR` not fatal | engine error does not desync | libgomo profile | add `fatal regex="^ERROR"`; app polls `state()` |
-| G5 | transport is ESM only | production Worker is classic | libgomo | ship `worker_transport.js` classic (spike: `sed` strips the 2 `export` keywords, valid classic script) |
+| G1 ✅ 151bf43 | profile sends no `YXNBEST n` | analysis (3 PV) searches differently, other PV ranks missing; blocks P4 | libgomo profile `rapfi-v3.ext` | add a request line using the PV count (`maxMultiPv` is 0 in capabilities now) |
+| G2 ✅ 151bf43 | no `YXPLAYSELF 4` / `YXOPPDIST 4` on wall boards | bot plays illegal wall-rule 2nd move; blocks P4 | libgomo profile | conditional request line `when=walls` + move count 1/2, or a typed option in the search request |
+| G3 ✅ | no `INFO STYLE_MARGIN` | Troll margin (default 60) not tunable; live case passed at default | libgomo profile | add `option styleMargin … setter="INFO STYLE_MARGIN {value}"` |
+| G4 ✅ | `ERROR` not fatal | engine error does not desync | libgomo profile | add `fatal regex="^ERROR"`; app polls `state()` |
+| G5 ✅ | transport is ESM only | production Worker is classic | libgomo | ship `worker_transport.js` classic (spike: `sed` strips the 2 `export` keywords, valid classic script) |
 | G6 | single build deadline | `tick()` cannot run while the Worker is blocked in `sendCommand` | gomoku-vn app | page terminates the Worker after turn time + grace (today's hard stop); `timeout_turn` works as primary |
 | G7 | `+M*`, Black-view win rate, nps | JS layer values missing from events | gomoku-vn app | derive in the event adapter |
-| G8 | size +50 KB raw over budget | within gzip 0.24 MB | owner | accept, or strip gomo.wasm further |
+| G8 ✅ | size +50 KB raw over budget | within gzip 0.24 MB | owner | accept, or strip gomo.wasm further |
 | G9 | `YXBOARD` walls order, colours | none (live-proven equivalent) | none | no fix |
 
 ## Not covered

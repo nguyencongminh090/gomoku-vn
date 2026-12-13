@@ -20,8 +20,10 @@ test('mate-black-to-move: same mate in plies and same best move', () => {
 test('wall-portal-style1: 4 PVs and best move identical', () => assert.deepEqual(only(rows.find((x) => x.fixture === 'wall-portal-style1')), []));
 test('error-and-block: ERROR is not fatal without a profile "fatal" line, desynced with one', () => {
   const r = rows.find((x) => x.fixture === 'error-and-block');
-  assert.deepEqual(only(r), ['error-not-fatal']);
-  assert.equal(r.errs.plainState, 'ready');
+  // libgomo 151bf43 ships fatal regex="^ERROR" in the profile (G3 closed): ERROR ends the search in error state,
+  // so best-move / pv-count differ from the JS fixture by design and error-state-ok confirms the desync.
+  assert.deepEqual(only(r), ['best-move', 'pv-count', 'error-state-ok']);
+  assert.equal(r.errs.plainState, 'desynced');
   assert.equal(r.errs.fatalState, 'desynced');
   assert.ok(r.errs.js.length >= 1);
 });

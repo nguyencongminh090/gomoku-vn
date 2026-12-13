@@ -8,9 +8,8 @@ const EQUIV = require('./equivalents.json');
 let rows;
 test('commands: run all cases', async () => { rows = await runAll(); assert.ok(rows.length >= 20); });
 test('every libgomo call returns ok', () => { for (const r of rows) assert.ok(r.apiOk, r.id); });
-test('freestyle-one-stone has no GAP other than the nbest request', () => {
-  const r = rows.find((x) => x.id === 'freestyle-one-stone');
-  assert.deepEqual(r.diffs.filter((d) => d.kind === 'GAP').map((d) => d.tag), ['nbest-missing']);
+test('no case has a GAP (G1 multiPv and G2 minSecondMoveDistance closed in libgomo 151bf43)', () => {
+  assert.deepEqual(rows.filter((r) => r.status === 'GAP').map((r) => r.id), []);
 });
 test('opponent cases (single PV) are equivalent', () => {
   for (const id of ['opponent-easy', 'opponent-normal', 'opponent-hard', 'rejected-move-blocked']) assert.equal(rows.find((x) => x.id === id).status, 'equivalent', id);
