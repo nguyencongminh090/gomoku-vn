@@ -13,10 +13,11 @@ test.describe('homepage', () => {
     expect(response?.status()).toBe(200);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page).toHaveTitle('Chơi Cờ Caro Online miễn phí — Play3CR');
+    await expect(page).toHaveTitle(/ — Play3CR$/);
     await expect(page.locator('#public-landing')).toBeVisible();
-    await expect(page.locator('#pland-guest')).toBeVisible();
-    await expect(page.locator('#public-landing a.pland__signin')).toBeVisible();
+    // v2 home (#622/#623): the play CTA enters as guest, the header carries the sign-in link.
+    await expect(page.locator('#c2-play')).toBeVisible();
+    await expect(page.locator('header a[href="/login"]').first()).toBeVisible();
   });
 
   test('login page renders its form without console errors', async ({ page }) => {

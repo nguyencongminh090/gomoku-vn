@@ -1,5 +1,5 @@
 # F639 — 5 e2e specs fail on v2 (E2E_UI=v2, chromium), same before and after #638 4c
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-13 (specs only; see fix-log)
 **Area:** e2e/homepage.spec.ts, real-player-gameplay, room-ghost-viewers-cleanup, topnav-minimal-mobile (Pixel 5 + iPhone SE)
 **From:** #638 4c browser pass 2026-12-13 (identical failures on baseline 52b3a6a0)   **Depends:** —
 
