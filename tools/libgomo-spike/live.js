@@ -5,9 +5,9 @@ let nextId = 1;
 const fetchBuf = async (u) => (await fetch(u)).arrayBuffer();
 const fetchText = async (u) => (await fetch(u)).text();
 
-async function open({ variant, gomo }) {
+async function open({ variant, gomo, profileSuffix = '' }) {
   const [glue, wasm, data] = await Promise.all([fetchText(`/engine/rapfi-${variant}-simd128.js`), fetchBuf(`/engine/rapfi-${variant}-simd128.wasm`), fetchBuf(`/engine/rapfi-${variant}-simd128.data`)]);
-  const g = gomo ? { glueUrl: new URL('/gomo.js', location.href).href, wasm: await fetchBuf('/gomo.wasm'), profile: await fetchText('/rapfi-v3.ext') } : undefined;
+  const g = gomo ? { glueUrl: new URL('/gomo.js', location.href).href, wasm: await fetchBuf('/gomo.wasm'), profile: (await fetchText('/rapfi-v3.ext')) + profileSuffix } : undefined;
   const worker = new Worker('/spike.worker.js');
   const h = { id: nextId++, worker, lines: [], events: [], waiters: [], calls: new Map(), ready: null, error: null, terminated: false, exited: false };
   worker.onmessage = (e) => {
