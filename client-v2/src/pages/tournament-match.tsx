@@ -104,8 +104,8 @@ function OpeningBanner() {
       <span>{t(choosing ? 'tmatch.swap2_choice_prompt' : mine ? 'tmatch.swap2_place_prompt' : 'tmatch.swap2_waiting_opponent')}</span>
       {choosing && (
         <div class="swap2-banner__actions">
-          <button type="button" class="btn-secondary" data-testid="tmatch-swap2-black" onClick={() => store.openingChoice('black')}>{t('tmatch.swap2_choose_black')}</button>
-          <button type="button" class="btn-secondary" data-testid="tmatch-swap2-white" onClick={() => store.openingChoice('white')}>{t('tmatch.swap2_choose_white')}</button>
+          <DialogButton kind="cancel" data-testid="tmatch-swap2-black" onClick={() => store.openingChoice('black')}>{t('tmatch.swap2_choose_black')}</DialogButton>
+          <DialogButton kind="cancel" data-testid="tmatch-swap2-white" onClick={() => store.openingChoice('white')}>{t('tmatch.swap2_choose_white')}</DialogButton>
           {sw.openingPhase === 'p2choice' && (
             <DialogButton data-testid="tmatch-swap2-place" onClick={() => store.openingChoice('place')}>{t('tmatch.swap2_choose_place')}</DialogButton>
           )}

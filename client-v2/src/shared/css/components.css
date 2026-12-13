@@ -10,7 +10,6 @@
 /* ── 1. Buttons ───────────────────────────────────────────────────────────── */
 .ui-btn,
 .pbtn,
-.mtbtn,
 .mbtn,
 .vbtn,
 .gset-btn,
@@ -42,7 +41,6 @@
 
 .ui-btn:hover,
 .pbtn:hover,
-.mtbtn:hover,
 .mbtn:hover,
 .vbtn:hover,
 .gset-btn:hover,
@@ -53,7 +51,6 @@
 
 .ui-btn:active,
 .pbtn:active,
-.mtbtn:active,
 .mbtn:active,
 .vbtn:active,
 .gset-btn:active,
@@ -63,14 +60,12 @@
 
 .ui-btn:focus-visible,
 .pbtn:focus-visible,
-.mtbtn:focus-visible,
 .mbtn:focus-visible,
 .vbtn:focus-visible,
 .gset-btn:focus-visible,
 .diag-btn:focus-visible,
 .btn:focus-visible,
 .btn-primary:focus-visible,
-.btn-secondary:focus-visible,
 .btn-confirm:focus-visible,
 .btn-cancel:focus-visible,
 .btn-guest:focus-visible,
@@ -84,14 +79,12 @@
 .ui-btn[aria-disabled="true"],
 .pbtn:disabled,
 .pbtn[aria-disabled="true"],
-.mtbtn:disabled,
 .mbtn:disabled,
 .vbtn:disabled,
 .gset-btn:disabled,
 .diag-btn:disabled,
 .btn:disabled,
 .btn-primary:disabled,
-.btn-secondary:disabled,
 .btn-confirm:disabled,
 .btn-cancel:disabled {
   opacity: 0.45;
@@ -127,7 +120,6 @@
 .ui-btn--secondary,
 .gset-btn--secondary,
 .pbtn--quiet,
-.mtbtn--quiet,
 .diag-btn--quiet {
   background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
   color: var(--c-ink);
@@ -136,7 +128,6 @@
 .ui-btn--secondary:hover,
 .gset-btn--secondary:hover,
 .pbtn--quiet:hover,
-.mtbtn--quiet:hover,
 .diag-btn--quiet:hover {
   background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface));
   color: var(--c-ink);
@@ -157,15 +148,13 @@
 }
 
 .ui-btn--danger,
-.pbtn--danger,
-.mtbtn--danger {
+.pbtn--danger {
   background-color: var(--c-danger-fill);
   color: var(--c-on-danger);
   border-color: transparent;
 }
 .ui-btn--danger:hover,
-.pbtn--danger:hover,
-.mtbtn--danger:hover {
+.pbtn--danger:hover {
   background-color: color-mix(in srgb, var(--c-strong) 14%, var(--c-danger-fill));
   border-color: transparent;
 }
@@ -189,8 +178,7 @@
 
 /* Sizes */
 .ui-btn--sm,
-.pbtn--sm,
-.mtbtn--sm {
+.pbtn--sm {
   min-height: var(--ctl-h-sm);
   padding: 0 var(--ctl-px-sm);
   font-size: var(--text-xs);
@@ -1130,10 +1118,7 @@ dialog.cb-sheet::backdrop {
 /* Dialog buttons: pill, 44px; confirm = the one fill, cancel = neutral tonal, danger = tonal error. */
 .modal .btn,
 .match-result-card .btn,
-.modal .btn-primary,
-.start-modal__card .btn-primary,
-.modal .btn-secondary,
-.start-modal__card .btn-secondary {
+.start-modal__card .btn {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -1155,21 +1140,17 @@ dialog.cb-sheet::backdrop {
 }
 .modal .btn-confirm,
 .match-result-card .btn-confirm,
-.modal .btn-primary,
-.start-modal__card .btn-primary { background-color: var(--c-brand); color: var(--c-on-brand); }
+.start-modal__card .btn-confirm { background-color: var(--c-brand); color: var(--c-on-brand); }
 .modal .btn-confirm:hover,
 .match-result-card .btn-confirm:hover,
-.modal .btn-primary:hover,
-.start-modal__card .btn-primary:hover { background-color: var(--c-brand-dark); color: var(--c-on-brand); box-shadow: none; transform: none; }
+.start-modal__card .btn-confirm:hover { background-color: var(--c-brand-dark); color: var(--c-on-brand); box-shadow: none; transform: none; }
 .modal .btn-cancel,
-.modal .btn-secondary,
-.start-modal__card .btn-secondary {
+.start-modal__card .btn-cancel {
   background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
   color: var(--c-ink);
 }
 .modal .btn-cancel:hover,
-.modal .btn-secondary:hover,
-.start-modal__card .btn-secondary:hover {
+.start-modal__card .btn-cancel:hover {
   background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-hover-pct), var(--c-surface));
   color: var(--c-ink);
   box-shadow: none;
@@ -1178,10 +1159,7 @@ dialog.cb-sheet::backdrop {
 .modal .btn-danger { background-color: var(--c-error-bg); color: var(--c-error); }
 .modal .btn-danger:hover { background-color: color-mix(in srgb, var(--c-error) 20%, var(--c-surface)); color: var(--c-error); }
 .modal .btn:active,
-.modal .btn-primary:active,
-.start-modal__card .btn-primary:active,
-.modal .btn-secondary:active,
-.start-modal__card .btn-secondary:active { transform: scale(0.97); }
+.start-modal__card .btn:active { transform: scale(0.97); }
 
 /* Form rows inside a dialog: sentence-case labels, no tracking; choices are the shared chips (§4 recipe). */
 .modal .setting-row { margin: 0 0 20px; }
@@ -1404,7 +1382,7 @@ dialog.cb-sheet::backdrop {
 
 /* ── 11. Reduced Motion ───────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .ui-btn, .pbtn, .mtbtn, .mbtn, .vbtn, .gset-btn, .diag-btn,
+  .ui-btn, .pbtn, .mbtn, .vbtn, .gset-btn, .diag-btn,
   .ui-input, .ui-select, .ui-textarea, .pform input, .pform select, .pform textarea,
   .ui-switch__track, .ui-switch__knob, .ui-check, .ui-radio,
   .ui-chip, .pchip, .pz-chip, .filter-pill,
@@ -1413,7 +1391,7 @@ dialog.cb-sheet::backdrop {
   .ui-progress__fill, .ui-card--interactive {
     transition: none !important;
   }
-  .ui-btn:active, .pbtn:active, .mtbtn:active, .mbtn:active, .vbtn:active, .gset-btn:active, .diag-btn:active, .mback:active,
+  .ui-btn:active, .pbtn:active, .mbtn:active, .vbtn:active, .gset-btn:active, .diag-btn:active, .mback:active,
   .ui-card--interactive:hover {
     transform: none !important;
   }
@@ -1424,6 +1402,5 @@ dialog.cb-sheet::backdrop {
   }
   /* #543 dialogs: no rise / slide-up, a short fade only; no press scale */
   .modal, .modal-overlay.visible, .start-modal__card { animation: ui-modal-fade var(--dur-fast) linear !important; }
-  .modal .btn:active, .modal .btn-primary:active, .modal .btn-secondary:active,
-  .start-modal__card .btn-primary:active, .start-modal__card .btn-secondary:active { transform: none !important; }
+  .modal .btn:active, .start-modal__card .btn:active { transform: none !important; }
 }

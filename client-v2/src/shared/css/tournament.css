@@ -172,7 +172,7 @@ border-bottom: 1px solid var(--c-border);
 
 .pairing-card__meta { font-size: calc(12px * var(--fs-scale, 1)); color: var(--c-ink-3); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pairing-card__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.pairing-card__actions .btn, .pairing-card__actions .btn-secondary { padding: 8px 14px; font-size: calc(13px * var(--fs-scale, 1)); }
+.pairing-card__actions .btn { padding: 8px 14px; font-size: calc(13px * var(--fs-scale, 1)); }
 .pairing-card__result { font-size: calc(13px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-2); }
 .pairing-card__result .win { color: var(--c-success); }
 
@@ -184,8 +184,6 @@ border-bottom: 1px solid var(--c-border);
   font-size: calc(11px * var(--fs-scale, 1)); font-weight: 700; color: var(--c-ink-3);
 display: flex; align-items: center; gap: 4px; margin-right: 4px;
 }
-.organizer-tools .btn-secondary { padding: 6px 10px; font-size: calc(12px * var(--fs-scale, 1)); }
-.organizer-tools .btn-secondary--danger { color: var(--c-error, #EF4444); border-color: var(--c-error, #EF4444); }
 
 /* ── Bracket (Double Elimination) ─────────────────────────────────────── */
 .bracket-wrap { overflow-x: auto; padding: 20px 16px; }
@@ -244,7 +242,7 @@ body.arena-room.tmatch-room .tab-btn[data-tab="tab-users"] { display: flex; }
   border-radius: 12px; padding: 10px 14px; width: 100%; max-width: 480px; font-size: calc(13px * var(--fs-scale, 1));
 }
 .swap2-banner__actions { display: flex; gap: 8px; margin-left: auto; }
-.swap2-banner__actions .btn-secondary, .swap2-banner__actions .btn { padding: 6px 12px; font-size: calc(12px * var(--fs-scale, 1)); }
+.swap2-banner__actions .btn { padding: 6px 12px; font-size: calc(12px * var(--fs-scale, 1)); }
 
 .match-result-overlay {
   position: fixed; inset: 0; background: var(--c-scrim); padding: 16px;

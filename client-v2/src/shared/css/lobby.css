@@ -114,34 +114,7 @@
 .btn-create:hover i {
   transform: scale(1.1) rotate(90deg);
 }
-
-/* Secondary "History" button */
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  font-size: calc(14px * var(--fs-scale, 1));
-  font-weight: 700;
-  font-family: var(--font);
-  color: var(--c-ink-2);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 9999px;
-  cursor: pointer;
-  transition: var(--duration-normal) var(--ease-spring);
-  transition-property: background-color, color, border-color, box-shadow, transform, opacity;
-  box-shadow: var(--shadow-sm);
-  text-decoration: none;
-}
-.btn-secondary:hover {
-  background: var(--c-surface-2);
-  color: var(--c-ink);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-.btn-secondary:active { transform: translateY(0) scale(0.96) !important; }
-/* ui-audit R1: room.html (start modal, QR) uses .btn-primary but never loaded login.css where it lived. Same pill as .btn-secondary, brand fill. */
+/* ui-audit R1: .btn-primary pill (login page) must exist without login.css. */
 .btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 20px; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 700; font-family: var(--font);
@@ -151,7 +124,6 @@
 }
 .btn-primary:hover:not(:disabled) { background: var(--c-brand-dark); }
 .btn-primary:disabled { background: var(--c-ink-3); cursor: not-allowed; }
-.btn-secondary i { width: 18px; height: 18px; flex-shrink: 0; }
 
 /* ── Generic brand-filled pill button (TODO.md #73) ──────────────────────────
    .btn/.btn-confirm previously had no base rule outside .modal__actions
@@ -853,7 +825,7 @@
 .tournament-card__status--waiting { color: var(--c-ink-3); font-weight: 600; }
 .tournament-card__status--registered { color: var(--c-success); }
 .tournament-card__actions { display: flex; gap: 8px; margin-top: 2px; }
-.tournament-card__actions .btn, .tournament-card__actions .btn-secondary { flex: 1; }
+.tournament-card__actions .btn { flex: 1; }
 
 .empty-tournaments {
   display: flex;

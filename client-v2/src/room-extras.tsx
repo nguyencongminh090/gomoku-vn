@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from './i18n';
 import { movesView } from './room-dom';
 import { qrSvg } from './room-kit';
+import { DialogButton } from './ui';
 import { getClickMode, setClickMode } from './click-mode';
 import * as store from './room-store';
 import type { RoomData, RoomSettings, RoomUser, ScoreEntry } from './types';
@@ -51,8 +52,8 @@ export function QrDialog({ code, url, onClose }: { code: string; url: string; on
         <div class="room-qr__img" dangerouslySetInnerHTML={{ __html: svg }} />
         <div class="room-qr__hint">{t('room.qr_hint')}</div>
         <div class="room-qr__actions">
-          <button type="button" class="btn-primary" onClick={copy}>{t(copied ? 'room.code_copied' : 'room.link_copy')}</button>
-          <button type="button" class="btn-secondary" onClick={onClose}>{t('common.close_x')}</button>
+          <DialogButton onClick={copy}>{t(copied ? 'room.code_copied' : 'room.link_copy')}</DialogButton>
+          <DialogButton kind="cancel" onClick={onClose}>{t('common.close_x')}</DialogButton>
         </div>
       </div>
     </div>

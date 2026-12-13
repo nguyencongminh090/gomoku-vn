@@ -348,8 +348,7 @@ body.zen-lobby .tournament-card__actions {
   border-top: none;
 }
 body.zen-lobby .tournament-card__actions .btn,
-body.zen-lobby .tournament-card__actions .btn-confirm,
-body.zen-lobby .tournament-card__actions .btn-secondary {
+body.zen-lobby .tournament-card__actions .btn-confirm {
   flex: 0 0 auto;
   width: auto;
   padding: 0;
@@ -361,10 +360,7 @@ body.zen-lobby .tournament-card__actions .btn-secondary {
   font-weight: 600;
   color: var(--c-ink) !important;
 }
-body.zen-lobby .tournament-card__actions .btn-secondary { color: var(--c-ink-2) !important; }
-body.zen-lobby .tournament-card__actions .btn-secondary--danger { color: var(--c-ink-2) !important; }
-body.zen-lobby .tournament-card__actions .btn:hover,
-body.zen-lobby .tournament-card__actions .btn-secondary:hover {
+body.zen-lobby .tournament-card__actions .btn:hover {
   opacity: 0.6;
   background: color-mix(in srgb, var(--c-surface-2) 86%, var(--c-ink)) !important;
   transform: none;
@@ -427,10 +423,8 @@ body.zen-lobby .badge--live { color: var(--c-ink); }
 
 /* ══ Buttons that remain real buttons (modals only) ═══════════════════════ */
 body.zen-lobby .btn,
-body.zen-lobby .btn-confirm,
-body.zen-lobby .btn-secondary { box-shadow: none !important; }
-body.zen-lobby .btn-confirm:hover,
-body.zen-lobby .btn-secondary:hover { transform: none; box-shadow: none; }
+body.zen-lobby .btn-confirm { box-shadow: none !important; }
+body.zen-lobby .btn-confirm:hover { transform: none; box-shadow: none; }
 
 
 /* ══ Responsive ═══════════════════════════════════════════════════════════ */

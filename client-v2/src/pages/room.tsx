@@ -18,7 +18,7 @@ import { href, lockBack, navigate, roomPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import type { RoomData, RoomSettings, RoomUser, SoundChannel } from '../types';
-import { Icon, Link, Seg } from '../ui';
+import { DialogButton, Icon, Link, Seg } from '../ui';
 import { RenjuOpeningUI, audio, decodeChatText } from '../room-kit';
 import { pieceSvg } from '../v1';
 
@@ -100,7 +100,7 @@ function StartModal({ r, seats }: { r: RoomData; seats: Array<RoomUser | undefin
           <div class="start-modal__title" id="start-modal-title">{t('start_modal.title')}</div>
           {deadline && <div class="start-modal__countdown"><span>{t('start_modal.countdown_label')}</span> <span ref={left} />s</div>}
           <div class="start-modal__divider" />
-          {!self!.ready && <button type="button" class="btn-primary" id="start-modal-btn" data-testid="ready" onClick={store.ready}>{t('start_modal.btn_start')}</button>}
+          {!self!.ready && <DialogButton id="start-modal-btn" data-testid="ready" onClick={store.ready}>{t('start_modal.btn_start')}</DialogButton>}
           {self!.ready && <div class="start-modal__waiting">{t('start_modal.waiting')}</div>}
         </div>
       )}
@@ -561,8 +561,8 @@ function InviteDialog({ roomId, onClose }: { roomId: string; onClose: () => void
         {err && <p class="rinv__err" role="alert">{err}</p>}
         <ul class="rinv__list">{shown.map((p) => (
           <li key={p.username} class="rinv__row"><div class="rinv__who"><span class="rinv__dn">{p.displayName}</span><span class="rinv__un">@{p.username}</span></div>
-            <button type="button" class="btn-primary rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
-              {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</button></li>
+            <DialogButton class="rinv__btn" disabled={sent.has(p.username) || busy === p.username} onClick={() => invite(p)}>
+              {t(sent.has(p.username) ? 'room.invite_sent' : 'room.invite_btn')}</DialogButton></li>
         ))}</ul>
         <p class="rinv__hint">{t('room.invite_hint')}</p>
       </div>
