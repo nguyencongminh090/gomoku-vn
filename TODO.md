@@ -16,3 +16,4 @@ in the detail file / fix-log).
 ## Open
 - **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
+- **#643.** libgomo P3 spike: prove libgomo + Rapfi wasm matches the JS engine layer (gate for P4) `[Model: Sonnet]` — [detail](docs/todo/F643-libgomo-p3-spike.md)
