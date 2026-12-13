@@ -1148,6 +1148,7 @@ class TournamentManager extends EventEmitter {
       timerIncrementSeconds: ctx.tournament.ruleSet.timerIncrementSeconds,
     }, { now, ttlMs: config.TOURNAMENT_CHECKIN_TTL_MS, claimWindow: this._checkInClaimWindow(ctx.tournament, ctx.pairing) });
     if (result.error) return result;
+    if (ctx.pairing.leftWaiting) ctx.pairing.leftWaiting.delete(entryId); // F642: back on the waiting page
     this._persistPairing(ctx.pairing);
 
     if (!result.bothReady) {
@@ -1180,6 +1181,20 @@ class TournamentManager extends EventEmitter {
     this._trackPairingDeadline(ctx.tournament, ctx.pairing);
     this._emitPairingChanged(tournamentId, pairingId);
     return { pairing: ctx.pairing };
+  }
+
+  /**
+   * F642: the player's last tab left an auto-queue waiting page. The check-in is withdrawn (user decision
+   * 2026-12-13) and the entry is remembered as gone, so a player who stayed beats it at the no-show
+   * (see _resolveAgreedTimeNoShow). In memory only, like readyPlayers.
+   */
+  leaveWaitingPairing(userId, tournamentId, pairingId) {
+    const res = this.unmarkPairingReady(userId, tournamentId, pairingId);
+    if (res.error) return res;
+    const entryId = this._findEntryIdByUserId(this.tournaments.get(tournamentId), userId);
+    if (!res.pairing.leftWaiting) res.pairing.leftWaiting = new Set();
+    res.pairing.leftWaiting.add(entryId);
+    return res;
   }
 
   /**
@@ -1608,7 +1623,13 @@ class TournamentManager extends EventEmitter {
    * void 0-0 at once (no replay, nothing recorded, like #553's end-date void).
    */
   _resolveAgreedTimeNoShow(tournament, pairing) {
-    const claimants = PairingLifecycle.walkoverClaimants(pairing); // #555: live or present in window
+    let claimants = PairingLifecycle.walkoverClaimants(pairing); // #555: live or present in window
+    // F642: on an auto-queue waiting page, someone who stayed beats someone who came and left. Only when
+    // everyone present also left does the visit itself still count (one visitor -> walkover, two -> double).
+    if (pairing.leftWaiting && pairing.leftWaiting.size && this._isAutoQueue(tournament)) {
+      const stayed = [...claimants].filter((e) => !pairing.leftWaiting.has(e));
+      if (stayed.length) claimants = new Set(stayed);
+    }
     if (claimants.size === 1) {
       this._forfeitPairing(tournament, pairing, [...claimants][0], 'walkover');
       return;
@@ -1701,6 +1722,16 @@ class TournamentManager extends EventEmitter {
   /** Organizer chose 'autoQueue' (never for team, see _validateRuleSet). */
   _isAutoQueue(tournament) {
     return !!tournament && tournament.format !== 'team' && tournament.ruleSet?.playMode === 'autoQueue';
+  }
+
+  /**
+   * F642: an auto-queue match assigned but not started (first game only): its players wait on the
+   * match page, which checks them in. Mid-series games keep the explicit Ready button.
+   */
+  isAutoQueueWaiting(pairing) {
+    const tournament = pairing && this.tournaments.get(pairing.tournamentId);
+    return !!tournament && tournament.status === 'active' && this._isAutoQueue(tournament)
+      && pairing.state === 'Ready' && !pairing.startedAt && !(pairing.games && pairing.games.length);
   }
 
   _autoQueueRefusal() {

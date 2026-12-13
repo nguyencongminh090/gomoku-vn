@@ -16,7 +16,8 @@ import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { CONFIRM_MS, ClickModeButton, Face, isPhone, useArmed } from '../room-extras';
-import { lockBack, navigate, route, tournamentPath } from '../router';
+import { Countdown, mmss } from '../countdown';
+import { lockBack, navigate, route, tournamentMatchPath, tournamentPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
 import { decodeChatText, RenjuOpeningUI } from '../tmatch-kit';
@@ -319,11 +320,25 @@ function outcomeTitle(winner: string | null | undefined, isDraw: boolean, player
   return { icon: 'ph-bold-flag-checkered', title: t('tmatch.result_winner', { name: wp?.displayName || '—' }) };
 }
 
+/** F642 decision 4: the result overlay moves on to the next assigned match by itself. */
+function AutoNext({ next }: { next: store.NextAssignment }) {
+  const until = useRef(Date.now() + store.NEXT_MATCH_AUTO_MS).current;
+  const to = tournamentMatchPath(next.tournamentId, next.pairingId);
+  return (
+    <>
+      <Countdown block until={until} class="match-result-card__sub" testid="tmatch-auto-next"
+        text={(ms) => t('tmatch.auto_next', { seconds: Math.ceil(ms / 1000) })} onEnd={() => navigate(to)} />
+      <DialogButton to={to} data-testid="tmatch-go-next">{t('tmatch.go_next_match')}</DialogButton>
+    </>
+  );
+}
+
 function Overlays({ tournamentId }: { tournamentId: string }) {
   const players = store.matchMeta.value?.players || [];
   const trans = store.seriesTransition.value;
   const fin = store.finalOutcome.value;
   const next = store.nextAssignment.value;
+  const wait = store.waiting.value;
   const card = (id: string, icon: string, title: string, body: preact.ComponentChildren) => (
     <div class="match-result-overlay visible" role="dialog" aria-modal="true" data-testid={id}>
       <div class="match-result-card">
@@ -333,6 +348,19 @@ function Overlays({ tournamentId }: { tournamentId: string }) {
       </div>
     </div>
   );
+
+  // F642: assigned auto-queue match, the opponent is not on the page yet (this page is the check-in).
+  if (wait && !store.matchMeta.value) {
+    return card('tmatch-waiting', 'ph-bold-hourglass-medium', t('tmatch.waiting_title'), (
+      <>
+        {wait.opponent && <div class="match-result-card__sub">{t('tmatch.waiting_vs', { name: wait.opponent.displayName })}</div>}
+        {wait.tournamentName && <div class="match-result-card__sub">{wait.tournamentName}</div>}
+        <Countdown block until={wait.noShowAt} class="match-result-card__sub" testid="tmatch-waiting-countdown"
+          text={(ms) => t('tmatch.waiting_countdown', { time: mmss(ms) })} />
+        <DialogButton to={tournamentPath(tournamentId)}>{t('tmatch.back_to_tournament')}</DialogButton>
+      </>
+    ));
+  }
 
   if (trans) {
     const { icon, title } = outcomeTitle(trans.result.winner, trans.result.winner === 'draw', players);
@@ -364,7 +392,7 @@ function Overlays({ tournamentId }: { tournamentId: string }) {
       <div class="match-result-card__sub">{sub}</div>
       {next && <div class="match-result-card__sub" data-testid="tmatch-next-note">{t('tmatch.next_match', { name: next.opponentName || '—' })}</div>}
       {next
-        ? <DialogButton to={tournamentPath(next.tournamentId, { ready: next.pairingId })}>{t('tmatch.go_next_match')}</DialogButton>
+        ? <AutoNext key={next.pairingId} next={next} />
         : <DialogButton to={tournamentPath(tournamentId)}>{t('tmatch.back_to_tournament')}</DialogButton>}
     </>
   ));

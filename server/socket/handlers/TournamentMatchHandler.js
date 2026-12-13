@@ -656,6 +656,95 @@ function releasePairing(pairingId) {
   if (!tournamentState.tournamentGameMap.has(pairingId)) gameControl.clearBoard(gameControl.matchKey(pairingId));
 }
 
+// ── F642: auto-queue waiting room (Ready, first game, no GameEngine yet) ─────
+
+/** One of the user's live sockets shows this pairing's match page. */
+function _onMatchPage(io, userId, pairingId, exceptSocketId) {
+  return findSocketsByUserId(io, userId, exceptSocketId)
+    .some((s) => !s._evicted && attachments.isInMatch(s, pairingId));
+}
+
+/** The pairing's two players as {entryId, userId}, plus the given user's own entry. */
+function _waitingSides(pairing, userId) {
+  const sides = tournamentManager.pairingUserIds(pairing);
+  return { sides, mine: sides.find((s) => s.userId === userId) || null };
+}
+
+/**
+ * F642: a player opens the match page of an assigned auto-queue match. Being on that page is the check-in
+ * (no Ready click); the second arrival starts the game (pairing_ready -> startMatch -> tmatch:init).
+ * @returns {boolean} false when this is not a waiting pairing of this user (the caller answers NO_ACTIVE_MATCH)
+ */
+function _enterWaiting(io, socket, tournamentId, pairingId) {
+  const userId = socket.user.userId;
+  const pairing = tournamentManager.getPairing(pairingId);
+  if (!pairing || pairing.tournamentId !== tournamentId || !tournamentManager.isAutoQueueWaiting(pairing)) return false;
+  const { sides, mine } = _waitingSides(pairing, userId);
+  if (!mine) return false;
+
+  // Attach + join first: on the second arrival startMatch runs inside markPairingReady and must see this socket.
+  socket.join(matchRoom(pairingId));
+  attachments.attachMatch(socket, pairingId);
+  const res = tournamentManager.markPairingReady(userId, tournamentId, pairingId);
+  if (res.error) {
+    socket.leave(matchRoom(pairingId));
+    attachments.detachMatch(socket, pairingId);
+    socket.emit('tmatch:error', { message: res.error, code: res.code });
+    return true;
+  }
+  if (res.bothReady) return true;
+  // An opponent still on the page whose check-in lapsed (TTL) is checked in again, so two present players start.
+  const opp = sides.find((s) => s.userId !== userId);
+  if (opp && !pairing.readyPlayers.has(opp.entryId) && _onMatchPage(io, opp.userId, pairingId)) {
+    const again = tournamentManager.markPairingReady(opp.userId, tournamentId, pairingId);
+    if (again.bothReady) return true;
+  }
+  const tournament = tournamentManager.getTournament(tournamentId);
+  const oppEntry = opp && tournament ? tournament.entries.get(opp.entryId) : null;
+  const a = tournamentManager.assignmentPayload(pairing, mine.entryId);
+  socket.emit('tmatch:waiting', {
+    tournamentId,
+    pairingId,
+    tournamentName: tournament ? tournament.name : null,
+    noShowAt: a ? a.noShowAt : null,
+    opponent: oppEntry ? { displayName: oppEntry.displayName, avatarUrl: _avatarOf(oppEntry) } : null,
+  });
+  return true;
+}
+
+/** F642: the user's last socket left the waiting page (route change, drop): withdraw the check-in. */
+function _leaveWaiting(io, userId, pairingId, exceptSocketId) {
+  if (tournamentState.tournamentGameMap.has(pairingId)) return;
+  const pairing = tournamentManager.getPairing(pairingId);
+  if (!pairing || !tournamentManager.isAutoQueueWaiting(pairing)) return;
+  if (_onMatchPage(io, userId, pairingId, exceptSocketId)) return;
+  const res = tournamentManager.leaveWaitingPairing(userId, pairing.tournamentId, pairingId);
+  if (!res.error) logger.debug(`[TournamentMatch] ${userId} left the waiting page of ${pairingId} — check-in withdrawn`);
+}
+
+/**
+ * F642: an assigned match ended before it started (walkover, double no-show, withdrawal, cancel): tell the
+ * players still on its waiting page, then empty the room.
+ */
+function closeWaiting(io, pairingId) {
+  if (tournamentState.tournamentGameMap.has(pairingId)) return;
+  const pairing = tournamentManager.getPairing(pairingId);
+  if (!pairing || pairing.startedAt) return;
+  const room = io.sockets.adapter.rooms.get(matchRoom(pairingId));
+  if (!room || room.size === 0) return;
+  const tournament = tournamentManager.getTournament(pairing.tournamentId);
+  const winnerEntryId = pairing.result ? pairing.result.winnerEntryId : null;
+  const winner = winnerEntryId && tournament ? tournament.entries.get(winnerEntryId) : null;
+  io.to(matchRoom(pairingId)).emit('tmatch:waiting_closed', {
+    tournamentId: pairing.tournamentId,
+    pairingId,
+    state: pairing.state,
+    reason: pairing.result ? pairing.result.reason : null,
+    winnerUserId: winner ? winner.userId : null,
+  });
+  io.in(matchRoom(pairingId)).socketsLeave(matchRoom(pairingId));
+}
+
 /**
  * Force-terminate a live match because the whole tournament was cancelled
  * (TournamentManager.cancelTournament, TODO.md #59) — called by
@@ -760,6 +849,7 @@ function register(io, socket) {
   onValidated(socket, 'tmatch:subscribe', T.tmatchContextSchema, (payload) => {
     const match = tournamentState.tournamentGameMap.get(payload.pairingId);
     if (!match || match.tournamentId !== payload.tournamentId) {
+      if (!match && _enterWaiting(io, socket, payload.tournamentId, payload.pairingId)) return; // F642
       socket.emit('tmatch:error', { message: 'Không có ván đấu đang diễn ra.', code: 'NO_ACTIVE_MATCH' });
       return;
     }
@@ -809,6 +899,7 @@ function register(io, socket) {
     const promoted = gameControl.releaseSocket(gameControl.matchKey(pairingId), user.userId, socket, remaining, isSocketAway);
     if (promoted) gameControl.emitMatchControl(promoted, pairingId, true);
     if (!wasAt || (drainState && drainState.draining)) return;
+    _leaveWaiting(io, user.userId, pairingId, socket.id); // F642
     const match = tournamentState.tournamentGameMap.get(pairingId);
     if (match && match.entryByUserId.has(user.userId)) _becomeAbsent(io, pairingId, match, user.userId, socket.id);
   });
@@ -878,6 +969,7 @@ function register(io, socket) {
     for (const [pairingId, match] of tournamentState.tournamentGameMap) {
       if (match.entryByUserId.has(user.userId)) _becomeAbsent(io, pairingId, match, user.userId, socket.id);
     }
+    for (const pairingId of attachments.matchesOf(socket)) _leaveWaiting(io, user.userId, pairingId, socket.id); // F642
   });
 
   // #560: same path as the room's `game:move2` — positional frame in, ack out, moveId makes a retry idempotent.
@@ -1185,6 +1277,6 @@ function register(io, socket) {
 }
 
 module.exports = {
-  register, startMatch, resyncOnConnect, matchRoom, matchSpectatorRoom, forceCancelMatch, releasePairing, listLiveMatches,
+  register, startMatch, resyncOnConnect, matchRoom, matchSpectatorRoom, forceCancelMatch, releasePairing, closeWaiting, listLiveMatches,
   broadcastLiveMatchesUpdate,
 };

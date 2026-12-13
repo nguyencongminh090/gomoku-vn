@@ -50,7 +50,7 @@ const mockTournamentManager = {
 };
 jest.mock('../managers/tournament/TournamentManager', () => mockTournamentManager);
 
-const mockTournamentMatchHandler = { releasePairing: jest.fn(), startMatch: jest.fn() };
+const mockTournamentMatchHandler = { releasePairing: jest.fn(), closeWaiting: jest.fn(), startMatch: jest.fn() };
 jest.mock('../socket/handlers/TournamentMatchHandler', () => mockTournamentMatchHandler);
 
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
@@ -486,10 +486,13 @@ describe('TournamentHandler — init(io) event wiring', () => {
     ['Completed', true], ['Walkover', true], ['DoubleNoShow', true], ['OrganizerAdjusted', true], ['Cancelled', true],
   ])('pairing_changed to %s: releases the pairing\'s control state = %s', (pairingState, released) => {
     mockTournamentMatchHandler.releasePairing.mockClear();
+    mockTournamentMatchHandler.closeWaiting.mockClear();
     mockTournamentManager.getPairing.mockReturnValue({ pairingId: 'p1', state: pairingState });
     TournamentHandler.init(makeIo());
     _handlers['pairing_changed']({ tournamentId: 't1', pairingId: 'p1' });
     expect(mockTournamentMatchHandler.releasePairing.mock.calls).toEqual(released ? [['p1']] : []);
+    // F642: a terminal pairing also closes its waiting page (no-op when it had started).
+    expect(mockTournamentMatchHandler.closeWaiting.mock.calls.map((c) => c[1])).toEqual(released ? ['p1'] : []);
     jest.runAllTimers();
   });
 

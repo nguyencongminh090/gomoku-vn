@@ -217,8 +217,8 @@
 
   /**
    * #561/#562/#573 — the one redirect rule for an auto-queue assignment ({tournamentId, pairingId, ...}):
-   * the URL of the check-in (?ready=), or null when the page already is that check-in or this tab is done with
-   * the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
+   * the match page (F642: opening it is the check-in), or null when the page already is that match or this tab
+   * is done with the pairing. Shared by the socket path (SocketClient) and the HTTP beat (platform-shell).
    *
    * Done = this tab was sent there (sessionStorage), or another tab was sent while this one was open
    * (localStorage time of the last redirect vs. when this tab opened). A tab opened later is sent again: the
@@ -265,14 +265,13 @@
     const otherTabSent = !!last && last[1] >= tabOpenedAt;
     const q = new URLSearchParams(loc.search || '');
     const p = String(loc.pathname || '');
-    const onPage = (/\/tournament-match(\.html)?$/.test(p) && q.get('pairingId') === a.pairingId)
-      || (/\/tournament(\.html)?$/.test(p) && q.get('id') === a.tournamentId);
+    const onPage = /\/tournament-match(\.html)?$/.test(p) && q.get('pairingId') === a.pairingId;
     const already = seen.includes(a.pairingId);
     if (!already) _writeList(store, ASSIGNED_KEY, [...seen, a.pairingId]);
     if (already || otherTabSent) return null;
     _writeList(shared, ASSIGNED_AT_KEY, [...sentAt.filter(([id]) => id !== a.pairingId), [a.pairingId, Date.now()]]);
     if (onPage) return null;
-    return `tournament.html?id=${encodeURIComponent(a.tournamentId)}&ready=${encodeURIComponent(a.pairingId)}`;
+    return `/tournament-match?tournamentId=${encodeURIComponent(a.tournamentId)}&pairingId=${encodeURIComponent(a.pairingId)}`;
   }
 
   global.GvnSession = {

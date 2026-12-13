@@ -81,6 +81,9 @@ function detachMatch(socket, pairingId) {
 /** The match page of this pairing: the only kind of socket that resumes its grace (#567). */
 function isInMatch(socket, pairingId) { return _rec(socket).matches.has(pairingId); }
 
+/** Pairings whose match page this socket shows (F642: the waiting page un-readies on disconnect). */
+function matchesOf(socket) { return [..._rec(socket).matches]; }
+
 /** Keeps an absence from starting in this pairing. */
 function atMatch(socket, pairingId) { return _rec(socket).anywhere || isInMatch(socket, pairingId); }
 
@@ -107,5 +110,5 @@ function opensRooms(socket) { return showsDm(socket) || isRoomPage(socket); }
 module.exports = {
   setPage, showsDm, isRoomPage, isBoardPage, opensRooms,
   attachRoom, detachRoom, isInRoom, isRoomPageOf, atRoom,
-  attachMatch, detachMatch, isInMatch, atMatch,
+  attachMatch, detachMatch, isInMatch, atMatch, matchesOf,
 };

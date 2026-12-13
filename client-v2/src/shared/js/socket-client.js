@@ -475,9 +475,8 @@ class SocketClient {
   /**
    * #561/#573: where to send a player for an assigned match, or null when this tab is already there, was
    * already sent once, or was open when another tab of this browser was sent (the server re-sends pending assignments on every connect;
-   * after the first redirect the player may browse other pages freely). The target is the tournament page with
-   * ?ready=: it owns the check-in of a Ready pairing and enters the match room once both are ready
-   * (tournament-match.html only serves a live game).
+   * after the first redirect the player may browse other pages freely). F642: the target is the match page, whose
+   * waiting state is the check-in; the game starts there once both players are on it.
    */
   static assignedMatchUrl(a, loc = window.location, store) {
     return window.GvnSession.assignedMatchUrl(a, loc, store); // #562: one rule, shared with platform-shell
