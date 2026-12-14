@@ -71,6 +71,9 @@ client-v2/dist.prev/
 # committed or shipped. See tools/profanity-training/README.md.
 tools/profanity-training/data/
 
+# Local design explorations, mockups and exported previews
+/design/
+
 # Playwright
 /test-results/
 /playwright-report/
