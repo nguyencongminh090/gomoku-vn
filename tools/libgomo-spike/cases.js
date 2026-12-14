@@ -1,6 +1,6 @@
 'use strict';
 // Shared case matrix for the P3 spike. States are EngineGameState objects exactly as the product's
-// RuleMapper.stateFromGame produces them (see server/tests/engine-rulemapper.test.js).
+// Job.stateFromGame produces them (see server/tests/engine-job.test.js).
 const base = (o = {}) => ({ boardSize: 15, winningRule: 'freestyle', walls: [], portals: [], torus: false, firstMoveZones: [], moves: [], ...o });
 const mv = (...xy) => xy.map(([x, y]) => ({ x, y }));
 const W = [{ x: 5, y: 5 }];

@@ -6,10 +6,10 @@
  *   engine:request {purpose, gameId?, variant}  C→S  ack {ok, leaseId, token, base, files, variant} | {ok:false, code}
  *                  variant 'multi' (#408) is granted only when the build has it; otherwise the ack says 'single'
  *   engine:ready   {leaseId, info?}             C→S  worker loaded → lease READY, jobs may flow; info.cores sizes multi threads
- *   engine:job     {leaseId, jobId, commands[]} S→C  one engine command each (a block is one '\n'-joined entry)
- *   engine:line    {leaseId, jobId, lines[]}    C→S  batched progress output
- *   engine:done    {leaseId, jobId, moveLine}   C→S  final bare move line
- *   engine:stop    {leaseId, jobId, hard|command} S→C  hard: terminate + respawn worker; command: send it (multi YXSTOP)
+ *   engine:job     {leaseId, jobId, request, graceMs} S→C  libgomo rules, options, position and limits
+ *   engine:event    {leaseId, jobId, events[]}    C→S  batched progress output
+ *   engine:done    {leaseId, jobId, coord}   C→S  final best move
+ *   engine:stop    {leaseId, jobId, hard} S→C  hard: terminate + respawn worker; false: request stop (multi YXSTOP)
  *   engine:end     {leaseId, reason}            S→C  lease over: client terminates its worker
  *   engine:error   {leaseId, jobId?, code}      C→S  load failure / crash
  *   engine:release {leaseId}                    C→S  host disposed: lease ends now (owner socket only, #587)
@@ -30,7 +30,7 @@ const { resolveBuild, ENGINE_VARIANTS } = require('../../engine/build');
 const { ERR, END } = require('../../engine/constants');
 const { onValidated } = require('../../contracts/socket');
 const {
-  engineRequestSchema, engineReadySchema, engineLineSchema, engineDoneSchema, engineErrorSchema,
+  engineRequestSchema, engineReadySchema, engineEventSchema, engineDoneSchema, engineErrorSchema,
 } = require('../../contracts/engine');
 
 const MAX_TIMEOUTS = 2;          // consecutive job timeouts before the lease is ended (slow/silent client)
@@ -149,7 +149,7 @@ function register(io, socket) {
       const purpose = typeof p.purpose === 'string' ? p.purpose : '';
       const gameId = p.gameId == null ? null : String(p.gameId).slice(0, 64);
       if (!state.purposes.get(purpose)) return reply({ ok: false, code: ERR.UNKNOWN_PURPOSE });
-      if (p.variant !== undefined && !ENGINE_VARIANTS[p.variant]) return reply({ ok: false, code: ERR.BAD_REQUEST });
+      if (p.variant !== undefined && !Object.hasOwn(ENGINE_VARIANTS, p.variant)) return reply({ ok: false, code: ERR.BAD_REQUEST });
       const build = currentBuild();
       if (!build) return reply({ ok: false, code: ERR.NO_BUILD });
       const authorize = state.authorizers.get(purpose);
@@ -191,7 +191,7 @@ function register(io, socket) {
     }
   });
 
-  // A rejected batch must never vanish silently: a dropped line corrupts the PV reducer and a dropped move
+  // A rejected batch must never vanish silently: a dropped event corrupts the PV reducer and a dropped move
   // turns into a TIMEOUT. So any cap/rate violation fails the in-flight job explicitly (ENGINE_ERROR → caller
   // fallback) and counts a strike. engine:done skips the rate bucket: inFlight already allows one per job.
   /** @type {(fn: (s: any, p: any) => string | null | undefined, opts?: { limited?: boolean }) => (payload: any) => void} */
@@ -206,11 +206,11 @@ function register(io, socket) {
     strike(s, r);
   };
 
-  onValidated(socket, 'engine:line', engineLineSchema, output((s, p) => s.transport.deliverLines(p.jobId, p.lines)));
-  onValidated(socket, 'engine:done', engineDoneSchema, output((s, p) => s.transport.deliverDone(p.jobId, p.moveLine), { limited: false }));
+  onValidated(socket, 'engine:event', engineEventSchema, output((s, p) => s.transport.deliverEvents(p.jobId, p.events)));
+  onValidated(socket, 'engine:done', engineDoneSchema, output((s, p) => s.transport.deliverDone(p.jobId, p.coord), { limited: false }));
   onValidated(socket, 'engine:error', engineErrorSchema, output((s, p) => {
     if (!s.transport.ready) { leaseManager().revoke(s.lease.id, END.CLIENT_ERROR); return 'ok'; }
-    return s.transport.deliverError(p.jobId);
+    return s.transport.deliverError(p.jobId, p.code);
   }));
 
   // #587: the owner gives the lease back (host disposed while the socket lives on). Owner socket only; no

@@ -113,30 +113,19 @@ function rig({ stopGraceMs = 20 } = {}) {
   return { t, s, out, nextJob };
 }
 
-describe('groupCommands (#405 WASM one-command-per-call)', () => {
-  const { groupCommands } = require('../engine/transports/ClientWasmTransport');
-  test('blocks joined, other lines alone, order kept', () => {
-    expect(groupCommands(['INFO RULE 0', 'START 15', 'YXBOARD', '7,7,1', '8,8,2', 'DONE', 'YXBLOCK', '1,1', 'DONE', 'YXNBEST 1']))
-      .toEqual(['INFO RULE 0', 'START 15', 'YXBOARD\n7,7,1\n8,8,2\nDONE', 'YXBLOCK\n1,1\nDONE', 'YXNBEST 1']);
-    expect(groupCommands(['YXBOARD', 'DONE'])).toEqual(['YXBOARD\nDONE']);
-  });
-  test('unterminated block refused (would make the engine exit)', () => {
-    expect(() => groupCommands(['YXBOARD', '7,7,1'])).toThrow(expect.objectContaining({ code: 'ENGINE_BAD_STATE' }));
-  });
-});
+const { info, move } = require('./fixtures/engine/events');
+const request = { position: { width: 15, moves: [{ x: 7, y: 7 }] }, options: {} };
 
 describe('ClientWasmTransport', () => {
-  test('job goes out once; lines + done produce the result; move only counted via done', async () => {
+  test('job goes out once; events + done produce the result; move only counted via done', async () => {
     const { t, s, out, nextJob } = rig();
     const p = s.submit('hint', { state: base({ moves: [{ x: 7, y: 7 }] }) });
     const job = await nextJob();
     expect(job.leaseId).toBe('L');
-    // One command per entry; the YXBOARD block travels whole (WASM loop reads one command per call).
-    expect(job.commands).toContain('YXBOARD\n7,7,1\nDONE');
-    expect(job.commands.every((c) => !/^(DONE|\d+,\d+)/.test(c))).toBe(true);
-    expect(t.deliverLines(job.jobId, ['MESSAGE hi', '3,3'])).toBe('ok'); // bare move inside a batch is ignored
+    expect(job.request.position.moves).toEqual([{ x: 7, y: 7 }]);
+    expect(t.deliverEvents(job.jobId, [{ type: 'bestMove', coord: { x: 3, y: 3 } }])).toBe('ENGINE_BAD_REQUEST');
     expect(t.inFlight).toBe(job.jobId);
-    expect(t.deliverDone(job.jobId, '8,7')).toBe('ok');
+    expect(t.deliverDone(job.jobId, { x: 8, y: 7 })).toBe('ok');
     const r = await p;
     expect(r).toMatchObject({ ok: true, result: { move: { x: 8, y: 7 } } });
     expect(out.filter(([ev]) => ev === 'engine:job')).toHaveLength(1);
@@ -144,39 +133,45 @@ describe('ClientWasmTransport', () => {
 
   test('not ready / busy: send refused', () => {
     const t = new ClientWasmTransport({ leaseId: 'L', emit: () => {} });
-    expect(() => t.send(['A'])).toThrow(expect.objectContaining({ code: 'ENGINE_NOT_READY' }));
-    t.setReady(); t.send(['A']);
-    expect(() => t.send(['B'])).toThrow(expect.objectContaining({ code: 'ENGINE_BUSY' }));
+    expect(() => t.send(request)).toThrow(expect.objectContaining({ code: 'ENGINE_NOT_READY' }));
+    t.setReady(); t.send(request);
+    expect(() => t.send(request)).toThrow(expect.objectContaining({ code: 'ENGINE_BUSY' }));
   });
 
   test('stale job output dropped (wrong jobId, after done, after close)', () => {
     const t = new ClientWasmTransport({ leaseId: 'L', emit: () => {} });
-    const seen = []; t.onLine((l) => seen.push(l));
+    const seen = []; t.onEvent((l) => seen.push(l));
     t.setReady();
-    const id = t.send(['X']);
-    expect(t.deliverLines('other', ['MESSAGE a'])).toBe('stale');
-    expect(t.deliverDone('other', '1,1')).toBe('stale');
-    expect(t.deliverDone(id, '1,1')).toBe('ok');
-    expect(t.deliverLines(id, ['MESSAGE late'])).toBe('stale');
-    expect(t.deliverDone(id, '2,2')).toBe('stale');
+    const id = t.send(request);
+    expect(t.deliverEvents('other', ['MESSAGE a'])).toBe('stale');
+    expect(t.deliverDone('other', { x: 1, y: 1 })).toBe('stale');
+    expect(t.deliverDone(id, { x: 1, y: 1 })).toBe('ok');
+    expect(t.deliverEvents(id, ['MESSAGE late'])).toBe('stale');
+    expect(t.deliverDone(id, { x: 2, y: 2 })).toBe('stale');
     t.close();
-    expect(t.deliverLines(id, ['x'])).toBe('stale');
-    expect(seen).toEqual(['1,1']);
+    expect(t.deliverEvents(id, ['x'])).toBe('stale');
+    expect(seen).toEqual([move(1, 1)]);
   });
 
-  test('size caps: batch count, line length, per-job total, move line shape', () => {
-    const t = new ClientWasmTransport({ leaseId: 'L', emit: () => {}, limits: { linesPerBatch: 3, lineChars: 10, linesPerJob: 5, moveLineChars: 12 } });
+  test('rejects malformed events atomically and caps batch, event, job and move sizes', () => {
+    const limits = { eventsPerBatch: 3, eventChars: 1024, eventsPerJob: 5, moveChars: 64 };
+    const t = new ClientWasmTransport({ leaseId: 'L', emit: () => {}, limits });
     t.setReady();
-    const id = t.send(['X']);
-    expect(t.deliverLines(id, ['a', 'b', 'c', 'd'])).toBe('ENGINE_PAYLOAD_TOO_LARGE');
-    expect(t.deliverLines(id, ['x'.repeat(11)])).toBe('ENGINE_PAYLOAD_TOO_LARGE');
-    expect(t.deliverLines(id, [42])).toBe('ENGINE_PAYLOAD_TOO_LARGE');
-    expect(t.deliverLines(id, 'abc')).toBe('ENGINE_PAYLOAD_TOO_LARGE');
-    expect(t.deliverLines(id, ['a', 'b', 'c'])).toBe('ok');
-    expect(t.deliverLines(id, ['a', 'b', 'c'])).toBe('ENGINE_PAYLOAD_TOO_LARGE'); // 6 > 5 per job
-    expect(t.deliverDone(id, '1,1 2,2 3,3 4,4')).toBe('ENGINE_PAYLOAD_TOO_LARGE');
-    expect(t.deliverDone(id, 'INFO X')).toBe('ENGINE_BAD_REQUEST');
-    expect(t.deliverDone(id, 'SWAP')).toBe('ok');
+    const id = t.send(request);
+    const seen = jest.fn();
+    t.onEvent(seen);
+    expect(t.deliverEvents(id, Array(4).fill(info()))).toBe('ENGINE_PAYLOAD_TOO_LARGE');
+    expect(t.deliverEvents(id, [info({ extra: 'x'.repeat(1024) })])).toBe('ENGINE_PAYLOAD_TOO_LARGE');
+    for (const e of [42, info({ sideToMove: 'black' }), info({ rank: 0 }), info({ winrate: NaN }),
+      info({ pv: [{ x: 15, y: 0 }] }), info({ score: { kind: 'bad' } })]) {
+      expect(t.deliverEvents(id, [info(), e])).toBe('ENGINE_BAD_REQUEST');
+    }
+    expect(seen).not.toHaveBeenCalled();
+    expect(t.deliverEvents(id, Array(3).fill(info()))).toBe('ok');
+    expect(t.deliverEvents(id, Array(3).fill(info()))).toBe('ENGINE_PAYLOAD_TOO_LARGE');
+    expect(t.deliverDone(id, 'x'.repeat(65))).toBe('ENGINE_PAYLOAD_TOO_LARGE');
+    expect(t.deliverDone(id, { x: -1, y: 2 })).toBe('ENGINE_BAD_REQUEST');
+    expect(t.deliverDone(id, { x: 3, y: 3 })).toBe('ok');
   });
 
   test('silent client: stop → no move → TIMEOUT → reset clears the job; one engine:stop; late lines dropped', async () => {
@@ -187,7 +182,7 @@ describe('ClientWasmTransport', () => {
     expect(r).toMatchObject({ ok: false, code: 'ENGINE_TIMEOUT' });
     expect(t.inFlight).toBeNull();
     expect(out.filter(([ev]) => ev === 'engine:stop')).toEqual([['engine:stop', { leaseId: 'L', jobId: job.jobId, hard: true }]]);
-    expect(t.deliverDone(job.jobId, '1,1')).toBe('stale');
+    expect(t.deliverDone(job.jobId, { x: 1, y: 1 })).toBe('stale');
   });
 
   test('client error mid-job → ENGINE_ERROR result, transport reusable', async () => {
@@ -199,7 +194,7 @@ describe('ClientWasmTransport', () => {
     expect(t.inFlight).toBeNull();
     const p2 = s.submit('hint', { state: base({ moves: [{ x: 7, y: 7 }] }) });
     const job2 = await nextJob();
-    t.deliverDone(job2.jobId, '6,6');
+    t.deliverDone(job2.jobId, { x: 6, y: 6 });
     expect(await p2).toMatchObject({ ok: true, result: { move: { x: 6, y: 6 } } });
   });
 
@@ -209,10 +204,10 @@ describe('ClientWasmTransport', () => {
     const validate = (x, y) => (occupied.has(`${x},${y}`) ? { error: 'occupied', code: 'CELL_TAKEN' } : {});
     const state = base({ moves: [{ x: 7, y: 7 }] });
     const p = s.playOpponent({ state, difficulty: 'easy' }, validate);
-    const j1 = await nextJob(); t.deliverDone(j1.jobId, '7,7');
+    const j1 = await nextJob(); t.deliverDone(j1.jobId, { x: 7, y: 7 });
     const j2 = await nextJob();
-    expect(j2.commands).toContain('YXBLOCK\n7,7\nDONE');
-    t.deliverDone(j2.jobId, '7,7');
+    expect(j2.request.options.rootExclusions.value).toEqual([{ x: 7, y: 7 }]);
+    t.deliverDone(j2.jobId, { x: 7, y: 7 });
     const r = await p;
     expect(r).toMatchObject({ ok: true, source: 'fallback', attempts: 2, reason: 'CELL_TAKEN' });
     expect(occupied.has(`${r.move.x},${r.move.y}`)).toBe(false);
@@ -229,13 +224,13 @@ describe('ClientWasmTransport multi variant (#408)', () => {
     const out = [];
     const m = new ClientWasmTransport({ leaseId: 'L', variant: 'multi', emit: (e, d) => out.push(d) });
     m.setReady({ cores: 4 });
-    m.send(['INFO RULE 0', 'YXNBEST 1']);
-    expect(out[0].commands).toEqual(['INFO THREAD_NUM 3', 'INFO RULE 0', 'YXNBEST 1']);
+    m.send(request);
+    expect(out[0].request.options.threadCount).toBe(3);
     const sOut = [];
     const s1 = new ClientWasmTransport({ leaseId: 'L', emit: (e, d) => sOut.push(d) });
     s1.setReady({ cores: 16 });
-    s1.send(['INFO RULE 0']);
-    expect(sOut[0].commands).toEqual(['INFO RULE 0']);
+    s1.send(request);
+    expect(sOut[0].request.options.threadCount).toBeUndefined();
     expect(new ClientWasmTransport({ leaseId: 'L', variant: 'bogus', emit: () => {} }).variant).toBe('single');
   });
 
@@ -247,9 +242,9 @@ describe('ClientWasmTransport multi variant (#408)', () => {
     const p = s.submit('analysis', { state: base({ moves: [{ x: 7, y: 7 }] }), deadlineMs: 500 });
     for (let i = 0; i < 100 && !out.some(([ev]) => ev === 'engine:stop'); i++) await new Promise((r) => setTimeout(r, 10));
     const stop = out.find(([ev]) => ev === 'engine:stop')[1];
-    expect(stop).toEqual({ leaseId: 'L', jobId: t.inFlight, command: 'YXSTOP' });
-    t.deliverLines(stop.jobId, ['INFO PV 0', 'INFO NUMPV 1', 'INFO EVAL 12', 'INFO BESTLINE 8,8', 'INFO PV DONE']);
-    t.deliverDone(stop.jobId, '8,8');
+    expect(stop).toEqual({ leaseId: 'L', jobId: t.inFlight, hard: false });
+    t.deliverEvents(stop.jobId, [info({ pv: [{ x: 8, y: 8 }] })]);
+    t.deliverDone(stop.jobId, { x: 8, y: 8 });
     const r = await p;
     expect(r.ok).toBe(true);
     expect(r.result.best.line[0]).toEqual({ x: 8, y: 8 });
@@ -264,7 +259,7 @@ describe('ClientWasmTransport multi variant (#408)', () => {
     const r = await s.submit('analysis', { state: base({ moves: [{ x: 7, y: 7 }] }), deadlineMs: 500 });
     expect(r.code).toBe('ENGINE_TIMEOUT');
     const stops = out.filter(([ev]) => ev === 'engine:stop').map(([, d]) => d);
-    expect(stops.map((d) => d.command || (d.hard && 'hard'))).toEqual(['YXSTOP', 'hard']);
+    expect(stops.map((d) => d.hard)).toEqual([false, true]);
     expect(stops[0].jobId).toBe(stops[1].jobId);
   });
 });

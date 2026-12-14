@@ -1,6 +1,6 @@
 'use strict';
 const { Purpose, playedMove, clampInt } = require('./Purpose');
-const { hasSpecialBoard } = require('../RuleMapper');
+const { hasSpecialBoard } = require('../Job');
 
 // Placeholder difficulty table (planning open question 3) — tune with real benchmarks.
 const DIFFICULTY = Object.freeze({

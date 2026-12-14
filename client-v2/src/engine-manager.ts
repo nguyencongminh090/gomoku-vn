@@ -16,8 +16,8 @@ export type StopReason = 'route' | 'user' | 'hidden' | 'stolen' | 'socket' | 'se
 export interface AnalysisResult {
   gameId?: string;
   ply: number; variant: string; threads: number;
-  best: { line: Cell[]; depth: number; winrateBlack: number | null; mateIn: number | null } | null;
-  stats: { totalNodes?: number; timeMs?: number; nps?: number } | null;
+  best: { line: Cell[]; depth: number; winrateBlack: number | null; mateIn: number | null; mateUnknown?: '+M*' | '-M*' | null } | null;
+  stats: { totalNodes?: number; timeMs?: number; nps?: number | null } | null;
 }
 export interface Host {
   state: string; leaseId: string | null; variant: string | null; worker: unknown; WorkerCtor: unknown;

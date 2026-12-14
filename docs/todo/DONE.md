@@ -1,3 +1,4 @@
+- ✅ **#644.** libgomo P4: replace RuleMapper/EngineOutputParser/normalizer with libgomo behind the off flag `[Model: Opus]` — [detail](docs/todo/F644-libgomo-p4-refactor.md)
 - ✅ **#643.** libgomo P3 spike: prove libgomo + Rapfi wasm matches the JS engine layer (gate for P4) `[Model: Sonnet]` — [detail](docs/todo/F643-libgomo-p3-spike.md)
 - ✅ **#642.** Tournament auto-pairing: move paired players straight to the match room without clicking Start `[Model: Opus]` — [detail](docs/todo/F642-auto-queue-move-to-match-room.md)
 - ✅ **#639.** 5 e2e specs fail on v2 (stale homepage title + 4 unknown) `[Model: Sonnet]` — [detail](F639-e2e-v2-stale-specs.md)

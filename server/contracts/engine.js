@@ -14,18 +14,18 @@ const { lenientObject } = require('./common-game');
 
 const engineRequestSchema = lenientObject(['purpose', 'gameId', 'variant', 'takeover']);
 const engineReadySchema = lenientObject(['leaseId', 'info']);
-const engineLineSchema = lenientObject(['leaseId', 'jobId', 'lines']);
-const engineDoneSchema = lenientObject(['leaseId', 'jobId', 'moveLine']);
+const engineEventSchema = lenientObject(['leaseId', 'jobId', 'events']);
+const engineDoneSchema = lenientObject(['leaseId', 'jobId', 'coord']);
 const engineErrorSchema = lenientObject(['leaseId', 'jobId', 'code']);
 
 /**
  * @typedef {import('zod').infer<typeof engineRequestSchema>} EngineRequestPayload
  * @typedef {import('zod').infer<typeof engineReadySchema>} EngineReadyPayload
- * @typedef {import('zod').infer<typeof engineLineSchema>} EngineLinePayload
+ * @typedef {import('zod').infer<typeof engineEventSchema>} EngineEventPayload
  * @typedef {import('zod').infer<typeof engineDoneSchema>} EngineDonePayload
  * @typedef {import('zod').infer<typeof engineErrorSchema>} EngineErrorPayload
  */
 
 module.exports = {
-  engineRequestSchema, engineReadySchema, engineLineSchema, engineDoneSchema, engineErrorSchema,
+  engineRequestSchema, engineReadySchema, engineEventSchema, engineDoneSchema, engineErrorSchema,
 };

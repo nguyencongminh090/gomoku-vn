@@ -5,11 +5,12 @@ const path = require('path');
 const DEFAULT_DIR = path.join(__dirname, '..', 'engine-files');
 const BUILD_ID = /^[0-9a-f]{12}$/;
 /** Files a lease may download. `multi` needs a cross-origin isolated page (SharedArrayBuffer, #408). */
+const GOMO = { gomoJs: 'gomo.js', gomoWasm: 'gomo.wasm', transport: 'worker_transport.js', profile: 'rapfi-v3.ext' };
 const VARIANTS = Object.freeze({
-  single: { js: 'rapfi-single-simd128.js', wasm: 'rapfi-single-simd128.wasm', data: 'rapfi-single-simd128.data' },
-  multi: { js: 'rapfi-multi-simd128.js', wasm: 'rapfi-multi-simd128.wasm', data: 'rapfi-multi-simd128.data' },
+  single: { ...GOMO, js: 'rapfi-single-simd128.js', wasm: 'rapfi-single-simd128.wasm', data: 'rapfi-single-simd128.data' },
+  multi: { ...GOMO, js: 'rapfi-multi-simd128.js', wasm: 'rapfi-multi-simd128.wasm', data: 'rapfi-multi-simd128.data' },
 });
-const FILE_NAME = /^rapfi-(single|multi)-simd128\.(js|wasm|data)$/;
+const FILE_NAME = /^(?:rapfi-(?:single|multi)-simd128\.(?:js|wasm|data)|gomo\.(?:js|wasm)|worker_transport\.js|rapfi-v3\.ext)$/;
 
 /**
  * Which build to serve: `buildId` if given and present, else the first `<hex12>` dir (sorted) that holds the

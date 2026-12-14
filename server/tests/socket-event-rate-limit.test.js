@@ -84,7 +84,7 @@ describe('createEventLimiter (token bucket)', () => {
   });
 
   test.each([
-    'disconnect', 'disconnecting', 'error', 'net:ping', 'engine:line', 'engine:request',
+    'disconnect', 'disconnecting', 'error', 'net:ping', 'engine:event', 'engine:request',
     'chat:message', 'tmatch:chat_message', 'room:react', 'private_message:send', 'lobby:online_query', 'lobby:rooms_query',
   ])('%s is exempt (never limited here)', (event) => {
     expect(bucketOf(event)).toBeNull();
@@ -221,7 +221,7 @@ describe('wrappedOn rate limit (#528)', () => {
   test('exempt events (chat, engine output) are never touched by the bucket', () => {
     const socket = connect(io);
     const chat = listen(socket, 'chat:message');
-    const line = listen(socket, 'engine:line');
+    const line = listen(socket, 'engine:event');
     for (let i = 0; i < 100; i++) { chat.fire({ text: 'x' }); line.fire({}); }
     expect(chat.handler).toHaveBeenCalledTimes(100);
     expect(line.handler).toHaveBeenCalledTimes(100);

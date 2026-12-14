@@ -14,9 +14,9 @@ export function EnginePanel({ gameId, boardSize, ply }: { gameId: string; boardS
   const r = ours ? engine.result.value : null;
   const active = ours && engine.active;
   const busy = state === 'loading' || state === 'searching';
-  const evalText = r?.best?.mateIn != null
+  const evalText = r?.best?.mateUnknown ?? (r?.best?.mateIn != null
     ? `M${r.best.mateIn > 0 ? '+' : ''}${r.best.mateIn}`
-    : (r?.best?.winrateBlack != null ? `${Math.round(r.best.winrateBlack * 100)}%` : null);
+    : (r?.best?.winrateBlack != null ? `${Math.round(r.best.winrateBlack * 100)}%` : null));
   return (
     <section class="v2-engine" data-testid="engine" data-state={state}>
       <div class="v2-row">

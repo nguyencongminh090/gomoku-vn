@@ -282,7 +282,7 @@ describe('engine access', () => {
     // Finish the first job and verify the lease accepts a new analyze afterwards.
     await new Promise((r) => setImmediate(r));
     expect(sent).toHaveLength(1);
-    realTransport.deliverDone(sent[0].data.jobId, '7,7');
+    realTransport.deliverDone(sent[0].data.jobId, { x: 7, y: 7 });
     expect(await p1).toMatchObject({ ok: true, ply: 1 });
   });
   test('analyze rejects with ENGINE_NOT_READY when transport.ready is false without reading DB', async () => {

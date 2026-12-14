@@ -451,6 +451,14 @@ describe('v2 Replay page (F594)', () => {
     expect(resEl.textContent).toContain('H8');
     expect(resEl.textContent).toContain('68%');
 
+    h.setAckHandler(async () => ({
+      ok: true, ply: 5, variant: 'multi', threads: 4, stats: null,
+      best: { line: [{ x: 7, y: 7 }], depth: 12, winrateBlack: 1, mateIn: null, mateUnknown: '+M*' },
+    }));
+    (document.querySelector('[data-testid=engine-run]') as HTMLButtonElement).click();
+    await flush(8);
+    expect(document.querySelector('[data-testid=engine-result]')?.textContent).toContain('+M*');
+
     // Another move of the same game does NOT dispose the engine.
     navigate('/replay/g1?move=6', { replace: true });
     await flush(3);

@@ -13,12 +13,45 @@ Status: design. TODO items #404–#407 written 2026-11-16 (docs/todo/F404–F407
 - Caro: exact-five blocked on both ends is not a win in both engine and server (agreed). Overline (6+) still differs: engine 6+ always wins, server also blocks it — rare, accepted for now; confirm when implementing.
 - Bot games always on WALL/portal boards → styles act. Swap2 out of scope. Scope now: research + know-how only (no build).
 
-## Remaining open questions
-1. Rating of bot games (unrated assumed, [backend-design §5](backend-design.md)).
-2. Serve engine files from Express or a Cloudflare gate (reuse `GomokuBoardSite/gate`)? Single-thread build first to avoid COOP/COEP blast radius.
-3. Difficulty table (STRENGTH/MAX_NODE per level).
-4. GPL: offering MINT-P source next to served WASM.
-5. Step 2 of the original task was cut off.
+## Owner direction 2026-12-14
+- Authorize each engine workflow separately. Limit abuse of platform resources. Leases stay disabled.
+- Verify the corresponding source package before any WASM release.
+- Step 2 (AI opponent, #407) is deferred, including bot rating and difficulty levels.
+- Owner chose A for #644. Run searches on client devices to keep CPU load off the web VPS. Express controls downloads and server jobs behind the existing Cloudflare Tunnel. Protocol secrecy cannot enforce revocation on downloaded copies.
+- P5 must define and verify the role/permission matrix before activation.
+
+## Approved roadmap and next discussion
+
+- [Product order](user_story.md) starts with #2 Accuracy check (Normal). #1 Post-game analysis and #3 AI player (Pro) have reserved architecture boundaries only.
+- [P5 decisions](p5-access-release.md) cover Normal access for signed-in accounts, restricted Lab, GPLv3 distribution with public versioned source, and lease-only memory with no HTTP caching. Keep the flag off.
+
+### Accuracy Check decisions
+
+- All signed-in, unlocked accounts can check any public completed game, regardless of participation. Guests cannot use Accuracy Check. No Pro subscription or individual grant required.
+- Choose Time or Nodes. Each analyzed move receives the full selected budget.
+
+| Preset | Time per move | Nodes per move |
+|---|---:|---:|
+| Fast | 5 s | 5,000,000 |
+| Medium | 30 s | 10,000,000 |
+| High | 60 s | 50,000,000 |
+
+The two columns are alternatives. Elapsed time for a node budget depends on device and position. Batching preserves each move’s individual budget.
+
+- Show both [Accuracy and Difficulty-adjusted Accuracy](accuracy-check.md#two-scores-per-player) per player. Keep objective Accuracy as the baseline. Include move-quality metrics, win rate and accuracy graphs by move, preset, analysis duration and engine version.
+- Save the last completed result locally in the browser only (option C). No server persistence or cross-device sync. Keep result data separate from lease-only engine files.
+- [Owner decision · 2026-12-14](accuracy-check.md#approved-baseline) selects fixed-budget winrate loss as the practical baseline and minimax proofs for tactical checks. The [pilot](accuracy-experiments.md#97-can-cheaper-exhaustive-replay-change-the-ranking) now covers 9.1–9.7. See the [current research direction](accuracy-math-handoff.md#current-direction--2026-12-14).
+- [Accuracy Check algorithm discussion](accuracy-check.md) is open. No scoring formula or implementation approved.
+- [Research handoff](accuracy-math-handoff.md) tracks the nine phases of mathematical research. Theory and validation design through phase 9 are documented. [Local experiments](accuracy-experiments.md) cover phases 9.1–9.5 through feasibility and power planning. Independent validation remains pending.
+
+### Implementation constraints
+
+P4 `server/engine/Job.js` passes both `maxNodes` and `turnTimeMs`. `AnalysisPurpose.js` caps each search at 5M nodes and 60 s. The existing v2 caller requests 2M nodes and 8 s. Validate any higher per-search caps for Accuracy separately. Keep a server deadline in node mode and distinguish early stops from reaching the requested budget.
+
+### Recommendations to validate
+
+- Scope browser results by account and game. Hide them on logout or account switch. Preserve the last completed result if a new run fails or is cancelled.
+- Measure search quality and duration across game lengths on single and multi. Check the lease lifetime against long runs before fixing quotas.
 
 ## Superseded (kept for history)
 
@@ -33,7 +66,7 @@ Status: design. TODO items #404–#407 written 2026-11-16 (docs/todo/F404–F407
 9. **GPL**: ship the MINT-P source with a server binary? Gate WASM to browsers as the site does?
 10. **Step 2** of the task ("2. ...") was truncated — what comes next?
 
-## Proposed sequencing (after answers)
+## Historical sequencing (superseded)
 1. Engine adapter module (spawn, serialized queue, config block, parse PV) + contract tests with a fake engine and one real-binary smoke test.
 2. Rule/constraint mapper (§4 table) with tests per rule/zone/distance.
 3. Pool + health/timeout/respawn + metrics.
