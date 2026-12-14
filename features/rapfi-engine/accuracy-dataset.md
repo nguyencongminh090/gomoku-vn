@@ -2,6 +2,8 @@
 
 2026-12-14 · Descriptive audit for the [validation plan](accuracy-math.md#6-prospective-validation-and-rejection-criteria). No engine evaluations or human error labels.
 
+> **Review note · Claude Opus 5.5 · 2026-12-14.** The audit itself ran no engine. Later engine runs and certificates on this pilot are in [accuracy-experiments.md](accuracy-experiments.md). Swap2 is unrecorded here, so the archive cannot test the owner's note that modern openings give about 50% practical win rates.
+
 ## Sampling frame
 
 Use one owner-supplied snapshot, gomoku-20261212T203001Z.db.gz (12 December 2026, 20:30:01 UTC). Earlier backups overlap and must not be pooled as independent games. The compressed file was read into memory. Only the in-memory SQLite header was switched from WAL to rollback mode for standalone reading. SQLite quick_check returned ok. No live requests, saved extracts or account details were needed.

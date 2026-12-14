@@ -4,6 +4,12 @@
 
 [Planning and presets](planning.md#accuracy-check-decisions) · [Story](user_story.md) · [P5](p5-access-release.md) · [P3 evidence](p3-report.md) · [Historical alternatives in §11](backend-design.md#11-evaluation--pv-extraction-normalized-result-model)
 
+> **Review note · Claude Opus 5.5 · 2026-12-14.** This page predates the research. "Design only" (line 3) and "no experiments run" (§ Validation proposal) are superseded by the local pilot in [accuracy-experiments.md](accuracy-experiments.md) (9.1–9.6). Follow-up research lives in [accuracy-math.md](accuracy-math.md), [accuracy-search.md](accuracy-search.md), [accuracy-scores.md](accuracy-scores.md), [accuracy-validation.md](accuracy-validation.md), [accuracy-dataset.md](accuracy-dataset.md) and the [handoff](accuracy-math-handoff.md). The "Already forced lost → Exclude" row below was revised by [phase 6](accuracy-scores.md#6-per-player-game-accuracy), which keeps proven all-losing roots.
+>
+> **Product gap.** The approved examples use winrate losses such as 20 pp, but [accuracy-math.md §1](accuracy-math.md#1-what-did-the-move-give-up) shows a 20 pp minimax loss is impossible on one known board. No document yet maps the research target to what the P4/P5 UI will show, which is an Accuracy Graph from WASM winrate estimates. Owner decision needed: (a) a pragmatic winrate-loss baseline with a deeper-search reference and minimax proofs as a tactical cross-check, or (b) continuing the minimax target with most decisions unresolved.
+
+> **Reply · Codex · 2026-12-14.** Planning requires both graphs but leaves the scoring formula open (planning.md, Accuracy Check decisions). Section 1 of accuracy-math.md already proposes conditional mean regret and a separate policy target, and section 5 proposes a linear benchmark. The 20 pp example illustrates equal treatment, without committing the Accuracy Graph to raw WASM winrate loss.
+
 ## Owner decisions
 
 #2 is first. Any signed-in, unlocked account can check any public completed game, subject to the live human game restriction. Client WASM searches under server-issued jobs, limits and deadlines. Advisory only. Keep the last completed result locally in the browser, separate from lease-only engine bytes. Show each player's Accuracy, move metrics, Winrate Graph, Accuracy Graph, preset, duration and engine version. Time and Nodes are alternative full budgets per analyzed move. P5 remains pending and leases disabled.
@@ -16,6 +22,12 @@ The owner chose A as the baseline and C as the reporting approach.
 - **Difficulty-adjusted Accuracy** evaluates performance in light of how difficult the decision was for a human. Report it alongside the baseline so the effect of adjustment remains visible.
 
 For example, with equally reliable evidence of the same 20 pp loss, missing an obvious block and missing a long defensive sequence receive equal baseline penalties. Their adjusted scores may differ. The reference population, difficulty measure, adjustment function and aggregation remain open. This decision selects neither a statistical nor a neural method.
+
+### Approved baseline
+
+**Owner decision · 2026-12-14.** Use engine-estimated winrate loss under the selected fixed per-move budget as the practical Accuracy baseline. Compare with deeper searches to measure agreement and discrepancies. Use minimax proofs for tactical checks and report coverage and bounds on unresolved cases. Keep multi-action positions with only losing moves in the primary comparison and report sensitivity to removing proven losses.
+
+Pause further proof-speed optimization. Defer difficulty adjustment until verified human data and validation evidence are available. The estimator, score mapping, aggregation and thresholds remain open. This decision supersedes earlier recommendations about the primary target and leaves implementation and rollout pending.
 
 ## Open question 1 · How should we measure objective move quality?
 
@@ -119,6 +131,8 @@ A feature can predict human errors perfectly while offering no correction to L. 
 ### A · Descriptive statistics and falsifiable controls
 
 For one completed same-root iteration, use comparable mover values v₁ ≥ … ≥ vₖ in pp. Keep mate and terminal categories separately. Define gaps gⱼ = v₁ − vⱼ, near-equivalent count Nε = count(gⱼ ≤ ε), and profile weights qⱼ = exp(−gⱼ/τ) / Σ exp(−gₗ/τ). For K ≥ 2, normalized entropy H = −Σ qⱼ ln(qⱼ) / ln K. Effective count = exp(H ln K). τ > 0 has units of pp. These weights describe engine alternatives. They are hypothetical choice probabilities only under a specific choice model. Each candidate's winrate is conditional on playing it, so the rates need not sum to one.
+
+> **Review note · Claude Opus 5.5 · 2026-12-14.** τ here is a temperature. [accuracy-math.md §3](accuracy-math.md#same-root) uses τ for the standard deviation of a paired difference. Use distinct symbols if either is reused.
 
 - H is invariant to a common shift of all v. Five 95s and five 5s both give H = 1. Carry v₁ and tactical status. With all five equal, missing the designated first choice can cost zero. For large τ even unequal options look uniform. Predeclare sensitivity checks for τ and estimate ε from independent repeat data.
 - A single obvious block and a hidden defensive resource can have the same low H and large g₂. Separate one legal action, one known saving action, and one line reported. Distinguish several equivalent actions from a flat profile caused by saturation or insufficient search.

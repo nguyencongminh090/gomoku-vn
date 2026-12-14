@@ -2,6 +2,8 @@
 
 Research proposal, 14 December 2026. All examples are synthetic. Retain the [phase 1 minimax target](accuracy-math.md) and the [phase 2 sampling limits](accuracy-dataset.md). The decision is whether a finite trace warrants a probability of loss. No search was run.
 
+> **Review note · Claude Opus 5.5 · 2026-12-14.** "No search was run" predates [9.2](accuracy-experiments.md#92-do-cold-searches-repeat), where native Rapfi searches were run locally.
+
 ## 3.1 Convergence
 
 Consider a decision drawn uniformly from eligible recorded decisions within one rule in a fixed period. This weights longer games more heavily. Fix its state, mover and action. Let T be either the optimal root utility or the utility of that action under optimal continuation, always for that mover. Treat the numeric engine output V as a candidate estimate on [0,1]. Its conversion to this scale does not establish that it estimates T. Analyze mate categories separately.

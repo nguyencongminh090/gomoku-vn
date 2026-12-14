@@ -40,6 +40,7 @@ The two columns are alternatives. Elapsed time for a node budget depends on devi
 
 - Show both [Accuracy and Difficulty-adjusted Accuracy](accuracy-check.md#two-scores-per-player) per player. Keep objective Accuracy as the baseline. Include move-quality metrics, win rate and accuracy graphs by move, preset, analysis duration and engine version.
 - Save the last completed result locally in the browser only (option C). No server persistence or cross-device sync. Keep result data separate from lease-only engine files.
+- [Owner decision · 2026-12-14](accuracy-check.md#approved-baseline) selects fixed-budget winrate loss as the practical baseline and minimax proofs for tactical checks. The [pilot](accuracy-experiments.md#97-can-cheaper-exhaustive-replay-change-the-ranking) now covers 9.1–9.7. See the [current research direction](accuracy-math-handoff.md#current-direction--2026-12-14).
 - [Accuracy Check algorithm discussion](accuracy-check.md) is open. No scoring formula or implementation approved.
 - [Research handoff](accuracy-math-handoff.md) tracks the nine phases of mathematical research. Theory and validation design through phase 9 are documented. [Local experiments](accuracy-experiments.md) cover phases 9.1–9.5 through feasibility and power planning. Independent validation remains pending.
 
