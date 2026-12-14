@@ -1,5 +1,7 @@
 # Objective Move Accuracy under uncertain evaluation
 
+Follow-up research in [phases 3–9](accuracy-math-handoff.md) revises the provisional exclusion of proven all-losing roots for matched comparisons. See [phase 6](accuracy-scores.md#6-per-player-game-accuracy).
+
 Research proposal · 2026-12-14 · [Mandate](accuracy-math-handoff.md) · [Approved scores](accuracy-check.md#two-scores-per-player) · [Presets](planning.md#accuracy-check-decisions)
 
 ## 1. What did the move give up?
