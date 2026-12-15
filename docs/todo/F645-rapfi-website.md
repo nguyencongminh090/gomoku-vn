@@ -1,5 +1,5 @@
 # F645 — Integrate Rapfi into the website for Accuracy Check
-**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution done. Package dcb888e6851d published on production 2026-12-15 (7d32bcd9), Tunnel check passed. Engine files and lease activation pending.
+**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution done. Package dcb888e6851d published on production 2026-12-15 (7d32bcd9), Tunnel check passed. Engine 72b5777a56c7 enabled on production 2026-12-15 on the owner's request. A signed-in run there is not verified yet.
 **Area:** `server/engine/`, `server/v2/engine-access.js`, `server/routes/engine-files.js`, `client-v2/src/`
 **From:** [Rapfi roadmap](../../features/rapfi-engine/planning.md), 2026-12-14   **Depends:** F644 (done), non-scoring workflow approved 2026-12-14
 
@@ -22,7 +22,7 @@ download controls and a way to check a completed game. Accuracy Check is the fir
 6. Prepare the P5 source package and verify both builds, licenses, model rights and a clean rebuild.
 
 ## Don't
-- Keep leases disabled. No publication or activation. Defer Pro analysis, AI opponent (#407), hints and puzzles.
+- Leases and publication were approved by the owner 2026-12-15. Defer Pro analysis, AI opponent (#407), hints and puzzles.
 - No VPS searches, server result storage or use of scores for ratings, moderation or cheat detection.
 
 ## Traps
