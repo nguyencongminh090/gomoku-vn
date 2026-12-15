@@ -99,7 +99,7 @@ scratch folder. Run from the application root after building client-v2.
 
 ```sh
 set -eu
-stage="$HOME/.local/share/gomoku-vn/review-72b5777a56c7-GtlF5U3G"
+stage="$HOME/.local/share/gomoku-vn/review-72b5777a56c7-W5xk7QtE"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 cp -R "$stage/engines" "$scratch/"
@@ -130,7 +130,7 @@ the source archive, since browser changes can leave the WASM hashes unchanged.
 Generate the draft outside the web root from the reviewed package with
 
 ```sh
-bash tools/stage-accuracy-offer.sh "$HOME/.local/share/gomoku-vn/review-72b5777a56c7-GtlF5U3G"
+bash tools/stage-accuracy-offer.sh "$HOME/.local/share/gomoku-vn/review-72b5777a56c7-W5xk7QtE"
 ```
 
 Only the printed leaf directory contains the proposed download files.
@@ -165,8 +165,12 @@ supersedes the open questions in the review notes below. Local changes made:
   The file is absent from the 35 commits of `rapfi-networks` on its default branch.
 - `dhbloo/rapfi` now redirects to `dotb1ue/rapfi`, GPL-3.0, "version 3 or later" in headers.
 
-The pinned archive `7f69d589e86a` and draft offer `E2iHm7RQ` predate these changes. Never publish
-them. Repackage from a commit so `client-stamp` names a real revision, then repin the stage script.
+Current package, built 2026-12-15 from 531b30fe, under `~/.local/share/gomoku-vn`:
+`accuracy-72b5777a56c7-dcb888e6851d.tar.gz`, review directory `review-72b5777a56c7-W5xk7QtE`,
+draft offer `offer-72b5777a56c7-tnB7x1Cb`. The clean rebuild matched the ten engine hashes and
+all seven offer checksums passed. Chromium passed Standard, Swap2 (5), watchdog and default
+runs with this engine. Earlier packages and offers have the old scope. Never publish them.
+Any later change to the archived files needs a new package and pin.
 Still open: vn2telex attribution.
 
 ### Review notes before the decision

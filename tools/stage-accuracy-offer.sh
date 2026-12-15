@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 build=72b5777a56c7
-archive=7f69d589e86ace27dea86828e3cd14ba05004b7d979d785507c078a7488027fe
+archive=dcb888e6851dab4110142882c853da2ae28d036eccacf393e2b030c242ce8b8a
 browser=405607abc23e8d19b1e34d47c001be32419797ea5f8a2be7c600550f2ee7b73c
 stage=$(realpath "${1:?provide the private review directory}")
 base=$(dirname "$stage")
