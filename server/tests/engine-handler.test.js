@@ -10,6 +10,8 @@ const EngineHandler = require('../socket/handlers/EngineHandler');
 const { LeaseManager } = require('../engine/LeaseManager');
 const { createEngineFilesRouter } = require('../routes/engine-files');
 
+const { ENGINE_OWNER_IDS } = require('../config');
+const OWNERS = ['u1', 'u2', 'u9', 'bob', 'a', 'b', 'c', 'd', 'e'];
 const { info } = require('./fixtures/engine/events');
 const BUILD = 'abcdef012345';
 let dir;
@@ -48,6 +50,7 @@ const base = () => ({ boardSize: 15, winningRule: 'freestyle', walls: [], portal
 let clock;
 beforeEach(() => {
   EngineHandler._reset();
+  for (const id of OWNERS) ENGINE_OWNER_IDS.add(id);
   clock = { t: 5_000_000 };
   EngineHandler._configure({
     enabled: true,
@@ -57,7 +60,32 @@ beforeEach(() => {
   });
   authorizeAll(() => true);
 });
-afterAll(() => EngineHandler._reset());
+afterAll(() => { EngineHandler._reset(); ENGINE_OWNER_IDS.clear(); });
+
+describe('#645 only listed accounts ever get the engine', () => {
+  test.each(['analysis', 'accuracy', 'hint', 'opponent'])('%s is refused before its authorizer runs', async (purpose) => {
+    const authorizer = jest.fn(() => true);
+    authorizeAll(authorizer);
+    const refused = { ok: false, code: 'ENGINE_FORBIDDEN' };
+    const payload = { purpose, gameId: 'g1', mode: 'time', preset: 'fast' };
+    expect(await fakeSocket('another-admin').request(payload)).toEqual(refused);
+    const guest = fakeSocket('u1');
+    guest.user.isGuest = true;
+    expect(await guest.request(payload)).toEqual(refused);
+    ENGINE_OWNER_IDS.clear();
+    expect(await fakeSocket('u1').request(payload)).toEqual(refused);
+    expect(authorizer).not.toHaveBeenCalled();
+  });
+  test('taking an account off the list ends its live lease', async () => {
+    const s = fakeSocket('u1');
+    const { leaseId } = await s.request({ purpose: 'analysis', gameId: 'g1' });
+    const lease = EngineHandler.getLeaseManager().owned(leaseId, s.id);
+    expect(EngineHandler.recheck(lease)).toBe(true);
+    ENGINE_OWNER_IDS.delete('u1');
+    expect(EngineHandler.recheck(lease)).toBe(false);
+    expect(s.last('engine:end')).toMatchObject({ leaseId });
+  });
+});
 
 describe('engine:request', () => {
   test('grant: lease id, token, stable build base + file names, single variant', async () => {
@@ -448,7 +476,7 @@ describe('GET /engine/p5/<build>/<file>', () => {
     try {
       const s = fakeSocket();
       const ask = () => s.request({ purpose: 'accuracy', gameId: 'other', preset: 'high', mode: 'nodes' });
-      expect(await s.request({ purpose: 'analysis', gameId: 'lab' })).toMatchObject({ ok: false });
+      expect(await fakeSocket('member').request({ purpose: 'accuracy', gameId: 'other', preset: 'high', mode: 'nodes' })).toMatchObject({ ok: false });
       const r = await ask();
       expect(r.ok).toBe(true);
       expect((await get('/' + BUILD + '/gomo.js', r.token)).status).toBe(200);

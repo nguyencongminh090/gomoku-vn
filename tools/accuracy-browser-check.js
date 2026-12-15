@@ -36,7 +36,8 @@ async function main() {
       started_at, ended_at, winner, reason, winning_rule) VALUES ('check645','test','Black','White',15,?,
       datetime('now','-1 minute'),datetime('now'),'BLACK','resign','freestyle')`).run(JSON.stringify(moves));
     browser = await launch('chromium');
-    const { page } = await member(browser, srv.url, p => p.on('pageerror', console.error), 'review');
+    const { page, user } = await member(browser, srv.url, p => p.on('pageerror', console.error), 'review');
+    require('../server/config').ENGINE_OWNER_IDS.add(user.userId); // the next page load connects as the owner
     page.setDefaultTimeout(20000);
     const panel = page.locator('.rp-accuracy');
     const downloads = [];

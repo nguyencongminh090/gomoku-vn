@@ -1,5 +1,9 @@
 # Accuracy Check private build review · 2026-12-14
 
+> **2026-12-15: no source offer is published.** The engine goes to the owner's own accounts only
+> ([design](../features/rapfi-engine/accuracy-requests.md)), so nothing is distributed and the route is gone. If the
+> WASM ever has to reach anyone else, publish the matching source first. The text below records the earlier offer.
+
 Keep the archive private. The site flag stays off. No source or binaries have been published by this task.
 
 ## Reproduction
@@ -124,7 +128,7 @@ port. Run that walkthrough on a separate port if the preview is active.
 
 ## Candidate review and source offer · 2026-12-15
 
-**Package `dcb888e6851d` approved by the owner and published 2026-12-15 with 7d32bcd9.** All seven
+**Package `dcb888e6851d` approved by the owner and published 2026-12-15 with 7d32bcd9, then withdrawn the same day with the engine.** Do not republish without the owner's decision on the fork source. All seven
 checksums matched through the Tunnel, anonymously, with leases off. The link beside the Accuracy download is
 `/source/accuracy/72b5777a56c7/dcb888e6851d/`. The second identifier pins
 the source archive, since browser changes can leave the WASM hashes unchanged.
@@ -156,11 +160,7 @@ supersedes the open questions in the review notes below. Local changes made:
 - `accuracy-placeholders.js` replaces the Pexels photo in the archive. The stage script
   refuses an archive that contains the original.
 - The Accuracy panel shows copyright, no warranty, the license and a source link to
-  `/source/accuracy/`. `server/routes/accuracy-source.js` redirects that to the newest entry of its
-  `OFFERS` list, anonymously and regardless of the lease flag. It answers 404 until the files are installed:
-  copy the offer's `source/accuracy/` contents to `server/source-files/accuracy/` (not in git) or set
-  `ACCURACY_SOURCE_DIR`. Do this before enabling leases. After publication, a new package is appended to
-  `OFFERS` and older published ones stay. A test ties the last entry to the pin in `stage-accuracy-offer.sh`.
+  `/source/accuracy/`. Both were removed later the same day.
 - Tranni22 (another person, 6 commits) has no surviving line in the licensed paths.
   Compared their added lines of 20+ characters, whitespace removed, with the working tree.
   Three matches remain, all in unlicensed server files.

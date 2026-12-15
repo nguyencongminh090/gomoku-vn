@@ -6,14 +6,10 @@
  * member < moderator < admin. Guests have no users row → no role.
  */
 
+const config = require('../config');
 const database = require('../db/database');
 
 const ROLES = ['member', 'moderator', 'admin'];
-
-const ENGINE_PERMISSIONS = {
-  'engine.accuracy': ROLES,
-  'engine.lab': ['admin'],
-};
 
 const PERMISSIONS = {
   'puzzle.review': ['moderator', 'admin'],
@@ -38,7 +34,10 @@ function can(userId, permission) {
 
 /** Permissions a user holds, for the client to decide which tabs to show (the server still gates each call). */
 function permissionsOf(userId) {
-  return Object.keys(PERMISSIONS).filter((p) => can(userId, p));
+  const list = Object.keys(PERMISSIONS).filter((p) => can(userId, p));
+  // Tied to the account, not to a role (#645).
+  if (config.ENGINE_OWNER_IDS.has(userId)) list.push('engine.run');
+  return list;
 }
 
-module.exports = { ENGINE_PERMISSIONS, ROLES, PERMISSIONS, roleOf, can, permissionsOf };
+module.exports = { ROLES, PERMISSIONS, roleOf, can, permissionsOf };

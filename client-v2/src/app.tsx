@@ -91,7 +91,7 @@ function StatusBanner() {
   return <div ref={el} id="status-banner" class="status-banner" aria-live="polite" />;
 }
 
-const ADMIN_TAB_PERMS = ['puzzle.review', 'cheat.review', 'rating.integrity', 'user.manage', 'club.manage', 'news.manage'] as const;
+const ADMIN_TAB_PERMS = ['engine.run', 'puzzle.review', 'cheat.review', 'rating.integrity', 'user.manage', 'club.manage', 'news.manage'] as const;
 
 interface AdminIdentity { role: string; permissions: string[] }
 type AdminMod = { default: ComponentType<AdminIdentity> };

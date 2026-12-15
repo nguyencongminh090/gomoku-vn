@@ -124,7 +124,7 @@ function cleanupUser(userId) {
 function recheck(lease) {
   const s = state.sessions.get(lease.id);
   try {
-    if (s && state.enabled && s.socket.connected && s.socket.sessionId === lease.sessionId
+    if (s && state.enabled && config.ENGINE_OWNER_IDS.has(lease.userId) && s.socket.connected && s.socket.sessionId === lease.sessionId
         && s.socket.user.userId === lease.userId && leaseManager().owned(lease.id, s.socket.id) === lease
         && currentBuild()?.buildId === lease.buildId
         && state.authorizers.get(lease.purpose)?.(s.context) === true) return true;
@@ -159,6 +159,8 @@ function register(io, socket) {
     try {
       if (!state.enabled) return reply({ ok: false, code: ERR.DISABLED });
       if (!allowRequest()) return reply({ ok: false, code: ERR.RATE_LIMITED });
+      // For every purpose, before its authorizer: the private build goes to the owner's accounts only (#645).
+      if (!user || user.isGuest || !config.ENGINE_OWNER_IDS.has(user.userId)) return reply({ ok: false, code: ERR.FORBIDDEN });
       const purpose = typeof p.purpose === 'string' ? p.purpose : '';
       const gameId = p.gameId == null ? null : String(p.gameId).slice(0, 64);
       if (!state.purposes.get(purpose)) return reply({ ok: false, code: ERR.UNKNOWN_PURPOSE });

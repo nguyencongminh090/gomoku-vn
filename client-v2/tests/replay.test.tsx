@@ -616,12 +616,8 @@ test('Accuracy shows assessed coverage, outward bounds and separate graphs with 
   expect(graphs[1]!.querySelectorAll('circle')).toHaveLength(7);
   expect(graphs[1]!.querySelectorAll('line')).toHaveLength(5);
   expect(panel.textContent).toContain('accuracy-v2');
-  // GPLv3 §5d: copyright, warranty disclaimer, license and source stay reachable from the panel.
-  const legal = panel.querySelector('.accuracy-legal')!;
-  expect(legal.textContent).toMatch(/Rapfi.*Play3CR/);
-  expect(legal.textContent).toMatch(/no warranty|không kèm bảo hành/);
-  expect([...legal.querySelectorAll('a')].map(a => a.getAttribute('href')))
-    .toEqual(['https://www.gnu.org/licenses/gpl-3.0.html', '/source/accuracy/']);
+  // #645: only the owner's browser gets the engine, so there is no source offer to show.
+  expect(panel.querySelector('a')).toBeNull();
   expect(panel.textContent).toMatch(/Unknown player · 2|Không rõ người đi · 2/);
   expect(panel.querySelector('.accuracy-player')?.textContent).toMatch(/93.3%.*3\/4.*70.0%–95.0%/);
   expect(panel.querySelectorAll('tbody tr')[4]?.textContent).toMatch(/External stop|Dừng từ bên ngoài/);
@@ -673,4 +669,86 @@ test('pending replay shows provisional placer, preserves v1 and rejects stale sa
   await flush();
   expect(result()).toBeNull();
   expect(localStorage.getItem(key)).toBe(legacy);
+});
+
+describe('#645 members ask, the owner runs', () => {
+  const member = { userId: 'm1', displayName: 'Member', isGuest: false };
+  const savedResult = () => ({ version: 'accuracy-v2', mode: 'time', preset: 'medium', seconds: 42,
+    readings: MOVES.map((m, ply) => ({ ply, total: MOVES.length, replayId: 'history', winrateBlack: .5, reached: true, build: 'B', variant: 'multi',
+      evidence: { color: m.color, actor: m.color, choices: 225 - ply, rule: 'freestyle', terminal: ply === 8 ? 1 : null },
+      stats: { reason: 'time', totalNodes: 10, timeMs: 30000 } })) });
+  const signIn = (user: any) => { h.setStoredUser(user); me.value = user; connect(); };
+  const mount = (asked: object, post: () => Response = () => new Response('{}')) => mountReplay('/replay/g1', {
+    '/api/games/g1': { body: { game: makeGame() } },
+    '/api/accuracy/games/g1': (_url: string, init?: RequestInit) => init?.method === 'POST' ? post() : new Response(JSON.stringify(asked)),
+  });
+  const panel = () => document.querySelector('.rp-accuracy');
+
+  test('a member sends a request and never sees the run controls', async () => {
+    signIn(member);
+    await mount({ canRequest: true, status: null, result: null },
+      () => new Response(JSON.stringify({ canRequest: true, status: 'pending', result: null })));
+    expect(panel()!.querySelector('select')).toBeNull();
+    const ask = panel()!.querySelector<HTMLButtonElement>('[data-testid=accuracy-ask]')!;
+    ask.click();
+    await flush();
+    expect(panel()!.querySelector('[data-testid=accuracy-ask]')).toBeNull();
+    expect(panel()!.textContent).toMatch(/Request sent|Đã gửi yêu cầu/);
+    expect(h.hosts).toHaveLength(0);
+  });
+  test('a result announced while the page is open replaces the waiting text', async () => {
+    signIn(member);
+    const answer: Record<string, unknown> = { canRequest: true, status: 'pending', result: null };
+    await mount(answer);
+    expect(panel()!.textContent).toMatch(/Request sent|Đã gửi yêu cầu/);
+    Object.assign(answer, { status: 'done', result: savedResult() });
+    const { notifications } = await import('../src/shell-store');
+    notifications.value = [{ id: 1, type: 'accuracy_done', payload: { game: { id: 'other' } } } as any];
+    await flush();
+    expect(panel()!.querySelector('.accuracy-result')).toBeNull();
+    notifications.value = [{ id: 2, type: 'accuracy_done', payload: { game: { id: 'g1' } } } as any];
+    await flush();
+    expect(panel()!.querySelectorAll('svg')).toHaveLength(2);
+    notifications.value = [];
+  });
+  test('a refused request shows why and can be retried', async () => {
+    signIn(member);
+    await mount({ canRequest: true, status: null, result: null },
+      () => new Response(JSON.stringify({ code: 'ACCURACY_LIMIT', error: 'x' }), { status: 429 }));
+    const ask = () => panel()!.querySelector<HTMLButtonElement>('[data-testid=accuracy-ask]')!;
+    ask().click();
+    await flush();
+    expect(panel()!.textContent).toMatch(/3 requests waiting|3 yêu cầu chờ/);
+    expect(ask().disabled).toBe(false);
+  });
+  test('the requester sees the saved result', async () => {
+    signIn(member);
+    await mount({ canRequest: true, status: 'done', result: savedResult() });
+    expect(panel()!.querySelectorAll('svg')).toHaveLength(2);
+    expect(panel()!.textContent).toContain('42 s');
+    expect(panel()!.querySelector('button')).toBeNull();
+  });
+  test('a result for another history is not shown', async () => {
+    signIn(member);
+    const result = savedResult();
+    result.readings.forEach((r) => { r.replayId = 'old'; });
+    await mount({ canRequest: true, status: 'done', result });
+    expect(panel()!.querySelector('.accuracy-result')).toBeNull();
+  });
+  test.each([
+    ['nothing to ask for', member, { canRequest: false, status: null, result: null }],
+    ['a guest', { ...member, isGuest: true }, { canRequest: true, status: null, result: null }],
+  ])('no panel: %s', async (_n, user, asked) => {
+    signIn(user);
+    await mount(asked);
+    expect(h.boards.length).toBeGreaterThan(0);
+    expect(panel()).toBeNull();
+  });
+  test('the owner gets the run controls and the saved result', async () => {
+    signIn({ ...member, accuracyEnabled: true });
+    await mount({ canRequest: true, status: 'done', result: savedResult() });
+    expect(panel()!.querySelectorAll('select')).toHaveLength(2);
+    expect(panel()!.querySelector('[data-testid=accuracy-ask]')).toBeNull();
+    expect(panel()!.textContent).toContain('42 s');
+  });
 });

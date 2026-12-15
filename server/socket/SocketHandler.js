@@ -843,7 +843,7 @@ function init(io) {
     // before any room state below, so the UI knows which player it is by the
     // time a room:joined arrives.
     socket.emit('session:me', {
-      ...(config.ENGINE_LEASES_ENABLED && !user.isGuest ? { accuracyEnabled: true } : {}),
+      ...(config.ENGINE_LEASES_ENABLED && !user.isGuest && config.ENGINE_OWNER_IDS.has(user.userId) ? { accuracyEnabled: true } : {}),
       userId: user.userId,
       displayName: user.displayName,
       isGuest: !!user.isGuest,

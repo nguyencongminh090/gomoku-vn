@@ -32,8 +32,8 @@
 .accuracy-result { display: grid; gap: 4px; margin-top: 8px; }
 .accuracy-result svg { width: 100%; }
 .accuracy-result { overflow-wrap: anywhere; }
-.accuracy-legal { display: grid; gap: 4px; margin-top: 8px; }
-.accuracy-legal a { color: inherit; text-decoration: underline; }
+.accuracy-ask { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
+.accuracy-ask p { margin: 0; }
 .accuracy-player { display: grid; padding-block: 4px; }
 .accuracy-result table { text-align: left; font-variant-numeric: tabular-nums; }
 .accuracy-result td, .accuracy-result th { padding: 4px; vertical-align: top; }
