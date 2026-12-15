@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 
 export type Color = 'BLACK' | 'WHITE';
 export type Side = 'black' | 'white';
-export interface User { userId: string; displayName: string; isGuest: boolean; expiresAt?: string }
+export interface User { accuracyEnabled?: boolean; userId: string; displayName: string; isGuest: boolean; expiresAt?: string }
 
 export interface TimerSync { black: number; white: number; activeColor: Side; deadline: number | null; serverTime: number; running: boolean }
 export interface Player { userId: string; displayName: string; color: Color | null }

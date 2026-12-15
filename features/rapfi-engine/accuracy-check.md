@@ -1,6 +1,6 @@
 # Accuracy Check · What does a good move preserve?
 
-2026-12-14 · Design only at P4 `7d2896ca`. Two metrics approved. Formulas, thresholds, search plan and exclusions remain open.
+2026-12-14 · [Accuracy v1](#accuracy-v1) is frozen for validation. Earlier discussion below is historical. Implemented locally. Release remains pending.
 
 [Planning and presets](planning.md#accuracy-check-decisions) · [Story](user_story.md) · [P5](p5-access-release.md) · [P3 evidence](p3-report.md) · [Historical alternatives in §11](backend-design.md#11-evaluation--pv-extraction-normalized-result-model)
 
@@ -28,6 +28,71 @@ For example, with equally reliable evidence of the same 20 pp loss, missing an o
 **Owner decision · 2026-12-14.** Use engine-estimated winrate loss under the selected fixed per-move budget as the practical Accuracy baseline. Compare with deeper searches to measure agreement and discrepancies. Use minimax proofs for tactical checks and report coverage and bounds on unresolved cases. Keep multi-action positions with only losing moves in the primary comparison and report sensitivity to removing proven losses.
 
 Pause further proof-speed optimization. Defer difficulty adjustment until verified human data and validation evidence are available. The estimator, score mapping, aggregation and thresholds remain open. This decision supersedes earlier recommendations about the primary target and leaves implementation and rollout pending.
+
+**Owner confirmation · 2026-12-14.** “I approve your Accuracy checking method.” Proceed with budget verification and the [comparison plan](p5-verification.md#scoring-decision-still-open). Compare consecutive and split searches experimentally before selecting an estimator. No numerical formula or thresholds were proposed in this approval exchange. See the [P5 comparison protocol](p5-protocol.md) for research eligibility and gates.
+
+### Accuracy v1
+
+**Decision for #645 · 2026-12-14.** Use consecutive estimates and an equal-weight
+linear score. This section supersedes earlier open choices for baseline scoring.
+It preserves the full selected budget per root, reuses the next evaluation and
+charges equal estimated losses equally. The [pilot](p5-verification.md#500k-extrapolation-pilot)
+does not establish estimator superiority. No extrapolated values enter the score.
+
+#### Move
+
+Use the same build, rules and preset throughout a game. Read unrounded Black
+winrate B in [0,1] before and after the placement. Set s = +1 for a Black move
+and −1 for White. Keep the signed change D for diagnostics.
+
+```text
+D = 100 × s × (B_before − B_after)
+loss_pp = max(0, D)
+move_accuracy = 100 − loss_pp
+```
+
+A gain earns 100 and cannot offset another loss. No dead zone, best-move bonus,
+difficulty weight or rounding before aggregation. Finite search noise can cause
+apparent losses even on a best move. The score measures estimated winrate
+preservation. It cannot establish human win probability or optimal play.
+
+#### Eligibility and gaps
+
+- Count each verified legal placement with at least two legal choices, including
+  multi-choice forced losses. A single legal choice supplies continuity only.
+- Apply the [P5 cap rules](p5-protocol.md#search-and-accounting) to both endpoints.
+  Flag valid early stops separately from full consumption. A missing shared root
+  leaves both adjacent changes unavailable. Keep gaps in the graph.
+- Use exact Black values 1, 0.5, 0 only for a rule-verified board win, draw or
+  loss respectively. Resignation, timeout and agreement add no decision.
+  Leave the last placement unscored if its playable successor lacks a search.
+  Keep skipped wall openings and other missing evaluations in coverage.
+- Attribute only verified actors. For Swap2 omit ambiguous placements from both
+  player denominators and report their count separately. Never infer opening
+  actors from final seats. Withhold player results if rule or actor evidence
+  cannot establish any eligible decisions for that player.
+
+#### Player
+
+Let n be eligible placements attributable to this player, m the number with
+valid endpoint pairs and S the sum of their move scores. Give each one equal
+weight, following the [game bounds](accuracy-scores.md#6-per-player-game-accuracy).
+
+- If m = n > 0, Accuracy = S / n.
+- If 0 < m < n, label S / m as Accuracy on assessed moves. Always show m/n,
+  exclusion reasons and the full eligible range [S/n, (S + 100 × (n − m))/n].
+  The range accounts only for missing scores. Never fill a gap or use its midpoint.
+- If m = 0, show unavailable. If n > 0 the range is [0,100].
+- Display percentages to one decimal, rounding bounds outward. Record scoring
+  version `accuracy-v1` separately from build and preset.
+
+Black 62% → 42% on Black's turn and Black 38% → 58% on White's turn both
+score 80. Black 42% → 62% on Black's turn scores 100. For one player with
+scores 80, 100 and one gap, show 90.0% on 2/3 and a range of 60.0–93.4%.
+A complete 100 pp reversal scores 0.
+
+Keep move labels and Difficulty-adjusted Accuracy deferred pending validation.
+See [local verification](p5-verification.md#accuracy-v1-local-verification). Review v1 against independent evidence before release. Keep leases off.
 
 ## Open question 1 · How should we measure objective move quality?
 

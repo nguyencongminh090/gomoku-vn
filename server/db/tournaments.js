@@ -224,11 +224,11 @@ function getPairingsByTournament(tournamentId) {
  *
  * @param {{ gameId, tournamentId, pairingId, gameIndex,
  *   players: Array<{id, name, color, isGuest, entryId}>, result: {winner, reason}|null,
- *   boardSize, ruleWall, rulePortal, moveHistory, walls, portals, startedAt, endedAt, winningRule }} game
+ *   boardSize, ruleWall, rulePortal, moveHistory, walls, portals, startedAt, endedAt, winningRule, openingRecord?: string|null }} game
  */
 function saveTournamentGame({
   gameId, tournamentId, pairingId, gameIndex, players, result,
-  boardSize, ruleWall, rulePortal, moveHistory, walls, portals, startedAt, endedAt, winningRule,
+  boardSize, ruleWall, rulePortal, moveHistory, walls, portals, startedAt, endedAt, winningRule, openingRecord = null,
 }) {
   const black = players.find((p) => p.color === 'BLACK');
   const white = players.find((p) => p.color === 'WHITE');
@@ -245,8 +245,8 @@ function saveTournamentGame({
     INSERT INTO tournament_games
       (id, tournament_id, pairing_id, game_index, black_entry_id, white_entry_id,
        black_player_name, white_player_name, winner, reason, board_size,
-       rule_wall, rule_portal, moves, walls, portals, started_at, ended_at, winning_rule)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       rule_wall, rule_portal, moves, walls, portals, started_at, ended_at, winning_rule, opening_record)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     gameId,
     tournamentId,
@@ -266,7 +266,8 @@ function saveTournamentGame({
     JSON.stringify(portals),
     startedAt,
     endedAt,
-    winningRule || null
+    winningRule || null,
+    openingRecord
   );
   logger.info(`[DB] Tournament game ${gameId} saved (pairing ${pairingId}, game ${gameIndex}).`);
 }
@@ -320,7 +321,10 @@ function getTournamentGameCount(tournamentId) {
  * @returns {object|undefined}
  */
 function getTournamentGameById(id) {
-  const row = stmt('SELECT * FROM tournament_games WHERE id = ?').get(id);
+  const row = stmt(`SELECT id, tournament_id, pairing_id, game_index, black_entry_id, white_entry_id,
+    black_player_name, white_player_name, winner, reason, board_size, rule_wall, rule_portal,
+    moves, walls, portals, started_at, ended_at, winning_rule, opening_record
+    FROM tournament_games WHERE id = ?`).get(id);
   if (!row) return row;
   row.moves = row.moves ? JSON.parse(row.moves) : [];
   row.walls = row.walls ? JSON.parse(row.walls) : [];

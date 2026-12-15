@@ -214,3 +214,15 @@ describe('GET /api/tournaments/:tournamentId/games', () => {
     expect(pagination.total).toBe(0);
   });
 });
+
+test('public tournament replay exposes provisional placement seats only', async () => {
+  database.db.prepare("UPDATE tournament_games SET winning_rule='standard', opening_record='swap2_pending', moves=? WHERE id='g-0'")
+    .run(JSON.stringify([{ x: 0, y: 0, color: 'BLACK' }, { x: 0, y: 1, color: 'WHITE' }]));
+  const { game } = await (await get('/api/tournament-games/g-0')).json();
+  expect(game).not.toHaveProperty('opening_record');
+  expect(game).not.toHaveProperty('black_entry_id');
+  expect(game).not.toHaveProperty('white_entry_id');
+  expect(game.provisional).toBe(true);
+  expect(game.placements[1]).toEqual({ actor: 'BLACK', beforeAssignment: true });
+  expect(game.moves[1].color).toBe('WHITE');
+});

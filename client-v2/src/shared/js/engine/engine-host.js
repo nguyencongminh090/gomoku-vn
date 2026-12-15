@@ -1,5 +1,5 @@
 // Server owns the lease and jobs. The classic Worker hosts libgomo and Rapfi.
-export const ENGINE_WORKER_URL = '/js/engine/engine.worker.js?v=4249a84a';
+export const ENGINE_WORKER_URL = '/js/engine/engine.worker.js?v=f20d84d8';
 export const ENGINE_TOKEN_HEADER = 'X-Engine-Token';
 const MAX_BATCH = 256; // = server CLIENT_LIMITS.eventsPerBatch
 const REQUEST_TIMEOUT_MS = 15000;
@@ -16,9 +16,6 @@ export function probeCapabilities(WA = globalThis.WebAssembly, g = globalThis) {
   const threads = !!(g && g.crossOriginIsolated === true && typeof g.SharedArrayBuffer === 'function');
   return { wasm: true, simd, threads };
 }
-
-// Engine files per URL for the life of the page: a respawn or a new lease never refetches.
-const fileCache = new Map();
 
 export class EngineHost {
   constructor(socket, opts = {}) {
@@ -44,13 +41,14 @@ export class EngineHost {
   _set(state) { this.state = state; this.onState(state); }
 
   /** → { ok:true, leaseId } | { ok:false, code } */
-  async start({ purpose, gameId = null, takeover = false }) {
+  async start({ purpose, gameId = null, takeover = false, mode = undefined, preset = undefined, source = undefined }) {
     if (this.state !== 'idle' && this.state !== 'ended') return { ok: false, code: 'ENGINE_HOST_BUSY' };
     const caps = this.probe();
     if (!caps.wasm || !caps.simd) return { ok: false, code: 'ENGINE_UNSUPPORTED' };
     const gen = this._gen;
     this._set('requesting');
     const req = { purpose, gameId, variant: caps.threads ? 'multi' : 'single' };
+    if (purpose === 'accuracy') Object.assign(req, { mode, preset, source });
     if (takeover) req.takeover = true;
     const grant = await this._request(req);
     if (gen !== this._gen) { // disposed while asking: hand a late lease straight back, start nothing
@@ -60,6 +58,7 @@ export class EngineHost {
     if (!grant || !grant.ok) { this._set('idle'); return { ok: false, code: (grant && grant.code) || 'ENGINE_REQUEST_FAILED' }; }
     this.leaseId = grant.leaseId;
     this.variant = grant.variant === 'multi' && caps.threads ? 'multi' : 'single'; // the server may downgrade
+    this._download = new AbortController();
     this._listen();
     this._set('loading');
     try {
@@ -82,19 +81,22 @@ export class EngineHost {
 
   _request(payload) {
     return new Promise((resolve) => {
-      const t = setTimeout(() => resolve({ ok: false, code: 'ENGINE_REQUEST_TIMEOUT' }), REQUEST_TIMEOUT_MS);
-      this.socket.emit('engine:request', payload, (res) => { clearTimeout(t); resolve(res); });
+      let expired = false;
+      const t = setTimeout(() => { expired = true; resolve({ ok: false, code: 'ENGINE_REQUEST_TIMEOUT' }); }, REQUEST_TIMEOUT_MS);
+      this.socket.emit('engine:request', payload, (res) => {
+        clearTimeout(t);
+        if (expired && res?.ok) this.socket.emit('engine:release', { leaseId: res.leaseId });
+        else resolve(res);
+      });
     });
   }
 
   async _fetchFiles(grant) {
     const get = async (name, kind) => {
       const url = grant.base + name;
-      if (fileCache.has(url)) return fileCache.get(url);
-      const res = await this.fetchImpl(url, { headers: { [ENGINE_TOKEN_HEADER]: grant.token }, credentials: 'same-origin' });
+      const res = await this.fetchImpl(url, { headers: { [ENGINE_TOKEN_HEADER]: grant.token }, credentials: 'same-origin', cache: 'no-store', signal: this._download.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status} ${name}`);
       const body = kind === 'text' ? await res.text() : await res.arrayBuffer();
-      fileCache.set(url, body);
       return body;
     };
     const f = grant.files;
@@ -169,7 +171,7 @@ export class EngineHost {
       this._flush();
       const jobId = this.jobId;
       this.jobId = null;
-      this.socket.emit('engine:done', { leaseId: this.leaseId, jobId, coord: msg.coord });
+      this.socket.emit('engine:done', { leaseId: this.leaseId, jobId, coord: msg.coord, finalStats: msg.finalStats });
       return;
     }
     this._batch.push(msg.event);
@@ -219,6 +221,9 @@ export class EngineHost {
   /** Terminate the worker, cancel a running start(), give the lease back and forget it. Safe to call repeatedly. */
   dispose() {
     this._gen++;
+    this._download?.abort();
+    this._download = null;
+    this._files = null;
     if (this.leaseId && this.socket.connected !== false) this.socket.emit('engine:release', { leaseId: this.leaseId });
     if (this._handlers) {
       for (const [ev, fn] of Object.entries(this._handlers)) this.socket.off(ev, fn);
@@ -234,4 +239,3 @@ export class EngineHost {
 }
 
 /** Test seam. */
-export function _clearFileCache() { fileCache.clear(); }

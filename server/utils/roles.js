@@ -10,6 +10,11 @@ const database = require('../db/database');
 
 const ROLES = ['member', 'moderator', 'admin'];
 
+const ENGINE_PERMISSIONS = {
+  'engine.accuracy': ROLES,
+  'engine.lab': ['admin'],
+};
+
 const PERMISSIONS = {
   'puzzle.review': ['moderator', 'admin'],
   'admin.access': ['moderator', 'admin'],
@@ -36,4 +41,4 @@ function permissionsOf(userId) {
   return Object.keys(PERMISSIONS).filter((p) => can(userId, p));
 }
 
-module.exports = { ROLES, PERMISSIONS, roleOf, can, permissionsOf };
+module.exports = { ENGINE_PERMISSIONS, ROLES, PERMISSIONS, roleOf, can, permissionsOf };

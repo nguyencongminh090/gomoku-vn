@@ -25,6 +25,11 @@ A common joint conditional model must satisfy the identity in expectation. Separ
 
 ## Locked design
 
+For #645 apply the [P5 protocol](p5-protocol.md) first. The calibrated primary
+comparison below remains deferred. The owner-approved practical comparison uses
+unsplit consecutive estimates against deeper searches. Split is an experimental
+secondary control only. P5 freezes the gates below for research use only.
+
 **Development.** Use only the [audited archive](accuracy-dataset.md) as a candidate. Start with explicit-rule Freestyle, then Standard separately. Verify replay, eligibility, rule parity and human status. Within development, use earlier games for fitting and later games for calibration. Withhold repeated rule-aware states and valid symmetries from novelty claims. Keep games intact. Freeze all features, models, calibration bins, reference budgets, review procedures, exclusion rules, missingness handling and decision thresholds before opening the final sample. If grouping or missing metadata defeats a split, report feasibility only.
 
 **Independent test.** Reserve a future authorized public completed-game period with no overlap with development and a later replication period. Sample whole games with known probabilities. Primary target is a decision-weighted mean in eligible Freestyle games without walls or portals, returning players allowed. Report familiar versus novel states separately. For an unseen-player test partition identities before selecting games, drop cross-partition games and quantify selection. Never claim independence from a date split alone. Keep both players, shared positions and method pairs together in independent blocks for inference. If overlap joins most games, limit reporting to descriptive bounds or plan new independent cohorts. The archive's two highly unequal account components cannot support a many-block approximation.

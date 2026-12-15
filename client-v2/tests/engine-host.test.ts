@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { EngineHost, _clearFileCache } from '../src/shared/js/engine/engine-host.js';
+import { EngineHost } from '../src/shared/js/engine/engine-host.js';
 
-afterEach(() => { vi.useRealTimers(); _clearFileCache(); });
+afterEach(() => { vi.useRealTimers(); });
 
 async function setup() {
   vi.useFakeTimers();
@@ -47,12 +47,26 @@ test('only current events flush before done and the timer is cleared', async () 
   const { worker, socket, host } = await setup();
   worker.onmessage({ data: { type: 'event', jobId: 'old', event: {} } });
   worker.onmessage({ data: { type: 'event', jobId: 'J', event: { rank: 1 } } });
-  worker.onmessage({ data: { type: 'done', jobId: 'J', coord: { x: 1, y: 2 } } });
+  const finalStats = { totalNodes: 5000012, timeMs: 7500, reason: 'nodes' };
+  worker.onmessage({ data: { type: 'done', jobId: 'J', coord: { x: 1, y: 2 }, finalStats } });
   vi.advanceTimersByTime(2500);
   expect(socket.emit.mock.calls.slice(-2)).toEqual([
     ['engine:event', { leaseId: 'L', jobId: 'J', events: [{ rank: 1 }] }],
-    ['engine:done', { leaseId: 'L', jobId: 'J', coord: { x: 1, y: 2 } }],
+    ['engine:done', { leaseId: 'L', jobId: 'J', coord: { x: 1, y: 2 }, finalStats }],
   ]);
   expect(worker.terminate).not.toHaveBeenCalled();
+  host.dispose();
+});
+
+test('ending a lease aborts its downloads, drops bytes and forces a fresh fetch', async () => {
+  const { host, fetchImpl, worker } = await setup();
+  const options = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+  expect(options.cache).toBe('no-store');
+  host.dispose();
+  expect(options.signal?.aborted).toBe(true);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(host._files).toBeNull();
+  await host.start({ purpose: 'analysis' });
+  expect(fetchImpl).toHaveBeenCalledTimes(14);
   host.dispose();
 });

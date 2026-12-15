@@ -58,12 +58,20 @@ async function addV2Handles(ctx: BrowserContext) {
 
 async function mockTurnstile(ctx: BrowserContext) {
   if (process.env.E2E_TURNSTILE !== '1') return;
-  await ctx.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `window.turnstile = { render(el, opts) {
+  function installFixture() {
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
+    (window as any).turnstile = { render(_el: Element, opts: any) {
       if (opts.sitekey === 'local-fixture' && opts.action === 'socket_ticket') opts.callback('local-response');
       else opts['error-callback']();
-    }, remove() {} };`,
+    }, remove() {} };
+  }
+  // WebKit can miss script interception when the guest login immediately navigates.
+  if (ctx.browser()?.browserType().name() === 'webkit') return ctx.addInitScript(installFixture);
+  await ctx.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', route => route.fulfill({
+    // Match the real script so Firefox can load it under COEP require-corp.
+    headers: { 'Cross-Origin-Resource-Policy': 'cross-origin' },
+    contentType: 'application/javascript',
+    body: `(${installFixture.toString()})();`,
   }));
 }
 

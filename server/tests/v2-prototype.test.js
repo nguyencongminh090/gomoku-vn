@@ -171,12 +171,15 @@ describe('engine access', () => {
   const database = require('../db/database');
   const { tournamentGameMap } = require('../socket/tournamentState');
   const user = { userId: 'u1' };
-  const ask = (gameId, purpose = 'analysis') => access.authorize({ user, purpose, gameId });
+  const ask = (gameId, purpose = 'analysis') => access.authorize({ user, purpose, gameId, socket: socket() });
   const game = (status, id = 'u1') => ({ status, players: [{ userId: id }, { userId: 'u2' }] });
   const row = { ended_at: '2026-01-01', board_size: 15, winning_rule: 'freestyle', walls: '[]', portals: null, moves: JSON.stringify([{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }]) };
   let room; let lease; let submit; let transport; let revoked;
 
   beforeEach(() => {
+    jest.spyOn(require('../managers/SessionManager'), 'getValidSession').mockReturnValue(user);
+    jest.spyOn(database, 'getUserById').mockReturnValue({ role: 'admin' });
+    jest.spyOn(EngineHandler, 'recheck').mockReturnValue(true);
     room = null; lease = { id: 'L', gameId: 'g1', userId: 'u1', purpose: 'analysis' }; revoked = [];
     submit = jest.fn(async () => ({ ok: true, result: { best: null, stats: { nps: 5 } } }));
     transport = { variant: 'multi', threads: 4, inFlight: null };
@@ -193,7 +196,158 @@ describe('engine access', () => {
     jest.spyOn(EngineHandler, 'getService').mockReturnValue({ submit, transport });
   });
   afterEach(() => { jest.restoreAllMocks(); tournamentGameMap.clear(); });
-  const socket = (id = 's1') => Object.assign(new EventEmitter(), { id, user });
+  const socket = (id = 's1') => Object.assign(new EventEmitter(), { id, user, sessionId: 'sid' });
+
+  const check = (over = {}) => access.authorize({ user, socket: socket(), gameId: 'g1', purpose: 'accuracy', mode: 'time', preset: 'fast', ...over });
+  test.each([
+    ['member', true, false], ['moderator', true, false], ['admin', true, true], ['unknown', false, false],
+  ])('P5 role %s for a public third-party game and Lab', (role, normal, lab) => {
+    database.getUserById.mockReturnValue({ role });
+    expect(check() === true).toBe(normal);
+    expect(ask('lab') === true).toBe(lab);
+    expect(ask('g1') === true).toBe(lab);
+  });
+  test('a separate member Lab grant is limited to the internal position', () => {
+    const grants = require('../config').ENGINE_LAB_USERS;
+    database.getUserById.mockReturnValue({ role: 'member' });
+    grants.add(user.userId);
+    try {
+      expect(ask('lab')).toBe(true);
+      expect(ask('g1')).toBe('ENGINE_FORBIDDEN');
+    } finally { grants.delete(user.userId); }
+    expect(ask('lab')).toBe('ENGINE_FORBIDDEN');
+  });
+  test('P5 fails closed for invalid sessions, guests, locks, missing accounts and lookup errors', () => {
+    const sessions = require('../managers/SessionManager');
+    for (const session of [null, { userId: 'u2' }, { ...user, isGuest: true }]) {
+      sessions.getValidSession.mockReturnValueOnce(session);
+      expect(check()).toBe('ENGINE_FORBIDDEN');
+    }
+    for (const account of [null, { role: 'admin', locked_at: 'today' }]) {
+      database.getUserById.mockReturnValueOnce(account);
+      expect(check()).toBe('ENGINE_FORBIDDEN');
+    }
+    database.getUserById.mockImplementationOnce(() => { throw new Error(); });
+    expect(check()).toBe('ENGINE_FORBIDDEN');
+  });
+  test('P5 rejects private, empty, unfinished, arbitrary and invalid targets', () => {
+    for (const color of ['WHITE', 'BLACK']) {
+      database.getGameById.mockReturnValueOnce({ ...row, moves: [{ x: 0, y: 0, color: 'BLACK' }, { x: 1, y: 1, color }] });
+      expect(check() === true).toBe(color === 'WHITE');
+    }
+    for (const over of [{ private: true }, { moves: '[]' }, { moves: '[{}]' }, { moves: 'invalid' }]) {
+      database.getGameById.mockReturnValueOnce({ ...row, ...over });
+      expect(check()).not.toBe(true);
+    }
+    for (const over of [{ gameId: 'lab' }, { gameId: 'open' }, { mode: 'both' }, { preset: 'max' }, { source: 'other' }]) {
+      expect(check(over)).not.toBe(true);
+    }
+    jest.spyOn(database, 'getTournamentGameById').mockReturnValue({ ...row, moves: JSON.parse(row.moves) });
+    expect(check({ source: 'tournament' })).toBe(true);
+    tournamentGameMap.set('m', { engine: game('ongoing') });
+    expect(check()).toBe(access.IN_LIVE_GAME);
+  });
+  test('Accuracy requires an explicit supported winning rule in both replay sources', () => {
+    const tournament = jest.spyOn(database, 'getTournamentGameById');
+    for (const source of [undefined, 'tournament']) {
+      const lookup = source ? tournament : database.getGameById;
+      for (const winning_rule of [null, undefined, '', 'unknown', 'renju', ['standard']]) {
+        lookup.mockReturnValueOnce({ ...row, winning_rule });
+        expect(check({ source })).toBe('ENGINE_RULE_UNSUPPORTED');
+      }
+      for (const winning_rule of ['freestyle', 'standard', 'caro']) {
+        lookup.mockReturnValueOnce({ ...row, winning_rule });
+        expect(check({ source })).toBe(true);
+      }
+    }
+  });
+  test('Accuracy requires distinct wall, portal and stone cells in both replay sources', () => {
+    const a = { x: 4, y: 5 }, b = { x: 5, y: 4 };
+    const tournament = jest.spyOn(database, 'getTournamentGameById');
+    for (const source of [undefined, 'tournament']) {
+      const lookup = source ? tournament : database.getGameById;
+      const layout = (walls, portals) => {
+        lookup.mockReturnValueOnce({ ...row, walls, portals });
+        return check({ source });
+      };
+      expect(layout([], [{ a, b }])).toBe(true);
+      for (const [walls, portals] of [
+        [[a, a], []], [[a], [{ a, b }]], [[], [{ a, b: a }]],
+        [[], [{ a, b }, { a: b, b: { x: 6, y: 6 } }]],
+        [[], [{ a: { x: 1, y: 1 }, b }]], [[], [{ a, b: { x: 3, y: 3 } }]],
+      ]) expect(layout(walls, portals)).toBe('ENGINE_BAD_STATE');
+    }
+  });
+  test.each([undefined, 'tournament'])('Accuracy checks wall openings for source %s', source => {
+    const lookup = source ? jest.spyOn(database, 'getTournamentGameById') : database.getGameById;
+    const walls = [{ x: 0, y: 0 }];
+    const valid = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 5, y: 4 }];
+    for (const [moves, expected] of [
+      [valid, true], [valid.slice(0, 1), true], [valid.slice(1), 'ENGINE_BAD_STATE'],
+      [[...valid.slice(0, 2), { x: 4, y: 4 }], 'ENGINE_BAD_STATE'],
+    ]) {
+      lookup.mockReturnValueOnce({ ...row, walls, moves });
+      expect(check({ source })).toBe(expected);
+    }
+  });
+  test('Accuracy leaves the wall zone opening blank and resumes at White', async () => {
+    Object.assign(lease, { purpose: 'accuracy', mode: 'time', preset: 'fast', nextPly: 0 });
+    database.getGameById.mockReturnValue({ ...row, walls: [{ x: 0, y: 0 }], moves: JSON.parse(row.moves).slice(0, 2) });
+    const next = () => access.analyze(socket(), { leaseId: 'L', gameId: 'g1' }, true);
+    expect(await next()).toMatchObject({ ok: true, ply: 0, total: 2, winrateBlack: null, reached: false });
+    expect(submit).not.toHaveBeenCalled();
+    expect(await next()).toMatchObject({ ok: true, ply: 1, total: 2 });
+    expect(submit.mock.calls[0][1].state.moves).toEqual([{ x: 1, y: 1 }]);
+    expect((await next()).code).toBe('ENGINE_STALE');
+  });
+
+  test('Accuracy pins replay evidence, rejects changed and post-win histories before submitting', async () => {
+    Object.assign(lease, { purpose: 'accuracy', mode: 'time', preset: 'fast', nextPly: 0 });
+    const next = () => access.analyze(socket(), { leaseId: 'L', gameId: 'g1' }, true);
+    const moves = Array.from({ length: 10 }, (_, i) => ({
+      x: 1 + Math.floor(i / 2), y: i % 2, color: i % 2 ? 'WHITE' : 'BLACK',
+    }));
+    database.getGameById.mockReturnValueOnce({ ...row, moves });
+    expect(await next()).toMatchObject({ ok: false, code: 'ENGINE_BAD_STATE' });
+    expect(submit).not.toHaveBeenCalled();
+    database.getGameById.mockReturnValueOnce({ ...row, moves: moves.slice(0, 9) });
+    expect(await next()).toMatchObject({ evidence: { actor: null, color: 'BLACK', choices: 225 } });
+    expect(await next()).toMatchObject({ ok: false, code: 'ENGINE_BAD_STATE' });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['opening', 'history', 'fallback'])('Accuracy rejects equal-length changes to %s', async change => {
+    const source = change === 'fallback' ? 'tournament' : undefined;
+    const game = { ...row, moves: [{ x: 0, y: 0, color: 'BLACK' }, { x: 1, y: 0, color: 'WHITE' }],
+      tournament_id: source ? 't' : null, opening_record: source ? null : 'ordinary' };
+    const rule_set = { ruleSwap2: false };
+    jest.spyOn(database, 'getTournamentById').mockReturnValue({ rule_set });
+    jest.spyOn(database, 'getTournamentGameById').mockReturnValue(game);
+    database.getGameById.mockReturnValue(game);
+    Object.assign(lease, { purpose: 'accuracy', source, mode: 'time', preset: 'fast', nextPly: 0 });
+    const context = { ...lease, socket: socket(), user };
+    const next = () => access.analyze(socket(), { leaseId: 'L', gameId: 'g1' }, true);
+    expect(access.authorize(context)).toBe(true);
+    expect(await next()).toMatchObject({ replayId: context.replayId, evidence: { actor: 'BLACK', beforeAssignment: false } });
+    if (change === 'opening') game.opening_record = 'swap2_pending';
+    if (change === 'history') game.moves[1].x++;
+    if (change === 'fallback') rule_set.ruleSwap2 = true;
+    expect(access.authorize(context)).not.toBe(true);
+    expect(await next()).toMatchObject({ ok: false, code: 'ENGINE_BAD_STATE' });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  test('Accuracy jobs advance only on current responses and never take client positions', async () => {
+    Object.assign(lease, { purpose: 'accuracy', mode: 'nodes', preset: 'high', nextPly: 0 });
+    const next = (over = {}) => access.analyze(socket(), { leaseId: 'L', gameId: 'g1', ...over }, true);
+    expect((await next({ ply: 2 })).ok).toBe(false);
+    expect((await next({ gameId: 'other' })).ok).toBe(false);
+    expect(await next()).toMatchObject({ ply: 0, total: 3, reached: false });
+    expect(submit.mock.calls[0][1].state.moves).toEqual([]);
+    EngineHandler.recheck.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    expect(await next()).toEqual({ ok: false, code: 'ENGINE_STALE' });
+    expect(lease.nextPly).toBe(1);
+  });
 
   test.each([['g1', true], ['lab', true], ['open', 'ENGINE_FORBIDDEN'], ['none', 'ENGINE_FORBIDDEN'], [undefined, 'ENGINE_FORBIDDEN'], [{}, 'ENGINE_FORBIDDEN']])(
     'saved game %p → %p', (id, want) => expect(ask(id)).toBe(want));
@@ -235,7 +389,7 @@ describe('engine access', () => {
     expect(revoked).toEqual([]);
     expect(submit).not.toHaveBeenCalled();
   });
-  test('#590: wire() sets only the analysis authorizer, before or after another purpose is wired', () => {
+  test('#590: wire() sets analysis and accuracy authorizers, before or after another purpose is wired', () => {
     jest.restoreAllMocks();
     EngineHandler._reset();
     const calls = [];
@@ -243,7 +397,7 @@ describe('engine access', () => {
     jest.spyOn(EngineHandler, 'setAuthorizer').mockImplementation((p, fn) => { calls.push(p); return real(p, fn); });
     const stop = access.wire(new EventEmitter());
     stop();
-    expect(calls).toEqual(['analysis']);
+    expect(calls).toEqual(['analysis', 'accuracy']);
     EngineHandler._reset();
   });
   test('authorize rejects unsupported winning rule (renju) and invalid saved board state up front', () => {

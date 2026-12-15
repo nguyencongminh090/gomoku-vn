@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { EngineTransport } = require('./EngineTransport');
 const { ERR, EngineError } = require('../constants');
 
-const { readInfo, cell } = require('../EngineEvent');
+const { readInfo, readFinal, cell } = require('../EngineEvent');
 
 const LIMITS = Object.freeze({ eventsPerBatch: 256, eventChars: 1024, eventsPerJob: 12000, moveChars: 64 });
 
@@ -100,12 +100,14 @@ class ClientWasmTransport extends EngineTransport {
     return 'ok';
   }
 
-  deliverDone(jobId, coord) {
+  deliverDone(jobId, coord, finalStats) {
     if (this.closed || !jobId || jobId !== this.inFlight) return 'stale';
     if (oversize(coord, this.limits.moveChars)) return ERR.TOO_LARGE;
     if (!cell(coord, this._size)) return ERR.BAD_REQUEST;
     this.inFlight = null;
-    this._fire({ kind: 'move', coord: { x: coord.x, y: coord.y } });
+    const move = { kind: 'move', coord: { x: coord.x, y: coord.y } };
+    if (finalStats !== undefined) move.finalStats = readFinal(finalStats);
+    this._fire(move);
     return 'ok';
   }
 

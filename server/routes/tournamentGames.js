@@ -18,6 +18,7 @@ const rateLimit = /** @type {typeof import('express-rate-limit').rateLimit} */ (
 const { ipKeyGenerator } = require('express-rate-limit');
 const { getClientIpFromReq } = require('../utils/get-client-ip');
 const database = require('../db/database');
+const { replayMetadata } = require('../managers/opening-record');
 const { replaySeats } = require('../managers/replay-seats');
 const { stmt } = require('../db/connection');
 const { verifyToken } = require('../middleware/auth');
@@ -136,7 +137,9 @@ router.get('/tournament-games/:id', (req, res, next) => {
       return res.status(404).json({ error: 'Không tìm thấy ván đấu.', code: 'GAME_NOT_FOUND' });
     }
     game.seats = replaySeats(game.id, database.getTournamentGameSeatUserIds(game.id)); // #500
-    res.json({ game });
+    const metadata = replayMetadata(game, database);
+    const { opening_record, black_entry_id, white_entry_id, ...replay } = game;
+    res.json({ game: { ...replay, ...metadata } });
   } catch (err) {
     return next(err);
   }

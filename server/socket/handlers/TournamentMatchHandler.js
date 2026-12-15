@@ -1,5 +1,6 @@
 // @ts-check
 'use strict';
+const { openingRecord } = require('../../managers/opening-record');
 
 /**
  * TournamentMatchHandler.js — drives GameEngine directly for a tournament
@@ -574,6 +575,7 @@ function _endMatch(io, tournamentId, pairingId, engineResult) {
       tournamentId,
       pairingId,
       gameIndex: pairing.games.length,
+      openingRecord: openingRecord(match.engine),
       players: match.engine.players.map((p) => ({
         id: p.userId,
         name: p.displayName,

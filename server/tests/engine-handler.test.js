@@ -28,6 +28,7 @@ function fakeSocket(userId = 'u1') {
   const serverOn = s.on.bind(s);
   s.id = `sock-${++n}`;
   s.user = { userId, displayName: userId, isGuest: false };
+  s.sessionId = 'sid';
   s.connected = true;
   s.sent = [];
   s.on = serverOn;
@@ -62,7 +63,7 @@ describe('engine:request', () => {
   test('grant: lease id, token, stable build base + file names, single variant', async () => {
     const s = fakeSocket();
     const r = await s.request({ purpose: 'analysis', gameId: 'g1' });
-    expect(r).toMatchObject({ ok: true, variant: 'single', base: `/engine/${BUILD}/` });
+    expect(r).toMatchObject({ ok: true, variant: 'single', base: `/engine/p5/${BUILD}/` });
     expect(r.files).toEqual({ gomoJs: 'gomo.js', gomoWasm: 'gomo.wasm', transport: 'worker_transport.js', profile: 'rapfi-v3.ext', js: 'rapfi-single-simd128.js', wasm: 'rapfi-single-simd128.wasm', data: 'rapfi-single-simd128.data' });
     expect(EngineHandler.getLeaseManager().verifyToken(r.token).id).toBe(r.leaseId);
   });
@@ -210,6 +211,38 @@ async function readyLease(s, purpose = 'hint', gameId = 'g1') {
 }
 
 describe('job flow', () => {
+  test('Accuracy keeps an active long replay after download expiry, rejects watchdog and stale totals', async () => {
+    const leases = new LeaseManager({ secret: 's', now: () => clock.t });
+    EngineHandler._configure({ leases });
+    const s = fakeSocket();
+    const r = await s.request({ purpose: 'accuracy', gameId: 'g1', mode: 'nodes', preset: 'high' });
+    const { leaseId } = r;
+    s.client('engine:ready', { leaseId });
+    const submit = () => EngineHandler.getService(leaseId).submit('accuracy', { state: base(), mode: 'nodes', preset: 'high' });
+    const done = (jobId, finalStats) => s.client('engine:done', { leaseId, jobId, coord: { x: 8, y: 8 }, finalStats });
+    const timeout = { reason: 'time', timeMs: 299970, totalNodes: 12000000 };
+    let previous;
+    for (let i = 0; i < 40; i++) {
+      const response = submit();
+      await tick();
+      clock.t += 60000;
+      leases.sweep();
+      const { jobId } = s.last('engine:job');
+      if (previous) done(previous, timeout);
+      const stats = { reason: 'nodes', timeMs: 60000, totalNodes: 50000000 + i };
+      done(jobId, stats);
+      expect(await response).toMatchObject({ ok: true, result: { stats, reached: true } });
+      previous = jobId;
+    }
+    expect(leases.verifyToken(r.token)).toBeNull();
+    const response = submit();
+    await tick();
+    done(s.last('engine:job').jobId, timeout);
+    expect(await response).toMatchObject({ ok: false, code: 'ENGINE_TIMEOUT' });
+    clock.t += leases.opts.idleTtlMs + 1;
+    expect(leases.owned(leaseId, s.id)).toBeNull();
+  });
+
   test('ready hook → job → line/done → result; jobs refused before ready', async () => {
     const hooks = [];
     const off = EngineHandler.onLeaseReady((x) => hooks.push(x.leaseId));
@@ -392,24 +425,71 @@ describe('lease end', () => {
   });
 });
 
-describe('GET /engine/<build>/<file>', () => {
+describe('GET /engine/p5/<build>/<file>', () => {
   let server; let url;
   beforeAll(async () => {
+    for (const ext of ['js', 'wasm', 'data']) fs.writeFileSync(path.join(dir, BUILD, 'rapfi-multi-simd128.' + ext), 'multi');
     const app = express();
     app.use('/engine', createEngineFilesRouter({ getLeaseManager: EngineHandler.getLeaseManager, dir }));
     server = http.createServer(app);
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    url = `http://127.0.0.1:${server.address().port}/engine`;
+    url = `http://127.0.0.1:${server.address().port}/engine/p5`;
   });
   afterAll(() => new Promise((r) => server.close(r)));
-  const get = (p, token) => fetch(url + p, { headers: token ? { 'X-Engine-Token': token } : {} });
+  const get = (p, token) => fetch(url + p, { headers: token ? { 'X-Engine-Token': token, Cookie: 'gvn_session=sid' } : {} });
 
-  test('valid token → file, wasm type, private immutable cache', async () => {
+  test('P5 rechecks a real Accuracy grant for downloads, ready and session loss', async () => {
+    const access = require('../v2/engine-access');
+    const database = require('../db/database');
+    const session = jest.spyOn(require('../managers/SessionManager'), 'getValidSession').mockReturnValue({ userId: 'u1', isGuest: false });
+    const account = jest.spyOn(database, 'getUserById').mockReturnValue({ role: 'member' });
+    jest.spyOn(database, 'getGameById').mockReturnValue({ board_size: 15, winning_rule: 'standard', ended_at: 'today', moves: '[{"x":7,"y":7}]' });
+    const stop = access.wire(new EventEmitter());
+    try {
+      const s = fakeSocket();
+      const ask = () => s.request({ purpose: 'accuracy', gameId: 'other', preset: 'high', mode: 'nodes' });
+      expect(await s.request({ purpose: 'analysis', gameId: 'lab' })).toMatchObject({ ok: false });
+      const r = await ask();
+      expect(r.ok).toBe(true);
+      expect((await get('/' + BUILD + '/gomo.js', r.token)).status).toBe(200);
+      account.mockReturnValue({ role: 'member', locked_at: 'today' });
+      expect((await get('/' + BUILD + '/gomo.js', r.token)).status).toBe(403);
+      expect(EngineHandler.getService(r.leaseId)).toBeNull();
+      account.mockReturnValue({ role: 'moderator' });
+      const next = await ask();
+      expect(next.ok).toBe(true);
+      session.mockReturnValue(null);
+      s.client('engine:ready', { leaseId: next.leaseId });
+      expect(EngineHandler.getService(next.leaseId)).toBeNull();
+      expect((await ask()).ok).toBe(false);
+    } finally { stop(); jest.restoreAllMocks(); }
+  });
+
+  test('a multi grant cannot download the single build', async () => {
+    const r = await fakeSocket().request({ purpose: 'analysis', variant: 'multi' });
+    expect(r.variant).toBe('multi');
+    expect((await get('/' + BUILD + '/rapfi-single-simd128.js', r.token)).status).toBe(403);
+    expect((await get('/' + BUILD + '/rapfi-multi-simd128.js', r.token)).status).toBe(200);
+  });
+
+  test('HEAD and range requests need the granting cookie, live policy and issued variant', async () => {
+    const r = await fakeSocket().request({ purpose: 'analysis' });
+    const path = url + '/' + BUILD + '/gomo.js';
+    const headers = { 'X-Engine-Token': r.token };
+    expect((await fetch(path, { method: 'HEAD', headers })).status).toBe(403);
+    expect((await fetch(path, { headers: { ...headers, Cookie: 'gvn_session=other', Range: 'bytes=0-2' } })).status).toBe(403);
+    expect((await fetch(path, { headers: { ...headers, Cookie: 'gvn_session=sid', Range: 'bytes=0-2' } })).status).toBe(206);
+    EngineHandler.setAuthorizer('analysis', () => false);
+    expect((await fetch(path, { method: 'HEAD', headers: { ...headers, Cookie: 'gvn_session=sid' } })).status).toBe(403);
+    expect(EngineHandler.getLeaseManager().get(r.leaseId)).toBeNull();
+  });
+
+  test('valid token → file, wasm type, private no-store', async () => {
     const r = await fakeSocket().request({ purpose: 'hint' });
     const res = await get(`/${BUILD}/rapfi-single-simd128.wasm`, r.token);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/wasm');
-    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(await res.text()).toBe('wasm-bytes');
   });
 
@@ -440,7 +520,7 @@ describe('GET /engine/<build>/<file>', () => {
   });
 
   test.each([
-    [`/${BUILD}/secret.txt`], [`/${BUILD}/rapfi-multi-simd128.wasm`], ['/000000000000/rapfi-single-simd128.js'],
+    [`/${BUILD}/secret.txt`], [`/${BUILD}/rapfi-unknown-simd128.wasm`], ['/000000000000/rapfi-single-simd128.js'],
     [`/${BUILD}/..%2Fsecret.txt`], ['/../package.json'],
   ])('unknown build/file %s → 404 even with a valid token', async (p) => {
     const r = await fakeSocket().request({ purpose: 'hint' });

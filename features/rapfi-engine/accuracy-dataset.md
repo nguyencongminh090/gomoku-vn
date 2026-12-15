@@ -33,3 +33,35 @@ Exclude 60 empty histories from the following counts. A move is a recorded place
 - For an archive-only pilot, estimate temporal transfer to later games with returning players allowed. Report overlap and group identical rule-aware positions. For a separate unseen-player test, partition IDs first, discard cross-partition games and measure retained coverage and selection bias before proceeding. If too few independent groups remain, defer that claim. Never treat 126,860 placements as independent observations.
 
 **Evidence boundary.** The archive identifies observed choices and recorded endings. It can support sampling and paired evaluation design. It cannot by itself identify either nested regret event, search error or human difficulty. No model was fitted or validated. No production crawl is needed for this feasibility assessment.
+
+## December 13 backup
+
+Owner-authorized local feasibility check for [P5 protocol v1](p5-protocol.md).
+Compared the December 12 snapshot above with `gomoku-20261213T203001Z.db.gz` in
+read-only in-memory SQLite. Both passed quick_check. All 3,948 previous game IDs
+remained with identical move blobs among 4,059 rows. No new tournament game IDs.
+The 111 new games ended between 20:48 UTC December 12 and 16:04 UTC December 13.
+All predate the December 14 protocol. No account details or game extracts saved.
+
+| New 19×19 Freestyle games | Games | Placements | Board wins | Timeouts | Resignations | Agreed draws |
+|---|---:|---:|---:|---:|---:|---:|
+| No walls or portals | 24 | 658 | 22 | 2 | 0 | 0 |
+| Walls only | 87 | 3,159 | 72 | 11 | 3 | 1 |
+| Total | 111 | 3,817 | 94 | 13 | 3 | 1 |
+
+Decoded all 111 histories with moves-codec. Counts and layout flags matched.
+GameEngine accepted all placements with alternating colors and reconstructed wall
+adjacency zones. Every board win matched the recorded winning color. No external
+ending had a terminal board. This does not verify external causes or opening actors.
+No exact ordered color and coordinate histories with identical serialized layouts
+repeated within the additions or matched previous 19×19 Freestyle games. This check
+does not establish novelty of prefixes or symmetry classes.
+
+Of 11 distinct recorded account IDs, 10 appeared in the earlier snapshot. Every new
+game involved a returning account. Both seats had IDs in 102 games. The 24 plain
+games involved just four IDs, three returning. Human participation remains unverified.
+
+**Zero primary games.** All additions predate the prospective period and fall outside
+15×15. The audit itself used no Rapfi searches or fitting. Both layouts subsequently
+entered the [19×19 development run](p5-verification.md#freestyle-19x19).
+Keep all 111 games out of independent samples.

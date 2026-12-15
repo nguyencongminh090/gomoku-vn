@@ -17,6 +17,11 @@ export async function waitForEmptyLobby(browser: Browser, timeoutMs = 90_000) {
     const page = await ctx.newPage();
     await authAsGuest(ctx, page, 'lobby-probe');
     await page.goto('/index.html#rooms');
+    // Before the first lobby snapshot, an unpopulated grid also has zero rows.
+    if (process.env.E2E_UI === 'v2') {
+      await page.locator('#room-list .vempty').waitFor({ state: 'attached', timeout: timeoutMs });
+      return;
+    }
     await page.locator('#room-list').waitFor({ state: 'attached' });
     await page.waitForFunction(
       () => document.querySelectorAll('#room-list .room-row').length === 0,

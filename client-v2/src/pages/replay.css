@@ -16,3 +16,26 @@
       "board err";
   }
 }
+
+.rp-accuracy {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-height: 35dvh;
+  overflow: auto;
+  border-radius: var(--m-r);
+  background: var(--c-surface-2);
+  padding: 8px 12px;
+}
+.rp-accuracy summary { cursor: pointer; font-weight: 700; }
+.accuracy-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.accuracy-controls select { min-height: 36px; font: inherit; color: inherit; background: var(--c-surface); border: 1px solid; border-radius: 6px; }
+.accuracy-result { display: grid; gap: 4px; margin-top: 8px; }
+.accuracy-result svg { width: 100%; }
+.accuracy-result { overflow-wrap: anywhere; }
+.accuracy-legal { display: grid; gap: 4px; margin-top: 8px; }
+.accuracy-legal a { color: inherit; text-decoration: underline; }
+.accuracy-player { display: grid; padding-block: 4px; }
+.accuracy-result table { text-align: left; font-variant-numeric: tabular-nums; }
+.accuracy-result td, .accuracy-result th { padding: 4px; vertical-align: top; }
+
+.rp-placement { min-width: 0; overflow-wrap: anywhere; }

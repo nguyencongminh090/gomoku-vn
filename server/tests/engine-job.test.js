@@ -57,3 +57,74 @@ describe('libgomo job requests', () => {
     expect(stateFromGame(g)).toMatchObject({ winningRule: 'caro', boardSize: 15, moves: [{ x: 7, y: 7 }] });
   });
 });
+
+test.each([['fast', 5000, 5000000], ['medium', 30000, 10000000], ['high', 60000, 50000000]])(
+  'Accuracy %s uses separate time and node budgets', (preset, time, nodes) => {
+    const job = mode => JobFactory.create(defaultRegistry().get('accuracy'), { state: { boardSize: 15 }, mode, preset });
+    expect(job('time').request.limits.turnTimeMs).toBe(time);
+    expect(job('time').request.limits.maxNodes).toBeUndefined();
+    expect(job('nodes').request.limits.maxNodes).toBe(nodes);
+    expect(job('nodes').deadlineMs).toBe(300000);
+    expect(() => job('both')).toThrow();
+  });
+
+test.each([1, 2, 3])('Accuracy applies wall distance through the third placement at ply %i', ply => {
+  const moves = [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 5, y: 4 }].slice(0, ply);
+  for (const walls of [[], [{ x: 0, y: 0 }]]) {
+    const { limits } = job('accuracy', base({ moves, walls }), { mode: 'time', preset: 'fast' }).request;
+    expect(limits.minSecondMoveDistance).toBe(walls.length && ply <= 2 ? 4 : undefined);
+  }
+});
+
+describe('Accuracy final counters', () => {
+  const { readFinal } = require('../engine/EngineEvent');
+  const parse = (mode, stats) => P.get('accuracy').parse([
+    { kind: 'pv', index: 0, numpv: 1, totalNodes: 0, timeMs: 0 },
+    { kind: 'move', finalStats: readFinal(stats) },
+  ], { mode, preset: 'fast' });
+
+  test.each([undefined, { reason: 'nodes', totalNodes: -1, timeMs: 1 },
+    { reason: 'bogus', totalNodes: 5000000, timeMs: 1 },
+    { reason: 'nodes', totalNodes: 5000000, timeMs: Infinity }])('never falls back to PV for %j', stats => {
+    expect(parse('nodes', stats)).toMatchObject({ stats: null, reached: false });
+  });
+  test.each([
+    ['nodes', 'nodes', 5000090, 8000, true], ['nodes', 'nodes', 4999999, 8000, false],
+    ['time', 'time', 400, 5000, true], ['time', 'managed', 400, 4800, false],
+    ['time', 'external', 400, 5001, false], ['time', 'trivial', 0, 0, false],
+    ['nodes', 'mate', 246, 1, false], ['nodes', 'singular', 100, 1, false],
+  ])('%s stopped by %s at %i nodes after %i ms', (mode, reason, totalNodes, timeMs, reached) => {
+    const stats = { reason, totalNodes, timeMs };
+    expect(parse(mode, { ...stats, extra: true })).toMatchObject({ stats, reached });
+  });
+  test('rejects final counts below the numeric PV', () => {
+    const result = P.get('accuracy').parse([
+      { kind: 'pv', index: 0, numpv: 1, totalNodes: 10, timeMs: 50 },
+      { kind: 'move', finalStats: { reason: 'managed', totalNodes: 9, timeMs: 5000 } },
+    ], { mode: 'time', preset: 'fast' });
+    expect(result).toMatchObject({ stats: null, reached: false });
+  });
+  test.each(['time', 'managed', 'external'])('node watchdog (%s) interrupts the run', reason => {
+    expect(() => parse('nodes', { reason, totalNodes: 1000, timeMs: 299990 })).toThrow(/ENGINE_TIMEOUT/);
+  });
+});
+
+test('Swap2 gives identical replay inputs for different opening actors', () => {
+  function replay(placeTwo) {
+    const g = new GameEngine({ roomId: 'r', boardSize: 15, winningRule: 'freestyle', ruleSwap2: true,
+      players: [{ userId: 'a' }, { userId: 'b' }] });
+    for (let x = 5; x <= 7; x++) expect(g.placeOpeningStone('a', x, 7).ok).toBe(true);
+    if (placeTwo) {
+      expect(g.swap2Choice('b', 'place').ok).toBe(true);
+      for (let x = 8; x <= 9; x++) expect(g.placeOpeningStone('b', x, 7).ok).toBe(true);
+      expect(g.swap2Choice('a', 'black').ok).toBe(true);
+    } else {
+      expect(g.swap2Choice('b', 'white').ok).toBe(true);
+      expect(g.makeMove('b', 8, 7).error).toBeUndefined();
+      expect(g.makeMove('a', 9, 7).error).toBeUndefined();
+    }
+    return { seats: g.players.map(p => p.color), moves: g.moveHistory.map(({ x,y,color }) => ({ x,y,color })) };
+  }
+  // B places stone five in the extended opening. A places it in ordinary play.
+  expect(replay(true)).toEqual(replay(false));
+});

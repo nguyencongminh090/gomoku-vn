@@ -46,7 +46,12 @@ export function connect(): SocketClientApi | null {
   client = SocketClient.shared();
   const s = client.socket;
   if (!s) { client = null; return null; }
-  s.on('session:me', (u?: User | null) => { me.value = GvnSession.getUser() ?? u ?? null; online.value = true; });
+  s.on('session:me', (u?: User | null) => {
+    const current = GvnSession.getUser() ?? u;
+    me.value = current && u?.userId === current.userId && u.accuracyEnabled
+      ? { ...current, accuracyEnabled: true } : current ?? null;
+    online.value = true;
+  });
   s.on('disconnect', () => { online.value = false; });
   for (const b of binders) b(client);
   // The handshake `page` is read on (re)connect; page:set (F586) updates the live socket on each route change.

@@ -144,11 +144,12 @@ describe('#500 seats on /api/games/:id', () => {
     database.saveGame(engineGame('g-ghost', [
       { id: 'user-gone', name: 'Gone', color: 'BLACK', isGuest: false },
       { id: BOB, name: 'Bob B', color: 'WHITE', isGuest: false },
-    ], { winningRule: 'standard' }));
+    ], { winningRule: 'standard', openingRecord: 'swap2_pending' }));
     database.db.pragma('foreign_keys = ON');
     const { game } = await getGame('/api/games/g-ghost');
     expect(game.seats.black).toBeNull();
     expect(game.seats.white.username).toBe('bob');
+    expect(game.placements[0]).toEqual({ actor: 'BLACK', beforeAssignment: true });
   });
 });
 
@@ -163,4 +164,25 @@ describe('#500 seats on /api/tournament-games/:id', () => {
     const { game } = await getGame('/api/tournament-games/tg-legacy');
     expect(game.seats).toEqual({ black: null, white: null });
   });
+});
+
+test('identical histories and ids in different sources retain distinct fifth placers after rename', async () => {
+  const players = [
+    { id: ALICE, entryId: 'e-alice', name: 'Twin', color: 'BLACK', isGuest: false },
+    { id: 'guest_y2', entryId: 'e-guest', name: 'Twin', color: 'WHITE', isGuest: true },
+  ];
+  const saved = engineGame('same', players, { winningRule: 'standard',
+    moveHistory: Array.from({ length: 5 }, (_, x) => ({ x, y: 7, color: x % 2 ? 'WHITE' : 'BLACK', timestamp: 1700000000000 + x })) });
+  database.saveGame({ ...saved, openingRecord: 'swap2_3_black' });
+  database.db.pragma('foreign_keys = OFF');
+  try {
+    database.saveTournamentGame({ ...saved, tournamentId: 't1', pairingId: 'p1', gameIndex: 2, openingRecord: 'swap2_5_black' });
+  } finally { database.db.pragma('foreign_keys = ON'); }
+  database.db.prepare("UPDATE users SET display_name='Renamed' WHERE id=?").run(ALICE);
+  const room = (await getGame('/api/games/same')).game;
+  const tournament = (await getGame('/api/tournament-games/same')).game;
+  expect(room.moves).toEqual(tournament.moves);
+  expect(room.replayId).not.toEqual(tournament.replayId);
+  expect(room.placements[4]).toEqual({ actor: 'BLACK', beforeAssignment: false });
+  expect(tournament.placements[4]).toEqual({ actor: 'WHITE', beforeAssignment: true });
 });

@@ -30,9 +30,9 @@ function saveGame(game) {
       (id, room_id, black_player_id, white_player_id,
        black_player_name, white_player_name,
        winner, winner_color, reason, board_size, rule_wall, rule_portal,
-       moves, walls, portals, started_at, ended_at, ranked, winning_rule, move_count)
+       moves, walls, portals, started_at, ended_at, ranked, winning_rule, move_count, opening_record)
     VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   // F521 expand step: the JSON above stays (rollback-safe); the binary copy is what reads prefer.
   const insertMoves = stmt('INSERT OR REPLACE INTO game_moves (game_id, data) VALUES (?, ?)');
@@ -84,7 +84,8 @@ function saveGame(game) {
       game.endedAt,
       game.ranked ? 1 : 0,
       game.winningRule || null,
-      Array.isArray(game.moveHistory) ? game.moveHistory.length : null
+      Array.isArray(game.moveHistory) ? game.moveHistory.length : null,
+      game.openingRecord ?? null
     );
     // After the games row: INSERT OR REPLACE on games cascades away any older game_moves row for this id.
     if (bin) insertMoves.run(game.gameId, bin);
@@ -255,7 +256,7 @@ function getGameById(gameId) {
     SELECT id, room_id, black_player_id, white_player_id,
            black_player_name, white_player_name,
            winner, winner_color, reason, board_size, rule_wall, rule_portal,
-           moves, walls, portals, winning_rule,
+           moves, walls, portals, winning_rule, opening_record,
            started_at, ended_at
     FROM games WHERE id = ?
   `).get(gameId);

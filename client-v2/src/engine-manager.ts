@@ -19,6 +19,13 @@ export interface AnalysisResult {
   best: { line: Cell[]; depth: number; winrateBlack: number | null; mateIn: number | null; mateUnknown?: '+M*' | '-M*' | null } | null;
   stats: { totalNodes?: number; timeMs?: number; nps?: number | null } | null;
 }
+export type Selection = { mode: 'nodes' | 'time'; preset: 'fast' | 'medium' | 'high'; source?: string };
+export type Seat = 'BLACK' | 'WHITE';
+export interface Evidence {
+  color: Seat | null; actor: Seat | null; choices: number; terminal: 0 | 0.5 | 1 | null;
+  rule: string; skipped?: boolean; beforeAssignment?: boolean;
+}
+export interface Reading { replayId?: string; evidence?: Evidence; ply: number; total: number; winrateBlack: number | null; reached: boolean; stats: { totalNodes: number; timeMs: number; reason: string } | null; build: string; variant: string }
 export interface Host {
   state: string; leaseId: string | null; variant: string | null; worker: unknown; WorkerCtor: unknown;
   start(o: { purpose: string; gameId: string; takeover?: boolean }): Promise<{ ok: boolean; code?: string; leaseId?: string }>;
@@ -54,7 +61,7 @@ export class EngineManager {
   get targetGameId(): string | null { return this.gameId.value; }
 
   /** → true when the engine is ready for `gameId`. */
-  async start(gameId: string, takeover = false): Promise<boolean> {
+  async start(gameId: string, takeover = false, selection?: Selection): Promise<boolean> {
     if (this.active) return false;
     const run = ++this.run;
     const t0 = performance.now();
@@ -76,7 +83,7 @@ export class EngineManager {
     this.host = host;
     let r: { ok: boolean; code?: string; leaseId?: string };
     try {
-      r = await host.start({ purpose: 'analysis', gameId, takeover });
+      r = await host.start({ purpose: selection ? 'accuracy' : 'analysis', gameId, takeover, ...selection });
     } catch {
       r = { ok: false, code: 'ENGINE_LOAD_FAILED' };
     }
@@ -85,6 +92,34 @@ export class EngineManager {
     this.loadMs = Math.round(performance.now() - t0);
     this.state.value = 'ready';
     return true;
+  }
+
+  async checkGame(gameId: string, selection: Selection, progress: (n: number) => void): Promise<Reading[] | null> {
+    if (!await this.start(gameId, false, selection)) return null;
+    const run = this.run;
+    const readings: Reading[] = [];
+    this.state.value = 'searching';
+    try {
+      do {
+        const r = await this.deps.request('v2:accuracy', { gameId, leaseId: this.host?.leaseId }, 315000);
+        if (run !== this.run) return null;
+        const first = readings[0];
+        if (!r?.ok || r.ply !== readings.length || !Number.isInteger(r.total) || r.total <= r.ply || r.total > 484
+            || (first && (r.replayId !== first.replayId || r.total !== first.total || r.build !== first.build || r.variant !== first.variant
+              || r.evidence?.rule !== first.evidence?.rule))) {
+          this.error.value = r?.code ?? 'ENGINE_ERROR';
+          return null;
+        }
+        readings.push(r);
+        progress(readings.length);
+      } while (readings.length < readings[0]!.total);
+      return readings;
+    } catch {
+      if (run === this.run) this.error.value = 'ENGINE_TIMEOUT';
+      return null;
+    } finally {
+      if (run === this.run) this.dispose('user');
+    }
   }
 
   async analyze(ply?: number): Promise<AnalysisResult | null> {
