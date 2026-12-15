@@ -124,7 +124,8 @@ port. Run that walkthrough on a separate port if the preview is active.
 
 ## Candidate review and source offer · 2026-12-15
 
-**Package `dcb888e6851d` approved by the owner 2026-12-15. Not published yet.** The link beside the Accuracy download is
+**Package `dcb888e6851d` approved by the owner and published 2026-12-15 with 7d32bcd9.** All seven
+checksums matched through the Tunnel, anonymously, with leases off. The link beside the Accuracy download is
 `/source/accuracy/72b5777a56c7/dcb888e6851d/`. The second identifier pins
 the source archive, since browser changes can leave the WASM hashes unchanged.
 Generate the offer outside the web root from the reviewed package with
