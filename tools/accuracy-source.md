@@ -125,7 +125,7 @@ port. Run that walkthrough on a separate port if the preview is active.
 ## Candidate review and source offer · 2026-12-15
 
 **Private draft.** The proposed link beside the Accuracy download is
-`/source/accuracy/72b5777a56c7/7f69d589e86a/`. The second identifier pins
+`/source/accuracy/72b5777a56c7/dcb888e6851d/`. The second identifier pins
 the source archive, since browser changes can leave the WASM hashes unchanged.
 Generate the draft outside the web root from the reviewed package with
 
@@ -155,7 +155,11 @@ supersedes the open questions in the review notes below. Local changes made:
 - `accuracy-placeholders.js` replaces the Pexels photo in the archive. The stage script
   refuses an archive that contains the original.
 - The Accuracy panel shows copyright, no warranty, the license and a source link to
-  `/source/accuracy/`. **That route does not exist yet.** Install it before enabling leases.
+  `/source/accuracy/`. `server/routes/accuracy-source.js` redirects that to the newest entry of its
+  `OFFERS` list, anonymously and regardless of the lease flag. It answers 404 until the files are installed:
+  copy the draft's `source/accuracy/` contents to `server/source-files/accuracy/` (not in git) or set
+  `ACCURACY_SOURCE_DIR`. Do this before enabling leases. After publication, a new package is appended to
+  `OFFERS` and older published ones stay. A test ties the last entry to the pin in `stage-accuracy-offer.sh`.
 - Tranni22 (another person, 6 commits) has no surviving line in the licensed paths.
   Compared their added lines of 20+ characters, whitespace removed, with the working tree.
   Three matches remain, all in unlicensed server files.
@@ -219,4 +223,4 @@ component notices. This review does not determine the legal boundary conclusivel
    the engine download and provide visible license, warranty and copying details
    in the client. Verify anonymous access through origin and Tunnel including
    after lease expiry. Compare every link and hash, and retain older offers.
-3. Keep activation separate. This script installs no route and changes no flag.
+3. Keep activation separate. This script installs no files on the site and changes no flag.

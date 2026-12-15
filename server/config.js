@@ -264,6 +264,8 @@ const ENGINE_LEASES_ENABLED   = process.env.ENGINE_LEASES_ENABLED === 'true';
 const ENGINE_FILES_DIR        = process.env.ENGINE_FILES_DIR || null;
 // Which build to hand out; null = the only/first `<hex12>` dir found in ENGINE_FILES_DIR.
 const ENGINE_BUILD_ID         = process.env.ENGINE_BUILD_ID || null;
+// Where `<build>/<archive>/` source offers live (tools/stage-accuracy-offer.sh output); null = server/source-files/accuracy.
+const ACCURACY_SOURCE_DIR     = process.env.ACCURACY_SOURCE_DIR || null;
 const ENGINE_MAX_LEASES       = parseInt(process.env.ENGINE_MAX_LEASES, 10) || 200;
 // Comma list of HTML paths served cross-origin isolated (COEP require-corp) so the multi-thread engine can run
 // there (#408). Empty by default: COEP blocks cross-origin subresources such as the Cloudflare beacon.
@@ -371,6 +373,7 @@ module.exports = {
   ENGINE_LAB_USERS,
   ENGINE_FILES_DIR,
   ENGINE_BUILD_ID,
+  ACCURACY_SOURCE_DIR,
   ENGINE_MAX_LEASES,
   ENGINE_ISOLATED_PAGES,
 };

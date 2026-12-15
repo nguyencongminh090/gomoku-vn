@@ -22,6 +22,7 @@ const path         = require('path');
 const config         = require('./config');
 const { cspDirectives, helmetOptions, ENGINE_WORKER_PATH, ENGINE_WORKER_CSP, parseIsolatedPages, isolationMiddleware } = require('./config/csp');
 const { createEngineFilesRouter } = require('./routes/engine-files');
+const { createAccuracySourceRouter } = require('./routes/accuracy-source');
 const EngineHandler = require('./socket/handlers/EngineHandler');
 const { staticOptions, socketIoClientOptions, setHtmlHeaders, REVALIDATE } = require('./config/staticCache');
 const logger         = require('./utils/logger');
@@ -176,6 +177,8 @@ app.use('/engine', createEngineFilesRouter({
   dir: config.ENGINE_FILES_DIR || undefined,
   buildId: config.ENGINE_BUILD_ID,
 }));
+// GPL source offer (#645): anonymous, up whether or not leases are enabled.
+app.use('/source/accuracy', createAccuracySourceRouter({ dir: config.ACCURACY_SOURCE_DIR || undefined }));
 
 // #415 socket-direct (off unless DIRECT_SOCKET_URL): the direct port serves socket.io only; page
 // navigations through Cloudflare get the route cookie (ticket) for eligible countries.
