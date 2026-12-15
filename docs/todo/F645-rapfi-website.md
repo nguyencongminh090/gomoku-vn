@@ -1,5 +1,5 @@
 # F645 — Integrate Rapfi into the website for Accuracy Check
-**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution, package approval and publication pending.
+**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution done. Package approval and publication pending.
 **Area:** `server/engine/`, `server/v2/engine-access.js`, `server/routes/engine-files.js`, `client-v2/src/`
 **From:** [Rapfi roadmap](../../features/rapfi-engine/planning.md), 2026-12-14   **Depends:** F644 (done), non-scoring workflow approved 2026-12-14
 

@@ -171,11 +171,14 @@ supersedes the open questions in the review notes below. Local changes made:
 
 Current package, built 2026-12-15 from 531b30fe, under `~/.local/share/gomoku-vn`:
 `accuracy-72b5777a56c7-dcb888e6851d.tar.gz`, review directory `review-72b5777a56c7-W5xk7QtE`,
-draft offer `offer-72b5777a56c7-tnB7x1Cb`. The clean rebuild matched the ten engine hashes and
+draft offer `offer-72b5777a56c7-oQCKTZ8S` (restaged for the vn2telex notice, replaces `tnB7x1Cb`). The clean rebuild matched the ten engine hashes and
 all seven offer checksums passed. Chromium passed Standard, Swap2 (5), watchdog and default
 runs with this engine. Earlier packages and offers have the old scope. Never publish them.
 Any later change to the archived files needs a new package and pin.
-Still open: vn2telex attribution.
+vn2telex attribution settled 2026-12-15. All four npm releases declare ISC in package.json. Neither they nor the
+upstream history contain a license file or copyright line. The 67 copied entries match 1.0.1 exactly. The
+[notice](accuracy-client-notices.md) states this and carries the ISC terms. The sealed archive keeps its shorter
+version with the same terms, and the offer's `notices.tar.gz` has the new one. No new package is needed.
 
 ### Review notes before the decision
 
@@ -199,7 +202,7 @@ component notices. This review does not determine the legal boundary conclusivel
   Emscripten and its runtime, LZ4, thread pool, zip/miniz and SIMDe source headers.
   The dynamic QR and profanity modules require a manual check beyond npm.
   vn2telex metadata identifies ISC and the author without a license file in the
-  upstream root. Verify the reconstructed attribution before publication.
+  upstream root. Attribution since verified, see the scope decision above.
 - [Solar](../docs/knowledge/ui-ux/flow-tabs.md) retains attribution and modification
   details. The [four illustrations](../features/home-redesign-v2/planning.md)
   have documented project provenance. The [phone photo](../docs/todo/F418-home-hero-photo-phone.md)

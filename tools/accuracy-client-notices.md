@@ -15,9 +15,15 @@ These components are outside the npm report. Retain their own terms.
 
 ## Vietnamese Telex mapping
 
-[hoangnguyennn/vn2telex](https://github.com/hoangnguyennn/vn2telex),
-ISC per package metadata. The package names the author without a copyright year.
-Standard [ISC terms](https://spdx.org/licenses/ISC.html) follow.
+[vn2telex](https://github.com/hoangnguyennn/vn2telex) 1.0.1 by hoangnguyennn,
+[published on npm](https://www.npmjs.com/package/vn2telex/v/1.0.1) in 2021.
+VN_TELEX_MAP in client-v2/src/shared/js/profanity-filter.js copies the 67 entries of
+its VN_TELEX_MAPPER table unchanged, apart from formatting. No other code is used.
+
+The package declares `"license": "ISC"` and `"author": "hoangnguyennn"` in package.json.
+It ships no license file or copyright line. Play3CR wrote the copyright line
+below from that author field and added the standard
+[ISC terms](https://spdx.org/licenses/ISC.html).
 
 Copyright (c) hoangnguyennn
 
