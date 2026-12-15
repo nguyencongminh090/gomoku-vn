@@ -73,4 +73,4 @@ add the origin to `CORS_ORIGIN` + restart if it serves the app → 20× curl loo
 `server/engine-files/<hex12>/` (rapfi-*.wasm/.js/.data) is gitignored, so `git pull` never brings it. To enable the engine on prod:
 `rsync -a server/engine-files/<hex12> deploy@$VPS:~/gomoku-vn/server/engine-files/` → VPS `.env` (§4): `ENGINE_FILES_DIR=/home/deploy/gomoku-vn/server/engine-files`,
 `ENGINE_LEASES_ENABLED=true`, optional `ENGINE_BUILD_ID=<hex12>` → restart (user's go). A new build = new hash dir; rsync it, switch `ENGINE_BUILD_ID`, restart; delete the old dir later.
-Source offer (#645) must answer before leases are enabled: rsync the approved offer's `source/accuracy/` contents → `server/source-files/accuracy/` on the VPS, then `/source/accuracy/` redirects to it. See `tools/accuracy-source.md`.
+The build is private GPL code: `ENGINE_OWNER_IDS=<user id,…>` must list only the owner's own accounts (empty = nobody gets it, whatever their role). Anyone else who receives the WASM is owed its source. See `features/rapfi-engine/accuracy-requests.md`.

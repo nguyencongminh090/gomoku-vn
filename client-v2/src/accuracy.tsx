@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { lang } from './i18n';
+import { lang, serverMessage } from './i18n';
 import { engine } from './engine';
 import { me } from './socket';
+import { notifications } from './shell-store';
 import type { Reading, Selection } from './engine-manager';
 import { scoreAccuracy, version, budgets, type Gap } from './accuracy-score';
 import { Button } from './ui';
@@ -29,20 +30,26 @@ function Graph({ title, values }: { title: string; values: (number | null)[] }) 
   </>;
 }
 
+/** A result that still fits this replay, or null. */
+function usable(r: any, count: number, replayId: string): Result | null {
+  if (!replayId || r?.version !== version || !presets.includes(r.preset) || !['nodes', 'time'].includes(r.mode)
+      || !Array.isArray(r.readings) || r.readings.length !== count
+      || !r.readings.every((v: Reading, i: number) => v?.replayId === replayId && v.ply === i && v.total === count
+        && (v.winrateBlack === null || (Number.isFinite(v.winrateBlack) && v.winrateBlack >= 0 && v.winrateBlack <= 1)))) return null;
+  return r;
+}
 function restore(key: string, count: number, replayId: string): Result | null {
-  try {
-    const r = JSON.parse(localStorage.getItem(key) ?? 'null');
-    if (!replayId || r?.version !== version || !presets.includes(r.preset) || !['nodes', 'time'].includes(r.mode)
-        || !Array.isArray(r.readings) || r.readings.length !== count
-        || !r.readings.every((v: Reading, i: number) => v?.replayId === replayId && v.ply === i && v.total === count
-          && (v.winrateBlack === null || (Number.isFinite(v.winrateBlack) && v.winrateBlack >= 0 && v.winrateBlack <= 1)))) return null;
-    return r;
-  } catch { return null; }
+  try { return usable(JSON.parse(localStorage.getItem(key) ?? 'null'), count, replayId); } catch { return null; }
 }
 
-export function Accuracy({ account, gameId, source, count, black, white, replayId, provisional }: { replayId: string; provisional?: boolean; black: string; white: string; account: string; gameId: string; source?: string; count: number }) {
+/** #645: the owner runs the check (`runner`), everyone else asks for it and reads the saved result. */
+interface Asked { canRequest: boolean; status: 'pending' | 'done' | 'declined' | null; result: unknown }
+
+export function Accuracy({ runner, account, gameId, source, count, black, white, replayId, provisional }: { runner: boolean; replayId: string; provisional?: boolean; black: string; white: string; account: string; gameId: string; source?: string; count: number }) {
   const key = 'gvn_accuracy_v2:' + JSON.stringify([account, source, gameId]);
-  const [result, save] = useState(() => restore(key, count, replayId));
+  const [result, save] = useState(() => runner ? restore(key, count, replayId) : null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [sending, setSending] = useState(false);
   const [mode, setMode] = useState<Selection['mode']>(result?.mode ?? 'time');
   const [preset, setPreset] = useState<Selection['preset']>(result?.preset ?? 'fast');
   const [progress, update] = useState<number | null>(null);
@@ -63,6 +70,40 @@ export function Accuracy({ account, gameId, source, count, black, white, replayI
     if (engine.targetGameId === gameId) engine.dispose('user');
   };
   useEffect(() => stop, []);
+  const url = `/api/accuracy/games/${encodeURIComponent(gameId)}`;
+  const accept = (a: Asked) => {
+    setAsked(a);
+    const saved = usable(a.result, count, replayId);
+    if (saved) save(saved);
+  };
+  // Ask again when this game's result is announced: its link only changes the hash for someone already on the page.
+  const notice = runner ? undefined : notifications.value.find(n => n.type === 'accuracy_done' && n.payload?.game?.id === gameId)?.id;
+  useEffect(() => {
+    let alive = true;
+    const at = generation.current;
+    fetch(url + (source ? `?source=${source}` : ''), { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then((a: Asked | null) => { if (alive && a && at === generation.current) accept(a); })
+      .catch(() => { /* the panel stays hidden for members */ });
+    return () => { alive = false; };
+  }, [notice]);
+  // Notices and the queue link to #accuracy, far below the board.
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (location.hash === '#accuracy' && (runner || asked)) box.current?.scrollIntoView?.({ block: 'center' });
+  }, [!!asked]);
+  async function ask() {
+    setSending(true);
+    notify('');
+    try {
+      const r = await fetch(url, { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source }) });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok) accept(body);
+      else notify(serverMessage(body) || (vi ? 'Không gửi được yêu cầu' : 'Could not send the request'));
+    } catch { notify(vi ? 'Không gửi được yêu cầu' : 'Could not send the request'); }
+    setSending(false);
+  }
   async function run() {
     const id = ++generation.current;
     notify('');
@@ -98,8 +139,17 @@ export function Accuracy({ account, gameId, source, count, black, white, replayI
     successor: 'Final position unsearched', stop: 'Unknown or mismatched stop', watchdog: 'Node watchdog',
     counters: 'Missing or inconsistent counters', pv: 'Missing evaluation', external: 'External stop',
   };
-  return <details class="rp-accuracy" data-testid="accuracy">
+  if (!runner && !asked?.canRequest && !asked?.status) return null;
+  return <details ref={box} class="rp-accuracy" data-testid="accuracy" open={location.hash === '#accuracy'}>
     <summary>{title}</summary>
+    {!runner ? !result && <div class="accuracy-ask">
+      {asked?.status === 'pending' ? <p role="status">{vi ? 'Đã gửi yêu cầu. Bạn sẽ nhận thông báo khi có kết quả.' : 'Request sent. You will be notified when the result is ready.'}</p>
+        : asked?.status === 'declined' ? <p role="status">{vi ? 'Yêu cầu này đã bị từ chối.' : 'This request was declined.'}</p>
+          : <>
+            <Button variant="primary" disabled={sending} data-testid="accuracy-ask" onClick={() => void ask()}>{vi ? 'Yêu cầu kiểm tra' : 'Request a check'}</Button>
+            <small role="status">{message || (vi ? 'Quản trị viên sẽ chạy và gửi kết quả cho bạn.' : 'An admin will run it and send you the result.')}</small>
+          </>}
+    </div> : <>
     <div class="accuracy-controls">
       <select aria-label={vi ? 'Giới hạn' : 'Budget'} disabled={busy} value={mode}
         onChange={e => setMode(e.currentTarget.value as Selection['mode'])}>
@@ -114,6 +164,7 @@ export function Accuracy({ account, gameId, source, count, black, white, replayI
         : <Button variant="primary" onClick={() => void run()}>{vi ? 'Chạy' : 'Run'}</Button>}
     </div>
     <small role="status">{busy ? progress + ' / ' + count : message || (progress !== null ? stopped : (vi ? 'Giới hạn cho mỗi nước' : 'Budget per move'))}</small>
+    </>}
     {result && <div class="accuracy-result">
       {scored ? <>
         <strong>{accuracy} · {version}</strong>
@@ -149,11 +200,5 @@ export function Accuracy({ account, gameId, source, count, black, white, replayI
         </tr>)}</tbody>
       </table>}
     </div>}
-    <small class="accuracy-legal">
-      <span>{vi ? 'Bản quyền © các tác giả Rapfi và Play3CR' : 'Copyright © Rapfi developers and Play3CR'}</span>
-      <span>{vi ? 'Phần mềm tự do, không kèm bảo hành. Bạn được phân phối lại theo ' : 'Free software with no warranty. You may redistribute it under the '}
-        <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL v3</a></span>
-      <a href="/source/accuracy/" target="_blank" rel="noopener">{vi ? 'Tải mã nguồn' : 'Get the source code'}</a>
-    </small>
   </details>;
 }

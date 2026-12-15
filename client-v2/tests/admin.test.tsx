@@ -537,3 +537,32 @@ describe('F598 admin tools parity', () => {
     expect(document.getElementById('ri-list')?.textContent).toContain('AwayGuy');
   });
 });
+
+describe('#645 accuracy queue', () => {
+  const item = { id: 7, gameId: 't/1', source: 'tournament', createdAt: '2026-12-15T00:00:00Z', black: 'An', white: 'Binh', moves: 31, requesters: ['Chi', 'Dung'] };
+  const setup = (perms: string[], queue: { items: object[] }) => vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const u = String(url);
+    if (u === '/api/admin/me') return jsonRes({ role: 'admin', permissions: perms });
+    if (u === '/api/accuracy/queue') return jsonRes({ items: queue.items, pagination: { page: 1, total: queue.items.length, totalPages: 1 } });
+    if (u === '/api/accuracy/queue/7/decline' && init?.method === 'POST') { queue.items = []; return jsonRes({ ok: true }); }
+    return jsonRes({});
+  });
+  test('lists requests, links to the replay panel and declines', async () => {
+    setup(['engine.run'], { items: [item] });
+    render(<App />, document.getElementById('app')!);
+    const row = await waitFor(() => document.querySelector('#adm-accuracy tbody tr'));
+    expect(row.textContent).toMatch(/An vs Binh.*31.*Chi, Dung/);
+    expect(row.querySelector('a')!.getAttribute('href')).toMatch(/\/replay\/t%2F1\?source=tournament#accuracy$/);
+    expect(document.querySelector('[data-tab=accuracy]')?.textContent).toMatch(/\(1\)/);
+    row.querySelector('button')!.click();
+    await waitFor(() => !document.querySelector('#adm-accuracy tbody tr'));
+    expect(document.querySelector('#adm-accuracy')?.textContent).toMatch(/Không có yêu cầu/);
+  });
+  test('another admin has no accuracy tab and never asks for the queue', async () => {
+    const spy = setup(ALL_PERMS, { items: [item] });
+    render(<App />, document.getElementById('app')!);
+    await waitFor(() => document.querySelector('[data-testid=admin-console] [role=tab]'));
+    expect(document.querySelector('[data-tab=accuracy]')).toBeNull();
+    expect(spy.mock.calls.some(([u]) => String(u).includes('/api/accuracy'))).toBe(false);
+  });
+});

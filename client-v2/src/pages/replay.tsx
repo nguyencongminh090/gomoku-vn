@@ -815,9 +815,9 @@ export default function Replay() {
             {ic('trash')}
             <span>{t('replay.delete_branch')}</span>
           </Button>
-          {user?.accuracyEnabled && !user.isGuest && game?.ended_at && game.id === gameId && game.replayId && game.moves.length > 0
+          {user && !user.isGuest && game?.ended_at && game.id === gameId && game.replayId && game.moves.length > 0
             && RULE_KEYS.has(game.winning_rule ?? '') && game.winning_rule !== 'renju' && (
-            <Accuracy key={JSON.stringify([user.userId, source, gameId, game.replayId])} account={user.userId} gameId={gameId} source={source} count={game.moves.length}
+            <Accuracy key={JSON.stringify([user.userId, source, gameId, game.replayId, !!user.accuracyEnabled])} runner={!!user.accuracyEnabled} account={user.userId} gameId={gameId} source={source} count={game.moves.length}
               black={blackLabel} white={whiteLabel} replayId={game.replayId} provisional={game.provisional} />
           )}
           <div id="replay-report" class="rp-report" hidden={!canReport}>

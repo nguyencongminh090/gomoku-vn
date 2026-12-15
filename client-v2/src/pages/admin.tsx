@@ -12,9 +12,10 @@ import { } from '../ui';
 import { PuzzlesTab } from '../admin/puzzles-tab';
 import { UsersTab } from '../admin/users-tab';
 import { IntegrityTab } from '../admin/integrity-tab';
+import { AccuracyTab } from '../admin/accuracy-tab';
 import { CheatTab, ClubsTab, NewsTab, ReportsTab } from '../admin/moderation-tabs';
 
-export type AdminTabId = 'puzzles' | 'reports' | 'cheat' | 'integrity' | 'users' | 'clubs' | 'news';
+export type AdminTabId = 'puzzles' | 'reports' | 'cheat' | 'integrity' | 'users' | 'clubs' | 'news' | 'accuracy';
 
 interface TabDef {
   id: AdminTabId;
@@ -31,6 +32,7 @@ const TABS: TabDef[] = [
   { id: 'users', perm: 'user.manage', labelKey: 'admin.tab_users' },
   { id: 'clubs', perm: 'club.manage', labelKey: 'lobby.clubs' },
   { id: 'news', perm: 'news.manage', labelKey: 'admin.tab_news' },
+  { id: 'accuracy', perm: 'engine.run', labelKey: 'admin.tab_accuracy', countUrl: '/api/accuracy/queue' },
 ];
 
 const loadAdminDict = async (l: Lang): Promise<Record<string, string>> =>
@@ -194,6 +196,11 @@ export default function AdminPage({ role, permissions }: AdminPageProps) {
       {mounted.has('news') && (
         <div class="adm-panel" hidden={active !== 'news'}>
           <NewsTab />
+        </div>
+      )}
+      {mounted.has('accuracy') && (
+        <div class="adm-panel" hidden={active !== 'accuracy'}>
+          <AccuracyTab onCount={updateCount('accuracy')} />
         </div>
       )}
     </main>

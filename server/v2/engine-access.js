@@ -4,8 +4,9 @@
 const { replayMetadata } = require('../managers/opening-record');
 const { replayEvidence } = require('./accuracy-replay');
 const sessions = require('../managers/SessionManager');
-const { ENGINE_LAB_USERS } = require('../config');
-const { ROLES, ENGINE_PERMISSIONS } = require('../utils/roles');
+const config = require('../config');
+const accuracyService = require('../managers/AccuracyService');
+const { ROLES } = require('../utils/roles');
 const { budget } = require('../engine/purposes/AccuracyPurpose');
 const database = require('../db/database');
 const roomManager = require('../managers/RoomManager');
@@ -62,6 +63,48 @@ function savedState(gameId, source, pin, verify = false) {
   return state;
 }
 
+const codeOf = (e) => ([ERR.BAD_STATE, ERR.RULE_UNSUPPORTED].includes(e?.code) ? e.code : ERR.FORBIDDEN);
+
+/** true | ERR code (or throws). `pin` = an Accuracy context that receives the replayId; null = plain analysis. */
+function checkReplay(gameId, source, pin) {
+  const state = savedState(gameId, source, pin);
+  if (!state || !state.moves.length) return ERR.FORBIDDEN;
+  // Pre-migration replays have no known rule. JobFactory's Freestyle default would change the game.
+  if (pin && (typeof state.winningRule !== 'string' || !Object.hasOwn(RULE_IDS, state.winningRule))) {
+    return ERR.RULE_UNSUPPORTED;
+  }
+  validateState(state);
+  const occupied = new Set();
+  const endpoints = state.portals.flatMap(({ a, b }) => [a, b]);
+  for (const c of [...state.walls, ...endpoints, ...state.moves]) {
+    const key = c.x + ',' + c.y;
+    if (occupied.has(key)) return ERR.BAD_STATE;
+    occupied.add(key);
+  }
+  if (pin && state.walls.length) {
+    // GameEngine.makeMove uses the eight neighbours and Chebyshev distance.
+    const [first, , third] = state.moves;
+    const distance = c => Math.max(Math.abs(c.x - first.x), Math.abs(c.y - first.y));
+    if (!state.walls.some(w => distance(w) === 1)
+        || (third && distance(third) < WALL_SECOND_MOVE_DISTANCE)) return ERR.BAD_STATE;
+  }
+  return true;
+}
+
+/** May this replay be checked at all, whoever runs it? → { replayId } | { code } */
+function accuracyTarget(gameId, source) {
+  const pin = {};
+  try {
+    const verdict = checkReplay(gameId, source, pin);
+    if (verdict !== true) return { code: verdict };
+    // The run also replays the moves. Refuse a broken history here instead of queueing it.
+    savedState(gameId, source, pin, true);
+    return { replayId: pin.replayId };
+  } catch (e) {
+    return { code: codeOf(e) };
+  }
+}
+
 function authorize(context) {
   const { user, socket, purpose, gameId, source, mode, preset } = context;
   try {
@@ -72,36 +115,13 @@ function authorize(context) {
     const session = sessions.getValidSession(socket.sessionId);
     if (!session || session.isGuest || session.userId !== user.userId) return ERR.FORBIDDEN;
     const account = database.getUserById(user.userId);
-    const roles = ENGINE_PERMISSIONS[accuracy ? 'engine.accuracy' : 'engine.lab'];
     if (!account || account.locked_at != null || !ROLES.includes(account.role)) return ERR.FORBIDDEN;
-    const labGrant = !accuracy && gameId === LAB_ID && ENGINE_LAB_USERS.has(user.userId);
-    if (!roles.includes(account.role) && !labGrant) return ERR.FORBIDDEN;
+    if (!config.ENGINE_OWNER_IDS.has(user.userId)) return ERR.FORBIDDEN;
     if (inLiveGame(user.userId)) return IN_LIVE_GAME;
     if (gameId === LAB_ID) return true;
-    const state = savedState(gameId, source, accuracy ? context : null);
-    if (!state || !state.moves.length) return ERR.FORBIDDEN;
-    // Pre-migration replays have no known rule. JobFactory's Freestyle default would change the game.
-    if (accuracy && (typeof state.winningRule !== 'string' || !Object.hasOwn(RULE_IDS, state.winningRule))) {
-      return ERR.RULE_UNSUPPORTED;
-    }
-    validateState(state);
-    const occupied = new Set();
-    const endpoints = state.portals.flatMap(({ a, b }) => [a, b]);
-    for (const c of [...state.walls, ...endpoints, ...state.moves]) {
-      const key = c.x + ',' + c.y;
-      if (occupied.has(key)) return ERR.BAD_STATE;
-      occupied.add(key);
-    }
-    if (accuracy && state.walls.length) {
-      // GameEngine.makeMove uses the eight neighbours and Chebyshev distance.
-      const [first, , third] = state.moves;
-      const distance = c => Math.max(Math.abs(c.x - first.x), Math.abs(c.y - first.y));
-      if (!state.walls.some(w => distance(w) === 1)
-          || (third && distance(third) < WALL_SECOND_MOVE_DISTANCE)) return ERR.BAD_STATE;
-    }
-    return true;
+    return checkReplay(gameId, source, accuracy ? context : null);
   } catch (e) {
-    return [ERR.BAD_STATE, ERR.RULE_UNSUPPORTED].includes(e?.code) ? e.code : ERR.FORBIDDEN;
+    return codeOf(e);
   }
 }
 
@@ -115,6 +135,17 @@ function position(gameId, askedPly, source) {
   const ply = Number.isInteger(askedPly) && askedPly >= 0 ? Math.min(askedPly, last) : last;
   state.moves = state.moves.slice(0, ply);
   return { state, ply };
+}
+
+/** Keeps this run's readings on the lease and saves them with the last one (#645). A run that stops early saves nothing. */
+function collect(lease, reading) {
+  if (reading.ply === 0) lease.readings = [];
+  lease.readings.push(reading);
+  if (lease.readings.length === reading.total) {
+    accuracyService.save({ gameId: lease.gameId, source: lease.source, replayId: lease.replayId, mode: lease.mode, preset: lease.preset,
+      seconds: Math.round((Date.now() - lease.startedAt) / 1000), readings: lease.readings });
+  }
+  return { ok: true, ...reading };
 }
 
 async function analyze(socket, payload, accuracy = false) {
@@ -140,13 +171,14 @@ async function analyze(socket, payload, accuracy = false) {
     catch { return { ok: false, code: ERR.BAD_STATE }; }
     if (!state) return { ok: false, code: ERR.BAD_STATE };
     const ply = lease.nextPly;
+    if (ply === 0) lease.startedAt = Date.now();
     total = state.moves.length;
     if (ply >= total) return { ok: false, code: ERR.STALE };
     // Rapfi cannot enforce the first-move zone (see EngineService.playOpponent).
     if (ply === 0 && state.walls.length) {
       lease.nextPly++;
-      return { ok: true, ply, total, build: lease.buildId, variant: lease.variant,
-        replayId: lease.replayId, evidence: lease.replay[ply], winrateBlack: null, reached: false, stats: null };
+      return collect(lease, { ply, total, build: lease.buildId, variant: lease.variant,
+        replayId: lease.replayId, evidence: lease.replay[ply], winrateBlack: null, reached: false, stats: null });
     }
     state.moves = state.moves.slice(0, ply);
     pos = { state, ply };
@@ -171,8 +203,8 @@ async function analyze(socket, payload, accuracy = false) {
   if (accuracy) {
     const { stats, reached = false } = r.result;
     lease.nextPly++;
-    return { ok: true, ply: pos.ply, total, build: lease.buildId, variant: lease.variant,
-      replayId: lease.replayId, evidence: lease.replay[pos.ply], winrateBlack: b?.evalBlack.winrate ?? null, reached, stats };
+    return collect(lease, { ply: pos.ply, total, build: lease.buildId, variant: lease.variant,
+      replayId: lease.replayId, evidence: lease.replay[pos.ply], winrateBlack: b?.evalBlack.winrate ?? null, reached, stats });
   }
   return {
     ok: true, ply: pos.ply, variant: service.transport.variant, threads: service.transport.threads || 1,
@@ -211,4 +243,4 @@ function wire(io) {
   return () => clearInterval(timer);
 }
 
-module.exports = { wire, authorize, analyze, sweep, inLiveGame, IN_LIVE_GAME };
+module.exports = { wire, authorize, accuracyTarget, analyze, sweep, inLiveGame, IN_LIVE_GAME };

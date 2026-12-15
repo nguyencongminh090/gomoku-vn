@@ -10,7 +10,7 @@
 import { batch, signal } from '@preact/signals';
 import { serverMessage, t } from './i18n';
 import { expectRoom } from './room-store';
-import { navigate, roomPath } from './router';
+import { navigate, replayPath, roomPath } from './router';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import type { Coded } from './types';
 
@@ -26,6 +26,7 @@ export interface NotifPayload {
   time?: string;
   rated?: boolean;
   games?: number;
+  game?: { id?: string; source?: string; black?: string; white?: string };
 }
 
 export interface NotifItem {
@@ -181,6 +182,7 @@ export function notifText(n: NotifItem): string {
   const vars: Record<string, string | number> = { name: p.from?.displayName ?? '' };
   if (p.club?.name) vars.club = p.club.name;
   if (p.roomName) vars.room = p.roomName;
+  if (p.game) Object.assign(vars, { black: p.game.black, white: p.game.white });
   if (p.event?.title) {
     vars.event = p.event.title;
     if (p.event.startsAt) {
@@ -194,6 +196,7 @@ export function notifTarget(n: NotifItem): string {
   const p = n.payload ?? {};
   if (n.type === 'friend_accepted' && p.from?.username) return `/u/${encodeURIComponent(p.from.username)}`;
   if (n.type === 'challenge_accepted' && p.roomId) return roomPath(p.roomId);
+  if (n.type === 'accuracy_done' && p.game?.id) return `${replayPath(p.game.id, p.game.source === 'tournament' ? { source: 'tournament' } : {})}#accuracy`;
   if (n.type.startsWith('club_') && p.club?.slug) return `/c/${encodeURIComponent(p.club.slug)}${CLUB_HASH[n.type] ?? ''}`;
   if (n.type === 'dm' && p.from?.username) return `/social.html#dm=${encodeURIComponent(p.from.username)}`;
   return '/social.html';

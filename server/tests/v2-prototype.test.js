@@ -165,6 +165,8 @@ describe('#589 static shell', () => {
 });
 
 describe('engine access', () => {
+  const { ENGINE_OWNER_IDS } = require('../config');
+  const accuracy = require('../managers/AccuracyService');
   const access = require('../v2/engine-access');
   const EngineHandler = require('../socket/handlers/EngineHandler');
   const roomManager = require('../managers/RoomManager');
@@ -177,6 +179,8 @@ describe('engine access', () => {
   let room; let lease; let submit; let transport; let revoked;
 
   beforeEach(() => {
+    ENGINE_OWNER_IDS.add(user.userId);
+    jest.spyOn(accuracy, 'save').mockImplementation(() => {});
     jest.spyOn(require('../managers/SessionManager'), 'getValidSession').mockReturnValue(user);
     jest.spyOn(database, 'getUserById').mockReturnValue({ role: 'admin' });
     jest.spyOn(EngineHandler, 'recheck').mockReturnValue(true);
@@ -195,27 +199,40 @@ describe('engine access', () => {
     jest.spyOn(EngineHandler, 'revokeLease').mockImplementation((id) => revoked.push(id));
     jest.spyOn(EngineHandler, 'getService').mockReturnValue({ submit, transport });
   });
-  afterEach(() => { jest.restoreAllMocks(); tournamentGameMap.clear(); });
+  afterEach(() => { jest.restoreAllMocks(); tournamentGameMap.clear(); ENGINE_OWNER_IDS.clear(); });
   const socket = (id = 's1') => Object.assign(new EventEmitter(), { id, user, sessionId: 'sid' });
 
   const check = (over = {}) => access.authorize({ user, socket: socket(), gameId: 'g1', purpose: 'accuracy', mode: 'time', preset: 'fast', ...over });
-  test.each([
-    ['member', true, false], ['moderator', true, false], ['admin', true, true], ['unknown', false, false],
-  ])('P5 role %s for a public third-party game and Lab', (role, normal, lab) => {
+  test.each(['member', 'moderator', 'admin'])('#645 role %s: only a listed account may run Accuracy or Lab', (role) => {
     database.getUserById.mockReturnValue({ role });
-    expect(check() === true).toBe(normal);
-    expect(ask('lab') === true).toBe(lab);
-    expect(ask('g1') === true).toBe(lab);
+    expect([check(), ask('lab'), ask('g1')]).toEqual([true, true, true]);
+    ENGINE_OWNER_IDS.clear();
+    expect([check(), ask('lab'), ask('g1')]).toEqual(Array(3).fill('ENGINE_FORBIDDEN'));
   });
-  test('a separate member Lab grant is limited to the internal position', () => {
-    const grants = require('../config').ENGINE_LAB_USERS;
-    database.getUserById.mockReturnValue({ role: 'member' });
-    grants.add(user.userId);
-    try {
-      expect(ask('lab')).toBe(true);
-      expect(ask('g1')).toBe('ENGINE_FORBIDDEN');
-    } finally { grants.delete(user.userId); }
-    expect(ask('lab')).toBe('ENGINE_FORBIDDEN');
+  test('an unrecognized role is refused even when listed', () => {
+    database.getUserById.mockReturnValue({ role: 'unknown' });
+    expect(check()).toBe('ENGINE_FORBIDDEN');
+  });
+  test('#645 a full run is saved once, with the last reading; a partial run is not', async () => {
+    Object.assign(lease, { purpose: 'accuracy', mode: 'time', preset: 'fast', nextPly: 0, buildId: 'B', variant: 'single' });
+    const next = () => access.analyze(socket(), { leaseId: 'L', gameId: 'g1' }, true);
+    const first = await next();
+    await next();
+    submit.mockResolvedValueOnce({ ok: false, code: 'ENGINE_TIMEOUT' });
+    expect(await next()).toEqual({ ok: false, code: 'ENGINE_TIMEOUT' });
+    expect(accuracy.save).not.toHaveBeenCalled();
+    await next();
+    expect(accuracy.save).toHaveBeenCalledTimes(1);
+    const saved = accuracy.save.mock.calls[0][0];
+    expect(saved).toMatchObject({ gameId: 'g1', replayId: first.replayId, mode: 'time', preset: 'fast' });
+    expect(saved.readings.map((r) => r.ply)).toEqual([0, 1, 2]);
+    expect(Number.isFinite(saved.seconds)).toBe(true);
+  });
+  test('#645 a wall opening still counts towards the full run', async () => {
+    Object.assign(lease, { purpose: 'accuracy', mode: 'time', preset: 'fast', nextPly: 0 });
+    database.getGameById.mockReturnValue({ ...row, walls: [{ x: 0, y: 0 }], moves: JSON.parse(row.moves).slice(0, 2) });
+    for (let i = 0; i < 2; i++) await access.analyze(socket(), { leaseId: 'L', gameId: 'g1' }, true);
+    expect(accuracy.save.mock.calls[0][0].readings.map((r) => r.winrateBlack)).toEqual([null, null]);
   });
   test('P5 fails closed for invalid sessions, guests, locks, missing accounts and lookup errors', () => {
     const sessions = require('../managers/SessionManager');

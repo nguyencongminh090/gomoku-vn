@@ -1,5 +1,5 @@
 # F645 — Integrate Rapfi into the website for Accuracy Check
-**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution done. Package dcb888e6851d published on production 2026-12-15 (7d32bcd9), Tunnel check passed. Engine 72b5777a56c7 enabled on production 2026-12-15 on the owner's request. A signed-in run there is not verified yet.
+**Status:** OPEN · [Accuracy v2 local verification](../../features/rapfi-engine/p5-verification.md#release-preparation). Owner accepts scoring provisionally. Revalidate when data suffice. [GPL scope approved 2026-12-15](../../tools/accuracy-source.md#scope-decision--approved-2026-12-15). Repackaged, source route built 2026-12-15. vn2telex attribution done. Package dcb888e6851d published on production 2026-12-15 (7d32bcd9), Tunnel check passed. Engine enabled, then disabled the same day. The owner wants the fork's changes private, so the engine download and source offer were withdrawn together. Owner decision 2026-12-15: members request, only the owner runs. [Design](../../features/rapfi-engine/accuracy-requests.md), built on feature/accuracy-requests, not deployed.
 **Area:** `server/engine/`, `server/v2/engine-access.js`, `server/routes/engine-files.js`, `client-v2/src/`
 **From:** [Rapfi roadmap](../../features/rapfi-engine/planning.md), 2026-12-14   **Depends:** F644 (done), non-scoring workflow approved 2026-12-14
 
@@ -9,7 +9,7 @@ download controls and a way to check a completed game. Accuracy Check is the fir
 
 ## Scope
 1. Implement the [P5 access matrix](../../features/rapfi-engine/p5-access-release.md) for sockets and HTTP.
-   Allow signed-in, unlocked accounts to check any public completed game, including another player's.
+   Signed-in members may request a check of any public completed game. Only `ENGINE_OWNER_IDS` accounts run it.
    Enforce the live human game restriction across tabs and tournaments. Keep Lab access separate.
 2. Bind downloads and jobs to the authorized session, game, build and variant. Use fresh build URLs,
    no-store and memory-only assets. Revoke access, terminate Workers and discard late results on lease end.
@@ -22,8 +22,8 @@ download controls and a way to check a completed game. Accuracy Check is the fir
 6. Prepare the P5 source package and verify both builds, licenses, model rights and a clean rebuild.
 
 ## Don't
-- Leases and publication were approved by the owner 2026-12-15. Defer Pro analysis, AI opponent (#407), hints and puzzles.
-- No VPS searches, server result storage or use of scores for ratings, moderation or cheat detection.
+- Keep leases disabled and the source offer down until the request flow is built, then only for the owner's account. Never ship the WASM without its source. Defer Pro analysis, AI opponent (#407), hints and puzzles.
+- No VPS searches, use of scores for ratings, moderation or cheat detection.
 
 ## Traps
 [Unknown or unsupported rules](../fix-log/2026-12-14-645-recorded-rule.md) allow replay viewing only. Never infer Freestyle for Accuracy.

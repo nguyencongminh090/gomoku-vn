@@ -14,6 +14,7 @@ const chatManager = require('../managers/ChatHandler');
 const ChatHandler = require('../socket/handlers/ChatHandler');
 const PrivateChatHandler = require('../socket/handlers/PrivateChatHandler');
 const EngineHandler = require('../socket/handlers/EngineHandler');
+const { ENGINE_OWNER_IDS } = require('../config');
 
 function mkSocket(userId = 'u1') {
   const h = {};
@@ -88,8 +89,8 @@ describe('private_message:send', () => {
 });
 
 describe('engine:* sockets', () => {
-  beforeEach(() => EngineHandler._reset());
-  afterAll(() => EngineHandler._reset());
+  beforeEach(() => { EngineHandler._reset(); ENGINE_OWNER_IDS.add('u1'); });
+  afterAll(() => { EngineHandler._reset(); ENGINE_OWNER_IDS.clear(); });
 
   test('engine:request with leases disabled: DISABLED ack; missing ack does not throw', async () => {
     EngineHandler._configure({ enabled: false });
