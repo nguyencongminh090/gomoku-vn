@@ -1,5 +1,5 @@
 # Accuracy by request
-2026-12-15 · Owner decision. **Built on `feature/accuracy-requests`, not deployed.** Supersedes member access in [P5](p5-access-release.md), client-only results and the public source offer.
+2026-12-15 · Owner decision. **On production since 2026-12-15 (7e46acd9).** Supersedes member access in [P5](p5-access-release.md), client-only results and the public source offer.
 
 ## Decision
 - Only the owner runs the engine. Members press a button to request a check. The finished result appears on their side.

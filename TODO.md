@@ -14,6 +14,6 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
-- **#645.** Integrate Rapfi into the website for Accuracy Check (P5 access and v2 UI) `[Model: Opus]` — [detail](docs/todo/F645-rapfi-website.md)
+- **#646.** Clean up the Accuracy Check panel: no " · " joins, less text, no Run button in the result view `[Model: Opus]` — [detail](docs/todo/U646-accuracy-panel-ui.md)
 - **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
