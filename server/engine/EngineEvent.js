@@ -39,4 +39,13 @@ function readInfo(e, size, stm) {
   };
 }
 
-module.exports = { readInfo, cell };
+const reasons = new Set(['nodes', 'time', 'managed', 'mate', 'singular', 'trivial', 'external', 'other']);
+
+// Diagnostic client data only. Old builds have no final frame.
+function readFinal(stats) {
+  if (!count(stats?.totalNodes) || !count(stats.timeMs) || !reasons.has(stats.reason)) return null;
+  const { totalNodes, timeMs, reason } = stats;
+  return { totalNodes, timeMs, reason };
+}
+
+module.exports = { readInfo, readFinal, cell };

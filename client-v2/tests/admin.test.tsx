@@ -187,7 +187,9 @@ describe('F598 permissions, hash routing, and quick links', () => {
       return jsonRes({});
     });
     render(<App />, document.getElementById('app')!);
-    await waitFor(() => document.querySelector('#adm-tab-cheat .ptab__n'));
+    // Both counters render zero before their independent requests complete.
+    await waitFor(() => document.querySelector('#adm-tab-puzzles .ptab__n')?.textContent === ' (3)'
+      && document.querySelector('#adm-tab-cheat .ptab__n')?.textContent === ' (2)');
 
     expect(document.querySelector('[data-testid=admin-console]')).not.toBeNull();
     expect(document.getElementById('adm-role')?.textContent).toBe('Điều hành viên');

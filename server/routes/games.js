@@ -19,6 +19,7 @@ const database = require('../db/database');
 const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const cheat = require('../managers/CheatReportService');
+const { replayMetadata } = require('../managers/opening-record');
 const { replaySeats } = require('../managers/replay-seats');
 const { validateBody, validateQuery } = require('../contracts/http');
 const { gamesQuerySchema, gameReportBodySchema } = require('../contracts/games');
@@ -102,7 +103,9 @@ router.get('/:id', (req, res, next) => {
     game.portals = JSON.parse(game.portals || '[]');
     game.seats = replaySeats(game.id, database.getGameSeatUserIds(game.id)); // #500
 
-    res.json({ game });
+    const metadata = replayMetadata(game, database);
+    const { opening_record, ...replay } = game;
+    res.json({ game: { ...replay, ...metadata } });
   } catch (err) {
     return next(err);
   }

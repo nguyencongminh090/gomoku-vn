@@ -386,3 +386,11 @@ describe('rate limiting', () => {
     expect(list.headers.get('x-ratelimit-limit')).toBe('300');
   });
 });
+
+test('room replay exposes derived ownership and history key without raw record', async () => {
+  database.db.prepare("UPDATE games SET winning_rule='standard', opening_record='swap2_pending' WHERE id='game-1'").run();
+  const { game } = await (await get('/api/games/game-1')).json();
+  expect(game).not.toHaveProperty('opening_record');
+  expect(game.replayId).toMatch(/^[a-f0-9]{64}$/);
+  expect(game.placements).toEqual([{ actor: 'BLACK', beforeAssignment: true }]);
+});

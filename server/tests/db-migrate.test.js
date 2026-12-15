@@ -199,3 +199,37 @@ test('024 rebuilds tournaments for team format while preserving pre-024 rows, FK
   expect(db.prepare("SELECT club_id FROM tournaments WHERE id = 't-swiss'").get().club_id).toBeNull();
   expect(db.prepare("SELECT club_id, club_slug FROM tournament_teams WHERE id = 'tm1'").get()).toEqual({ club_id: null, club_slug: 'club-one' });
 });
+
+test('fresh schema, upgrade from 34, old writes, checks and no backfill', () => {
+  const source = path.join(__dirname, '../db/migrations');
+  const copy = n => {
+    const file = fs.readdirSync(source).find(f => Number(f.split('_')[0]) === n);
+    mig(file, fs.readFileSync(path.join(source, file), 'utf8'));
+  };
+  for (let i = BASELINE + 1; i <= 34; i++) copy(i);
+  const tables = ['games', 'tournament_games'];
+  const old = new Database(':memory:');
+  run(old);
+  expect(old.pragma('user_version', { simple: true })).toBe(34);
+  old.pragma('foreign_keys = OFF');
+  function insert(id) {
+    old.prepare("INSERT INTO games(id,room_id,black_player_name,white_player_name,board_size,started_at) VALUES (?,'r','a','b',15,'x')").run(id);
+    old.prepare("INSERT INTO tournament_games(id,tournament_id,pairing_id,game_index,black_entry_id,white_entry_id,black_player_name,white_player_name,board_size,started_at,ended_at) VALUES (?,'t','p',?,'a','b','a','b',15,'x','y')").run(id,id);
+  }
+  insert(1);
+  copy(35);
+  run(old);
+  expect(old.pragma('user_version', { simple: true })).toBe(35);
+  const fresh = new Database(':memory:');
+  run(fresh);
+  for (const table of tables) expect(cols(fresh, table)).toContain('opening_record');
+  fresh.close();
+  insert(2);
+  for (const table of tables) {
+    expect(old.prepare(`SELECT opening_record FROM ${table}`).pluck().all()).toEqual([null,null]);
+    const write = old.prepare(`UPDATE ${table} SET opening_record=?`);
+    for (const record of ['ordinary','swap2_pending','swap2_3_black','swap2_3_white','swap2_5_black','swap2_5_white']) write.run(record);
+    expect(() => write.run('swap2_4_white')).toThrow(/CHECK/);
+  }
+  old.close();
+});

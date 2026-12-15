@@ -120,6 +120,19 @@ function cleanupUser(userId) {
   if (h && now - h.start >= RATE.request.windowMs) state.requestLimiters.delete(userId);
 }
 
+// Reuse the grant policy at every trust boundary. Session ids never enter the grant payload.
+function recheck(lease) {
+  const s = state.sessions.get(lease.id);
+  try {
+    if (s && state.enabled && s.socket.connected && s.socket.sessionId === lease.sessionId
+        && s.socket.user.userId === lease.userId && leaseManager().owned(lease.id, s.socket.id) === lease
+        && currentBuild()?.buildId === lease.buildId
+        && state.authorizers.get(lease.purpose)?.(s.context) === true) return true;
+  } catch (_) { /* fail closed on account or game lookup errors */ }
+  revokeLease(lease.id);
+  return false;
+}
+
 function register(io, socket) {
   const user = socket.user;
   const allowOutput = makeLimiter();
@@ -137,7 +150,7 @@ function register(io, socket) {
     if (!p || typeof p.leaseId !== 'string') return null;
     if (!leaseManager().owned(p.leaseId, socket.id)) return null;
     const s = state.sessions.get(p.leaseId);
-    if (s) leaseManager().touch(p.leaseId);
+    if (s && !state.enabled) { revokeLease(s.lease.id); return null; }
     return s || null;
   };
 
@@ -153,13 +166,22 @@ function register(io, socket) {
       const build = currentBuild();
       if (!build) return reply({ ok: false, code: ERR.NO_BUILD });
       const authorize = state.authorizers.get(purpose);
-      const verdict = authorize ? await authorize({ user, purpose, gameId, socket }) : ERR.FORBIDDEN;
+      const context = { user, purpose, gameId, socket, mode: p.mode, preset: p.preset, source: p.source };
+      if (purpose === 'accuracy' && (typeof p.gameId !== 'string' || gameId !== p.gameId)) return reply({ ok: false, code: ERR.BAD_REQUEST });
+      let verdict = authorize ? authorize(context) : ERR.FORBIDDEN;
+      if (verdict?.then) {
+        verdict = await verdict;
+        if (verdict === true && (!state.enabled || state.authorizers.get(purpose) !== authorize
+            || currentBuild() !== build || socket.user !== user)) verdict = ERR.FORBIDDEN;
+      }
       if (verdict !== true) return reply({ ok: false, code: typeof verdict === 'string' ? verdict : ERR.FORBIDDEN });
       if (!socket.connected) return undefined;
       const { lease, token } = leaseManager().grant({
         userId: user.userId, socketId: socket.id, purpose, gameId, takeover: p.takeover === true,
       });
       const variant = p.variant === 'multi' && build.variants.multi ? 'multi' : 'single';
+      Object.assign(lease, { sessionId: socket.sessionId, buildId: build.buildId, variant,
+        mode: p.mode, preset: p.preset, source: p.source, nextPly: 0 });
       const transport = new ClientWasmTransport({ leaseId: lease.id, variant, emit: (ev, data) => socket.emit(ev, data) });
       const service = new EngineService({ transport, purposes: state.purposes, ...state.serviceOpts });
       service.on('job:done', () => { lease.timeouts = 0; });
@@ -168,11 +190,11 @@ function register(io, socket) {
         lease.timeouts++;
         if (lease.timeouts >= MAX_TIMEOUTS) leaseManager().revoke(lease.id, END.SLOW);
       });
-      state.sessions.set(lease.id, { lease, socket, transport, service });
+      state.sessions.set(lease.id, { lease, socket, transport, service, context });
       logger.info('[Engine] Lease granted', { leaseId: lease.id, uid: user.userId, purpose, gameId });
       return reply({
         ok: true, leaseId: lease.id, token, variant,
-        base: `/engine/${build.buildId}/`, files: { ...build.variants[variant] },
+        buildId: build.buildId, base: `/engine/p5/${build.buildId}/`, files: { ...build.variants[variant] },
       });
     } catch (e) {
       return reply({ ok: false, code: e && e.code && String(e.code).startsWith('ENGINE_') ? e.code : ERR.ENGINE_ERROR });
@@ -181,7 +203,7 @@ function register(io, socket) {
 
   onValidated(socket, 'engine:ready', engineReadySchema, (payload) => {
     const s = own(payload);
-    if (!s || s.transport.ready) return;
+    if (!s || s.transport.ready || !recheck(s.lease)) return;
     leaseManager().markReady(s.lease.id);
     s.transport.setReady(payload.info);
     for (const fn of state.readyHooks) {
@@ -201,13 +223,14 @@ function register(io, socket) {
     /** @type {string | null | undefined} */
     let r = limited && !allowOutput('output') ? ERR.RATE_LIMITED : null;
     if (!r) r = fn(s, payload);
+    if (r === 'ok') leaseManager().touch(s.lease.id);
     if (r === 'ok' || r === 'stale') return;
     s.transport.deliverError(payload.jobId);
     strike(s, r);
   };
 
   onValidated(socket, 'engine:event', engineEventSchema, output((s, p) => s.transport.deliverEvents(p.jobId, p.events)));
-  onValidated(socket, 'engine:done', engineDoneSchema, output((s, p) => s.transport.deliverDone(p.jobId, p.coord), { limited: false }));
+  onValidated(socket, 'engine:done', engineDoneSchema, output((s, p) => s.transport.deliverDone(p.jobId, p.coord, p.finalStats), { limited: false }));
   onValidated(socket, 'engine:error', engineErrorSchema, output((s, p) => {
     if (!s.transport.ready) { leaseManager().revoke(s.lease.id, END.CLIENT_ERROR); return 'ok'; }
     return s.transport.deliverError(p.jobId, p.code);
@@ -267,6 +290,6 @@ function _reset() {
 }
 
 module.exports = {
-  register, cleanupUser, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
+  register, recheck, cleanupUser, setAuthorizer, onLeaseReady, getService, revokeLease, revokeForGame, getLeaseManager,
   ENGINE_RATE: RATE, _configure, _reset, _requestLimiterCount: () => state.requestLimiters.size,
 };

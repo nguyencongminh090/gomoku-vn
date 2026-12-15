@@ -1,5 +1,6 @@
 // @ts-check
 'use strict';
+const { openingRecord } = require('../../managers/opening-record');
 
 /**
  * GameHandler.js — Socket events for the game domain.
@@ -1173,6 +1174,7 @@ function handleGameEnd(io, room, opts = {}) {
       database.saveGame({
         gameId: engine.gameId,
         roomId: engine.roomId,
+        openingRecord: openingRecord(engine),
         players,
         result: engine.result,
         boardSize: engine.boardSize,

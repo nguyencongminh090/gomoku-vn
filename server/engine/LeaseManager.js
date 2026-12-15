@@ -78,6 +78,7 @@ class LeaseManager extends EventEmitter {
 
   /** Owner check: the lease exists, is live and belongs to this socket. → lease | null. */
   owned(leaseId, socketId) {
+    this.expire(leaseId);
     const l = this._leases.get(leaseId);
     return l && l.socketId === socketId && l.state !== STATE.DEAD ? l : null;
   }
@@ -120,8 +121,13 @@ class LeaseManager extends EventEmitter {
   }
 
   sweep() {
-    const t = this._now();
-    for (const l of this.list()) {
+    for (const l of this.list()) this.expire(l.id);
+  }
+
+  expire(id) {
+    const l = this.get(id);
+    if (l) {
+      const t = this._now();
       if (l.state === STATE.GRANTED && t - l.createdAt > this.opts.readyTimeoutMs) this.revoke(l.id, END.READY_TIMEOUT);
       else if (t - l.lastSeen > this.opts.idleTtlMs) this.revoke(l.id, END.IDLE);
     }
@@ -144,6 +150,7 @@ class LeaseManager extends EventEmitter {
     const got = Buffer.from(mac);
     if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
     if (exp <= this._now()) return null;
+    this.expire(leaseId);
     const l = this._leases.get(leaseId);
     return l && l.state !== STATE.DEAD ? l : null;
   }

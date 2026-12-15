@@ -8,7 +8,7 @@ const path = require('path');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 
 /** `db`: a database to copy into the temp folder; `origin`: the public URL when a proxy stands in front. */
-async function boot({ port, leases = false, db = null, origin = null }) {
+async function boot({ port, leases = false, db = null, origin = null, relaxEngineLimit = true }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-check-'));
   const url = origin || `http://localhost:${port}`;
   if (db) fs.copyFileSync(db, path.join(tmp, 'check.db'));
@@ -21,7 +21,7 @@ async function boot({ port, leases = false, db = null, origin = null }) {
   require('../server/config/csp').cspDirectives.upgradeInsecureRequests = null;
   const { server, io } = require('../server/index.js');
   const EngineHandler = require('../server/socket/handlers/EngineHandler');
-  EngineHandler.ENGINE_RATE.request.limit = 1000; // 6 per minute per user; one run asks more often
+  if (relaxEngineLimit) EngineHandler.ENGINE_RATE.request.limit = 1000; // 6 per minute per user; one run asks more often
   const roomManager = require('../server/managers/RoomManager');
   if (!server.listening) await new Promise((r) => server.once('listening', r));
   return {

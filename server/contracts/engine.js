@@ -12,10 +12,10 @@
 
 const { lenientObject } = require('./common-game');
 
-const engineRequestSchema = lenientObject(['purpose', 'gameId', 'variant', 'takeover']);
+const engineRequestSchema = lenientObject(['purpose', 'gameId', 'variant', 'takeover', 'mode', 'preset', 'source']);
 const engineReadySchema = lenientObject(['leaseId', 'info']);
 const engineEventSchema = lenientObject(['leaseId', 'jobId', 'events']);
-const engineDoneSchema = lenientObject(['leaseId', 'jobId', 'coord']);
+const engineDoneSchema = lenientObject(['leaseId', 'jobId', 'coord', 'finalStats']);
 const engineErrorSchema = lenientObject(['leaseId', 'jobId', 'code']);
 
 /**

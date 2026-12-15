@@ -471,6 +471,23 @@ describe('TournamentMatchHandler — tournament games history (_endMatch persist
     database.db.exec('DELETE FROM tournament_games');
   });
 
+  test.each([[0, 'black', 'e2'], [1, 'white', 'e2']])('Swap2 game %i saves P1 relative to this game', (index, choice, black) => {
+    const { pairing } = setupTournamentAndPairing({ ruleSwap2: true });
+    if (index) pairing.games.push({ index: 0, winnerEntryId: 'e1' });
+    const io = makeIo();
+    TournamentMatchHandler.startMatch(io, 't1', 'p1');
+    const { engine } = tournamentState.tournamentGameMap.get('p1');
+    for (let x = 0; x < 3; x++) engine.placeOpeningStone(engine.firstPlayerId, x, 0);
+    engine.swap2Choice(engine.secondPlayerId, choice);
+    const socket = makeSocket(io, 'u1', 'Player One');
+    TournamentMatchHandler.register(io, socket);
+    fire(socket, 'tmatch:resign', { tournamentId: 't1', pairingId: 'p1' });
+    const [game] = database.getTournamentGames('t1');
+    expect(database.getTournamentGameById(game.id)).toMatchObject({
+      game_index: index, black_entry_id: black, opening_record: index ? 'swap2_3_black' : 'swap2_3_white',
+    });
+  });
+
   test('five in a row persists exactly one tournament_games row with correct entries/winner/moves', () => {
     const { entry1, entry2 } = setupTournamentAndPairing();
     const io = makeIo();
@@ -498,6 +515,7 @@ describe('TournamentMatchHandler — tournament games history (_endMatch persist
     });
 
     const full = database.getTournamentGameById(games[0].id);
+    expect(full.opening_record).toBe('ordinary');
     expect(full.moves).toHaveLength(9);
     expect(full.winner_name).toBe('Player One');
   });

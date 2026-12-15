@@ -15,12 +15,12 @@ const ROUTES = {
 };
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.ext': 'text/plain' };
 
-function start(port = 0) {
+function start(port = 0, engine = ENGINE) {
   const server = http.createServer((req, res) => {
     const u = req.url.split('?')[0];
     let file = ROUTES[u];
     const m = /^\/engine\/(rapfi-(?:multi|single)-simd128\.(?:js|wasm|data))$/.exec(u);
-    if (m) file = path.join(ENGINE, m[1]);
+    if (m) file = path.join(engine, m[1]);
     if (!file || !fs.existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, {
       'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',

@@ -16,6 +16,19 @@ let initialized;
 let stopping = false;
 let timer;
 let active;
+let finalStats;
+
+// Private Rapfi extension emitted once immediately before the best move.
+// Keep libgomo responsible for parsing ordinary detail frames and completing the job.
+function receiveLine(text) {
+  const match = /^MESSAGE GVN_FINAL (\d+) (\d+) ([a-z]+)$/.exec(text.trim());
+  if (match && active) {
+    finalStats = { totalNodes: Number(match[1]), timeMs: Number(match[2]), reason: match[3] };
+    return;
+  }
+  transport?.onEngineLine(text);
+  checkState();
+}
 let failed = false;
 const post = (msg) => self.postMessage(msg);
 
@@ -35,7 +48,7 @@ function onEvent(e) {
   if (!active || failed) return;
   if (e.type === 'bestMove') {
     clearTimeout(timer);
-    post({ type: 'done', jobId: active, coord: e.coord });
+    post({ type: 'done', jobId: active, coord: e.coord, finalStats });
     active = null;
   } else if (e.type === 'info' && e.pvCount) {
     // Detail frames carry the same PV twice. Send only the fields used by the app.
@@ -71,6 +84,7 @@ self.onmessage = async ({ data: msg }) => {
     transport?.destroy();
     transport = createTransport();
     stopping = false;
+    finalStats = undefined;
     active = msg.jobId;
     if (transport.capabilities().canStop) timer = setTimeout(stop, limits.turnTimeMs);
     if (!transport.setRules(rules).ok || !transport.setOptions(options).ok
@@ -103,7 +117,7 @@ async function init({ variant, glue, wasm, data, dataName, gomo }) {
       return {};
     },
     getPreloadedPackage: (name) => (name === dataName ? data : null),
-    onReceiveStdout: (text) => { transport?.onEngineLine(text); checkState(); },
+    onReceiveStdout: receiveLine,
     onReceiveStderr: () => {},
     onExit: (code) => post({ type: 'exit', code }),
     setStatus: () => {},

@@ -158,6 +158,7 @@ const makeGame = (over: Record<string, unknown> = {}) => ({
   id: 'g1',
   board_size: 15,
   moves: MOVES,
+  replayId: 'history',
   walls: [],
   portals: [],
   rule_wall: 0,
@@ -502,4 +503,174 @@ describe('v2 Replay page (F594)', () => {
     expect(h.hosts.at(-1)!.disposed).toBe(1);
     expect(engine.active).toBe(false);
   });
+});
+
+test.each([null, '', 'unknown', 'renju', 'freestyle', 'standard', 'caro'])(
+  'Accuracy availability for recorded rule %s', async winning_rule => {
+    const user = { userId: 'viewer', displayName: 'Viewer', isGuest: false, accuracyEnabled: true };
+    h.setStoredUser(user);
+    me.value = user;
+    connect();
+    await mountReplay('/replay/g1', { '/api/games/g1': { body: { game: makeGame({ winning_rule }) } } });
+    expect(h.boards.length).toBeGreaterThan(0);
+    expect(!!document.querySelector('.rp-accuracy')).toBe(['freestyle', 'standard', 'caro'].includes(winning_rule ?? ''));
+  });
+
+test.each(['time', 'nodes'])('Accuracy sends each %s preset and leaves gaps for missing estimates', async mode => {
+  const user = { userId: 'viewer', displayName: 'Viewer', isGuest: false, accuracyEnabled: true };
+  h.setStoredUser(user);
+  me.value = user;
+  connect();
+  await mountReplay();
+  const panel = document.querySelector('.rp-accuracy')!;
+  const selects = panel.querySelectorAll('select');
+  const select = (el: HTMLSelectElement, value: string) => {
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  select(selects[0]!, mode);
+  await flush();
+  for (const preset of ['fast', 'medium', 'high']) {
+    select(selects[1]!, preset);
+    await flush();
+    let ply = 0;
+    h.setAckHandler(() => ({
+      ok: true, replayId: 'history', total: MOVES.length, winrateBlack: ply === 1 ? null : 0.5, ply: ply++,
+      reached: false, build: 'version', variant: 'single',
+      stats: ply === 1 ? { reason: 'mate', timeMs: 1, totalNodes: 50 } : null,
+    }));
+    panel.querySelector('button')!.click();
+    await flush();
+    expect(h.hosts.at(-1)?.args).toMatchObject({ purpose: 'accuracy', mode, preset });
+    expect(panel.querySelectorAll('circle')).toHaveLength(MOVES.length - 1);
+    expect(panel.querySelectorAll('line')).toHaveLength(MOVES.length - 3);
+    const text = panel.querySelector('.accuracy-result')?.textContent;
+    expect(text).toContain('version (single)');
+    expect(text).toMatch(/(Stopped early|Dừng sớm) · 1\//);
+    expect(text).toContain(' · ' + (MOVES.length - 1) + '/' + MOVES.length);
+  }
+});
+
+test('Accuracy preserves the last complete graph on failure, cancel and account changes', async () => {
+  const user = { userId: 'viewer', displayName: 'Viewer', isGuest: false, accuracyEnabled: true };
+  h.setStoredUser(user);
+  me.value = user;
+  connect();
+  await mountReplay();
+  let ply = 0;
+  h.setAckHandler((event, data) => {
+    expect(event).toBe('v2:accuracy');
+    expect(data).toEqual({ gameId: 'g1', leaseId: 'L1' });
+    return { ok: true, replayId: 'history', total: MOVES.length, ply: ply++, winrateBlack: 0.65, reached: true, build: 'version' };
+  });
+  const button = () => document.querySelector<HTMLButtonElement>('.rp-accuracy button')!;
+  const graph = () => document.querySelectorAll('.rp-accuracy circle').length;
+  button().click();
+  await flush();
+  expect(h.hosts[0]?.args).toMatchObject({ purpose: 'accuracy', mode: 'time', preset: 'fast' });
+  expect(graph()).toBe(MOVES.length);
+  h.setAckHandler(() => ({ ok: false, code: 'ENGINE_TIMEOUT' }));
+  button().click();
+  await flush();
+  expect(graph()).toBe(MOVES.length);
+  expect(document.querySelector('.rp-accuracy')?.textContent).toContain('ENGINE_TIMEOUT');
+  h.setStartResponse(null);
+  button().click();
+  await flush();
+  button().click();
+  h.hosts.at(-1)!.settle({ ok: true });
+  await flush();
+  expect(graph()).toBe(MOVES.length);
+  me.value = { ...user, userId: 'other' };
+  await flush();
+  expect(graph()).toBe(0);
+  me.value = null;
+  await flush();
+  expect(document.querySelector('.rp-accuracy')).toBeNull();
+  me.value = user;
+  await flush();
+  expect(graph()).toBe(MOVES.length);
+});
+
+test('Accuracy shows assessed coverage, outward bounds and separate graphs with shared gaps', async () => {
+  const user = { userId: 'viewer', displayName: 'Viewer', isGuest: false, accuracyEnabled: true };
+  h.setStoredUser(user);
+  me.value = user;
+  connect();
+  await mountReplay();
+  const panel = document.querySelector('.rp-accuracy')!;
+  let ply = 0;
+  h.setAckHandler(() => {
+    const i = ply++;
+    const color = MOVES[i]!.color;
+    return { ok: true, replayId: 'history', total: MOVES.length, ply: i, winrateBlack: i === 2 ? .7 : .5,
+      build: 'test', variant: 'single', reached: true,
+      evidence: { color, actor: i < 2 ? null : color, choices: 225 - i, rule: 'freestyle', terminal: i === 8 ? 1 : null },
+      stats: { reason: i === 5 ? 'external' : 'time', totalNodes: 120, timeMs: 5100 } };
+  });
+  panel.querySelector('button')!.click();
+  await flush();
+  const graphs = panel.querySelectorAll('svg');
+  expect(graphs).toHaveLength(2);
+  expect(graphs[0]!.querySelectorAll('circle')).toHaveLength(8);
+  expect(graphs[1]!.querySelectorAll('circle')).toHaveLength(7);
+  expect(graphs[1]!.querySelectorAll('line')).toHaveLength(5);
+  expect(panel.textContent).toContain('accuracy-v2');
+  // GPLv3 §5d: copyright, warranty disclaimer, license and source stay reachable from the panel.
+  const legal = panel.querySelector('.accuracy-legal')!;
+  expect(legal.textContent).toMatch(/Rapfi.*Play3CR/);
+  expect(legal.textContent).toMatch(/no warranty|không kèm bảo hành/);
+  expect([...legal.querySelectorAll('a')].map(a => a.getAttribute('href')))
+    .toEqual(['https://www.gnu.org/licenses/gpl-3.0.html', '/source/accuracy/']);
+  expect(panel.textContent).toMatch(/Unknown player · 2|Không rõ người đi · 2/);
+  expect(panel.querySelector('.accuracy-player')?.textContent).toMatch(/93.3%.*3\/4.*70.0%–95.0%/);
+  expect(panel.querySelectorAll('tbody tr')[4]?.textContent).toMatch(/External stop|Dừng từ bên ngoài/);
+  expect(panel.querySelectorAll('tbody tr')[8]?.textContent).toContain('100.0%');
+});
+
+test('pending replay shows provisional placer, preserves v1 and rejects stale same-length results', async () => {
+  const user = { userId: 'viewer', displayName: 'Viewer', isGuest: false, accuracyEnabled: true };
+  h.setStoredUser(user);
+  me.value = user;
+  connect();
+  const moves = MOVES.slice(0, 3);
+  const placements = moves.map(() => ({ actor: 'BLACK', beforeAssignment: true }));
+  const mount = async (replayId: string) => {
+    render(null, document.getElementById('app')!);
+    await flush();
+    await mountReplay('/replay/g1?move=2', { '/api/games/g1': { body: { game: makeGame({
+      moves, replayId, placements, provisional: true, black_player_name: 'An',
+    }) } } });
+  };
+  const key = 'gvn_accuracy_v1:' + JSON.stringify(['viewer', null, 'g1']);
+  const legacy = JSON.stringify({ version: 'accuracy-v1', mode: 'time', preset: 'fast',
+    readings: moves.map((_, ply) => ({ ply, total: 3, winrateBlack: .4 })) });
+  localStorage.setItem(key, legacy);
+  await mount('first');
+  expect(document.querySelector('.rp-placement')?.textContent).toContain('Black · An (provisional)');
+  const result = () => document.querySelector('.accuracy-result');
+  expect(result()).toBeNull();
+  let ply = 0;
+  h.setAckHandler(() => {
+    const i = ply++;
+    return { ok: true, total: 3, ply: i, replayId: 'first', winrateBlack: .5, build: 'test', variant: 'single',
+      evidence: { ...placements[i], color: moves[i]!.color, choices: 225 - i, rule: 'freestyle', terminal: null },
+      stats: { reason: 'time', totalNodes: 100, timeMs: 5000 } };
+  });
+  document.querySelector<HTMLButtonElement>('.rp-accuracy button')!.click();
+  await flush();
+  expect(result()?.textContent).toContain('Before assignment');
+  expect(result()?.textContent).not.toContain('Unknown player');
+  expect(result()?.textContent).toContain('Final position unsearched');
+  expect(result()?.querySelector('tbody tr:nth-child(2)')?.textContent).toContain('WhiteBlack · An (provisional)');
+  expect(result()?.querySelector('.accuracy-player')?.textContent).toContain('0/0');
+  await mount('first');
+  expect(result()?.textContent).toContain('accuracy-v2');
+  await mount('replacement');
+  expect(result()).toBeNull();
+  ply = 0;
+  document.querySelector<HTMLButtonElement>('.rp-accuracy button')!.click();
+  await flush();
+  expect(result()).toBeNull();
+  expect(localStorage.getItem(key)).toBe(legacy);
 });

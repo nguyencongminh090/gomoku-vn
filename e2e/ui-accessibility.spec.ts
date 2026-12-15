@@ -5,7 +5,8 @@ test('phone Home links stay above Flow in both tab directions', async ({ page })
   await page.goto('/');
   await page.locator('.ptabbar--flow').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  // WebKit reserves a scrollbar gutter inside the 320px viewport.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   for (const copy of await page.locator('.lp-pitch, .lp-features p').all()) {
     await expect(copy).toHaveCSS('font-size', '16px');
   }
@@ -24,6 +25,12 @@ test('phone Home links stay above Flow in both tab directions', async ({ page })
   }
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('.hq-play').focus();
+  // The SVG canvas has transparent space above the crest. Measure the painted
+  // surface and raised icon, including their actual transforms and safe inset.
+  const crest = await page.locator('.ptabbar--flow .flow-base').boundingBox();
+  const active = await page.locator('.ptabbar--flow a.is-active .icon').boundingBox();
+  const barTop = Math.min(crest!.y, active!.y);
+  expect(barTop).toBeLessThan(640);
   for (const key of ['Tab', 'Shift+Tab']) {
     const end = key === 'Tab' ? '.lp-guides a:last-child' : '.hq-play';
     for (let i = 0; i < 30; i++) {
@@ -31,7 +38,7 @@ test('phone Home links stay above Flow in both tab directions', async ({ page })
       const focused = page.locator(':focus');
       const r = (await focused.boundingBox())!;
       expect(r.y).toBeGreaterThanOrEqual(0);
-      expect(r.y + r.height).toBeLessThanOrEqual(640 - 104 + 1);
+      expect(r.y + r.height).toBeLessThanOrEqual(barTop);
       if (await focused.evaluate((el, selector) => el.matches(selector), end)) break;
     }
     await expect(page.locator(end)).toBeFocused();
@@ -49,7 +56,8 @@ test('Flow uses the dark glass surface and the light house clears 3:1', async ({
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
   const icon = page.locator('.ptabbar a.is-active .icon');
   const box = (await icon.boundingBox())!;
-  const shot = await page.screenshot({ animations: 'disabled' });
+  // boundingBox is in CSS pixels, including on the 2x Desktop Safari project.
+  const shot = await page.screenshot({ animations: 'disabled', scale: 'css' });
   const contrast = await page.evaluate(async ({ png, x, y }) => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + png;

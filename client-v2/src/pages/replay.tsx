@@ -1,11 +1,12 @@
 /**
- * replay.tsx — /replay/<gameId>: replay viewer + variation tree (F594). Same controls as v1 (#604 E4): no export, no engine.
+ * replay.tsx — /replay/<gameId>: replay viewer + variation tree (F594). Same controls as v1 (#604 E4): with Accuracy Check.
  *
  * Keeps v1's imperative BoardRenderer mount (no Preact stone loops), MoveTree variations,
  * ReplayCore time/share helpers, keyboard shortcuts, deep-link ?move=N, cheat report,
  */
 import '@shared/css/replay.css';
 import './replay.css';
+import { Accuracy } from '../accuracy';
 import ReplayCoreMod from '@shared/js/replay-core.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -49,6 +50,9 @@ interface ReplayGame {
   id: string;
   board_size: number;
   moves: ReplayMove[];
+  replayId?: string;
+  provisional?: boolean;
+  placements?: { actor: MoveColor | null; beforeAssignment: boolean }[];
   walls?: WallCell[];
   portals?: PortalPair[];
   rule_wall?: number | boolean;
@@ -609,6 +613,8 @@ export default function Replay() {
   const blackLabel = game?.black_player_name || t('history.player_generic');
   const whiteLabel = game?.white_player_name || t('history.player_generic');
 
+  const placement = !onVariation && game?.placements?.[ply - 1];
+  const vi = curLang === 'vi';
   const branchTicks: number[] = [];
   if (tree && total > 0) {
     [tree.root, ...mainLine].forEach((n, i) => {
@@ -730,7 +736,14 @@ export default function Replay() {
         </div>
 
         <div class="rp-listhead">
-          <h2 class="rp-h">{t('replay.moves')}</h2>
+          <div class="rp-placement">
+            <h2 class="rp-h">{t('replay.moves')}</h2>
+            {placement && <small>{placement.actor
+              ? <>{vi ? 'Người đặt' : 'Placed by'} · {placement.actor === 'BLACK'
+                ? (vi ? 'Đen' : 'Black') + ' · ' + blackLabel : (vi ? 'Trắng' : 'White') + ' · ' + whiteLabel}
+                {game?.provisional && (vi ? ' (tạm thời)' : ' (provisional)')}</>
+              : (vi ? 'Không rõ người đi' : 'Unknown player')}</small>}
+          </div>
           <button
             id="btn-analysis"
             type="button"
@@ -802,6 +815,11 @@ export default function Replay() {
             {ic('trash')}
             <span>{t('replay.delete_branch')}</span>
           </Button>
+          {user?.accuracyEnabled && !user.isGuest && game?.ended_at && game.id === gameId && game.replayId && game.moves.length > 0
+            && RULE_KEYS.has(game.winning_rule ?? '') && game.winning_rule !== 'renju' && (
+            <Accuracy key={JSON.stringify([user.userId, source, gameId, game.replayId])} account={user.userId} gameId={gameId} source={source} count={game.moves.length}
+              black={blackLabel} white={whiteLabel} replayId={game.replayId} provisional={game.provisional} />
+          )}
           <div id="replay-report" class="rp-report" hidden={!canReport}>
             <Button id="rr-open" variant="quiet" onClick={() => setReportOpen((o) => !o)}>
               {ic('flag')}

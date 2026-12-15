@@ -539,3 +539,14 @@
 | 2026-12-13 15:31 | UI audit F9 Share Flow glass color roles | [detail](fix-log/2026-12-13-ui-tokens.md) |
 | 2026-12-13 16:25 | #641 Mobile nav: Me lit on Settings/Social/Admin; clear stuck FlowGlass --lift | [detail](fix-log/2026-12-13-mobile-nav-settings.md) |
 | 2026-12-13 21:15 | ws-check: retry network failures (fresh ticket); PC-edge TCP drops read as broken ticket gate after #642 deploy | [detail](fix-log/2026-12-13-ws-check-network-retry.md) |
+| 2026-12-14 11:17 | #645 Reject conflicting replay cells and colors before granting engine access | [detail](fix-log/2026-12-14-645-replay-validation.md) |
+| 2026-12-14 12:36 | #645 Require a supported recorded rule before Accuracy Check | [detail](fix-log/2026-12-14-645-recorded-rule.md) |
+| 2026-12-14 13:15 | #645 Respect wall opening restrictions in Accuracy Check | [detail](fix-log/2026-12-14-645-wall-opening.md) |
+| 2026-12-14 14:57 | #645 Use final Rapfi counters and preserve the last result on node timeout | [detail](fix-log/2026-12-14-645-final-counters.md) |
+| 2026-12-14 18:20 | #645 Reject unsupported Accuracy endpoints | [detail](fix-log/2026-12-14-645-stop-evidence.md) |
+| 2026-12-15 00:01 | #645 Wait for both moderator queue responses in the jsdom test | [detail](fix-log/2026-12-15-645-admin-counts.md) |
+| 2026-12-15 00:01 | #645 Keep the local Turnstile fixture working across browser engines | [detail](fix-log/2026-12-15-645-ticket-fixture.md) |
+| 2026-12-15 00:01 | #645 Wait for the empty lobby snapshot before testing the room quota | [detail](fix-log/2026-12-15-645-lobby-snapshot.md) |
+| 2026-12-15 00:01 | #645 Measure browser content width, visible navigation and icon pixels consistently | [detail](fix-log/2026-12-15-645-browser-geometry.md) |
+| 2026-12-15 00:04 | #645 Remove a private path from the candidate configuration and WASM preloads | [detail](fix-log/2026-12-15-645-private-path.md) |
+| 2026-12-15 05:14 | #645 Verify missing graph points after an external stop in Chromium | [detail](fix-log/2026-12-15-645-graph-gaps.md) |
