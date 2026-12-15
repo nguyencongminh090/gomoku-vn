@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Private draft only. Pin the reviewed archive as the engine ID alone does not identify the SPA.
+# Stages the owner-approved package (2026-12-15) in a private directory. Publishing is a separate copy. A new pin needs
+# a new approval. Pin the reviewed archive as the engine ID alone does not identify the SPA.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
@@ -40,7 +41,7 @@ cat > "$out/index.html" <<HTML
 <title>Play3CR · Accuracy Check · $build</title>
 <main>
 <h1>Accuracy Check source</h1>
-<p>Private review draft · $build · single and multi SIMD128</p>
+<p>Engine build $build, single and multi SIMD128. Source archive ${archive:0:12}.</p>
 <p><a href="source.tar.gz" download>Download source</a> · <a href="source.sha256">SHA-256</a>
 · <a href="SHA256SUMS">Engine hashes</a></p>
 <p>Modified Rapfi and the Play3CR browser client are distributed under the <a href="LICENSE">GNU GPL v3</a> without warranty.

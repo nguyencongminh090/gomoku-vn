@@ -124,10 +124,10 @@ port. Run that walkthrough on a separate port if the preview is active.
 
 ## Candidate review and source offer · 2026-12-15
 
-**Private draft.** The proposed link beside the Accuracy download is
+**Package `dcb888e6851d` approved by the owner 2026-12-15. Not published yet.** The link beside the Accuracy download is
 `/source/accuracy/72b5777a56c7/dcb888e6851d/`. The second identifier pins
 the source archive, since browser changes can leave the WASM hashes unchanged.
-Generate the draft outside the web root from the reviewed package with
+Generate the offer outside the web root from the reviewed package with
 
 ```sh
 bash tools/stage-accuracy-offer.sh "$HOME/.local/share/gomoku-vn/review-72b5777a56c7-W5xk7QtE"
@@ -157,7 +157,7 @@ supersedes the open questions in the review notes below. Local changes made:
 - The Accuracy panel shows copyright, no warranty, the license and a source link to
   `/source/accuracy/`. `server/routes/accuracy-source.js` redirects that to the newest entry of its
   `OFFERS` list, anonymously and regardless of the lease flag. It answers 404 until the files are installed:
-  copy the draft's `source/accuracy/` contents to `server/source-files/accuracy/` (not in git) or set
+  copy the offer's `source/accuracy/` contents to `server/source-files/accuracy/` (not in git) or set
   `ACCURACY_SOURCE_DIR`. Do this before enabling leases. After publication, a new package is appended to
   `OFFERS` and older published ones stay. A test ties the last entry to the pin in `stage-accuracy-offer.sh`.
 - Tranni22 (another person, 6 commits) has no surviving line in the licensed paths.
@@ -171,7 +171,7 @@ supersedes the open questions in the review notes below. Local changes made:
 
 Current package, built 2026-12-15 from 531b30fe, under `~/.local/share/gomoku-vn`:
 `accuracy-72b5777a56c7-dcb888e6851d.tar.gz`, review directory `review-72b5777a56c7-W5xk7QtE`,
-draft offer `offer-72b5777a56c7-oQCKTZ8S` (restaged for the vn2telex notice, replaces `tnB7x1Cb`). The clean rebuild matched the ten engine hashes and
+approved offer `offer-72b5777a56c7-2dNlHV4C` (draft label removed, replaces `tnB7x1Cb` and `oQCKTZ8S`). The clean rebuild matched the ten engine hashes and
 all seven offer checksums passed. Chromium passed Standard, Swap2 (5), watchdog and default
 runs with this engine. Earlier packages and offers have the old scope. Never publish them.
 Any later change to the archived files needs a new package and pin.
