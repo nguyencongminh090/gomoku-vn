@@ -154,6 +154,8 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
 .vempty .vbtn { margin-top: 10px; }
 .vempty > .icon { width: 24px; height: 24px; color: var(--c-ink-3); }
 
+#rooms-tabs-more { display: none; }
+
 /* ── Phone sheet (roster) ─────────────────────────────────────────────── */
 .vsheet { position: fixed; inset: 0; z-index: 40; }
 .vsheet__scrim { position: absolute; inset: 0; background: var(--rh-scrim); }
@@ -167,6 +169,8 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
 .vsheet__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px; }
 body.rooms-sheet-open { overflow: hidden; }
 
+#rooms-tabs-more { display: none; }
+
 /* ── Phone ────────────────────────────────────────────────────────────── */
 @media (max-width: 860px) {
   #panel-tables { --rooms-bar-h: 108px; }
@@ -179,6 +183,14 @@ body.rooms-sheet-open { overflow: hidden; }
   .rooms-rail { display: none; } /* phones: the roster is the bottom sheet behind "Xem người online" */
   .vtab { padding: 0 10px; font-size: 14px; }
   .vtab--guide { margin-left: 0; }
+  .rooms-rule-bar { position: relative; }
+  .rooms-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .rooms-tabs .vtab, #rooms-tabs-more { justify-content: center; gap: 4px; padding: 0 2px; white-space: normal; }
+  #rtab-standard { grid-column: 1; }
+  #rooms-tabs-more { display: flex; position: absolute; right: 0; top: 0; width: 33.333%; min-height: 48px; background: none; }
+  #rooms-tabs-more.is-current { color: var(--c-brand-text); font-weight: 800; }
+  #rooms-tabs-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
+  #rooms-tabs-more[aria-expanded="false"] + .rooms-tabs .vtab:nth-child(n+3) { display: none; }
   .rooms-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .h-card__top .vbtn { min-height: 36px; min-width: 64px; font-size: var(--text-sm); } /* thumb target */
 }
