@@ -288,6 +288,34 @@ test('signed out, /#rooms is the landing, as in v1 (#604)', async () => {
   expect(document.body.classList.contains('is-home')).toBe(true);
 });
 
+test.each([true, false])('rooms default to the active rule and keep previous options (guest=%s)', async (isGuest) => {
+  const user = { ...MEMBER, isGuest };
+  h.setStoredUser(user);
+  me.value = user;
+  const roomDefaults = { winningRule: 'caro', boardSize: 17, timerMode: 'blitz' };
+  if (isGuest) localStorage.setItem('gvn_room_last_settings', JSON.stringify(roomDefaults));
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ roomDefaults }) } as any);
+  connect();
+  startRoomStore();
+  navigate('/#rooms');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+
+  const more = document.querySelector<HTMLButtonElement>('#rooms-tabs-more')!;
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  more.click();
+  expect(more.getAttribute('aria-expanded')).toBe('true');
+  document.querySelector<HTMLElement>('#rtab-renju')!.click();
+  more.click();
+  expect(more.textContent).toContain('Renju');
+  document.querySelector<HTMLElement>('#btn-create')!.click();
+  await flush();
+  const value = (name: string) => document.querySelector<HTMLSelectElement>(`#modal-create select[name=${name}]`)!.value;
+  expect(value('winRule')).toBe('renju');
+  await vi.waitFor(() => expect(value('boardSize')).toBe('17'));
+  expect(value('timerMode')).toBe('blitz');
+});
+
 test('Create room modal enforces Renju/opening/blitz interlocks and submits room:create', async () => {
   h.setStoredUser(MEMBER);
   me.value = MEMBER;

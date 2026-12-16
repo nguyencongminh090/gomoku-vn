@@ -110,7 +110,22 @@
     }
 
     // ── Tabs ──────────────────────────────────────────────────────────────
+    const toggle = $('rooms-tabs-more');
+    let expanded = false;
+    function renderToggle() {
+      if (!toggle) return;
+      const extra = tab !== 'freestyle' && tab !== 'caro';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.classList.toggle('is-current', extra && !expanded);
+      const label = tab === 'rules' ? t('lobby.rh_rules') : ruleLabel();
+      setText(toggle.querySelector('span'), expanded ? t('room.panel_collapse') : extra ? label : t('rooms.more_rules'));
+    }
+    if (toggle) toggle.addEventListener('click', () => {
+      expanded = !expanded;
+      renderToggle();
+    });
     function renderTabs() {
+      renderToggle();
       const el = $('rooms-tabs');
       el.innerHTML = RULES.map((r) => {
         const on = tab === r;
@@ -124,6 +139,7 @@
       const rulesTab = id === 'rules';
       const ruleChanged = !rulesTab && id !== rule;
       tab = id;
+      if (focus && id !== 'freestyle' && id !== 'caro') expanded = true;
       if (ruleChanged) {
         rule = id;
         try { if (storage) storage.setItem(RULE_KEY, rule); } catch (e) { /* private mode */ }

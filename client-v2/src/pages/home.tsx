@@ -54,7 +54,7 @@ function readInitialCreate(isGuest: boolean, initialRule?: RuleId | null): Creat
     try { saved = JSON.parse(localStorage.getItem(LAST_SETTINGS_KEY) || '{}') || {}; } catch { saved = {}; }
   }
   const winningRule = initialRule || saved.winningRule || DEFAULT_CREATE.winningRule;
-  const boardSize = initialRule === 'renju' ? 15 : (saved.boardSize || DEFAULT_CREATE.boardSize);
+  const boardSize = saved.boardSize || (initialRule === 'renju' ? 15 : DEFAULT_CREATE.boardSize);
   return {
     ...DEFAULT_CREATE,
     ...saved,
@@ -90,7 +90,7 @@ function CreateRoomModal({
             ...prev,
             ...d,
             winningRule: initialRule || d.winningRule || prev.winningRule,
-            boardSize: initialRule === 'renju' ? 15 : (d.boardSize || prev.boardSize),
+            boardSize: d.boardSize || prev.boardSize,
             openRule: d.openingRule || (d.ruleSwap2 ? 'swap2' : 'none'),
             playerScope: j.hasClubs && d.playerScope === 'clubs' ? 'clubs' : 'all',
           }));

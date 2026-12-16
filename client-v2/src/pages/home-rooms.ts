@@ -37,7 +37,10 @@ const MARKUP = `
     <ul class="vroster rooms-rail__list" id="rooms-roster" data-online-roster></ul>
   </section>
   <section class="rooms-main-col" aria-labelledby="rtab-freestyle">
-    <div class="vtabs rooms-tabs" id="rooms-tabs" role="tablist" data-i18n-aria="rooms.tabs_aria"></div>
+    <div class="rooms-rule-bar">
+      <button type="button" id="rooms-tabs-more" class="vtab" aria-controls="rooms-tabs" aria-expanded="false"><span></span>${icon('ph-regular-caret-down')}</button>
+      <div class="vtabs rooms-tabs" id="rooms-tabs" role="tablist" data-i18n-aria="rooms.tabs_aria"></div>
+    </div>
     <div id="rooms-main" role="tabpanel">
       <div class="rooms-tools"><label class="rooms-sort"><span data-i18n="rooms.sort"></span><select class="vselect" id="rooms-sort"></select></label></div>
       <div id="room-list" class="rooms-grid" aria-live="off"></div>
@@ -94,7 +97,7 @@ function build(client: SocketClientApi): Screen {
     const target = e.target as HTMLElement;
     const join = target.closest<HTMLElement>('[data-action="joinRoom"]');
     if (join) navigate(roomPath(join.dataset.arg!));
-    else if (target.closest('[data-create-room]')) screen.hooks.openCreate(null);
+    else if (target.closest('[data-create-room]')) screen.hooks.openCreate(screen.api.rule());
     else pick(e);
   });
   el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && pick(e)) e.preventDefault(); });
