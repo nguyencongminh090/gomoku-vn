@@ -1,0 +1,93 @@
+# #648. Same checks as the local pre-merge routine, on the Node major production runs (ops/vps/provision.sh).
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client-v2/package-lock.json
+      - name: Install (server)
+        run: npm ci
+      - name: Install (client-v2)
+        run: npm --prefix client-v2 ci
+      - name: Cache-bust hashes
+        run: node scripts/cache-bust.js
+      - name: Typecheck (server)
+        run: npm run typecheck
+      - name: Typecheck and build (client-v2)
+        run: npm --prefix client-v2 run build
+      - name: Tests (client-v2)
+        run: npm --prefix client-v2 test
+      - name: Tests (server)
+        run: npm test
+
+  e2e:
+    name: E2E (chromium)
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client-v2/package-lock.json
+      - run: npm ci
+      - run: npm --prefix client-v2 ci
+      - run: npm --prefix client-v2 run build
+      - run: npx playwright install --with-deps chromium
+      # Recipe: e2e/README.md (throwaway DB, Turnstile fixture, raised auth limiter).
+      - name: Run e2e against an isolated server
+        env:
+          NODE_ENV: test
+          PORT: 3000
+          CORS_ORIGIN: http://localhost:3000
+          AUTH_LIMITER_MAX: 5000
+          PLAIN_HTTP_TEST: 1
+          E2E_TURNSTILE: 1
+          E2E_UI: v2
+        run: |
+          JWT_SECRET=$(openssl rand -hex 40)
+          export JWT_SECRET GOMOKU_DB_PATH="$RUNNER_TEMP/e2e.db"
+          node --require ./e2e/helpers/turnstile.cjs server/index.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl -s -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/ \
+            || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+          npx playwright test --project=chromium
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            ${{ runner.temp }}/server.log
+          retention-days: 7

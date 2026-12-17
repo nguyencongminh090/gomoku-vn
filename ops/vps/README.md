@@ -19,6 +19,15 @@ they live in agent memory (`reference-vps-ssh`) or with the user.
 | `gomoku-uptime-alert.sh` | PC `~/.local/bin/` + `scripts/systemd/gomoku-uptime.{service,timer}` (2 min) | #526 outside probe of `/healthz` + pm2 restarts over ssh → ntfy; `NTFY_TOPIC`, `VPS_HOST` in `~/.config/gomoku-vps.env` |
 | `dryrun/run.sh <scratchdir>` | — | two Ubuntu containers, synthetic DB, provision ×2 + migrate `--no-switch` |
 
+## Deploy from GitHub Actions (#648)
+`.github/workflows/deploy.yml` runs `push-v2-dist.sh` + `update-gomoku.sh -y` for the `dev` tip. Owner setup, once:
+1. PC: `ssh-keygen -t ed25519 -N '' -C github-actions-deploy -f ~/.ssh/gomoku-actions`; append the `.pub` line to `~deploy/.ssh/authorized_keys` with the prefix `restrict `.
+2. GitHub → Settings → Environments → `production`: allow only branch `main`, add yourself as required reviewer.
+3. Environment secrets: `VPS_SSH_KEY` (private key file), `VPS_HOST` (`deploy@…`), `VPS_KNOWN_HOSTS` (`ssh-keygen -F <ip>` on the PC, without the `#` line).
+4. Actions → Deploy production → Run workflow → type `deploy`. Rollback stays by hand (`vps-deploy` §5).
+
+The key gives a `deploy` shell on the VPS: keep it in the environment, not in repository secrets. Revoke = delete its `authorized_keys` line.
+
 ## Moving to a new VPS (announced window, no players)
 1. New box: `scp ops/vps/provision.sh root@NEW: && ssh root@NEW 'ENABLE_DIRECT=1 ZONE=… ORIGIN_HOST=… bash provision.sh'`.
 2. User: copy `.env` (chmod 600) to `~deploy/gomoku-vn/.env`, `/etc/caddy/cf-token.env`, `passwd deploy`; rerun provision to start Caddy (cert via DNS-01, no traffic needed).
