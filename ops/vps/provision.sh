@@ -67,7 +67,7 @@ step "6 pm2 $PM2_VERSION"
 [ "$(pm2 -v 2>/dev/null | tail -1)" = "$PM2_VERSION" ] || npm i -g --silent "pm2@$PM2_VERSION" >/dev/null
 pm2 -v | tail -1
 
-step "7 cloudflared (installed, NOT started: migrate.sh starts it at cutover)"
+step "7 cloudflared + http2 drop-in (installed, NOT started: migrate.sh starts it at cutover)"
 if ! command -v cloudflared >/dev/null; then
   install -d -m 755 /usr/share/keyrings
   curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
@@ -76,6 +76,11 @@ if ! command -v cloudflared >/dev/null; then
   apt-get update -qq && apt-get install -y -qq cloudflared >/dev/null
 fi
 cloudflared --version | head -1
+# The provider network drops QUIC (UDP): without http2 `cloudflared service install` times out and removes the token
+# file (#647). The drop-in must exist before that install, which is run by hand or by migrate.sh.
+install -d /etc/systemd/system/cloudflared.service.d
+printf '[Service]\nEnvironment=TUNNEL_TRANSPORT_PROTOCOL=http2\n' >/etc/systemd/system/cloudflared.service.d/protocol.conf
+[ "$CONTAINER" = 1 ] || systemctl daemon-reload
 
 step "8 unattended-upgrades"
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' >/etc/apt/apt.conf.d/20auto-upgrades
