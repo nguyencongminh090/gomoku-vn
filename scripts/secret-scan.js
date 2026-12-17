@@ -44,6 +44,19 @@ const CONTENT_RULES = [
   },
 ];
 
+// Infrastructure identifiers. The repo is public: an origin address lets anyone bypass Cloudflare. Real values live in
+// .agents/local/ (gitignored). Test files, lockfiles and SVG paths are exempt.
+const INFRA_RULES = [
+  {
+    name: 'public IP address',
+    // Skips loopback/private/link-local/documentation ranges, 1.1.1.1, 8.8.8.8, 1.2.3.4 and version-like x.y.0.0.
+    re: /(?<![\d.])(?!(?:0|10|127|255)\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|(?:1\.1\.1\.1|8\.8\.8\.8|1\.2\.3\.4)(?!\d)|\d+\.\d+\.0\.0(?!\d))(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d]|\.\d)/,
+  },
+  { name: 'origin hostname', re: /\b(?:o|cfo)-[0-9a-f]{12}\b/ },
+  { name: 'CloudFront distribution id', re: /cloudfront.*\bE[0-9A-Z]{13}\b/i },
+];
+const INFRA_EXEMPT = /(^|\/)(tests?|e2e)\/|(^|\/)package-lock\.json$|\.svg$/;
+
 // Lines carrying this marker are skipped (for test fixtures of this scanner).
 const ALLOW_MARKER = 'secret-scan:allow';
 
@@ -52,9 +65,10 @@ function checkPath(file) {
   return rule ? rule.name : null;
 }
 
-function checkLine(line) {
+function checkLine(line, file = '') {
   if (line.includes(ALLOW_MARKER)) return null;
-  const rule = CONTENT_RULES.find((r) => r.re.test(line));
+  const rules = INFRA_EXEMPT.test(file) ? CONTENT_RULES : [...CONTENT_RULES, ...INFRA_RULES];
+  const rule = rules.find((r) => r.re.test(line));
   return rule ? rule.name : null;
 }
 
@@ -72,7 +86,7 @@ function scanDiff(diffText) {
     if (hunk) { lineNo = Number(hunk[1]); continue; }
     if (!file) continue;
     if (raw.startsWith('+')) {
-      const rule = checkLine(raw.slice(1));
+      const rule = checkLine(raw.slice(1), file);
       if (rule) findings.push({ file, line: lineNo, rule });
       lineNo++;
     }

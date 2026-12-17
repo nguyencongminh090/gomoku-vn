@@ -550,3 +550,4 @@
 | 2026-12-15 00:01 | #645 Measure browser content width, visible navigation and icon pixels consistently | [detail](fix-log/2026-12-15-645-browser-geometry.md) |
 | 2026-12-15 00:04 | #645 Remove a private path from the candidate configuration and WASM preloads | [detail](fix-log/2026-12-15-645-private-path.md) |
 | 2026-12-15 05:14 | #645 Verify missing graph points after an external stop in Chromium | [detail](fix-log/2026-12-15-645-graph-gaps.md) |
+| 2026-12-17 11:45 | Block origin identifiers from being committed to the public repo | [detail](fix-log/2026-12-17-infra-id-leak.md) |

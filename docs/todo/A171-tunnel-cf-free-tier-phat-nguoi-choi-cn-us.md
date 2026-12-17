@@ -141,7 +141,7 @@ thời gian người chơi CN/US thấy, thì đổi hạ tầng CF cho ít giá
 | Thành phần | Giá trị đo được |
 |---|---|
 | Origin | Laptop **HP ProBook** tại nhà (`ngmint-HP-ProBook`), Node trên `:3000` |
-| Đường truyền origin | **Viettel ADSL dân dụng**, IP public `115.76.51.2` (`dynamic-ip-adsl.viettel.vn`) |
+| Đường truyền origin | **Viettel ADSL dân dụng**, IP public `<home-ip>` (`dynamic-ip-adsl.viettel.vn`) |
 | Last-mile ADSL | **~34–40 ms** một chiều chỉ riêng chặng modem→PoP Viettel (hop 8→9 trong `mtr`: 6 ms → 50 ms) |
 | `cloudflared` | 2026.8.2, **token dashboard-managed**, protocol **QUIC**, tới `region1/2.v2.argotunnel.com` |
 | PoP Cloudflare phục vụ box | **SIN (Singapore)** — `/cdn-cgi/trace` → `colo=SIN`, khớp tên connection `sin*` ở A130 |
