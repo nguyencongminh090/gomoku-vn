@@ -17,7 +17,7 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 - One Node process (single-threaded game loop, rooms **in RAM**), 2 vCPU / 2 GB. No nginx/certbot. v1 `client/` is served as-is (no Vite build).
 - v2 SPA (#599): built on the PC only (`ops/vps/push-v2-dist.sh` → `client-v2/dist.incoming`, stamped with the commit), swapped in by
   `update-gomoku.sh` only when the stamp equals the deployed commit (previous build kept as `dist.prev`). It is always served at `/` (live in prod since 2026-12-10; #638 retired the `V2_ROOT` switch and `v2-switch.sh`, rollback = `git reset` + `dist.prev`); `X-V2-Build` response header = live build.
-- #415 direct route (VN sockets; NOT rebuilt on the 2026-12-17 box, see #647): CloudFront → Caddy :443 (wildcard cert by DNS-01, cloudflare module, apt-held) → node 127.0.0.1:3001 (socket.io only).
+- #415 direct route (VN sockets; rebuilt on the 2026-12-17 box): CloudFront → Caddy :443 (wildcard cert by DNS-01, cloudflare module, apt-held) → node 127.0.0.1:3001 (socket.io only).
   ufw: SSH + 443 from CloudFront origin ranges only (`ufw-cloudfront-sync`, weekly cron). Origin host / CloudFront ID: agent memory only.
 - Everything on the box is reproducible from `ops/vps/` (F530): `provision.sh`, `migrate.sh` (cutover), live script copies; README = runbook.
 - Hostnames: `play3cr.win`, `play3cr.dpdns.org` (HTML → 302 to apex), `www` (edge 301 → apex) all on the VPS tunnel. Host/IDs live in agent memory, not here (public repo).
