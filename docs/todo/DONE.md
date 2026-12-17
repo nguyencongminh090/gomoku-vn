@@ -1,3 +1,4 @@
+- ✅ **#649.** Admin puzzle tab shows the page length instead of the open total `[Model: Opus]` — [detail](B649-puzzle-queue-count.md)
 - ✅ **#645.** Integrate Rapfi into the website for Accuracy Check (P5 access and v2 UI) `[Model: Opus]` — [detail](docs/todo/F645-rapfi-website.md)
 - ✅ **#644.** libgomo P4: replace RuleMapper/EngineOutputParser/normalizer with libgomo behind the off flag `[Model: Opus]` — [detail](docs/todo/F644-libgomo-p4-refactor.md)
 - ✅ **#643.** libgomo P3 spike: prove libgomo + Rapfi wasm matches the JS engine layer (gate for P4) `[Model: Sonnet]` — [detail](docs/todo/F643-libgomo-p3-spike.md)

@@ -552,3 +552,4 @@
 | 2026-12-15 05:14 | #645 Verify missing graph points after an external stop in Chromium | [detail](fix-log/2026-12-15-645-graph-gaps.md) |
 | 2026-12-17 11:45 | Block origin identifiers from being committed to the public repo | [detail](fix-log/2026-12-17-infra-id-leak.md) |
 | 2026-12-17 11:52 | Correct the origin-identifier leak entry: test fixture and two docs on main were still exposed | [detail](fix-log/2026-12-17-infra-id-leak-followup.md) |
+| 2026-12-17 12:23 | #649 Admin puzzle tab showed the loaded page's length instead of the open total | [detail](fix-log/2026-12-17-b649-puzzle-queue-count.md) |

@@ -538,6 +538,29 @@ describe('F598 admin tools parity', () => {
   });
 });
 
+// #649: the review queue is paged; the tab must report the open total, not the length of the loaded page.
+test('#649 puzzle tab count stays the open total after the page loads, and drops by one per decision', async () => {
+  navigate('/admin#puzzles', { replace: true });
+  const puzzle = (id: string) => ({
+    id, title: id, number: 1, prompt: '', rule: 'freestyle', mode: 'win', level: 'easy', boardSize: 15, toMove: 'BLACK',
+    stones: [], tags: [], author: { displayName: 'Maker' }, duplicates: 0, answers: [], verification: [],
+  });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const s = String(url);
+    if (s === '/api/admin/me') return jsonRes({ role: 'moderator', permissions: ['admin.access', 'puzzle.review'] });
+    if (s === '/api/puzzles/review') return jsonRes({ puzzles: [puzzle('p1'), puzzle('p2')], pagination: { page: 1, total: 23, totalPages: 12 } });
+    return jsonRes({});
+  });
+  render(<App />, document.getElementById('app')!);
+  const count = () => document.querySelector('#adm-tab-puzzles .ptab__n')?.textContent;
+  await waitFor(() => document.getElementById('rv-approve'));
+  await flush();
+  expect(count()).toBe(' (23)');
+  (document.getElementById('rv-approve') as HTMLButtonElement).click();
+  await flush();
+  expect(count()).toBe(' (22)');
+});
+
 describe('#645 accuracy queue', () => {
   const item = { id: 7, gameId: 't/1', source: 'tournament', createdAt: '2026-12-15T00:00:00Z', black: 'An', white: 'Binh', moves: 31, requesters: ['Chi', 'Dung'] };
   const setup = (perms: string[], queue: { items: object[] }) => vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
