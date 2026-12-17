@@ -70,6 +70,24 @@ fs.writeFileSync('client-v2/dist/assets/a-1.js','1');fs.writeFileSync('client-v2
     const sha = git(pc, 'rev-parse', 'HEAD');
     expect(fs.readFileSync(path.join(vps, 'client-v2/dist.incoming/BUILD_COMMIT'), 'utf8').trim()).toBe(sha);
     expect(fs.existsSync(path.join(vps, 'client-v2/dist.incoming/assets/a-1.js'))).toBe(true);
+
+    // #648 --prebuilt (deploy.yml): uploads the stamped dist without running the build next to the SSH key...
+    const script = path.join(pc, 'ops/vps/push-v2-dist.sh');
+    const opts = { APP: vps, SSH: 'fake-ssh' };
+    fs.rmSync(path.join(vps, 'client-v2/dist.incoming'), { recursive: true });
+    write(path.join(pc, 'scripts/build-v2.js'), 'process.exit(9);');
+    const pre = run(script, ['--prebuilt', 'deploy@vps'], opts);
+    expect([pre.status, pre.stderr]).toEqual([0, '']);
+    expect(fs.readFileSync(path.join(vps, 'client-v2/dist.incoming/BUILD_COMMIT'), 'utf8').trim()).toBe(sha);
+    // ...and refuses a dist built from another commit, or a branch that moved since the build.
+    write(path.join(pc, 'client-v2/dist/BUILD_COMMIT'), `${'0'.repeat(40)}\n`);
+    expect(run(script, ['--prebuilt', 'deploy@vps'], opts).stderr).toMatch(/not stamped/);
+    write(path.join(pc, 'client-v2/dist/BUILD_COMMIT'), `${sha}\n`);
+    git(vps, 'fetch', '-q');
+    git(pc, 'commit', '-q', '--allow-empty', '-m', 'newer');
+    git(pc, 'push', '-q', 'origin', 'dev');
+    git(pc, 'checkout', '-q', '--detach', sha);
+    expect(run(script, ['--prebuilt', 'deploy@vps'], opts).stderr).toMatch(/branch moved/);
   });
 });
 

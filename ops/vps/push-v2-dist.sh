@@ -5,10 +5,15 @@
 #
 #   ops/vps/push-v2-dist.sh [deploy@host]        (default: VPS_HOST from ~/.config/gomoku-vps.env)
 #
+# --prebuilt (first argument): upload the existing client-v2/dist instead of building. Used by deploy.yml (#648), where
+# the build runs in a job without the SSH key. The stamp must still equal the VPS upstream tip.
+#
 # Env overrides: APP (VPS checkout, default ~/gomoku-vn), SSH (ssh command, e.g. for the PC dry run).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ -f "$HOME/.config/gomoku-vps.env" ] && . "$HOME/.config/gomoku-vps.env"
+PREBUILT=0
+if [ "${1:-}" = --prebuilt ]; then PREBUILT=1; shift; fi
 HOST=${1:-${VPS_HOST:-}}
 APP=${APP:-gomoku-vn}
 SSH=${SSH:-ssh}
@@ -18,9 +23,13 @@ fail() { echo "FAILED: $1" >&2; exit 1; }
 # The branch the VPS checkout tracks (origin/dev or origin/main): the build must be that branch's tip.
 UP=$($SSH "$HOST" "git -C $APP rev-parse --abbrev-ref --symbolic-full-name @{u}") || fail "cannot read the VPS upstream branch"
 git fetch --quiet origin || fail "git fetch"
-node scripts/build-v2.js --expect "$UP" || fail "build"
 SHA=$(git rev-parse HEAD)
-[ "$(tr -d '[:space:]' < client-v2/dist/BUILD_COMMIT)" = "$SHA" ] || fail "stamp mismatch after the build"
+if [ "$PREBUILT" = 1 ]; then
+  [ "$SHA" = "$(git rev-parse "$UP^{commit}")" ] || fail "HEAD is not $UP (the branch moved since the build)"
+else
+  node scripts/build-v2.js --expect "$UP" || fail "build"
+fi
+[ "$(tr -d '[:space:]' < client-v2/dist/BUILD_COMMIT)" = "$SHA" ] || fail "client-v2/dist is not stamped $SHA"
 
 echo "== upload $SHA -> $HOST:$APP/client-v2/dist.incoming/"
 # rsync creates only the last path level: a VPS checkout older than client-v2/ has no parent for dist.incoming.

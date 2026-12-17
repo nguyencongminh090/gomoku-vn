@@ -18,9 +18,42 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+# Three jobs so that third-party code (npm install scripts, Vite, node_modules) never shares a machine with the SSH key.
 jobs:
-  deploy:
+  build:
     if: inputs.confirm == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - name: Require a green CI run for this commit
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          n=$(gh run list --workflow ci.yml --branch dev --event push --commit "$sha" --status success --json databaseId --jq length)
+          [ "$n" -gt 0 ] || { echo "::error::No successful CI run on dev for $sha"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm --prefix client-v2 ci
+      - run: node scripts/build-v2.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-v2-dist
+          path: client-v2/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -29,21 +62,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: dev
-          fetch-depth: 0
+          ref: ${{ needs.build.outputs.sha }}
           persist-credentials: false
-      - name: Require a green CI run for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(git rev-parse HEAD)
-          n=$(gh run list --workflow ci.yml --branch dev --event push --commit "$sha" --status success --json databaseId --jq length)
-          [ "$n" -gt 0 ] || { echo "::error::No successful CI run on dev for $sha"; exit 1; }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: 22
-      - run: npm ci
-      - run: npm --prefix client-v2 ci
+          name: client-v2-dist
+          path: client-v2/dist
       - name: SSH key and pinned host key
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -54,19 +78,33 @@ jobs:
             || { echo "::error::Set VPS_SSH_KEY, VPS_KNOWN_HOSTS and VPS_HOST in the production environment"; exit 1; }
           install -d -m 700 ~/.ssh
           (umask 077; printf '%s\n' "$KEY" > ~/.ssh/id_deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
-      - name: Build, upload, restart
+      - name: Upload and restart
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           export SSH="ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
           log="$RUNNER_TEMP/deploy.log"
           show() { grep -E '^(== [0-9]/|OK: [0-9a-f]+ ->|FAILED:|HEALTH CHECK FAILED|Already up to date|Code already up to date|v2 at /)' "$log" | sed "s/${VPS_HOST#*@}/<vps>/g" || true; }
-          ops/vps/push-v2-dist.sh > "$log" 2>&1 || { show; echo "::error::Upload failed; production is unchanged"; exit 1; }
+          ops/vps/push-v2-dist.sh --prebuilt > "$log" 2>&1 || { show; echo "::error::Upload failed; production is unchanged"; exit 1; }
           $SSH "$VPS_HOST" './update-gomoku.sh -y' > "$log" 2>&1 || { show; echo "::error::Update failed; see the FAILED line and roll back by hand if needed"; exit 1; }
           show
+      - if: always()
+        run: rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/deploy.log"
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
       - name: Verify the public site
         run: |
           curl -fsS -o /dev/null --retry 5 --retry-delay 3 --retry-all-errors https://play3cr.win/
           node .claude/skills/vps-deploy/ws-check.js https://play3cr.win https://play3cr.win
-      - if: always()
-        run: rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/deploy.log"

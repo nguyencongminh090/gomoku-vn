@@ -15,6 +15,7 @@ No check runs outside the PC; the first CI was removed because Actions was locke
 - Don't print raw deploy output: logs of a public repo are public (VPS address, player IPs in the pm2 log tail).
 ## Traps
 - Manual and scheduled workflows only run once their file is on `main`.
+- Keep `npm ci`/build out of the `deploy` job: install scripts could read the SSH key. Hence `push-v2-dist.sh --prebuilt`.
 - Root `npm run build` is dead since v1 was retired; the shipped build is `client-v2`.
 - A run that dies in seconds with no steps = account/billing, not YAML.
 ## Why this way
