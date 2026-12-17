@@ -7,10 +7,12 @@
 The kit assumed the old box is reachable and that cloudflared can use QUIC. Neither held.
 
 ## Scope
-1. `provision.sh`: add a cloudflared systemd drop-in `TUNNEL_TRANSPORT_PROTOCOL=http2` (set by hand on the box today).
-2. `ops/vps/README.md`: restore-from-PC-backup path without OLD (`migrate.sh` needs SSH to OLD).
+1. ✅ 2026-12-17 `provision.sh`: add a cloudflared systemd drop-in `TUNNEL_TRANSPORT_PROTOCOL=http2` (set by hand on the box today).
+2. ✅ 2026-12-17 `ops/vps/README.md`: restore-from-PC-backup path without OLD (`migrate.sh` needs SSH to OLD).
 3. ✅ 2026-12-17 #415 direct route rebuilt and verified on a new random origin name (kept in `.agents/local/vps.md`); old record deleted. `DIRECT_SOCKET_EDGE=cloudfront` with Caddy in front; CF token + edge secret typed by the user.
 4. Check graceful drain across an OS reboot: the 2026-12-17 reboot left no `[Drain]` line or snapshot (`pm2 kill` on unit stop); only `pm2 restart` is known to drain.
+5. `ENABLE_DIRECT=1` with `provision.sh` copied alone (README § Moving to a new VPS, step 1): step 10 needs `ops/vps` files before step 11 clones the repo. Recorded, not fixed; the restore section avoids it.
+6. `migrate.sh` step 5 expects `GET /` = 200 on NEW, which answers 503 "v2 is not built" without `client-v2/dist` (since #638); it aborts with OLD already stopped. README § Moving has no v2 build step and `dryrun/run.sh` fails there too. Recorded, not fixed.
 
 ## Don't
 - Don't put IPs, tunnel IDs or secrets in the repo.

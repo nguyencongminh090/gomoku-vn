@@ -42,7 +42,7 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 - Backup script once looked for avatars in `$APP/data` instead of `$APP/server/data` — a backup that "succeeds" can still omit data; check contents when paths change.
 - `pkill -f <pattern>` kills the shell whose command line contains the pattern.
 
-- The provider network blocks QUIC (UDP): cloudflared must run with `TUNNEL_TRANSPORT_PROTOCOL=http2`, else `service install` times out and the token file is removed.
+- The provider network blocks QUIC (UDP): cloudflared must run with `TUNNEL_TRANSPORT_PROTOCOL=http2`, else `service install` times out and the token file is removed. `provision.sh` writes the drop-in (#647); no OLD box to copy from → `ops/vps/README.md` § Restore without OLD.
 - The provider deleted the box at expiry (2026-12-17) with no final dump: renew early; the PC backup copy was the only restore source.
 
 ## Not covered / unknown
