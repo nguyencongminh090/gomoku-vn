@@ -1,3 +1,4 @@
+- ✅ **#648.** CI/CD on GitHub Actions: CI, weekly audit, manual deploy `[Model: Opus]` — [detail](F648-ci-cd.md)
 - ✅ **#650.** npm audit: ws (high) in client-v2, semver (moderate) in the server `[Model: Sonnet]` — [detail](B650-npm-audit-ws-semver.md)
 - ✅ **#649.** Admin puzzle tab shows the page length instead of the open total `[Model: Opus]` — [detail](B649-puzzle-queue-count.md)
 - ✅ **#645.** Integrate Rapfi into the website for Accuracy Check (P5 access and v2 UI) `[Model: Opus]` — [detail](docs/todo/F645-rapfi-website.md)
