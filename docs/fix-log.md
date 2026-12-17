@@ -554,3 +554,4 @@
 | 2026-12-17 11:52 | Correct the origin-identifier leak entry: test fixture and two docs on main were still exposed | [detail](fix-log/2026-12-17-infra-id-leak-followup.md) |
 | 2026-12-17 12:07 | #647 Write the cloudflared http2 drop-in in provision.sh and document restore without the old box | [detail](fix-log/2026-12-17-647-provision-http2.md) |
 | 2026-12-17 12:23 | #649 Admin puzzle tab showed the loaded page's length instead of the open total | [detail](fix-log/2026-12-17-b649-puzzle-queue-count.md) |
+| 2026-12-17 13:01 | #650 npm audit fix: ws 8.23.3 in client-v2, semver 7.8.6 in the server | [detail](fix-log/2026-12-17-b650-npm-audit-ws-semver.md) |
