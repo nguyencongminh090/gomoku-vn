@@ -69,13 +69,15 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
 
   const boardHostRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<BoardApi | null>(null);
+  // Open puzzles on every page (#649); `queue` holds only the loaded page.
+  const totalRef = useRef(0);
   const current = queue.find((p) => p.id === currentId) ?? null;
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const res = await adminFetch<{ puzzles?: ReviewPuzzle[]; code?: string; error?: string }>('GET', '/api/puzzles/review');
+        const res = await adminFetch<{ puzzles?: ReviewPuzzle[]; pagination?: { total: number }; code?: string; error?: string }>('GET', '/api/puzzles/review');
         if (!alive) return;
         if (!res.ok) {
           setErrMsg(res.status === 401 ? t('puzzles.login_to_submit') : adminApiError(res.data, 'puzzles.error'));
@@ -83,7 +85,8 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
         }
         const list = res.data.puzzles ?? [];
         setQueue(list);
-        onCount?.(list.length);
+        totalRef.current = res.data.pagination?.total ?? list.length;
+        onCount?.(totalRef.current);
         if (list.length) {
           setCurrentId(list[0]!.id);
           setLevel(list[0]!.level);
@@ -145,9 +148,10 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
   }
 
   function advanceAfterRemove(removedId: string) {
+    totalRef.current = Math.max(0, totalRef.current - 1);
+    onCount?.(totalRef.current);
     setQueue((prev) => {
       const next = prev.filter((p) => p.id !== removedId);
-      onCount?.(next.length);
       if (next.length) {
         setCurrentId(next[0]!.id);
         setLevel(next[0]!.level);
