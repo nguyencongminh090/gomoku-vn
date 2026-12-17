@@ -111,7 +111,7 @@ CloudFront WebSocket + CloudFront-Viewer-Address docs.
 
 ## C1 set up 2026-11-18 00:10-00:30 (user picked C1; nothing deployed yet)
 - AWS account 850470019077 (user signed up). ACM us-east-1 cert `direct.play3cr.win` (2389208a…, DNS-validated;
-  CF record `_d88d1210….direct` kept for renewal). CloudFront `E1086MRYTD5H5E` = `d3fkrz3mmqf6p0.cloudfront.net`,
+  CF record `_d88d1210….direct` kept for renewal). CloudFront `<cloudfront-dist-id>` = `d3fkrz3mmqf6p0.cloudfront.net`,
   **flat-rate Free plan ($0, no overage)** — PAYG rejected: uncapped bill under a flood. Free plan = managed
   policies only: CachingDisabled + AllViewerExceptHostHeader; origin `<cfo-host>.play3cr.win` HTTPS-only,
   custom header `X-Gvn-Edge` (secret pasted by the user; VPS copy `~/.gvn-edge-secret`, PC copy scratchpad).
@@ -146,7 +146,7 @@ Next: start Caddy → switch CloudFront origin → measure → re-add `direct` C
   Zone Read, zone play3cr.win only). Listens :443 (+ admin 127.0.0.1:2019); outside → VPS:443 times out (ufw).
 - Caddyfile bug fixed: `reverse_proxy /socket.io/*` + bare `respond 404` in one handle → respond sorts first →
   everything 404. Now two nested `handle` blocks (backup `Caddyfile.bak-404`).
-- CloudFront E1086MRYTD5H5E origin → `<origin-host>.play3cr.win` (HTTPS only, TLSv1.2, IPv4, X-Gvn-Edge kept);
+- CloudFront <cloudfront-dist-id> origin → `<origin-host>.play3cr.win` (HTTPS only, TLSv1.2, IPv4, X-Gvn-Edge kept);
   responses now `via: 1.1 Caddy`, POP SGN50.
 - Measured 01:27 (off-peak, same PC/ISP, 20 handshakes + 300 emits each):
   | path | WS hs p50 / p90 | emit RTT p50 / p99 / max |
