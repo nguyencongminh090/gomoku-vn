@@ -6,10 +6,10 @@
 #     --no-switch  stop after the new app answers 200 locally (dry-run / staged cutover): no tunnel/DNS change.
 #     --yes        skip the confirmations (dry-run only).
 #   Env: SSH_OPTS (extra ssh/scp options, e.g. "-F cfg"), OLD_ROOT / NEW_ROOT (root ssh targets for the
-#        cloudflared/caddy switch; default root@<host of OLD/NEW>), APP_DIR (default gomoku-vn, relative to ~deploy).
+#        cloudflared/caddy switch, NEW_ROOT also for its pm2 unit; default root@<host of OLD/NEW>), APP_DIR (default gomoku-vn, relative to ~deploy).
 #
 # Order (two writers never): preflight -> stop OLD app -> final backup on OLD -> copy -> verify + restore on NEW
-# -> start NEW, 200 -> stop+disable OLD cloudflared/caddy -> start NEW cloudflared/caddy -> user moves origin DNS.
+# -> start NEW under its pm2 systemd unit, 200 -> stop+disable OLD cloudflared/caddy -> start NEW cloudflared/caddy -> user moves origin DNS.
 # OLD is stopped, never wiped: rollback = reverse the switch and `pm2 start` on OLD (only clean if nothing was written on NEW).
 set -euo pipefail
 YES=0; SWITCH=1
@@ -40,6 +40,16 @@ for k in JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET DIRECT_EDGE_SECRET COR
   [ "$ho" = "$hn" ] || die ".env $k differs between OLD and NEW (hash only compared)"
 done
 ron "$NEW" "pm2 describe gomoku 2>/dev/null | grep -q 'status.*online'" && die "NEW already runs gomoku: stop it first"
+# #647: step 5 hands pm2 on NEW to its systemd unit. Check that it can be done while OLD still serves.
+UNIT=
+# Answered in words: a lost ssh connection must not read as "no systemd" and skip the hand-over.
+sd=$(ron "$NEW" 'test -d /run/systemd/system && echo yes || echo no') || die "NEW: systemd probe failed; nothing was stopped"
+if [ "$sd" = yes ]; then
+  UNIT=pm2-$(ron "$NEW" 'id -un').service
+  ron "$NEW_ROOT" "systemctl cat $UNIT >/dev/null" || die "NEW: no root ssh ($NEW_ROOT) or no $UNIT (provision.sh step 13); nothing was stopped"
+elif [ "$sd" != no ]; then
+  die "NEW: unexpected systemd probe answer '$sd'; nothing was stopped"
+fi
 echo "OK: same code ${o:0:8}, same secrets, NEW idle"
 
 say "1/6 freeze OLD"
@@ -74,6 +84,16 @@ ron "$NEW" "set -e; cd ~/$APP; pm2 stop gomoku >/dev/null 2>&1 || true
 
 say "5/6 start NEW"
 ron "$NEW" "cd ~/$APP && { pm2 describe gomoku >/dev/null 2>&1 && pm2 restart gomoku --update-env >/dev/null || pm2 start ops/vps/ecosystem.config.cjs >/dev/null; } && pm2 save --force >/dev/null"
+if [ -n "$UNIT" ]; then
+  # #647: that pm2 daemon lives in this ssh login session, and a reboot would kill the app before its drain. Restart it
+  # from the unit, with no pm2 command in between: any of them would start a daemon in an ssh session again.
+  ron "$NEW" "pm2 kill >/dev/null"
+  ron "$NEW_ROOT" "systemctl restart $UNIT" || die "$UNIT did not start on NEW. Rollback: ssh $OLD 'pm2 start gomoku' (nothing was switched yet)"
+  ron "$NEW" "for i in \$(seq 1 10); do grep -qs '$UNIT' /proc/\$(pm2 pid gomoku)/cgroup && exit 0; sleep 1; done; exit 1" \
+    || die "gomoku on NEW is not in $UNIT. Rollback: ssh $OLD 'pm2 start gomoku' (nothing was switched yet)"
+else
+  echo "UNVERIFIED: no systemd on NEW (container dry run), pm2 was not handed to a systemd unit."
+fi
 code=$(health "$NEW") || die "NEW health GET / = $code. Rollback: ssh $OLD 'pm2 start gomoku' (nothing was switched yet)"
 T1=$(date +%s)
 echo "NEW app GET / = 200; app downtime so far $((T1-T0)) s (OLD stop -> NEW 200 locally)"

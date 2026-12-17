@@ -34,7 +34,8 @@ The key gives a `deploy` shell on the VPS: keep it in the environment, not in re
 3. Same code on both (`git -C ~/gomoku-vn rev-parse HEAD`), then `ops/vps/migrate.sh deploy@OLD deploy@NEW`:
    preflight (same code/node, `.env` key hashes equal: JWT_SECRET, GOOGLE_*, DIRECT_EDGE_SECRET, origins) → stop OLD app →
    final `.backup` + integrity + whole `server/data` tgz → copy via PC + sha256 → `verify-backup.js` → restore (old `-wal/-shm` moved aside)
-   → start NEW, GET / 200 → stop+disable OLD cloudflared/caddy → user types the tunnel token on NEW → `pm2 delete` on OLD.
+   → start NEW, restart it from `pm2-deploy.service` (#647, why: "Restore without OLD" step 7; needs root SSH to NEW,
+   checked in preflight), GET / 200 → stop+disable OLD cloudflared/caddy → user types the tunnel token on NEW → `pm2 delete` on OLD.
 4. By hand: repoint the grey-cloud origin DNS record to NEW; verify per `vps-deploy` §3; set `VPS_HOST` in `~/.config/gomoku-vps.env`.
 5. OLD stays stopped, data untouched, for rollback (printed at the end).
 
@@ -87,9 +88,13 @@ more if a pull was missed). `NEW` = the new box's address. Secrets and tokens: t
 7. Swap the build in, then start the app (needs step 3: the update script backs up the DB first):
    ```bash
    ssh deploy@NEW '~/update-gomoku.sh -y'
-   ssh deploy@NEW 'cd ~/gomoku-vn && pm2 start ops/vps/ecosystem.config.cjs && pm2 save'
+   ssh deploy@NEW 'cd ~/gomoku-vn && pm2 start ops/vps/ecosystem.config.cjs && pm2 save && pm2 kill'
+   ssh root@NEW 'systemctl restart pm2-deploy'
+   ssh deploy@NEW 'cat /proc/$(pm2 pid gomoku)/cgroup'   # must name pm2-deploy.service
    ssh deploy@NEW 'curl -s --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null -w "%{http_code}\n" http://localhost:3000/'   # 200
    ```
+   The `pm2 kill` + unit restart matters (#647): a daemon started over SSH stays in that login session, and a reboot then
+   kills the app before its drain. Run no pm2 command between the two. App not back: repeat the second and third lines.
    If `origin/dev` moved since step 1, the update pulls, swaps the build and then fails at `pm2 restart` (no app
    yet): carry on with `pm2 start`.
 8. SSH keys only. First confirm key login for `root` and `deploy` in a second terminal; keep this one open.

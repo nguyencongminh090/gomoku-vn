@@ -23,7 +23,7 @@ const DisconnectHandler = require('./handlers/DisconnectHandler');
 const RESTART_MESSAGE = 'Máy chủ đang cập nhật — ván đấu sẽ tiếp tục sau vài giây.';
 
 /**
- * Freeze and save. Runs once (SIGTERM and SIGINT may both arrive); returns the number of saved games,
+ * Freeze and save. Runs once (several shutdown signals may arrive); returns the number of saved games,
  * or null on a repeated call.
  */
 function drainForShutdown(io, { file, now = Date.now() }) {

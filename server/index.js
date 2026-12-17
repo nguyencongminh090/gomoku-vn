@@ -369,5 +369,8 @@ const gracefulShutdown = () => {
 
 process.on('SIGTERM', gracefulShutdown);
 process.on('SIGINT', gracefulShutdown);
+// #647: a reboot stops a pm2 started over SSH with its login session, which adds SIGHUP; unhandled, it kills Node
+// before the drain runs.
+process.on('SIGHUP', gracefulShutdown);
 
 module.exports = { app, server, io };
