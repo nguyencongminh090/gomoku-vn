@@ -1,0 +1,72 @@
+# #648. Manual production deploy of the dev tip: the same push-v2-dist.sh + update-gomoku.sh as from the PC.
+# Starting it IS the go for a restart (waiting rooms close). Setup: ops/vps/README.md "Deploy from GitHub Actions".
+# The repo is public, so are these logs: remote output goes to a file and only known-safe lines are printed.
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Restarts play3cr.win. Type "deploy" to confirm'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm == 'deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://play3cr.win
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a green CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          n=$(gh run list --workflow ci.yml --branch dev --event push --commit "$sha" --status success --json databaseId --jq length)
+          [ "$n" -gt 0 ] || { echo "::error::No successful CI run on dev for $sha"; exit 1; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm --prefix client-v2 ci
+      - name: SSH key and pinned host key
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$KNOWN_HOSTS" ] && [ -n "$VPS_HOST" ] \
+            || { echo "::error::Set VPS_SSH_KEY, VPS_KNOWN_HOSTS and VPS_HOST in the production environment"; exit 1; }
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/id_deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+      - name: Build, upload, restart
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          export SSH="ssh -i $HOME/.ssh/id_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          log="$RUNNER_TEMP/deploy.log"
+          show() { grep -E '^(== [0-9]/|OK: [0-9a-f]+ ->|FAILED:|HEALTH CHECK FAILED|Already up to date|Code already up to date|v2 at /)' "$log" | sed "s/${VPS_HOST#*@}/<vps>/g" || true; }
+          ops/vps/push-v2-dist.sh > "$log" 2>&1 || { show; echo "::error::Upload failed; production is unchanged"; exit 1; }
+          $SSH "$VPS_HOST" './update-gomoku.sh -y' > "$log" 2>&1 || { show; echo "::error::Update failed; see the FAILED line and roll back by hand if needed"; exit 1; }
+          show
+      - name: Verify the public site
+        run: |
+          curl -fsS -o /dev/null --retry 5 --retry-delay 3 --retry-all-errors https://play3cr.win/
+          node .claude/skills/vps-deploy/ws-check.js https://play3cr.win https://play3cr.win
+      - if: always()
+        run: rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/deploy.log"
