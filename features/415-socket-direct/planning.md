@@ -87,7 +87,7 @@ Measured from the PC (Viettel), 23:44 +07, 30 fresh TLS GETs + 100 pings each:
 | Bunny | 156.59.241.114 | 27 / 30 / 74 ms | 0 % | SG, paid only |
 | Fastly | 151.101.x | 90 / 100 / 105 ms | — | far, WS paid |
 | Akamai | 171.242.7.x (in Viettel) | 7 / 9 / 37 ms | — | enterprise only |
-| VPS direct | 157.66.101.59 | 7-16 ms | 0 % | needs IP exposed |
+| VPS direct | <old-vps-ip> | 7-16 ms | 0 % | needs IP exposed |
 
 Options, no IP in public DNS (the code above already fits them: trust-by-port, only the header source changes):
 - **C1 CloudFront → Cloudflare (recommended to try first):** `direct.` = CloudFront distribution, origin =
@@ -111,12 +111,12 @@ CloudFront WebSocket + CloudFront-Viewer-Address docs.
 
 ## C1 set up 2026-11-18 00:10-00:30 (user picked C1; nothing deployed yet)
 - AWS account 850470019077 (user signed up). ACM us-east-1 cert `direct.play3cr.win` (2389208a…, DNS-validated;
-  CF record `_d88d1210….direct` kept for renewal). CloudFront `E1086MRYTD5H5E` = `d3fkrz3mmqf6p0.cloudfront.net`,
+  CF record `_d88d1210….direct` kept for renewal). CloudFront `<cloudfront-dist-id>` = `d3fkrz3mmqf6p0.cloudfront.net`,
   **flat-rate Free plan ($0, no overage)** — PAYG rejected: uncapped bill under a flood. Free plan = managed
-  policies only: CachingDisabled + AllViewerExceptHostHeader; origin `cfo-d2dc719b4571.play3cr.win` HTTPS-only,
+  policies only: CachingDisabled + AllViewerExceptHostHeader; origin `<cfo-host>.play3cr.win` HTTPS-only,
   custom header `X-Gvn-Edge` (secret pasted by the user; VPS copy `~/.gvn-edge-secret`, PC copy scratchpad).
   WAF rate limit 300 req/5 min/IP. Unused custom policy `gvn-socket-direct` left (Business-only).
-- Cloudflare: proxied CNAME `cfo-d2dc719b4571` → tunnel GomokuVPS, ingress → `http://localhost:3001`;
+- Cloudflare: proxied CNAME `<cfo-host>` → tunnel GomokuVPS, ingress → `http://localhost:3001`;
   DNS-only CNAME `direct` → CloudFront. Prod hostnames untouched (verified 200).
 - Chain check (temp echo on VPS :3001, removed): secret matches; `CloudFront-Viewer-Address` forwarded by the
   managed policy and overwrites a forged one; Host rewritten to origin; Origin kept; XFF
@@ -136,9 +136,9 @@ CloudFront WebSocket + CloudFront-Viewer-Address docs.
   CloudFront origin-facing ranges), or a relay.
 
 ## C1 disabled 01:05 (`direct` CNAME deleted) → C2-A in progress (user chose HTTPS via DNS-01)
-VPS: Caddy (+caddy-dns/cloudflare, apt-held, stopped) for `*.play3cr.win:443` → host `o-8a45d0026e92` → :3001;
+VPS: Caddy (+caddy-dns/cloudflare, apt-held, stopped) for `*.play3cr.win:443` → host `<origin-host>` → :3001;
 ufw 443 only from 52 CLOUDFRONT_ORIGIN_FACING ranges (`ufw-cloudfront-sync`, weekly cron); DNS-only A
-`o-8a45d0026e92` → VPS. Waiting for the user's Cloudflare DNS-edit token in `/etc/caddy/cf-token.env`.
+`<origin-host>` → VPS. Waiting for the user's Cloudflare DNS-edit token in `/etc/caddy/cf-token.env`.
 Next: start Caddy → switch CloudFront origin → measure → re-add `direct` CNAME only if faster → drop `cfo-*`.
 
 ## C2-A live 2026-11-18 01:20-01:31 (Caddy on, CloudFront origin switched; `direct` CNAME still absent)
@@ -146,7 +146,7 @@ Next: start Caddy → switch CloudFront origin → measure → re-add `direct` C
   Zone Read, zone play3cr.win only). Listens :443 (+ admin 127.0.0.1:2019); outside → VPS:443 times out (ufw).
 - Caddyfile bug fixed: `reverse_proxy /socket.io/*` + bare `respond 404` in one handle → respond sorts first →
   everything 404. Now two nested `handle` blocks (backup `Caddyfile.bak-404`).
-- CloudFront E1086MRYTD5H5E origin → `o-8a45d0026e92.play3cr.win` (HTTPS only, TLSv1.2, IPv4, X-Gvn-Edge kept);
+- CloudFront <cloudfront-dist-id> origin → `<origin-host>.play3cr.win` (HTTPS only, TLSv1.2, IPv4, X-Gvn-Edge kept);
   responses now `via: 1.1 Caddy`, POP SGN50.
 - Measured 01:27 (off-peak, same PC/ISP, 20 handshakes + 300 emits each):
   | path | WS hs p50 / p90 | emit RTT p50 / p99 / max |
@@ -157,4 +157,4 @@ Next: start Caddy → switch CloudFront origin → measure → re-add `direct` C
   (C1 was 1922 ms hs / 158 ms RTT.) → C2 ~4x lower RTT than CF even off-peak.
 - Guest → `/api/auth/guest` → document GET → `gvn_sock` nonce → direct WS connect OK; replay → AUTH_TICKET;
   pm2 log `route=direct ip=<real viewer IP> geo=VN` (secret + CloudFront-Viewer-Address path works via Caddy).
-- **ENABLED 01:35** (user "Turn on"): DNS-only CNAME `direct` → d3fkrz3mmqf6p0.cloudfront.net (TTL 60, id 15e5b64a…); verified cert + via Caddy + nonce connect/replay refused. C1 removed: tunnel GomokuVPS ingress `cfo-d2dc719b4571` (config v7) + its CNAME. play3cr.win / dpdns / CF socket still 200. Rollback: delete `direct` CNAME. Open: peak-hour check (~21:00, `route=direct` in pm2 logs), real browser pass.
+- **ENABLED 01:35** (user "Turn on"): DNS-only CNAME `direct` → d3fkrz3mmqf6p0.cloudfront.net (TTL 60, id 15e5b64a…); verified cert + via Caddy + nonce connect/replay refused. C1 removed: tunnel GomokuVPS ingress `<cfo-host>` (config v7) + its CNAME. play3cr.win / dpdns / CF socket still 200. Rollback: delete `direct` CNAME. Open: peak-hour check (~21:00, `route=direct` in pm2 logs), real browser pass.
