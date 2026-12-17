@@ -17,10 +17,11 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 - One Node process (single-threaded game loop, rooms **in RAM**), 2 vCPU / 2 GB. No nginx/certbot. v1 `client/` is served as-is (no Vite build).
 - v2 SPA (#599): built on the PC only (`ops/vps/push-v2-dist.sh` → `client-v2/dist.incoming`, stamped with the commit), swapped in by
   `update-gomoku.sh` only when the stamp equals the deployed commit (previous build kept as `dist.prev`). It is always served at `/` (live in prod since 2026-12-10; #638 retired the `V2_ROOT` switch and `v2-switch.sh`, rollback = `git reset` + `dist.prev`); `X-V2-Build` response header = live build.
-- #415 direct route (VN sockets): CloudFront → Caddy :443 (wildcard cert by DNS-01, cloudflare module, apt-held) → node 127.0.0.1:3001 (socket.io only).
+- #415 direct route (VN sockets; NOT rebuilt on the 2026-12-17 box, see #647): CloudFront → Caddy :443 (wildcard cert by DNS-01, cloudflare module, apt-held) → node 127.0.0.1:3001 (socket.io only).
   ufw: SSH + 443 from CloudFront origin ranges only (`ufw-cloudfront-sync`, weekly cron). Origin host / CloudFront ID: agent memory only.
 - Everything on the box is reproducible from `ops/vps/` (F530): `provision.sh`, `migrate.sh` (cutover), live script copies; README = runbook.
 - Hostnames: `play3cr.win`, `play3cr.dpdns.org` (HTML → 302 to apex), `www` (edge 301 → apex) all on the VPS tunnel. Host/IDs live in agent memory, not here (public repo).
+- Public repo: never commit origin IPs, origin hostnames or CloudFront IDs (`scripts/secret-scan.js` blocks them in the pre-commit hook). A grey-cloud record whose name was ever committed exposes the box.
 - Real data exists only on the VPS. The PC copy is a snapshot; two writers = divergence (accounts, ratings, games).
 
 ## Update, backup, rollback
@@ -40,6 +41,9 @@ dev.play3cr.win ─► tunnel GomokuApp ─► cloudflared (PC) ─► node :300
 - Different `JWT_SECRET` on the VPS → everyone re-logs once after a move. Never copy secrets without the user doing/approving it.
 - Backup script once looked for avatars in `$APP/data` instead of `$APP/server/data` — a backup that "succeeds" can still omit data; check contents when paths change.
 - `pkill -f <pattern>` kills the shell whose command line contains the pattern.
+
+- The provider network blocks QUIC (UDP): cloudflared must run with `TUNNEL_TRANSPORT_PROTOCOL=http2`, else `service install` times out and the token file is removed.
+- The provider deleted the box at expiry (2026-12-17) with no final dump: renew early; the PC backup copy was the only restore source.
 
 ## Not covered / unknown
 Real ceiling beyond ~800 simulated players (the tunnel, not the server, failed in tests); game-end DB write load; reconnect storm; off-box copy other than the PC; restore rehearsal.
