@@ -102,7 +102,7 @@ describe('pre-commit run against a real staged index', () => {
 
 // Infrastructure identifiers: the repo is public, an origin IP or origin hostname bypasses Cloudflare.
 describe('infrastructure identifiers', () => {
-  const ip = j('9.', '9.9.', '9');
+  const ip = j('9.', '9.9.', '9'); // any public address, never our own infrastructure
   test.each([
     ['public IP address', `VPS=${ip}`],
     ['origin hostname', j('origin o-', '0123456789ab', '.example.com')],
@@ -115,9 +115,16 @@ describe('infrastructure identifiers', () => {
     'example 203.0.113.5', "ip: '1.2.3.4'", 'Chrome/120.0.0.0 Safari', 'version 1.2.3', 'E1ABCDEFGHIJKL alone',
   ])('ignores %s', (l) => expect(checkLine(l, 'docs/x.md')).toBeNull());
 
-  test('test files and lockfiles may use addresses', () => {
-    for (const f of ['server/tests/a.test.js', 'client-v2/tests/a.ts', 'package-lock.json', 'public/i.svg']) {
+  test('only lockfiles and SVG paths may hold addresses', () => {
+    for (const f of ['package-lock.json', 'client-v2/package-lock.json', 'public/i.svg']) {
       expect(checkLine(`ip ${ip}`, f)).toBeNull();
+    }
+    for (const f of ['server/tests/a.test.js', 'e2e/a.spec.js']) expect(checkLine(`ip ${ip}`, f)).toBe('public IP address');
+  });
+  test('origin identifiers are blocked in every file', () => {
+    for (const f of ['server/tests/a.test.js', 'package-lock.json', 'public/i.svg']) {
+      expect(checkLine(j('cfo-', '0123456789ab'), f)).toBe('origin hostname');
+      expect(checkLine(j('CloudFront E', '1ABCDEFGHIJKL'), f)).toBe('CloudFront distribution id');
     }
   });
   test('scanDiff passes the file name through', () => {
