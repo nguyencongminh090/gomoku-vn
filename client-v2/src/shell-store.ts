@@ -204,19 +204,28 @@ export function notifTarget(n: NotifItem): string {
 
 type Bell = { items?: NotifItem[]; unread?: number; dmUnread?: number };
 let bellVersion = 0;
+// Pushes that arrived while the newest fetch was in flight: the response may predate them, so they are merged, not dropped.
+let pushedDuringFetch: NotifItem[] = [];
+
+function startBellFetch(): number {
+  pushedDuringFetch = [];
+  return ++bellVersion;
+}
 
 function applyBell(d: Bell, version: number): void {
-  if (version !== bellVersion) return; // a newer poll, push or account switch won
+  if (version !== bellVersion) return; // a newer poll or account switch won
+  const late = Array.isArray(d.items) ? pushedDuringFetch.filter((p) => !d.items!.some((x) => x.id === p.id)) : [];
+  pushedDuringFetch = [];
   batch(() => {
-    if (Array.isArray(d.items)) notifications.value = d.items;
-    if (typeof d.unread === 'number') notifUnread.value = d.unread;
+    if (Array.isArray(d.items)) notifications.value = late.length ? [...late, ...d.items] : d.items;
+    if (typeof d.unread === 'number') notifUnread.value = d.unread + late.length;
     if (typeof d.dmUnread === 'number') dmUnread.value = d.dmUnread;
   });
 }
 
 export async function refreshNotifications(): Promise<void> {
   if (!isMember()) return;
-  const version = ++bellVersion;
+  const version = startBellFetch();
   try {
     const res = await fetch('/api/notifications', { credentials: 'same-origin' });
     if (res.ok) applyBell(await res.json(), version);
@@ -324,7 +333,7 @@ function challengeSummary(p: NotifPayload): string {
 
 function onNotify(n: NotifItem): void {
   if (!n) return;
-  bellVersion++;
+  pushedDuringFetch.push(n);
   batch(() => {
     notifications.value = [n, ...notifications.value.filter((x) => x.id !== n.id)];
     notifUnread.value = typeof n.unread === 'number' ? n.unread : notifUnread.value + 1;
@@ -564,7 +573,7 @@ export async function loadAccount(uid: string): Promise<AccountInfo | null> {
 }
 
 async function loadShell(uid: string): Promise<AccountInfo | null> {
-  const version = ++bellVersion;
+  const version = startBellFetch();
   const client = getClient();
   adminCheckedFor = uid;
   try {

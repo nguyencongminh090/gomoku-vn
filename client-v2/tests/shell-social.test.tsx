@@ -114,6 +114,30 @@ test('member startup shares one request, then reconciles the handshake gap witho
   expect([shell.notifUnread.value, shell.dmUnread.value]).toEqual([0, 0]);
 });
 
+test('a notify push during a bell fetch is merged into the response, not lost or replacing it', async () => {
+  const fetches = vi.mocked(fetch);
+  let release!: (response: Response) => void;
+  fetches.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const refresh = shell.refreshNotifications();
+  h.fire('notify:new', { id: 99, type: 'info', payload: {}, silent: true });
+  release(Response.json({ items: [{ id: 1, type: 'info', payload: {} }, { id: 2, type: 'info', payload: {} }], unread: 2, dmUnread: 0 }));
+  await refresh;
+  expect(shell.notifications.value.map((n) => n.id)).toEqual([99, 1, 2]);
+  expect(shell.notifUnread.value).toBe(3);
+});
+
+test('a pushed item the response already contains is not counted twice', async () => {
+  const fetches = vi.mocked(fetch);
+  let release!: (response: Response) => void;
+  fetches.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  const refresh = shell.refreshNotifications();
+  h.fire('notify:new', { id: 2, type: 'info', payload: {}, silent: true });
+  release(Response.json({ items: [{ id: 2, type: 'info', payload: {} }, { id: 1, type: 'info', payload: {} }], unread: 2, dmUnread: 0 }));
+  await refresh;
+  expect(shell.notifications.value.map((n) => n.id)).toEqual([2, 1]);
+  expect(shell.notifUnread.value).toBe(2);
+});
+
 test('the separate endpoints still work if the combined shell is unavailable', async () => {
   disconnect();
   const fetches = vi.mocked(fetch);
