@@ -290,7 +290,13 @@ function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void 
     if (!err) { clock.rtt(Date.now() - at); moveAckMs.push(Date.now() - at); }
     // A broadcast or full snapshot already superseded this attempt. An old timeout must
     // never retry it or clear the next optimistic stone.
-    if (!gs || gs !== state || gs.moveCount !== count) return;
+    if (!gs || gs !== state || gs.moveCount !== count) {
+      // Superseded (a snapshot, undo or swap changed the position). A refusal still has to take
+      // back its own stone, but never a newer one at another cell.
+      const s = board?.optimisticStone;
+      if (res?.error && s && s.x === x && s.y === y) { clearPending(); say(serverMessage(res)); }
+      return;
+    }
     if (err) {
       if (gs.status !== 'ongoing') return;
       if (!isRetry) {

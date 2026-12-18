@@ -399,7 +399,11 @@ export function play(x: number, y: number): void {
     const at = Date.now();
     getClient()?.emitAck('tmatch:move2', [x, y, moveId, pairingId], MOVE_ACK_TIMEOUT_MS, (err, res: MoveAck | undefined) => {
       if (!err) clock.rtt(Date.now() - at);
-      if (!gs || gs !== state || gs.moveCount !== count) return;
+      if (!gs || gs !== state || gs.moveCount !== count) {
+        const s = board?.optimisticStone;
+        if (res?.error && s && s.x === x && s.y === y) { clearOptimistic(); say(`⚠ ${serverMessage(res)}`); }
+        return;
+      }
       if (err) {
         if (gs.status !== 'ongoing') return;
         if (!isRetry) {

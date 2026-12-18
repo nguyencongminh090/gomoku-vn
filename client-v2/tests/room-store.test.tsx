@@ -175,6 +175,15 @@ test('refused move takes the stone back', () => {
   expect(store.chat.value.at(-1)?.text).toBe('no');
 });
 
+test('a refusal that arrives after another update still takes its own stone back', () => {
+  board().onCellClick(7, 7);
+  moved(3, 3, 1);
+  expect(board().optimisticStone).not.toBeNull();
+  h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });
+  expect(board().optimisticStone).toBeNull();
+  expect(store.chat.value.at(-1)?.text).toBe('no');
+});
+
 test('lost ack: one retry with the same move id, then a resync', () => {
   board().onCellClick(7, 7);
   h.client.acks[0]!.cb(new Error('timeout'));
