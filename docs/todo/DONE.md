@@ -1,3 +1,5 @@
+- ✅ **#652.** Diagnostic report: half-RTT p90 1 s / p99 2.3 s from the owner PC, find out if it is the network path `[Model: Sonnet]` — [detail](F652-diag-connection-spikes.md)
+- ✅ **#651.** VPS clock 10.8 s behind (UDP 123 blocked): HTTPS time-sync cron live `[Model: Sonnet]` — [detail](B651-vps-clock-not-synced.md)
 - ✅ **#650.** npm audit: ws (high) in client-v2, semver (moderate) in the server `[Model: Sonnet]` — [detail](B650-npm-audit-ws-semver.md)
 - ✅ **#649.** Admin puzzle tab shows the page length instead of the open total `[Model: Opus]` — [detail](B649-puzzle-queue-count.md)
 - ✅ **#645.** Integrate Rapfi into the website for Accuracy Check (P5 access and v2 UI) `[Model: Opus]` — [detail](docs/todo/F645-rapfi-website.md)

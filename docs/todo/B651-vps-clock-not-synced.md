@@ -1,5 +1,5 @@
 # B651 — VPS clock was 10.8 s behind: NTP (UDP 123) blocked
-**Status:** OPEN — workaround live 2026-12-18, clock verified green; provision.sh + 1 s step trap open
+**Status:** ✅ CLOSED 2026-12-18 (owner decision). Clock fixed and verified green (minhPC, drift -0.32 ms/min). NOT done, left open on purpose: scope steps 4-6 (2 s step threshold, provision.sh, ask provider about UDP 123).
 **Area:** VPS (`/usr/local/sbin/sync-time-https.sh`, deploy crontab, sudoers.d), `ops/vps/provision.sh`; reads `server/` clock-sync code only
 **From:** nguyenminh /diagnostic.html report 2026-12-18 22:01 (clock verdict red); **Depends:** —
 

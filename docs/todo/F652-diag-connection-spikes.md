@@ -1,5 +1,5 @@
 # F652 — /diagnostic.html: half-RTT p90 1 s, p99 2.3 s from the owner's PC
-**Status:** OPEN
+**Status:** ✅ CLOSED 2026-12-18 (owner decision). Cause localised to the ISP path to two Cloudflare IPs, origin fast; NOT done: other-network measurement, ISP report, `direct.` route for play.
 **Area:** none yet (network path PC → Cloudflare → VPS); `standalone/js/diag/**` for any measurement change
 **From:** nguyenminh report 2026-12-18 22:01 (connection verdict red); **Depends:** —
 
