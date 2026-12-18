@@ -1,5 +1,6 @@
 // @ts-check
 'use strict';
+const { emitJoined } = require('../snapshot');
 const { openingRecord } = require('../../managers/opening-record');
 
 /**
@@ -262,7 +263,7 @@ function register(io, socket) {
     // Not in a room: nothing to resync, and nothing to fail loudly about
     // either — a stale timer firing after the player left is expected.
     if (!room) return;
-    socket.emit('room:joined', buildRoomStatePayload(room));
+    emitJoined(socket, buildRoomStatePayload(room));
     if (attachments.atRoom(socket, room.roomId)) {
       const ctrl = gameControl.getController(gameControl.roomKey(room.roomId), user.userId, io);
       gameControl.emitRoomControl(socket, room.roomId, !ctrl || ctrl === socket);

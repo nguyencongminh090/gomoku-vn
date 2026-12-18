@@ -556,3 +556,4 @@
 | 2026-12-17 12:23 | #649 Admin puzzle tab showed the loaded page's length instead of the open total | [detail](fix-log/2026-12-17-b649-puzzle-queue-count.md) |
 | 2026-12-17 13:01 | #650 npm audit fix: ws 8.23.3 in client-v2, semver 7.8.6 in the server | [detail](fix-log/2026-12-17-b650-npm-audit-ws-semver.md) |
 | 2026-12-17 13:15 | #647 Drain lost on OS reboot: handle SIGHUP; runbook and migrate.sh restart pm2 from its systemd unit | [detail](fix-log/2026-12-17-647-drain-sighup.md) |
+| 2026-12-19 01:17 | #653 Precompress SPA assets, reduce dashboard work and requests, compact game recovery and resync on ack gaps | [detail](fix-log/2026-12-19-653-slow-network.md) |

@@ -225,6 +225,17 @@ describe('F572 route enter / detach & absence grace', () => {
 });
 
 describe('imperative board & clock (0 Preact re-renders per move / tick)', () => {
+  test('a missing broadcast resubscribes on ack and accepts a compact match snapshot', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', makeInit());
+    store.play(7, 7);
+    h.client.acks[0]!.cb(null, { ok: true, moveCount: 1 });
+    expect(h.client.emit).toHaveBeenCalledWith('tmatch:subscribe', { tournamentId: 'T1', pairingId: 'P1' });
+    h.fire('tmatch:init', makeInit({ board: '2'.repeat(112) + '3' + '2'.repeat(112), moveHistory: 'AgE5wOgH', moveCount: 1 }));
+    expect(store.currentMatchState()!.board[7]![7]).toBe(1);
+    expect(store.currentMatchState()!.moveHistory).toEqual([{ x: 7, y: 7, color: 'BLACK', timestamp: 1000 }]);
+  });
+
   test('moves and clock ticks do not trigger Preact renders', async () => {
     navigate(tournamentMatchPath('T1', 'P1'));
     render(<TournamentMatchPage />, host);

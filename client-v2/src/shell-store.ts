@@ -202,17 +202,24 @@ export function notifTarget(n: NotifItem): string {
   return '/social.html';
 }
 
+type Bell = { items?: NotifItem[]; unread?: number; dmUnread?: number };
+let bellVersion = 0;
+
+function applyBell(d: Bell, version: number): void {
+  if (version !== bellVersion) return; // a newer poll, push or account switch won
+  batch(() => {
+    if (Array.isArray(d.items)) notifications.value = d.items;
+    if (typeof d.unread === 'number') notifUnread.value = d.unread;
+    if (typeof d.dmUnread === 'number') dmUnread.value = d.dmUnread;
+  });
+}
+
 export async function refreshNotifications(): Promise<void> {
   if (!isMember()) return;
+  const version = ++bellVersion;
   try {
     const res = await fetch('/api/notifications', { credentials: 'same-origin' });
-    if (!res.ok) return;
-    const d = await res.json() as { items?: NotifItem[]; unread?: number; dmUnread?: number };
-    batch(() => {
-      if (Array.isArray(d.items)) notifications.value = d.items;
-      if (typeof d.unread === 'number') notifUnread.value = d.unread;
-      if (typeof d.dmUnread === 'number') dmUnread.value = d.dmUnread;
-    });
+    if (res.ok) applyBell(await res.json(), version);
   } catch { /* offline: keep existing */ }
 }
 
@@ -226,6 +233,7 @@ export async function markNotifRead(id: number | null): Promise<void> {
     });
     if (!res.ok) return;
     const d = await res.json() as { unread?: number };
+    bellVersion++;
     batch(() => {
       notifications.value = notifications.value.map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
       if (typeof d.unread === 'number') notifUnread.value = d.unread;
@@ -316,6 +324,7 @@ function challengeSummary(p: NotifPayload): string {
 
 function onNotify(n: NotifItem): void {
   if (!n) return;
+  bellVersion++;
   batch(() => {
     notifications.value = [n, ...notifications.value.filter((x) => x.id !== n.id)];
     notifUnread.value = typeof n.unread === 'number' ? n.unread : notifUnread.value + 1;
@@ -537,6 +546,45 @@ function onPrivateMessage(msg: WireDm): void {
 
 // ── Socket & lifecycle wiring ───────────────────────────────────────────────
 
+type AccountInfo = { userId: string; username?: string; avatarUrl?: string; ratings?: Record<string, { rating: number; games: number }> };
+let initialAccount: { uid: string; result: Promise<AccountInfo | null> } | null = null;
+
+// The first nav mount consumes the same /api/shell request as the bell and permissions.
+// Later mounts can refresh normally. Do not retain a profile across sessions.
+export async function loadAccount(uid: string): Promise<AccountInfo | null> {
+  const initial = initialAccount;
+  if (initial?.uid === uid) {
+    initialAccount = null;
+    const info = await initial.result;
+    if (myId() !== uid) return null;
+    if (info) return info;
+  }
+  const res = await fetch('/api/rankings/me', { credentials: 'same-origin' });
+  return res.ok ? res.json() : null;
+}
+
+async function loadShell(uid: string): Promise<AccountInfo | null> {
+  const version = ++bellVersion;
+  const client = getClient();
+  adminCheckedFor = uid;
+  try {
+    const res = await fetch('/api/shell', { credentials: 'same-origin' });
+    const d = res.ok && await res.json();
+    if (client !== getClient() || myId() !== uid) return null;
+    if (d?.me?.userId === uid && d.admin && d.notifications) {
+      canAdmin.value = Array.isArray(d.admin.permissions) && d.admin.permissions.includes('admin.access');
+      applyBell(d.notifications, version);
+      return d.me;
+    }
+  } catch { /* fall back to independent endpoints */ }
+  if (client === getClient() && myId() === uid) {
+    adminCheckedFor = null;
+    void refreshAdminAccess();
+    if (version === bellVersion) void refreshNotifications();
+  }
+  return null;
+}
+
 async function refreshAdminAccess(): Promise<void> {
   if (!isMember()) { canAdmin.value = false; adminCheckedFor = null; return; }
   const uid = myId();
@@ -553,6 +601,8 @@ async function refreshAdminAccess(): Promise<void> {
 }
 
 function clearAll(): void {
+  initialAccount = null;
+  bellVersion++;
   for (const tm of toastTimers.values()) clearTimeout(tm);
   toastTimers.clear();
   adminCheckedFor = null;
@@ -582,8 +632,12 @@ onClient((c) => {
   };
   c.on('user:status', (d: { userId?: string; status?: string }) => { if (d?.status === 'offline') markOffline(d); });
   c.on('user:disconnected', markOffline);
+  // Keep the post-handshake refresh: notifications may arrive between HTTP startup and admission.
   c.on('session:me', () => { if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); } });
-  if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); }
+  if (isMember()) {
+    const uid = myId();
+    initialAccount = { uid, result: loadShell(uid) };
+  }
 });
 
 onDisconnect(clearAll);
@@ -591,7 +645,6 @@ onDisconnect(clearAll);
 export function startShellStore(): void {
   if (started) return;
   started = true;
-  if (isMember()) { void refreshNotifications(); void refreshAdminAccess(); }
   pollTimer = setInterval(() => { if (!document.hidden && isMember()) void refreshNotifications(); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isMember()) void refreshNotifications(); });
 }

@@ -1,5 +1,6 @@
 // @ts-check
 'use strict';
+const { snapshotFor } = require('../snapshot');
 const { openingRecord } = require('../../managers/opening-record');
 
 /**
@@ -523,7 +524,7 @@ function resyncOnConnect(io, socket) {
     socket.emit('tmatch:init', {
       tournamentId: match.tournamentId,
       pairingId,
-      ..._serializeForInit(match.engine),
+      ...snapshotFor(socket, _serializeForInit(match.engine)),
       timer: timer ? timer.getTimers() : null,
       timerSync: timer ? timer.getSync() : null,
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,
@@ -874,7 +875,7 @@ function register(io, socket) {
     socket.emit('tmatch:init', {
       tournamentId: payload.tournamentId,
       pairingId: payload.pairingId,
-      ..._serializeForInit(match.engine),
+      ...snapshotFor(socket, _serializeForInit(match.engine)),
       timer: timer ? timer.getTimers() : null,
       timerSync: timer ? timer.getSync() : null,
       series: (tournament && pairing) ? _seriesInfo(tournament, pairing) : null,

@@ -46,6 +46,8 @@ export function connect(): SocketClientApi | null {
   client = SocketClient.shared();
   const s = client.socket;
   if (!s) { client = null; return null; }
+  // Ticket issuance is asynchronous. Advertise before the first connection and keep it on retries.
+  s.auth = { ...(s.auth as object), snapshot: 1 };
   s.on('session:me', (u?: User | null) => {
     const current = GvnSession.getUser() ?? u;
     me.value = current && u?.userId === current.userId && u.accuracyEnabled

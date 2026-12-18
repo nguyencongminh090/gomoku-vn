@@ -155,6 +155,15 @@ describe('buildHome — live', () => {
     expect(JSON.stringify(live)).not.toMatch(/userId/);
   });
 
+  it('only walks the three winning histories, with stable ties and a late winner', () => {
+    const rooms = ['a', 'b', 'c', 'd', 'e'].map(id => room(id, [], {
+      state: 'playing', gameState: engine('b', 'w', id === 'e' ? [[1, 1], [2, 2]] : [[1, 1]], 'b'),
+    }));
+    const walks = rooms.map(r => jest.spyOn(r.gameState.moveHistory, Symbol.iterator));
+    expect(homeRouter.liveOf(roomsOf(rooms)).map(r => r.roomId)).toEqual(['e', 'a', 'b']);
+    expect(walks.map(w => w.mock.calls.length)).toEqual([1, 1, 0, 0, 1]);
+  });
+
   it('#419 thumb: a 9x7 window of stones, not the move history', () => {
     const r = room('r', [user('b', 1), user('w', 2)], { state: 'playing', gameState: engine('b', 'w', [[7, 7], [8, 7], [7, 8]], 'w') });
     const g = buildHome(null, roomsOf([r]), EMPTY_TM).live[0];

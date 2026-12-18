@@ -139,6 +139,35 @@ test('own move: stone at once, sent once, confirmed by the broadcast', () => {
   expect(h.client.acks).toHaveLength(1);
 });
 
+test('ack ahead of the board requests recovery immediately, without a second watchdog request', async () => {
+  board().onCellClick(7, 7);
+  h.client.acks[0]!.cb(null, { ok: true, moveCount: 1 });
+  expect(sent('game:resync')).toBe(1);
+  await vi.advanceTimersByTimeAsync(2600);
+  expect(sent('game:resync')).toBe(1);
+});
+
+test('a timed-out ack after the broadcast cannot retry over the next move', () => {
+  board().onCellClick(7, 7);
+  moved(7, 7, 1); moved(8, 7, 2);
+  board().onCellClick(7, 8);
+  h.client.acks[0]!.cb(new Error('timeout'));
+  expect(h.client.acks).toHaveLength(2);
+  expect(board().optimisticStone).toMatchObject({ x: 7, y: 8 });
+});
+
+test.each(['game:init', 'room:joined'])('compact %s restores cells and move history before the next delta', (event) => {
+  expect(h.client.socket.auth.snapshot).toBe(1);
+  const g = { ...gameState(), board: '01' + '2'.repeat(110) + '3' + '2'.repeat(112), moveCount: 1, moveHistory: 'AgE5wOgH' };
+  h.fire(event, event === 'game:init' ? g : joined({ gameState: g }));
+  expect(store.currentGame()!.board[0]!.slice(0, 3)).toEqual([-2, -1, 0]);
+  expect(store.currentGame()!.board[7]![7]).toBe(1);
+  expect(store.currentGame()!.moveHistory).toEqual([{ x: 7, y: 7, color: 'BLACK', timestamp: 1000 }]);
+  moved(8, 7, 2);
+  expect(store.currentGame()!.board[7]![8]).toBe(2);
+  expect(sent('game:resync')).toBe(0);
+});
+
 test('refused move takes the stone back', () => {
   board().onCellClick(7, 7);
   h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });

@@ -1,5 +1,6 @@
 // @ts-check
 'use strict';
+const { emitJoined } = require('../snapshot');
 
 /**
  * LobbyHandler.js — Socket events for the lobby domain.
@@ -17,7 +18,7 @@ const database    = require('../../db/database');
 const attachments = require('../attachments');
 const gameControl = require('../game-control');
 const {
-  timerMap,
+  buildRoomStatePayload,
   emptyRoomGraceTimers,
   broadcastLobbyUpdate,
   broadcastRoomUpdate,
@@ -194,18 +195,9 @@ function register(io, socket) {
     const me = room.users && room.users.get(user.userId);
     if (me) me.presence = 'active';
 
-    const joinPayload = roomManager.serializeRoom(room);
-    // If a game is active, include game state so joining spectators can catch up
-    if (room.gameState) {
-      joinPayload.gameState = room.gameState.serialize();
-      const timer = timerMap.get(room.roomId);
-      if (timer) {
-        joinPayload.timer = timer.getTimers();
-        joinPayload.timerSync = timer.getSync();
-      }
-    }
+    const joinPayload = buildRoomStatePayload(room);
     const controlling = gameControl.ensureController(gameControl.roomKey(room.roomId), user.userId, socket);
-    socket.emit('room:joined', joinPayload);
+    emitJoined(socket, joinPayload);
     gameControl.emitRoomControl(socket, room.roomId, controlling);
     broadcastRoomUpdate(io, room);
     broadcastLobbyUpdate(io, room.roomId);
