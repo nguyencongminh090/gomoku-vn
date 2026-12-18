@@ -8,7 +8,7 @@ import solar from './assets/solar-nav.svg?no-inline';
 import { FlowGlass } from './flow-glass';
 import { t } from './i18n';
 import { navigate, route, type Route } from './router';
-import { canAdmin } from './shell-store';
+import { canAdmin, loadAccount } from './shell-store';
 import { ShellNavActions } from './shell-ui';
 import { logout, me } from './socket';
 import { Icon, Link } from './ui';
@@ -98,8 +98,7 @@ function Account() {
   useEffect(() => {
     if (!member) return undefined;
     let live = true;
-    void fetch('/api/rankings/me', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
+    void loadAccount(user.userId)
       .then((m) => { if (live && m) myChip.value = { id: user.userId, username: m.username, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
       .catch(() => { /* the chip keeps the initials */ });
     return () => { live = false; };

@@ -43,7 +43,8 @@ jest.mock('../utils/logger', () => ({
 // logic instead of a hand-rolled stand-in that could drift from it.
 const actualState = jest.requireActual('../socket/state');
 const mockState = {
-  timerMap: new Map(),
+  timerMap: actualState.timerMap,
+  buildRoomStatePayload: actualState.buildRoomStatePayload,
   emptyRoomGraceTimers: new Map(),
   spectatorGraceTimers: new Map(),
   disconnectTimers: new Map(),

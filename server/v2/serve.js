@@ -134,8 +134,28 @@ function createV2Router({ distDir = DIST, directCfg = null, sessionManager = nul
     res.status(204).end();
   });
 
-  // Vite names every file by content hash. A missing one is a real 404, never the SPA page.
-  router.use('/assets', express.static(path.join(distDir, 'assets'), {
+  // Serve the same hashed URL and MIME type for every encoding. express.static sets headers only
+  // on a hit, so older builds and small files fall through to the usual compression middleware.
+  const variant = (encoding) => express.static(path.join(distDir, 'encoded', encoding), {
+    index: false, redirect: false,
+    setHeaders(res) {
+      res.setHeader('Content-Encoding', encoding);
+      res.setHeader('Cache-Control', IMMUTABLE);
+    },
+  });
+  const encoded = { br: variant('br'), gzip: variant('gzip') };
+  router.use('/assets', (req, res, next) => {
+    if (!/^\/[\w.-]+\.(js|css)$/.test(req.path)) return next();
+    res.vary('Accept-Encoding');
+    if (req.headers.range) return next();
+    // Browsers commonly list gzip first at equal quality. Prefer Brotli on a plain list,
+    // defer weighted preferences (including q=0 exclusions) to Express.
+    const accept = req.headers['accept-encoding'] || '';
+    const enc = !accept.includes(';') && /(?:^|,)\s*br\s*(?:,|$)/i.test(accept)
+      ? 'br' : req.acceptsEncodings('br', 'gzip', 'identity');
+    if (enc === 'br' || enc === 'gzip') return encoded[enc](req, res, next);
+    next();
+  }, express.static(path.join(distDir, 'assets'), {
     index: false, setHeaders: (res) => res.setHeader('Cache-Control', IMMUTABLE),
   }), (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');

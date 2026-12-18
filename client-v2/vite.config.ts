@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -117,6 +119,29 @@ function staticShell(): Plugin {
   };
 }
 
+/** Compress the final hashed bytes once on the build host. Variants live outside the public assets mount. */
+function precompress(): Plugin {
+  return {
+    name: 'v2-precompress',
+    apply: 'build',
+    async writeBundle({ dir }, bundle) {
+      if (!dir) return;
+      const variants = resolve(dir, 'encoded');
+      for (const enc of ['br', 'gzip']) await mkdir(resolve(variants, enc), { recursive: true });
+      for (const file of Object.keys(bundle)) {
+        if (!/^assets\/[\w.-]+\.(js|css)$/.test(file)) continue;
+        const bytes = await readFile(resolve(dir, file));
+        if (bytes.length < 1024) continue;
+        const name = file.slice('assets/'.length);
+        const br = brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
+        const gz = gzipSync(bytes, { level: 9 });
+        if (br.length < bytes.length) await writeFile(resolve(variants, 'br', name), br);
+        if (gz.length < bytes.length) await writeFile(resolve(variants, 'gzip', name), gz);
+      }
+    },
+  };
+}
+
 /** The commit a build came from (shown on /v2/lab): the VPS would only ever receive the artifact. */
 const git = (...a: string[]) => execFileSync('git', a, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
 const COMMIT = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '-dirty' : '');
@@ -124,7 +149,7 @@ const COMMIT = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain
 export default defineConfig({
   root: import.meta.dirname,
   base: '/v2/',
-  plugins: [v1I18n(), staticShell()],
+  plugins: [v1I18n(), staticShell(), precompress()],
   define: { __COMMIT__: JSON.stringify(COMMIT) },
   resolve: { alias: { '@shared': SHARED } },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },

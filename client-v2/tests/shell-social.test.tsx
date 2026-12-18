@@ -92,6 +92,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('member startup shares one request, then reconciles the handshake gap without stale overwrites', async () => {
+  disconnect();
+  const fetches = vi.mocked(fetch);
+  fetches.mockClear();
+  let release!: (response: Response) => void;
+  fetches.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  connect();
+  shell.startShellStore();
+  const account = shell.loadAccount('u1');
+  expect(fetches.mock.calls.map(([url]) => url)).toEqual(['/api/shell']);
+  h.fire('session:me', MEMBER);
+  await flush();
+  expect(fetches.mock.calls.map(([url]) => url)).toEqual(['/api/shell', '/api/notifications']);
+  release(Response.json({
+    me: { userId: 'u1', username: 'alice' }, admin: { permissions: ['admin.access'] },
+    notifications: { items: [], unread: 5, dmUnread: 7 },
+  }));
+  expect(await account).toMatchObject({ username: 'alice' });
+  expect(shell.canAdmin.value).toBe(true);
+  expect([shell.notifUnread.value, shell.dmUnread.value]).toEqual([0, 0]);
+});
+
+test('the separate endpoints still work if the combined shell is unavailable', async () => {
+  disconnect();
+  const fetches = vi.mocked(fetch);
+  fetches.mockClear();
+  fetches.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  connect();
+  expect(await shell.loadAccount('u1')).toMatchObject({ userId: 'u1' });
+  expect(fetches.mock.calls.map(([url]) => url).sort()).toEqual([
+    '/api/admin/me', '/api/notifications', '/api/rankings/me', '/api/shell',
+  ]);
+});
+
 test('notify:new room_invite and challenge show interactive toasts; F573 plays sound only on non-silent tab', async () => {
   const chimes = vi.fn();
   shell.setShellSoundPlayer(chimes);

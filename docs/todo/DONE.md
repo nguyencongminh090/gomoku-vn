@@ -1,3 +1,4 @@
+- ✅ **#653.** Slow network performance for page loads, APIs and game recovery `[Model: Opus]` — [detail](F653-slow-network.md)
 - ✅ **#652.** Diagnostic report: half-RTT p90 1 s / p99 2.3 s from the owner PC, find out if it is the network path `[Model: Sonnet]` — [detail](F652-diag-connection-spikes.md)
 - ✅ **#651.** VPS clock 10.8 s behind (UDP 123 blocked): HTTPS time-sync cron live `[Model: Sonnet]` — [detail](B651-vps-clock-not-synced.md)
 - ✅ **#648.** CI/CD on GitHub Actions: CI, weekly audit, manual deploy `[Model: Opus]` — [detail](F648-ci-cd.md)

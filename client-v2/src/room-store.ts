@@ -9,6 +9,7 @@
  * presence reports, Swap2 and Renju (Taraguchi-10 / Yamaguchi) openings, Renju forbidden cells, offers, chat, sounds
  * (only the tab that controls the game plays them, F573), scores, settings and kick (F591).
  */
+import { unpack, type Snapshot } from './snapshot';
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { getClickMode } from './click-mode';
 import { RoomClock } from './clock';
@@ -20,7 +21,7 @@ import { navigate, roomPath, route } from './router';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, MovedCodec } from './v1';
 import type {
-  AudioApi, BoardApi, RenjuApi, RenjuOpeningUIApi, Cell, ChatMsg, Coded, Color, GameResult, GameState, Moved, Offer, Player, RoomData, RoomPatch, RoomSettings, ScorePair,
+  AudioApi, BoardApi, RenjuApi, RenjuOpeningUIApi, Cell, ChatMsg, Coded, Color, GameResult, GameState, MoveAck, Moved, Offer, Player, RoomData, RoomPatch, RoomSettings, ScorePair,
   ScoreEntry, Side, Swap2, TimerSync,
 } from './types';
 
@@ -282,11 +283,14 @@ function play(x: number, y: number): void {
 
 function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void {
   const at = Date.now();
-  const gameId = gs?.gameId;
+  const state = gs;
+  const count = gs?.moveCount;
   const crtt = clock.halfRttMs > 0 ? Math.round(clock.halfRttMs) : undefined;
-  getClient()?.emitAck('game:move2', MovedCodec.encodeMove(crtt === undefined ? { x, y, moveId } : { x, y, moveId, crtt }), MOVE_ACK_TIMEOUT_MS, (err, res: Coded | undefined) => {
+  getClient()?.emitAck('game:move2', MovedCodec.encodeMove(crtt === undefined ? { x, y, moveId } : { x, y, moveId, crtt }), MOVE_ACK_TIMEOUT_MS, (err, res: MoveAck | undefined) => {
     if (!err) { clock.rtt(Date.now() - at); moveAckMs.push(Date.now() - at); }
-    if (!gs || gs.gameId !== gameId) return; // left the room, or a new game
+    // A broadcast or full snapshot already superseded this attempt. An old timeout must
+    // never retry it or clear the next optimistic stone.
+    if (!gs || gs !== state || gs.moveCount !== count) return;
     if (err) {
       if (gs.status !== 'ongoing') return;
       if (!isRetry) {
@@ -304,7 +308,12 @@ function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void 
       say(serverMessage(res));
       return;
     }
-    // game:moved2 is sent before the ack: still pending after this window = that broadcast was lost.
+    // Socket.IO delivers the broadcast before its ack. A higher confirmed count proves a gap.
+    if (res?.ok && typeof res.moveCount === 'number' && res.moveCount > gs.moveCount) {
+      resync();
+      return;
+    }
+    // Compatibility with an ack that has no count.
     clearTimeout(confirmTimer);
     if (board?.optimisticStone) confirmTimer = setTimeout(() => { if (gs?.status === 'ongoing' && board?.optimisticStone) resync(); }, MOVE_CONFIRM_TIMEOUT_MS);
   });
@@ -643,7 +652,8 @@ const closeOffer = (kind: OfferKind) => () => { offers.value = { ...offers.value
 onClient((c) => {
   c.quietReconnectOk = () => !playing() && !room.value?.users.find((u) => u.userId === myId())?.ready; // #434
 
-  c.on('room:joined', onJoined);
+  c.on('room:joined', (d: Omit<RoomData, 'gameState'> & { gameState?: Snapshot<GameState> }) =>
+    onJoined({ ...d, gameState: d.gameState && unpack<GameState>(d.gameState) }));
   c.on('room:updated', onUpdated);
   c.on('room:control', (d: { roomId?: string; controlling: boolean }) => {
     if (!d || (d.roomId && d.roomId !== current)) return;
@@ -686,7 +696,7 @@ onClient((c) => {
     if (swap) say(t('series.swap', { name: name(swap.winnerId), r: swap.winnerAfter }));
   });
 
-  c.on('game:init', onInit);
+  c.on('game:init', (d: Snapshot<GameState>) => onInit(unpack<GameState>(d)));
   c.on('game:moved2', (arr: unknown[]) => { if (gs) onMoved(MovedCodec.decode(arr, gs.players)); });
   c.on('game:swap2_state', (d: Partial<GameState> & { undoCancelled?: boolean; nextColor?: Color | null; lastStone?: Cell | null }) => {
     if (!gs) return;

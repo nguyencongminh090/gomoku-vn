@@ -1,4 +1,5 @@
 'use strict';
+const { emitJoined } = require('./snapshot');
 
 /**
  * SocketHandler.js — Socket.io event routing orchestrator.
@@ -920,7 +921,7 @@ function init(io) {
           const controlling = gameControl.ensureController(gameControl.roomKey(existingRoom.roomId), user.userId, socket);
           // Shared with game:resync (TODO.md #152) so both rebuild paths hand
           // the client byte-identical state — see buildRoomStatePayload().
-          socket.emit('room:joined', buildRoomStatePayload(existingRoom));
+          emitJoined(socket, buildRoomStatePayload(existingRoom));
           gameControl.emitRoomControl(socket, existingRoom.roomId, controlling);
           logger.debug(`[Socket] ${user.displayName} reconnected to room ${existingRoom.roomId}`);
         } else if (!otherAtRoom) {
@@ -931,7 +932,7 @@ function init(io) {
             reconnectedUser.presence = 'away';
             broadcastRoomUpdate(io, existingRoom);
           }
-          socket.emit('room:joined', buildRoomStatePayload(existingRoom));
+          emitJoined(socket, buildRoomStatePayload(existingRoom));
           logger.debug(`[Socket] ${user.displayName} redirected back to room ${existingRoom.roomId}`);
         }
       } else if (handshakeAuth.reconnect && rejoinOnReconnect(io, socket, handshakeAuth.roomId)) {
@@ -1069,7 +1070,7 @@ function rejoinOnReconnect(io, socket, roomId) {
   socket.join(roomId);
   attachments.attachRoom(socket, roomId);
   const controlling = gameControl.ensureController(gameControl.roomKey(roomId), user.userId, socket);
-  socket.emit('room:joined', buildRoomStatePayload(result.room));
+  emitJoined(socket, buildRoomStatePayload(result.room));
   gameControl.emitRoomControl(socket, roomId, controlling);
   broadcastRoomUpdate(io, result.room);
   broadcastLobbyUpdate(io, roomId);

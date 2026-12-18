@@ -188,11 +188,6 @@ app.use('/v2', v2.createV2Router({ directCfg, sessionManager }));
 const v2Root = v2.createV2RootPages();
 app.use(v2Root.router);
 
-// #636: oauth-complete, offline + sw.js, diagnostic live in standalone/ (old URLs), with /shared/ for what they load.
-mountStandalone(app);
-// #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker live in public/, URLs unchanged.
-app.use(express.static(publicPath, staticOptions));
-
 // Reject cross-site writes before any /api router (#350).
 app.use('/api', originGuard);
 
@@ -215,6 +210,14 @@ app.use('/api/challenges', challengesRouter);
 app.use('/api/room-invites', roomInvitesRouter);
 app.use('/api/dm', dmRouter);
 
+app.use('/api', tournamentGamesRouter);
+
+// Keep API reads off both filesystem fallthrough paths, including avatar and dashboard requests.
+// #636: oauth-complete, offline + sw.js, diagnostic live in standalone/ (old URLs), with /shared/ for what they load.
+mountStandalone(app);
+// #638 4b: icons, brand, fonts, manifest, skin-preload and the engine worker live in public/, URLs unchanged.
+app.use(express.static(publicPath, staticOptions));
+
 app.get('/puzzles/review', (req, res) => res.redirect(301, '/admin#puzzles'));
 // Retired global history page (B202): old shared links keep working. `?id=` → the replay;
 // otherwise the visitor's own profile history, or the login page. The file itself is gone, so
@@ -229,8 +232,6 @@ app.get('/history.html', (req, res) => {
   const user = me ? database.getUserById(me) : null;
   res.redirect(302, user ? `/u/${encodeURIComponent(user.username)}#games` : '/login.html');
 });
-
-app.use('/api', tournamentGamesRouter);
 
 // Catch-all: serve login page for unknown routes (SPA-style fallback)
 app.get('*', (req, res) => {

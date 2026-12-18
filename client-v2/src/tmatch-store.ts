@@ -13,6 +13,7 @@
  *   - F642 auto-queue waiting room: opening the match page is the check-in (`tmatch:waiting` until `tmatch:init`)
  *   - F573 multi-tab controlling tab (view-only siblings + `tmatch:take_control` + single-tab audio)
  */
+import { unpack, type Snapshot } from './snapshot';
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { RoomClock } from './clock';
 import { movesView, type MovesView } from './room-dom';
@@ -25,7 +26,7 @@ import { elsewhere as roomElsewhere, game as roomGame } from './room-store';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, GvnSession, MovedCodec, pieceSvg, SocketClient } from './v1';
 import type {
-  AudioApi, BoardApi, Cell, ChatMsg, Coded, Color, GameResult, GameState, Moved, Offer, Player,
+  AudioApi, BoardApi, Cell, ChatMsg, Coded, Color, GameResult, GameState, MoveAck, Moved, Offer, Player,
   RenjuApi, RenjuOpeningUIApi, Side, Swap2, TimerSync,
 } from './types';
 
@@ -387,6 +388,8 @@ export function play(x: number, y: number): void {
   const my = mine();
   if (!gs || !current || !my?.color || !controlling.value || gs.status !== 'ongoing' || inOpening(gs)) return;
   if (gs.board[y]?.[x] !== 0 || gs.currentTurn !== myId() || board?.optimisticStone) return;
+  const state = gs;
+  const count = gs.moveCount;
   const moveId = newMoveId();
   const pairingId = current.pairingId;
   board?.setOptimisticStone({ x, y, color: my.color });
@@ -394,9 +397,9 @@ export function play(x: number, y: number): void {
   sound((a) => a.playMoveSound(false));
   const attempt = (isRetry: boolean) => {
     const at = Date.now();
-    getClient()?.emitAck('tmatch:move2', [x, y, moveId, pairingId], MOVE_ACK_TIMEOUT_MS, (err, res: Coded | undefined) => {
+    getClient()?.emitAck('tmatch:move2', [x, y, moveId, pairingId], MOVE_ACK_TIMEOUT_MS, (err, res: MoveAck | undefined) => {
       if (!err) clock.rtt(Date.now() - at);
-      if (!gs || gs.pairingId !== pairingId) return;
+      if (!gs || gs !== state || gs.moveCount !== count) return;
       if (err) {
         if (gs.status !== 'ongoing') return;
         if (!isRetry) {
@@ -412,6 +415,9 @@ export function play(x: number, y: number): void {
       if (res && res.error) {
         clearOptimistic();
         say(`⚠ ${serverMessage(res)}`);
+      } else if (res?.ok && typeof res.moveCount === 'number' && res.moveCount > gs.moveCount) {
+        // Same ordering as casual rooms. The ack arrived without its preceding broadcast.
+        resubscribe();
       }
     });
   };
@@ -721,7 +727,8 @@ onClient((c) => {
   const prevQuiet = c.quietReconnectOk;
   c.quietReconnectOk = () => (!prevQuiet || prevQuiet()) && !isPlayingMatch();
 
-  c.on('tmatch:init', onInit);
+  type Init = Parameters<typeof onInit>[0];
+  c.on('tmatch:init', (d: Snapshot<Init>) => onInit(unpack<Init>(d)));
   c.on('tmatch:moved2', onMoved);
   c.on('tmatch:swap2_state', onSwap2State);
   c.on('tmatch:control', (d: { pairingId?: string; controlling?: boolean }) => {

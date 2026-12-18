@@ -46,6 +46,7 @@ export interface Moved {
   x: number; y: number; color: Color; nextTurn: string | null; moveCount: number; undoCancelled?: boolean;
   gameOver?: boolean; result?: GameResult | null; timerSync?: TimerSync; timer?: { black: number; white: number } | null;
 }
+export interface MoveAck extends Coded { ok?: boolean; moveCount?: number }
 export interface Coded { code?: string; message?: string; error?: string; vars?: Record<string, string | number> }
 
 export interface SessionApi { getUser(): User | null; setUser(u: User): void; clearUser(): void; hasBelievedSession(): boolean; logout(): Promise<boolean> }

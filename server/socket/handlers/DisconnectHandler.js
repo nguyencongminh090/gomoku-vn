@@ -1,4 +1,5 @@
 'use strict';
+const { snapshotFor } = require('../snapshot');
 
 /**
  * DisconnectHandler.js — Disconnect and reconnect grace period logic.
@@ -269,7 +270,7 @@ function returnFromAbsence(io, socket, entry, room) {
   const timerSync = timer ? timer.getSync() : null;
   // game:resumed already means "back, clock as given" to every client; game:init rebuilds the returner.
   socket.to(entry.roomId).emit('game:resumed', { playerId: uid, timerSync });
-  socket.emit('game:init', { ...engine.serialize(), timer: timer ? timer.getTimers() : null, timerSync, controlling });
+  socket.emit('game:init', { ...snapshotFor(socket, engine.serialize()), timer: timer ? timer.getTimers() : null, timerSync, controlling });
   if (!controlling) gameControl.emitRoomControl(socket, entry.roomId, false);
   broadcastRoomUpdate(io, room);
   logger.debug(`[Disconnect] ${socket.user.displayName} back in rated game ${entry.roomId}`);
@@ -785,7 +786,7 @@ function cancelDisconnectGrace(io, socket) {
   });
   if (otherStillAway) {
     socket.emit('game:init', {
-      ...room.gameState.serialize(),
+      ...snapshotFor(socket, room.gameState.serialize()),
       timer: null,
       controlling,
     });
@@ -816,7 +817,7 @@ function cancelDisconnectGrace(io, socket) {
   // + a toast. See the matching comment in startDisconnectGrace (TODO #47).
   socket.to(entry.roomId).emit('game:resumed', { playerId: user.userId, timerSync });
   socket.emit('game:init', {
-    ...room.gameState.serialize(),
+    ...snapshotFor(socket, room.gameState.serialize()),
     timer: timer ? timer.getTimers() : null,
     timerSync,
     controlling,

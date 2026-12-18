@@ -146,29 +146,36 @@ function tournamentsOf(userId, tm) {
 }
 
 function liveOf(rooms) {
-  const out = [];
+  // Keep only the visible cards. Ties retain room iteration order, just like a stable sort.
+  const top = [];
   for (const room of rooms.rooms.values()) {
     if (room.state !== 'playing' || !room.gameState) continue;
-    const engine = room.gameState;
-    const players = engine.players || [];
-    const name = (color) => (players.find((p) => p.color === color) || {}).displayName || null;
     let viewers = 0;
     for (const u of room.users.values()) {
       if (u.slot === null && presenceCore.isConnectedMember(u)) viewers++;
     }
-    out.push({
+    const moves = room.gameState.moveHistory?.length || 0;
+    const before = top.findIndex((r) => viewers > r.viewers || (viewers === r.viewers && moves > r.moves));
+    if (before < 0 && top.length === LIVE_LIMIT) continue;
+    top.splice(before < 0 ? top.length : before, 0, { room, viewers, moves });
+    if (top.length > LIVE_LIMIT) top.pop();
+  }
+  return top.map(({ room, viewers, moves }) => {
+    const engine = room.gameState;
+    const players = engine.players || [];
+    const name = (color) => (players.find((p) => p.color === color) || {}).displayName || null;
+    return {
       roomId: room.roomId,
       roomName: room.roomName,
       black: name('BLACK'),
       white: name('WHITE'),
       viewers,
       boardSize: engine.boardSize,
-      moves: (engine.moveHistory || []).length,
+      moves,
       thumb: thumbOf(engine),
       ...ruleOf(room),
-    });
-  }
-  return out.sort((a, b) => b.viewers - a.viewers || b.moves - a.moves).slice(0, LIVE_LIMIT);
+    };
+  });
 }
 
 function playingCount(rooms) {

@@ -232,7 +232,19 @@ test.describe('game:move2 ack / retry / resync (TODO.md #152)', () => {
     // The resync must settle, not retrigger itself on the full state it
     // returns — that loop is the trap this check has to avoid, and a spurious
     // second resync would show up as the spectator overshooting here.
+    // Lose the mover's own broadcast, leaving its ack intact. The raw unicast must
+    // carry compressed history and the playable board must be restored from it.
+    await dropIncomingMoved(white.page, 1);
+    await white.page.evaluate(() => {
+      const w = window as any;
+      w.RoomClient.socket.once('room:joined', (d: any) => {
+        w.__compactRecovery = typeof d.gameState.board === 'string' && typeof d.gameState.moveHistory === 'string';
+      });
+    });
     await clickCell(white, whiteId, 12, 7);
+    await expect.poll(() => moveCount(white)).toBe(6);
+    expect(await white.page.evaluate(() => (window as any).__compactRecovery)).toBe(true);
+    expect(await stoneAt(white, 12, 7)).toBe(2);
     await expect.poll(() => moveCount(C), { timeout: 15000 }).toBe(6);
     expect(await stoneAt(C, 12, 7)).toBe(2);
 
