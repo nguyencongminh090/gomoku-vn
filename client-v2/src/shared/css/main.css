@@ -202,27 +202,63 @@ p, li {
 ::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 4px; border: 2px solid var(--c-bg); }
 ::-webkit-scrollbar-thumb:hover { background: var(--c-ink-3); }
 
-/* ── Connection Status Banner ─────────────────────────────────────────────── */
+/* ── Connection Status Pill ───────────────────────────────────────────────── */
+/* Same card look as .toast (surface, border, radius, pop shadow); the left dot carries the tone.
+   Stays until the connection is back (SocketClient toggles .visible after BANNER_DELAY_MS). */
 .status-banner {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 72px;
+  left: 50%;
   z-index: var(--z-banner);
-  padding: 10px 16px;
-  background: var(--c-warning-bg);
-  color: var(--c-warning);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 16px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border: 1px solid var(--c-border);
+  border-radius: 9999px;
+  box-shadow: var(--shadow-pop, var(--shadow-lg));
   font-size: calc(14px * var(--fs-scale, 1));
   font-weight: 600;
-  text-align: center;
-  border-bottom: 1px solid var(--c-border);
-  transform: translateY(-100%);
-  transition: transform var(--duration-normal) var(--ease-out);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, -12px);
+  transition: transform var(--duration-normal) var(--ease-out), opacity var(--duration-normal) var(--ease-out), visibility 0s linear var(--duration-normal);
+}
+.status-banner::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-warning);
+  animation: status-dot 1.4s ease-in-out infinite;
 }
 .status-banner.visible {
-  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+@keyframes status-dot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-banner::before { animation: none; }
+}
+/* Phone: toasts span the top (see .toast-stack), so the pill sits above the bottom tab bar instead. */
+@media (max-width: 768px) {
+  .status-banner {
+    top: auto;
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 12px);
+  }
 }
 
 /* ── Top Nav ──────────────────────────────────────────────────────────────── */
