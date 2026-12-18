@@ -14,6 +14,8 @@ line from here to the top of `docs/todo/DONE.md` prefixed `✅` (one-liner, no n
 in the detail file / fix-log).
 
 ## Open
+- **#651.** VPS clock 10.8 s behind (UDP 123 blocked): HTTPS time-sync cron live, verify + add to provision.sh `[Model: Sonnet]` — [detail](docs/todo/B651-vps-clock-not-synced.md)
+- **#652.** Diagnostic report: half-RTT p90 1 s / p99 2.3 s from the owner PC, find out if it is the network path `[Model: Sonnet]` — [detail](docs/todo/F652-diag-connection-spikes.md)
 - **#648.** CI/CD on GitHub Actions: CI, weekly audit, manual deploy `[Model: Opus]` — [detail](docs/todo/F648-ci-cd.md)
 - **#646.** Clean up the Accuracy Check panel: no " · " joins, less text, no Run button in the result view `[Model: Opus]` — [detail](docs/todo/U646-accuracy-panel-ui.md)
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
