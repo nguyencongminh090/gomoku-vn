@@ -329,6 +329,9 @@ test('Create room modal enforces Renju/opening/blitz interlocks and submits room
   (document.querySelector('[data-testid=open-create-modal]') as HTMLButtonElement).click();
   await flush();
 
+  // Opening must not focus the room-name input (it raises the phone keyboard); the dialog box takes focus.
+  expect(document.activeElement).not.toBe(document.querySelector('#room-name'));
+  expect(document.activeElement).toBe(document.querySelector('#modal-create form.modal'));
   // v1's #modal-create markup (#604 mimic (b)).
   expect(document.querySelector('#modal-create.modal-overlay.visible > form.modal .modal__body .setting-row select.setting-select')).not.toBeNull();
   const winRule = document.querySelector('[data-testid=modal-create-room] select[name=winRule]') as HTMLSelectElement;

@@ -148,7 +148,7 @@ function CreateRoomModal({
 
   return (
     // v1's #modal-create markup (client/index.html) and its hint logic (client/js/lobby.js), #604 mimic (b).
-    <Modal id="modal-create" testid="modal-create-room" title={t('modal.title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit}>
+    <Modal id="modal-create" testid="modal-create-room" title={t('modal.title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit} noAutoFocus>
           <TextField skin="setting" label={t('modal.room_name')} controlId="room-name" maxLength={30} value={form.roomName} placeholder={t('modal.ph_room_name')}
             onValue={(v) => patch({ roomName: v })} />
 

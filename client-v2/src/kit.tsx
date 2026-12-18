@@ -247,9 +247,10 @@ export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, 
  * `actions` sit at the end of the body (sticky footer). With `onSubmit` the box is a <form>.
  * `id`, `testid`, `class`, `overlayClass`, `bodyClass` are for markup that tests or CSS already address.
  */
-export function Modal({ title, onClose, closeLabel, children, actions, onSubmit, noValidate, id, testid, class: boxClass, overlayClass, bodyClass }: {
+export function Modal({ title, onClose, closeLabel, children, actions, onSubmit, noValidate, id, testid, class: boxClass, overlayClass, bodyClass, noAutoFocus }: {
   title: string; onClose: () => void; closeLabel: string; children: ComponentChildren; actions?: ComponentChildren;
   onSubmit?: (e: Event) => void; noValidate?: boolean; id?: string; testid?: string; class?: string; overlayClass?: string; bodyClass?: string;
+  /** Focus the dialog box itself, not its first field: keeps the on-screen keyboard closed on phones. */ noAutoFocus?: boolean;
 }) {
   const titleId = useId();
   const box = useRef<HTMLElement>(null);
@@ -259,7 +260,7 @@ export function Modal({ title, onClose, closeLabel, children, actions, onSubmit,
     const opener = document.activeElement as HTMLElement | null;
     const el = box.current;
     if (el && !el.contains(document.activeElement)) {
-      (el.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)') ?? el).focus();
+      (noAutoFocus ? el : el.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)') ?? el).focus();
     }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); } };
     document.addEventListener('keydown', key);
