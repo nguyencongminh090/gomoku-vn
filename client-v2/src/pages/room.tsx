@@ -8,6 +8,7 @@ import './room-dock.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import type { Armed } from '../room-extras';
 import { burst } from '../room-dom';
 import { Bubble, CONFIRM_MS, ClickModeButton, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
@@ -717,7 +718,7 @@ export default function Room() {
         </div>
       )}
       <TopBar r={r} rated={!!r && isRated(r, live ? g!.rated : undefined)} locked={locked} canInvite={!!r && r.hostId === myId() && !me.value?.isGuest} url={url}
-        onLeave={() => { if (!(live && player && control) || confirm(t('room.confirm_leave'))) store.leaveRoom(); }}
+        onLeave={async () => { if (!(live && player && control) || await confirmDialog({ title: t('room.leave_title'), message: t('room.confirm_leave'), confirmLabel: t('room.leave_btn'), danger: true })) store.leaveRoom(); }}
         onInvite={() => setInviting(true)} onQr={() => setQr(true)} onSettings={() => { setTab('settings'); if (phone) setSheetOpen(true); }} />
       <main class="room v2-room" role="main" data-status={g?.status ?? 'none'} data-controlling={String(control)} data-locked={String(locked)}>
         <section class="board-area-shell" id="board-area-shell">

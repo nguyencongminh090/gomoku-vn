@@ -1,5 +1,5 @@
 # F640 — v2 component kit (Preact) and screen migration
-**Status:** IN PROGRESS (kit + Settings done on feature/ui-kit, uncommitted; other screens open)
+**Status:** ✅ CLOSED 2026-12-16 (kit + migrated screens on dev and prod 6c93d241; login buttons 69e77966 on dev; client-v2 vitest 531/531; leftovers below left on purpose)
 **Area:** client-v2/src/kit.tsx, ui.tsx, ui-base.tsx, pages/kit-gallery.tsx (on /lab), pages/settings.tsx
 **From:** user, 2026-12-13   **Depends:** —
 
@@ -18,3 +18,5 @@ Same UI role is written with different classes per screen (pbtn 94x, mtbtn, tm4-
 - Settings avatar-upload is a `<label class="pbtn">`, not a Button.
 ## Done when
 - Each migrated screen keeps its tests green and gets a real-browser check.
+## Left on purpose
+- Match-result card, room panel QuickLook/volumes/settings-group, `<label>/<a>` styled as pbtn: own look, not folded into the kit.

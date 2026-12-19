@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import PuzzleBoardModule from '@shared/js/puzzle-board.js';
 import CoordsModule from '@shared/js/coords.js';
 import { t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import { BoardRenderer } from '../v1';
 import type { BoardApi, Cell } from '../types';
 import { adminApiError, adminFetch } from './shared';
@@ -188,7 +189,7 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
 
   async function removePuzzle() {
     if (!current || busy) return;
-    if (!window.confirm(t('puzzles.delete_confirm', { title: current.title }))) return;
+    if (!(await confirmDialog({ message: t('puzzles.delete_confirm', { title: current.title }), danger: true }))) return;
     setBusy(true);
     try {
       const res = await adminFetch('DELETE', `/api/puzzles/${encodeURIComponent(current.id)}`);

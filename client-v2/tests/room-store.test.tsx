@@ -2,6 +2,7 @@
 import { options, render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { GameState } from '../src/types';
+import { answerConfirm, confirmOpen, mountConfirmHost } from './confirm-host';
 
 const h = vi.hoisted(() => {
   let handlers = new Map<string, Array<(...a: any[]) => void>>();
@@ -1101,4 +1102,19 @@ test('#620 click-mode switch: seated phone player flips board, storage and the s
   } finally {
     isPhone.value = false;
   }
+});
+
+test('#655: leaving a live game asks in the site modal (no native confirm); Cancel stays, Leave sends room:leave', async () => {
+  mountConfirmHost();
+  const native = vi.spyOn(window, 'confirm');
+  await click('leave');
+  expect(native).not.toHaveBeenCalled();
+  expect(confirmOpen()).toBe(true);
+  expect(sent('room:leave')).toBe(0);
+  await answerConfirm(flush, false);
+  expect([confirmOpen(), sent('room:leave')]).toEqual([false, 0]);
+  await click('leave');
+  await answerConfirm(flush);
+  expect([confirmOpen(), sent('room:leave')]).toEqual([false, 1]);
+  native.mockRestore();
 });

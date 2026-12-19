@@ -11,6 +11,7 @@ import ReplayCoreMod from '@shared/js/replay-core.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import { MoveNode, MoveTree, type MoveColor, type PortalPair, type WallCell } from '../move-tree';
 import { navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
@@ -387,10 +388,11 @@ export default function Replay() {
     syncBoard();
   };
 
-  const deleteBranch = () => {
+  const deleteBranch = async () => {
     const tree = treeRef.current;
     if (!tree || !isVariationNode(tree.currentNode)) return;
-    if (!window.confirm(t('history.confirm_delete_branch'))) return;
+    if (!(await confirmDialog({ message: t('history.confirm_delete_branch'), danger: true }))) return;
+    if (treeRef.current !== tree || !isVariationNode(tree.currentNode)) return;
     tree.deleteNode(tree.currentNode);
     syncBoard();
   };

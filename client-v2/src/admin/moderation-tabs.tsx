@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import EscapeUtilsModule from '@shared/js/escape-utils.js';
 import { t } from '../i18n';
+import { confirmDialog, alertDialog } from '../confirm-dialog';
 import { href, replayPath } from '../router';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
 import { Button } from '../ui';
@@ -123,7 +124,7 @@ export function CheatTab({ onCount }: { onCount?: (n: number) => void }) {
     try {
       const res = await adminFetch('POST', `/api/admin/cheat-reports/${encodeURIComponent(id)}/resolve`, { confirm });
       if (!res.ok) {
-        window.alert(adminApiError(res.data));
+        void alertDialog(adminApiError(res.data));
         if (res.status === 409) void load(page);
         return;
       }
@@ -246,7 +247,7 @@ export function ClubsTab() {
 
   async function runAction(slug: string, kind: string, id?: number) {
     const label = CLUB_LABELS[kind] || kind;
-    if (!window.confirm(`${label} · ${slug}?`)) return;
+    if (!(await confirmDialog({ message: `${label} · ${slug}?` }))) return;
     const key = `${slug}:${kind}:${id ?? ''}`;
     setBusyKey(key);
     try {
@@ -395,7 +396,7 @@ export function NewsTab() {
   }
 
   async function removeItem(id: string) {
-    if (!window.confirm(t('admin.n_delete_confirm'))) return;
+    if (!(await confirmDialog({ message: t('admin.n_delete_confirm'), danger: true }))) return;
     setBusy(true);
     try {
       const r = await adminFetch('DELETE', `/api/admin/news/${encodeURIComponent(id)}`);

@@ -131,7 +131,8 @@ export function startRouter(): void {
   route.value = parse(location);
   window.addEventListener('popstate', () => {
     const next = location.pathname + location.search + location.hash;
-    if (backBlocked || !allowNavigate(next)) {
+    // Guards get an app path (as navigate() passes), so a guard can ask and then navigate(to, { force: true }).
+    if (backBlocked || !allowNavigate((location.pathname.replace(PREFIX, '') || '/') + location.search + location.hash)) {
       history.pushState(APP, '', lastUrl);
       backBlocked?.();
       return;

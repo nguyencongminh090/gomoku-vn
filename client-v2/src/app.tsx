@@ -11,6 +11,7 @@ import { navigate, roomPath, route, tournamentMatchPath, type RouteName } from '
 import { me, onClient, onDisconnect } from './socket';
 import { scopeRouteCss } from './route-css';
 import { DmDrawer, ToastStack } from './shell-ui';
+import { ConfirmHost } from './confirm-dialog';
 import { Button } from './ui';
 
 /**
@@ -251,6 +252,7 @@ export function App() {
       <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
       <DmDrawer />
       <ToastStack />
+      <ConfirmHost />
       <template ref={trimShell} />
     </>
   );

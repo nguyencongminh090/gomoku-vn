@@ -1,6 +1,7 @@
 /** F596: Clubs directory and club page — routes, behaviour, API calls identical to v1's. */
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { answerConfirm, mountConfirmHost } from './confirm-host';
 
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
@@ -196,7 +197,7 @@ test('Club: #ch=members roster — owner can kick, promote and transfer others, 
     if (init?.method === 'DELETE' || init?.method === 'PUT') return json({});
     return null;
   }, '#ch=members');
-  vi.stubGlobal('confirm', () => true);
+  mountConfirmHost();
   render(<Club />, app());
   await flush();
   const rows = [...app().querySelectorAll('#cb-members-body tr')];
@@ -205,6 +206,7 @@ test('Club: #ch=members roster — owner can kick, promote and transfer others, 
   const bob = rows[1] as HTMLElement;
   const buttons = [...bob.querySelectorAll('button')];
   buttons.find((b) => b.textContent === 'Mời ra')!.click();
+  await answerConfirm(flush);
   await flush();
   expect(calls.some((c) => c.url === '/api/clubs/alpha/members/bob' && c.init?.method === 'DELETE')).toBe(true);
 });

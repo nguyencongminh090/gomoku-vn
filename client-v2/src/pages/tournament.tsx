@@ -5,6 +5,7 @@
 import './tournament.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { serverMessage, t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import { clubPath, href, navigate, replayPath, route, tournamentMatchPath, tournamentPath } from '../router';
 import { pushToast } from '../shell-store';
 import { connect, getClient, me, onClient } from '../socket';
@@ -204,8 +205,8 @@ function TournamentListView() {
   );
   const nextMatch = useMemo(() => (user && !user.isGuest && myMatches ? pickNextMatch(myMatches) : null), [user, myMatches]);
 
-  const doRegister = (x: TournamentSummary) => {
-    if (x.playMode === 'autoQueue' && !window.confirm(t('tdetail.auto_register_confirm'))) return;
+  const doRegister = async (x: TournamentSummary) => {
+    if (x.playMode === 'autoQueue' && !(await confirmDialog({ message: t('tdetail.auto_register_confirm') }))) return;
     const next = new Map(pending);
     next.set(x.tournamentId, 'register');
     setPending(next);
@@ -611,8 +612,8 @@ function TeamPanel({
                     <Link to={clubPath(tm.clubSlug)}>{tm.clubName}</Link>
                   </div>
                   {(isOrg || staffSlugs.has(tm.clubSlug)) && (
-                    <Button variant="soft-danger" small onClick={() => {
-                      if (window.confirm(t('tdetail.team_withdraw_confirm'))) {
+                    <Button variant="soft-danger" small onClick={async () => {
+                      if (await confirmDialog({ message: t('tdetail.team_withdraw_confirm'), danger: true })) {
                         getClient()?.emit('tournament:unregister_team', { tournamentId: tour.tournamentId, clubSlug: tm.clubSlug });
                       }
                     }}>{t('tdetail.team_withdraw')}</Button>
@@ -1016,11 +1017,11 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   })();
   const closesDay = dayParts([rs.registrationClosesAt, rs.endsAt].filter(Boolean).sort()[0]);
 
-  const handleAction = (action: string, pairingId: string) => {
+  const handleAction = async (action: string, pairingId: string) => {
     switch (action) {
       case 'report': setModal({ kind: 'report', pairingId }); break;
       case 'confirm':
-        if (window.confirm(t('tdetail.confirm_time_prompt'))) getClient()?.emit('tournament:confirm_time', { tournamentId: tour.tournamentId, pairingId });
+        if (await confirmDialog({ message: t('tdetail.confirm_time_prompt') })) getClient()?.emit('tournament:confirm_time', { tournamentId: tour.tournamentId, pairingId });
         break;
       case 'dispute': setModal({ kind: 'dispute', pairingId }); break;
       case 'reschedule': setModal({ kind: 'reschedule', pairingId }); break;
@@ -1030,10 +1031,10 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
       case 'resolve': setModal({ kind: 'resolve', pairingId }); break;
       case 'adjust': setModal({ kind: 'adjust', pairingId }); break;
       case 'approve_reschedule':
-        if (window.confirm(t('tdetail.approve_reschedule_prompt'))) getClient()?.emit('tournament:approve_reschedule', { tournamentId: tour.tournamentId, pairingId });
+        if (await confirmDialog({ message: t('tdetail.approve_reschedule_prompt') })) getClient()?.emit('tournament:approve_reschedule', { tournamentId: tour.tournamentId, pairingId });
         break;
       case 'deny_reschedule':
-        if (window.confirm(t('tdetail.deny_reschedule_prompt'))) getClient()?.emit('tournament:deny_reschedule', { tournamentId: tour.tournamentId, pairingId });
+        if (await confirmDialog({ message: t('tdetail.deny_reschedule_prompt') })) getClient()?.emit('tournament:deny_reschedule', { tournamentId: tour.tournamentId, pairingId });
         break;
     }
   };
@@ -1209,7 +1210,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                     {!dropMode ? (
                       <>
                         {canStart && <button type="button" class="manage-menu__item" role="menuitem" id="btn-start-tournament" onClick={() => { setManageOpen(false); getClient()?.emit('tournament:start', { tournamentId: tour.tournamentId }); }}><Icon name="ph-regular-play" />{t('tournaments.btn_start')}</button>}
-                        {canWithdraw && <button type="button" class="manage-menu__item" role="menuitem" id="btn-withdraw" onClick={() => { setManageOpen(false); if (window.confirm(t('tdetail.confirm_withdraw'))) getClient()?.emit('tournament:withdraw', { tournamentId: tour.tournamentId }); }}><Icon name="ph-regular-sign-out" />{t('tdetail.btn_withdraw')}</button>}
+                        {canWithdraw && <button type="button" class="manage-menu__item" role="menuitem" id="btn-withdraw" onClick={async () => { setManageOpen(false); if (await confirmDialog({ message: t('tdetail.confirm_withdraw'), danger: true })) getClient()?.emit('tournament:withdraw', { tournamentId: tour.tournamentId }); }}><Icon name="ph-regular-sign-out" />{t('tdetail.btn_withdraw')}</button>}
                         {droppable.length > 0 && <button type="button" class="manage-menu__item" role="menuitem" id="btn-drop-player" onClick={() => setDropMode(true)}><Icon name="ph-regular-user-minus" />{t('tdetail.btn_drop_player')}</button>}
                         {canCancel && <button type="button" class="manage-menu__item" role="menuitem" id="btn-cancel-tournament" onClick={() => { setManageOpen(false); setModal({ kind: 'cancel' }); }}><Icon name="ph-regular-warning" />{t('tdetail.btn_cancel_tournament')}</button>}
                       </>
@@ -1217,9 +1218,9 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                       <>
                         <div class="manage-menu__title">{t('tdetail.btn_drop_player')}</div>
                         {droppable.map((e) => (
-                          <button key={e.entryId} type="button" class="manage-menu__item" role="menuitem" onClick={() => {
+                          <button key={e.entryId} type="button" class="manage-menu__item" role="menuitem" onClick={async () => {
                             setManageOpen(false); setDropMode(false);
-                            if (window.confirm(t('tdetail.confirm_drop_player'))) getClient()?.emit('tournament:withdraw', { tournamentId: tour.tournamentId, entryId: e.entryId });
+                            if (await confirmDialog({ message: t('tdetail.confirm_drop_player'), danger: true })) getClient()?.emit('tournament:withdraw', { tournamentId: tour.tournamentId, entryId: e.entryId });
                           }}>{e.displayName}</button>
                         ))}
                       </>
@@ -1302,8 +1303,8 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             ) : user ? (
               <>
                 <div class="tm4-cta">
-                  <Button variant="primary" large id="btn-register" disabled={regPending} onClick={() => {
-                    if (isAuto && !window.confirm(t('tdetail.auto_register_confirm'))) return;
+                  <Button variant="primary" large id="btn-register" disabled={regPending} onClick={async () => {
+                    if (isAuto && !(await confirmDialog({ message: t('tdetail.auto_register_confirm') }))) return;
                     setRegPending(true);
                     getClient()?.emit('tournament:register', { tournamentId: tour.tournamentId });
                   }}>{t('tournaments.btn_register')}</Button>

@@ -16,7 +16,6 @@ in the detail file / fix-log).
 ## Open
 - **#646.** Clean up the Accuracy Check panel: no " · " joins, less text, no Run button in the result view `[Model: Opus]` — [detail](docs/todo/U646-accuracy-panel-ui.md)
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
-- **#640.** v2 component kit (Preact): kit + Settings done, other screens to migrate `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#654.** Remove the dead `gvn:conn` event dispatched by SocketClient (no listener in v2) `[Model: Haiku]` — [detail](docs/todo/U654-gvn-conn-dead-event.md)
 - **#655.** Replace native confirm()/alert() with the site modal (room, club, replay, puzzle editor, admin) `[Model: Sonnet]` — [detail](docs/todo/U655-native-dialogs.md)

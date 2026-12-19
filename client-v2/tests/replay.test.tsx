@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
+import { answerConfirm, mountConfirmHost } from './confirm-host';
 
 const h = vi.hoisted(() => {
   const boards: Array<{
@@ -216,7 +217,7 @@ beforeEach(async () => {
   vi.stubGlobal('scrollTo', () => {});
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { cb(0); return 1; });
   vi.stubGlobal('cancelAnimationFrame', () => {});
-  vi.stubGlobal('confirm', vi.fn(() => true));
+  mountConfirmHost();
   disconnect();
   engine.dispose('route');
   h.setStoredUser(null);
@@ -350,8 +351,7 @@ describe('v2 Replay page (F594)', () => {
 
     // Delete variation branch
     delBtn.click();
-    await flush(2);
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    await answerConfirm(flush);
     expect(document.querySelectorAll('#rp-moves .rp-var')).toHaveLength(0);
     expect(document.getElementById('move-counter')!.textContent).toBe('2/ 9');
     expect(delBtn.disabled).toBe(true);

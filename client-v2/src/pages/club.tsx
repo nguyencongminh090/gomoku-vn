@@ -11,6 +11,7 @@ import { Chat, type Act } from '../club-chat';
 import { Crest, COLOR_KEYS, GenBanner, Rail, clubError, colorKey, useMine } from '../club-kit';
 import { P, fmtWhen, ic, type ChatSet, type ClubData, type HistoryRow, type Person } from '../club-util';
 import { lang, t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import { clubPath, navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
 import { Button, Link } from '../ui';
@@ -121,7 +122,7 @@ export function Club() {
 
   /** v1 act(): one call, the error text beside the page. Resolves to the reply body or null. */
   const act = async (method: string, path: string, body?: unknown, confirmKey?: string): Promise<Record<string, any> | null> => {
-    if (confirmKey && !window.confirm(t(confirmKey))) return null;
+    if (confirmKey && !(await confirmDialog({ message: t(confirmKey) }))) return null;
     const res = await fetch(base + path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     if (res.status === 401) { navigate('/login'); return null; }
     const data = await res.json().catch(() => null);
@@ -343,7 +344,7 @@ function Roster({ club, role, staff, member, act, setMsg, onChallenge }: { club:
   const apply = async (e: Event) => {
     e.preventDefault();
     if (!picked.length) { setMsg('Chọn ít nhất một thành viên.'); return; }
-    if (!window.confirm(`Áp dụng tác vụ cho ${picked.join(', ')}?`)) return;
+    if (!(await confirmDialog({ message: t('clubs.confirm_bulk', { names: picked.join(', ') }) }))) return;
     if (await act('POST', '/moderation', { action: bulk, usernames: picked, minutes })) setPicked([]);
   };
   return (

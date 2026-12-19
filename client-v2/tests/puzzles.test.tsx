@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
+import { answerConfirm, confirmOpen, mountConfirmHost } from './confirm-host';
 
 const h = vi.hoisted(() => {
   const boards: Array<{
@@ -220,6 +221,7 @@ describe('v2 PuzzlesMine (F595)', () => {
     navigate('/puzzles/mine', { replace: true, force: true });
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
+    mountConfirmHost();
     render(<PuzzlesMine />, root);
     await flush();
 
@@ -262,8 +264,7 @@ describe('v2 PuzzlesMine (F595)', () => {
       }
       return jsonRes({}, 404);
     });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-
+    mountConfirmHost();
     render(<PuzzlesMine />, root);
     await flush();
 
@@ -297,7 +298,7 @@ describe('v2 PuzzlesMine (F595)', () => {
     const rejRow = root.querySelectorAll('.pz-mine-sec')[0]!.querySelector('.pz-mine')!;
     const delBtn = rejRow.querySelector('.pbtn--danger-soft') as HTMLButtonElement;
     delBtn.click();
-    await flush();
+    await answerConfirm(flush);
     expect(root.querySelectorAll('.pz-mine-sec')).toHaveLength(1);
     expect(root.textContent).not.toContain('Needs Fix');
   });
@@ -509,7 +510,7 @@ describe('v2 PuzzlesEditor (F595)', () => {
       return jsonRes({}, 404);
     });
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    mountConfirmHost();
 
     render(<PuzzlesEditor />, root);
     await flush();
@@ -519,7 +520,7 @@ describe('v2 PuzzlesEditor (F595)', () => {
     expect(board.opts.clickOccupied).toBe(true);
 
     // Clean state allows navigation without confirm — check dirty flag hasn't triggered yet.
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(confirmOpen()).toBe(false);
 
     // Place 2 alternating stones via AUTO tool (H8 black, I8 white).
     board.opts.onCellClick(7, 7);
@@ -532,8 +533,10 @@ describe('v2 PuzzlesEditor (F595)', () => {
     // Dirty editor warns before SPA navigation and blocks when user cancels confirm().
     const blocked = navigate('/puzzles');
     expect(blocked).toBe(false);
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    expect(route.value.name).toBe('puzzles_editor');
+    await flush();
+    expect(confirmOpen()).toBe(true);
+    await answerConfirm(flush, false);
+    expect([confirmOpen(), route.value.name]).toEqual([false, 'puzzles_editor']);
 
     // Switch to WALL tool and place a wall, then PORTAL pair.
     (root.querySelector('[data-tool="WALL"]') as HTMLButtonElement).click();
@@ -582,9 +585,8 @@ describe('v2 PuzzlesEditor (F595)', () => {
     });
 
     // After successful submit, navigating away does NOT prompt confirm again.
-    confirmSpy.mockClear();
     expect(navigate('/puzzles')).toBe(true);
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(confirmOpen()).toBe(false);
 
     // Unmount cleans up BoardRenderer.
     render(null, root);

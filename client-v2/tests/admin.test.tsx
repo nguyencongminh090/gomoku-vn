@@ -2,6 +2,7 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
+import { answerConfirm, mountConfirmHost } from './confirm-host';
 
 const h = vi.hoisted(() => {
   let storedUser: User | null = null;
@@ -73,7 +74,7 @@ function signIn(u: User | null) { h.setUser(u); me.value = u; }
 
 beforeEach(async () => {
   vi.stubGlobal('scrollTo', () => {});
-  vi.stubGlobal('confirm', () => true);
+  mountConfirmHost();
   vi.stubGlobal('alert', vi.fn());
   h.boardStates.length = 0;
   document.body.innerHTML = '<div id="app"></div>';
@@ -306,6 +307,7 @@ describe('F598 admin tools parity', () => {
 
     // Remove avatar
     (document.getElementById('us-avatar-remove') as HTMLButtonElement).click();
+    await answerConfirm(flush);
     await flush();
     expect(avatarUrl).toBeNull();
     expect(document.getElementById('us-avatar')).toBeNull();
@@ -463,7 +465,7 @@ describe('F598 admin tools parity', () => {
     // Delete
     const delBtn = document.querySelectorAll('#nw-list button')[1] as HTMLButtonElement;
     delBtn.click();
-    await flush();
+    await answerConfirm(flush);
     expect(items).toHaveLength(0);
   });
 

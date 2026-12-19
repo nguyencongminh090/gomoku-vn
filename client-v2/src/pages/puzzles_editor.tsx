@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import {
   Coords,
   isMemberUser,
@@ -160,9 +161,13 @@ export default function PuzzlesEditor() {
 
   // Unsaved-changes guard for both SPA route navigation and browser unload/refresh.
   useEffect(() => {
-    const offGuard = registerNavGuard(() => {
+    // The modal is async: block this navigation, ask, and on "leave" go again past the guard.
+    const offGuard = registerNavGuard((to) => {
       if (!dirtyRef.current) return true;
-      return window.confirm(t('v2.puzzle_unsaved_leave'));
+      void confirmDialog({ message: t('v2.puzzle_unsaved_leave'), danger: true }).then((ok) => {
+        if (ok) { dirtyRef.current = false; navigate(to, { force: true }); }
+      });
+      return false;
     });
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!dirtyRef.current) return;

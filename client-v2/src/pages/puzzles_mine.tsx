@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { confirmDialog, alertDialog } from '../confirm-dialog';
 import {
   isMemberUser,
   puzzleApiError,
@@ -80,7 +81,7 @@ function MineRow({
 
   const handleDelete = async () => {
     if (deleting) return;
-    if (!window.confirm(t('puzzles.delete_confirm', { title: p.title }))) return;
+    if (!(await confirmDialog({ message: t('puzzles.delete_confirm', { title: p.title }), danger: true }))) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/puzzles/${encodeURIComponent(p.id)}`, { method: 'DELETE', credentials: 'same-origin' });
@@ -88,7 +89,7 @@ function MineRow({
       onDeleted();
     } catch {
       setDeleting(false);
-      window.alert(t('puzzles.delete_error'));
+      void alertDialog(t('puzzles.delete_error'));
     }
   };
 

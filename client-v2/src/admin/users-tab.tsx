@@ -1,6 +1,7 @@
 /** users-tab.tsx — "Người dùng" tab (perm user.manage), parity with client/js/admin-users.js. */
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { confirmDialog } from '../confirm-dialog';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
 import { Button } from '../ui';
 
@@ -215,8 +216,8 @@ export function UsersTab() {
                   id="us-avatar-remove"
                   variant="ghost" small
                   disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(t('admin.u_avatar_confirm'))) return;
+                  onClick={async () => {
+                    if (!(await confirmDialog({ message: t('admin.u_avatar_confirm'), danger: true }))) return;
                     void applyChange(() => adminFetch('DELETE', `/api/admin/users/${encodeURIComponent(u.id)}/avatar`));
                   }}
                 >

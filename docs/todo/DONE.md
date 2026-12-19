@@ -4,6 +4,7 @@
 - ✅ **#648.** CI/CD on GitHub Actions: CI, weekly audit, manual deploy `[Model: Opus]` — [detail](F648-ci-cd.md)
 - ✅ **#650.** npm audit: ws (high) in client-v2, semver (moderate) in the server `[Model: Sonnet]` — [detail](B650-npm-audit-ws-semver.md)
 - ✅ **#649.** Admin puzzle tab shows the page length instead of the open total `[Model: Opus]` — [detail](B649-puzzle-queue-count.md)
+- ✅ **#640.** v2 component kit (Preact): kit + screens migrated `[Model: Sonnet]` — [detail](docs/todo/F640-ui-kit.md)
 - ✅ **#645.** Integrate Rapfi into the website for Accuracy Check (P5 access and v2 UI) `[Model: Opus]` — [detail](docs/todo/F645-rapfi-website.md)
 - ✅ **#644.** libgomo P4: replace RuleMapper/EngineOutputParser/normalizer with libgomo behind the off flag `[Model: Opus]` — [detail](docs/todo/F644-libgomo-p4-refactor.md)
 - ✅ **#643.** libgomo P3 spike: prove libgomo + Rapfi wasm matches the JS engine layer (gate for P4) `[Model: Sonnet]` — [detail](docs/todo/F643-libgomo-p3-spike.md)
