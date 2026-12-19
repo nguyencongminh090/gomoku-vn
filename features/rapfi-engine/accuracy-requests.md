@@ -29,7 +29,7 @@
 
 ## Limits
 - Three pending requests per member. A cancelled or failed run leaves the check pending.
-- Results stay advisory: never for ratings, moderation or cheat detection.
+- Current v2 reports are advisory. A score alone cannot establish cheating or justify a rating change or sanction. The owner clarified the [cheating detection goal](accuracy-fair-play.md) on 2026-12-17.
 
 ## Removed
 `/source/accuracy/`, its config and test, and the legal text and source link in the panel. Nothing is distributed, so no offer is needed.

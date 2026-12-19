@@ -1,4 +1,8 @@
-# Accuracy Check · What does a good move preserve?
+# Accuracy Check · Move quality and engine similarity
+
+**Research priority · 2026-12-17.** [Complexity, human Accuracy and engine agreement](accuracy-complexity.md) sets out the four owner questions, the hard-position hypothesis and the mathematical and empirical tests.
+
+**2026-12-17 · Owner clarification.** Detecting possible engine assistance is the ultimate goal. See [Accuracy Check and fair play](accuracy-fair-play.md). The scoring work below provides a move-quality baseline. [Current access and release status](accuracy-requests.md) supersede historical release notes below.
 
 2026-12-14 · [Accuracy v1](#accuracy-v1) is frozen for validation. Earlier discussion below is historical. Implemented locally. Release remains pending.
 
@@ -182,6 +186,8 @@ Compare equal weights per eligible decision with reduced weight for saturated po
 5. Choose the definition first, then the evidence standard, then fit the curve and aggregation. Freeze scoring version separately from engine version before comparing saved results. No real-game validation or release decision follows from P3 transport parity.
 
 ## Research extension · Does complexity reduce scoring error?
+
+This section covers measurement error as one subproblem of the [broader complexity study](accuracy-complexity.md).
 
 **Owner proposals, 2026-12-14.** A uses statistics without ML or deep learning, top-5/top-10 gaps and entropy, and a possible Pattern Position Decoder for initiative, constraints, tempo and engine similarity. B combines engine information with earlier human decisions using FastRNN or GRU. Both are research questions. Everything below is a proposed experiment, with no training, collection or scoring change authorized.
 

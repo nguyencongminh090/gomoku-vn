@@ -27,6 +27,12 @@ Status: design. TODO items #404–#407 written 2026-11-16 (docs/todo/F404–F407
 
 ### Accuracy Check decisions
 
+[Next session · Theory, Top 2 pilot and experiment plan](accuracy-research-handoff.md)
+
+**Research priority · 2026-12-17.** [Complexity, human Accuracy and engine agreement](accuracy-complexity.md) sets out the four owner questions, the hard-position hypothesis and the mathematical and empirical tests.
+
+**2026-12-17 · Owner clarification.** The goal is to detect possible cheating by measuring engine similarity and identifying anomalous play. See [Accuracy Check and fair play](accuracy-fair-play.md) for candidate metrics and validation questions. [Production access](accuracy-requests.md) supersedes the original access plan below.
+
 - All signed-in, unlocked accounts can check any public completed game, regardless of participation. Guests cannot use Accuracy Check. No Pro subscription or individual grant required.
 - Choose Time or Nodes. Each analyzed move receives the full selected budget.
 

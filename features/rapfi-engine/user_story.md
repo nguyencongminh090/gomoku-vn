@@ -1,4 +1,6 @@
 # Rapfi engine backend — user stories
+
+**Research priority · 2026-12-17.** [Complexity, human Accuracy and engine agreement](accuracy-complexity.md) sets out the four owner questions, the hard-position hypothesis and the mathematical and empirical tests.
 Status: **design only, not authorized to implement** (size L). Planning: [planning.md](planning.md) · [engine-integration](engine-integration.md) · [state](diagram/state.md) · [sequence](diagram/uml_diagram/sequence-engine-job.md)
 Source: user task 2026-11-16 (engine at `Rapfi_V3_PTR/dev/rapfi`, reference site `GomokuBoardSite`). Step 2 of the task was cut off — see planning.
 
@@ -12,7 +14,9 @@ Source: user task 2026-11-16 (engine at `Rapfi_V3_PTR/dev/rapfi`, reference site
 
 These IDs identify product features within this plan. See [P5 access](p5-access-release.md) for access rules.
 
-As a signed-in account holder, I can run Accuracy Check on any completed public game, including games I did not play. I can choose a [per-move time or node preset](planning.md#accuracy-check-decisions), see metrics and graphs for win rate and accuracy, and revisit the last completed result in the same browser. Guests cannot use Accuracy Check. The result is advisory and cannot affect rating, moderation or cheat detection.
+As a signed-in account holder, I can run Accuracy Check on any completed public game, including games I did not play. I can choose a [per-move time or node preset](planning.md#accuracy-check-decisions), see metrics and graphs for win rate and accuracy, and revisit the last completed result in the same browser. Guests cannot use Accuracy Check. Current v2 results are advisory. See [production access by request](accuracy-requests.md).
+
+**Owner clarification · 2026-12-17.** As the owner, I want Accuracy Check to measure how closely a player follows engine choices and identify unusual patterns across games so I can investigate possible cheating through engine assistance. See [Accuracy Check and fair play](accuracy-fair-play.md).
 
 For each player, I can compare [Accuracy and Difficulty-adjusted Accuracy](accuracy-check.md#two-scores-per-player) to see how accounting for decision difficulty affects the score.
 

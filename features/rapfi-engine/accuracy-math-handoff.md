@@ -1,6 +1,10 @@
 # Accuracy Check · autonomous experiment handoff
 
-## Current direction · 2026-12-14
+[Next session · Theory, Top 2 pilot and experiment plan](accuracy-research-handoff.md)
+
+**Research priority · 2026-12-17.** [Complexity, human Accuracy and engine agreement](accuracy-complexity.md) sets out the four owner questions, the hard-position hypothesis and the mathematical and empirical tests.
+
+## Earlier baseline direction · 2026-12-14
 
 Follow the [approved baseline](accuracy-check.md#approved-baseline). The next research question is how to estimate winrate loss within one selected budget per move and assess agreement with deeper searches. Retain tactical proof checks and report their coverage. Independent validation remains pending.
 
