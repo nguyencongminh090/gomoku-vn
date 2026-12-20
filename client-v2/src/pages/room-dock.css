@@ -61,7 +61,7 @@ body.arena-room .aud__eye, body.arena-room .seatcard__turn, body.arena-room .sea
 
   /* The two seats, side by side */
   body.arena-room.room-side .seatcard {
-    grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; gap: 8px 12px; margin: 0; padding: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; gap: 8px; margin: 0; padding: 12px;
     border: 0; border-block: var(--line); border-radius: 0; background: none;
   }
   body.arena-room.room-side .seatcard--top { grid-area: 2 / 1; padding-left: 0; }

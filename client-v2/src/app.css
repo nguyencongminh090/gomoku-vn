@@ -7,17 +7,29 @@
 /* #604: v1 gap. Without touch-action the browser takes the pan on the phone stage (pointercancel) and swipe-up never
    opens the sheet. No scrolling is lost: the stage only has height when .room has nothing to scroll. */
 @media (max-width: 768px) { body.arena-room .rail > .stage { touch-action: pinch-zoom; } }
-.v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
-/* Room closed / not found: the connection pill's look (.status-banner, main.css). Nothing is in progress, so the dot is still.
-   max-content: a fixed box at left:50% would otherwise shrink to half the viewport and wrap on phones. */
-.status-banner { width: max-content; }
-.status-banner.v2-notice { margin: 0; }
-.status-banner.v2-notice::before { animation: none; }
-/* Both pills at once: the notice stacks past the connection pill (two lines of text at most). */
-#status-banner.visible ~ .v2-notice { top: 144px; }
-@media (max-width: 768px) { #status-banner.visible ~ .v2-notice { top: auto; bottom: calc(176px + env(safe-area-inset-bottom, 0px)); } }
-/* On the home screen v1's nav floats over the top of the page: a banner sits below it, or it is covered. */
-body.zen-lobby.is-home #pl-shell + .v2-return { position: relative; z-index: 11; top: 56px; }
+/* Shell pills: connection, back to a running game, match ready, room closed. One look (.status-banner, main.css), one
+   stack, so they never cover each other. max-content: a fixed box at left:50% would shrink to half the viewport. */
+.status-banner { width: max-content; margin: 0; }
+.status-banner:is(.v2-notice, .v2-return)::before { animation: none; } /* nothing is in progress */
+.v2-return { pointer-events: auto; padding-right: 8px; }
+.v2-return .pbtn { flex: none; min-height: 36px; padding: 4px 14px; }
+body:not(.arena-room) .v2-pills { position: fixed; top: 72px; left: 12px; right: 12px; z-index: var(--z-banner);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+body:not(.arena-room) .v2-pills > .status-banner { position: static; transform: none; }
+body:not(.arena-room) .v2-pills > #status-banner:not(.visible) { position: absolute; }
+/* The desktop home screen (home.tsx DESKTOP_MQ) lists the running game in its own card; on phones that card is hidden. */
+@media (min-width: 861px) { body.zen-lobby.is-home .v2-return--game { display: none; } }
+/* Phone: above the tab bar (as .status-banner); at the top while the DM drawer is open, its input is down there. */
+@media (max-width: 768px) {
+  body:not(.arena-room) .v2-pills { top: auto; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); flex-direction: column-reverse; }
+  body:not(.arena-room) #app:has(.v2-dm) .v2-pills { top: 72px; bottom: auto; flex-direction: column; }
+}
+/* In a room nothing may cover the board or the controls of a live game. Desktop: over the top bar, whose middle only
+   holds the room code. Phone: that bar is full, so the pill takes its own row. */
+body.arena-room .v2-return { top: 2px; max-width: min(560px, calc(100vw - 24px)); }
+@media (max-width: 768px) {
+  body.arena-room .v2-return { position: relative; inset: auto; transform: none; margin: 4px auto; }
+}
 .v2-box { margin: 0; padding: 12px; background: var(--c-surface); border-radius: var(--radius-lg); }
 .v2-box p { margin: 0 0 8px; }
 .v2-box p:last-child { margin: 0; }

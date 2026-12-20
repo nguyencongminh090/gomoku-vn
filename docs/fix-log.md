@@ -569,3 +569,5 @@
 | 2026-12-21 02:27 | #658 Narrow the desktop room dock and allow collapse while waiting | [detail](fix-log/2026-12-21-room-dock-width.md) |
 | 2026-12-21 02:30 | Room-gone notice uses the same floating pill as the connection status | [detail](fix-log/2026-12-21-room-notice-pill.md) |
 | 2026-12-21 02:40 | Center the phone Room board, match the gutters and tighten edge labels. | [detail](fix-log/2026-12-21-room-mobile-center.md) |
+| 2026-12-21 02:49 | #658 Own-seat name keeps a usable width in the narrowed room dock | [detail](fix-log/2026-12-21-dock-seat-name-width.md) |
+| 2026-12-21 02:49 | Back-to-game and match-ready notices use the connection status pill, in one stack | [detail](fix-log/2026-12-21-return-pills.md) |

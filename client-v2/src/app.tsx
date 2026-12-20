@@ -224,31 +224,33 @@ function trimShell(end: HTMLTemplateElement | null) {
 export function App() {
   return (
     <>
-      <StatusBanner />
+      <div class="v2-pills">
+        <StatusBanner />
+        {elsewhere.value && (
+          <div class="status-banner visible v2-return v2-return--game" role="alert">
+            <span>{t('v2.back_to_game')}</span>
+            <Button variant="primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</Button>
+          </div>
+        )}
+        {tmatchElsewhere.value && (
+          <div class="status-banner visible v2-return" role="alert" data-testid="tmatch-return">
+            <span>{t('v2.back_to_game')}</span>
+            <Button variant="primary" onClick={() => navigate(tournamentMatchPath(tmatchElsewhere.value!.tournamentId, tmatchElsewhere.value!.pairingId))}>{t('v2.back')}</Button>
+          </div>
+        )}
+        {pendingMatch.value && (
+          <div class="status-banner visible v2-return" role="alert" data-testid="tmatch-pending">
+            <span>
+              {t('tmatch.pending_match', { name: pendingMatch.value.opponentName || '—' })}{' '}
+              <Countdown until={pendingMatch.value.noShowAt ?? null} text={(ms) => t('tmatch.pending_left', { time: mmss(ms) })}
+                onEnd={() => { pendingMatch.value = null; }} testid="tmatch-pending-countdown" />
+            </span>
+            <Button variant="primary" data-testid="tmatch-pending-join" onClick={() => navigate(tournamentMatchPath(pendingMatch.value!.tournamentId, pendingMatch.value!.pairingId))}>{t('tmatch.pending_join')}</Button>
+          </div>
+        )}
+        {notice.value && <p class="status-banner visible v2-notice" role="status">{notice.value}</p>}
+      </div>
       {!showsLogin(route.value.name) && route.value.name !== 'room' && route.value.name !== 'tournament-match' && <Nav />}
-      {elsewhere.value && (
-        <div class="v2-return" role="alert">
-          <span>{t('v2.back_to_game')}</span>
-          <Button variant="primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</Button>
-        </div>
-      )}
-      {tmatchElsewhere.value && (
-        <div class="v2-return" role="alert" data-testid="tmatch-return">
-          <span>{t('v2.back_to_game')}</span>
-          <Button variant="primary" onClick={() => navigate(tournamentMatchPath(tmatchElsewhere.value!.tournamentId, tmatchElsewhere.value!.pairingId))}>{t('v2.back')}</Button>
-        </div>
-      )}
-      {pendingMatch.value && (
-        <div class="v2-return" role="alert" data-testid="tmatch-pending">
-          <span>
-            {t('tmatch.pending_match', { name: pendingMatch.value.opponentName || '—' })}{' '}
-            <Countdown until={pendingMatch.value.noShowAt ?? null} text={(ms) => t('tmatch.pending_left', { time: mmss(ms) })}
-              onEnd={() => { pendingMatch.value = null; }} testid="tmatch-pending-countdown" />
-          </span>
-          <Button variant="primary" data-testid="tmatch-pending-join" onClick={() => navigate(tournamentMatchPath(pendingMatch.value!.tournamentId, pendingMatch.value!.pairingId))}>{t('tmatch.pending_join')}</Button>
-        </div>
-      )}
-      {notice.value && <p class="status-banner visible v2-notice" role="status">{notice.value}</p>}
       <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
       <DmDrawer />
       <ToastStack />

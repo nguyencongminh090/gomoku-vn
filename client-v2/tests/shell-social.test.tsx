@@ -58,7 +58,8 @@ vi.mock('../src/v1', async (orig) => {
 const { connect, disconnect, me } = await import('../src/socket');
 const { App, preloadPage } = await import('../src/app');
 const { navigate, route } = await import('../src/router');
-const { notice, startRoomStore } = await import('../src/room-store');
+const { elsewhere, notice, startRoomStore } = await import('../src/room-store');
+const { pendingMatch, tmatchElsewhere } = await import('../src/tmatch-store');
 const shell = await import('../src/shell-store');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
@@ -478,4 +479,36 @@ test('the room-gone notice is the same floating pill as "Reconnecting…", not t
   notice.value = '';
   await flush();
   expect(document.querySelector('.v2-notice')).toBeNull();
+});
+
+test('"back to your game" and "match ready" are pills with their button, in one stack with the connection pill', async () => {
+  render(<App />, document.getElementById('app')!);
+  elsewhere.value = 'R1';
+  tmatchElsewhere.value = { tournamentId: 'T1', pairingId: 'P1' } as any;
+  pendingMatch.value = { tournamentId: 'T1', pairingId: 'P2', opponentName: 'Eve', noShowAt: Date.now() + 60_000 } as any;
+  await flush();
+  const pills = [...document.querySelectorAll('.v2-return')];
+  expect(pills).toHaveLength(3);
+  const stack = document.getElementById('status-banner')!.parentElement!;
+  for (const p of pills) {
+    expect([p.classList.contains('status-banner'), p.classList.contains('visible'), p.parentElement === stack, p.querySelectorAll('button').length]).toEqual([true, true, true, 1]);
+  }
+  pendingMatch.value = null;
+  tmatchElsewhere.value = null;
+  await flush();
+  (document.querySelector('.v2-return button') as HTMLElement).click();
+  expect([route.value.name, route.value.query.get('id')]).toEqual(['room', 'R1']);
+  elsewhere.value = null;
+});
+
+test('the back-to-game pill stays on the home screen; only the desktop CSS hides it, because phones hide the "your game" card', async () => {
+  const fs = await import('node:fs' as any);
+  await preloadPage('home');
+  navigate('/');
+  render(<App />, document.getElementById('app')!);
+  elsewhere.value = 'R1';
+  await flush();
+  expect(document.querySelectorAll('.v2-return--game')).toHaveLength(1);
+  expect(fs.readFileSync('src/app.css', 'utf8')).toMatch(/@media \(min-width: 861px\) \{ body\.zen-lobby\.is-home \.v2-return--game \{ display: none; \} \}/);
+  elsewhere.value = null;
 });
