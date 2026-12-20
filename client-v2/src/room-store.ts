@@ -139,7 +139,7 @@ export function mountBoard(host: HTMLElement): () => void {
   wrap.id = 'board-wrap';
   wrap.appendChild(svg);
   host.appendChild(wrap);
-  const b = new BoardRenderer(svg, { boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode: getClickMode(), onCellClick: cellClick });
+  const b = new BoardRenderer(svg, { tightPhoneEdges: true, boardSize: gs?.boardSize ?? room.value?.settings.boardSize ?? 17, clickMode: getClickMode(), onCellClick: cellClick });
   board = b;
   drawBoard();
   const raf = requestAnimationFrame(() => { b.resize(); if (gs) markReady('board'); });
