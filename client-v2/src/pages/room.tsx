@@ -824,7 +824,6 @@ export default function Room() {
 
           <div class="stage" id="stage" aria-hidden="true" onPointerDown={(e) => { swipeY.current = e.clientY; }} onPointerCancel={() => { swipeY.current = null; }}
             onPointerUp={(e) => { if (swipeY.current !== null && swipeY.current - e.clientY > 30 && phone) openSheet(); swipeY.current = null; }}>
-            <button class="stage__handle" id="stage-handle" type="button" tabIndex={-1} onClick={openSheet}><span /></button>
             {r && <Passing chatHidden={!chatVisible} decode={decodeChatText} />}
             <div ref={reacts} class="stage__reacts" id="stage-reacts" data-testid="reacts" />
           </div>
