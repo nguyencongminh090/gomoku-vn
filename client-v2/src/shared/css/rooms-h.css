@@ -16,6 +16,7 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
   margin: 0 -24px; padding: 12px 24px; background: var(--c-bg); border-bottom: 1px solid var(--c-border); }
 #panel-tables .rooms-bar .rooms-bar__people { display: none; }
 .rooms-bar__new { margin-left: auto; }
+.rooms-bar__stats { display: contents; }
 .vstat { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .vstat b { font-size: 22px; font-weight: 800; color: var(--c-ink); }
 .vstat span { font-size: var(--text-sm); color: var(--c-ink-2); }
@@ -171,28 +172,76 @@ body.rooms-sheet-open { overflow: hidden; }
 
 #rooms-tabs-more { display: none; }
 
-/* ── Phone ────────────────────────────────────────────────────────────── */
+/* ── Phone (#656, mockup B "Danh sách gọn": rooms-mobile-mockup.html) ────
+   Heading + counts + "Mở bàn", a row of online faces, rule pills, then borderless rows with the action beside the seats. */
+.rooms-bar__h, .rooms-tools__n { display: none; }
 @media (max-width: 860px) {
-  #panel-tables { --rooms-bar-h: 108px; }
-  .rooms-bar { margin: 0 -12px; padding: 10px 12px; gap: 10px 14px; flex-wrap: wrap; }
-  #panel-tables .rooms-bar .rooms-bar__people { display: inline-flex; order: 3; }
-  .rooms-bar__new { order: 4; margin-left: 0; }
-  #panel-tables .rooms-bar__people, #panel-tables .rooms-bar__new { flex: 1 1 40%; }
-  .vstat b { font-size: 20px; }
-  .rooms-cols { display: block; margin-top: 8px; }
-  .rooms-rail { display: none; } /* phones: the roster is the bottom sheet behind "Xem người online" */
-  .vtab { padding: 0 10px; font-size: 14px; }
+  /* warm paper: the default light look only; dark mode and the other skins keep their own tokens */
+  :root[data-mode="light"]:not([data-skin="zen"]):not([data-skin="bento"]) body.zen-lobby:has(#panel-tables.is-active) { background: #fffbf3; }
+  :root[data-mode="light"]:not([data-skin="zen"]):not([data-skin="bento"]) #panel-tables {
+    --c-bg: #fffbf3; --c-surface: #fffbf3; --c-surface-2: #efe8d9; --c-field: #fffbf3; --c-border: #e5dfd1; --c-ink-2: #5d5b4f; --c-ink-3: #666457;
+    --c-brand: #395c45; --c-brand-dark: #2d4a37; --c-brand-text: #395c45; --c-brand-light: #e7eee0; --c-fill: #f0eadd; --c-state-waiting: #8b5014; }
+
+  #panel-tables .rooms-bar { position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; min-height: 0; margin: 0; padding: 14px 0 0; background: none; border: 0; }
+  .rooms-bar__h { display: block; margin: 0; font: 700 28px/1.25 Georgia, "Noto Serif", serif; color: var(--c-ink); }
+  /* the button keeps its own width; counts too wide for the rest stack instead of running under it */
+  .rooms-bar__stats { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .rooms-bar .vstat { gap: 5px; }
+  .rooms-bar .vstat b { font-size: 14px; }
+  .rooms-bar .vstat span { font-size: 13px; font-weight: 600; }
+  .rooms-bar .vstat i { width: 7px; height: 7px; box-shadow: none; }
+  #panel-tables .rooms-bar__new { grid-area: 1 / 2 / 3 / 3; place-self: center end; min-height: 44px; margin: 0; padding: 0 16px; }
+  /* one wide target: 32px faces that overlap can't each be a 44px one */
+  #panel-tables .rooms-bar .rooms-bar__people { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 6px; padding: 0; border: 0; background: none;
+    font: inherit; font-size: 14px; font-weight: 800; color: var(--c-brand-text); cursor: pointer; }
+  .rooms-faces { display: flex; }
+  .rooms-faces:empty { display: none; }
+  #panel-tables .rooms-faces .pav { flex: none; width: 32px; height: 32px; font-size: 11px; box-shadow: 0 0 0 2px var(--c-bg); }
+  .rooms-faces .pav + .pav { margin-left: -7px; } /* initials stay readable under the next face */
+
+  .rooms-cols { display: block; margin-top: 4px; }
+  .rooms-rail { display: none; } /* phones: the roster is the bottom sheet behind "Xem tất cả" */
+
+  .rooms-rule-bar { display: flex; align-items: flex-start; gap: 6px; }
+  .rooms-tabs { flex: 1; min-width: 0; box-shadow: none; }
+  .rooms-tabs.vtabs { flex-wrap: wrap; gap: 6px; overflow: visible; }
+  .rooms-tabs .vtab { min-height: 44px; gap: 6px; padding: 0 12px; border: 1px solid var(--c-border); border-radius: var(--ctl-r-pill); font-size: 14px; }
+  .rooms-tabs .vtab::after { content: none; }
+  .rooms-tabs .vtab[aria-selected="true"] { border-color: transparent; background: var(--c-brand); color: var(--c-on-brand); }
+  .rooms-tabs .vtab[aria-selected="true"] .vtab__n { background: color-mix(in srgb, var(--c-on-brand) 20%, transparent); color: inherit; }
+  .rooms-tabs .vtab__n { min-width: 0; }
   .vtab--guide { margin-left: 0; }
-  .rooms-rule-bar { position: relative; }
-  .rooms-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
-  .rooms-tabs .vtab, #rooms-tabs-more { justify-content: center; gap: 4px; padding: 0 2px; white-space: normal; }
-  #rtab-standard { grid-column: 1; }
-  #rooms-tabs-more { display: flex; position: absolute; right: 0; top: 0; width: 33.333%; min-height: 48px; background: none; }
+  #rooms-tabs-more { display: inline-flex; order: 1; min-height: 44px; gap: 4px; padding: 0 2px; background: none; font-size: 14px; }
   #rooms-tabs-more.is-current { color: var(--c-brand-text); font-weight: 800; }
   #rooms-tabs-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
   #rooms-tabs-more[aria-expanded="false"] + .rooms-tabs .vtab:nth-child(n+3) { display: none; }
-  .rooms-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .h-card__top .vbtn { min-height: 36px; min-width: 64px; font-size: var(--text-sm); } /* thumb target */
+
+  .rooms-tools { justify-content: space-between; gap: 8px; margin: 4px 0 0; }
+  .rooms-tools__n { display: block; font-size: 13px; color: var(--c-ink-2); white-space: nowrap; }
+  .rooms-sort > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* the chosen order says it */
+  #panel-tables .rooms-sort .vselect { min-height: 44px; padding-left: 8px; border-color: transparent; background-color: transparent; font-size: 13px; text-align: right; text-align-last: right; color: var(--c-ink-2); }
+
+  .rooms-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #panel-tables .h-card.room-row, #panel-tables .h-card.room-row:hover { gap: 4px; padding: 12px 0; border: 0; border-top: 1px solid var(--c-border); border-radius: 0; background: none; box-shadow: none; }
+  .h-card__top .vcode { letter-spacing: 0; }
+  .h-card__top .vstate { font-size: 13px; }
+  .h-card__eye { margin-left: auto; font-size: 13px; }
+  .h-card__mid { display: flex; align-items: center; gap: 12px; }
+  .h-card__seats { flex: 1; min-width: 0; }
+  .h-seat { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 34px; }
+  #panel-tables .h-seat .pav--xs, .h-seat__hole { width: 28px; height: 28px; }
+  #panel-tables .h-card__mid .vbtn { flex: none; min-width: 96px; min-height: 44px; padding: 0 12px; }
+  #panel-tables .h-card__mid .vbtn--ghost { background: var(--c-brand-light); color: var(--c-brand-text); }
+  .h-card__foot { padding-top: 0; border-top: 0; }
+  .h-spec__i { font-size: 13px; }
+  .vempty { border: 0; border-top: 1px solid var(--c-border); border-radius: 0; }
+}
+@media (max-width: 359px) {
+  #panel-tables .rooms-bar { column-gap: 8px; }
+  #panel-tables .rooms-bar__new { padding: 0 11px; }
+  .rooms-tabs .vtab { padding: 0 9px; }
+  .h-card__mid { gap: 8px; }
+  #panel-tables .h-card__mid .vbtn { min-width: 84px; padding: 0 9px; }
 }
 @media (min-width: 861px) { .vsheet { display: none; } }
 

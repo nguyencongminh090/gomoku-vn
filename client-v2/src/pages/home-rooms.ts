@@ -22,9 +22,10 @@ const search = (id: string) => `<span class="sr-only" data-i18n="rooms.search"><
 
 const MARKUP = `
 <div class="rooms-bar">
-  <span class="vstat"><i aria-hidden="true"></i><b id="rooms-n-online">0</b><span data-i18n="rooms.online"></span></span>
-  <span class="vstat vstat--play"><i aria-hidden="true"></i><b id="rooms-n-playing">0</b><span data-i18n="rooms.playing"></span></span>
-  <button type="button" class="vbtn vbtn--ghost rooms-bar__people" id="rooms-people" aria-haspopup="dialog" aria-controls="rooms-sheet" data-i18n="rooms.people"></button>
+  <h1 class="rooms-bar__h" data-i18n="shell.rooms"></h1>
+  <div class="rooms-bar__stats"><span class="vstat"><i aria-hidden="true"></i><b id="rooms-n-online">0</b><span data-i18n="rooms.online"></span></span>
+  <span class="vstat vstat--play"><i aria-hidden="true"></i><b id="rooms-n-playing">0</b><span data-i18n="rooms.playing"></span></span></div>
+  <button type="button" class="rooms-bar__people" id="rooms-people" aria-haspopup="dialog" aria-controls="rooms-sheet"><span class="rooms-faces" id="rooms-faces" aria-hidden="true"></span><span><span data-i18n="rooms.people"></span><span class="sr-only"> <span data-i18n="rooms.people_sr"></span></span></span></button>
   <button type="button" class="vbtn vbtn--primary rooms-bar__new" id="btn-create" data-create-room data-testid="open-create-modal">${icon('ph-regular-plus-circle')}<span data-i18n="rooms.new"></span></button>
 </div>
 <div class="rooms-cols" id="rooms-cols">
@@ -42,7 +43,7 @@ const MARKUP = `
       <div class="vtabs rooms-tabs" id="rooms-tabs" role="tablist" data-i18n-aria="rooms.tabs_aria"></div>
     </div>
     <div id="rooms-main" role="tabpanel">
-      <div class="rooms-tools"><label class="rooms-sort"><span data-i18n="rooms.sort"></span><select class="vselect" id="rooms-sort"></select></label></div>
+      <div class="rooms-tools"><b class="rooms-tools__n" id="rooms-n-tables"></b><label class="rooms-sort"><span data-i18n="rooms.sort"></span><select class="vselect" id="rooms-sort"></select></label></div>
       <div id="room-list" class="rooms-grid" aria-live="off"></div>
       <button type="button" class="vmore rooms-more" id="rooms-more" hidden></button>
     </div>
