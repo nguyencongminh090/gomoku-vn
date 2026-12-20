@@ -58,7 +58,7 @@ vi.mock('../src/v1', async (orig) => {
 const { connect, disconnect, me } = await import('../src/socket');
 const { App, preloadPage } = await import('../src/app');
 const { navigate, route } = await import('../src/router');
-const { startRoomStore } = await import('../src/room-store');
+const { notice, startRoomStore } = await import('../src/room-store');
 const shell = await import('../src/shell-store');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
@@ -458,4 +458,24 @@ test('DM arriving in the open thread of a hidden tab is read when the tab is sho
   document.dispatchEvent(new Event('visibilitychange'));
   await flush();
   expect([srv.dm, shell.dmUnread.value]).toEqual([0, 0]);
+});
+
+test('the room-gone notice is the same floating pill as "Reconnecting…", not the old full-width strip', async () => {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  expect(document.querySelector('.v2-notice')).toBeNull();
+
+  notice.value = 'Phòng không tồn tại.';
+  await flush();
+  const pill = document.querySelector('.v2-notice')!;
+  expect([pill.textContent, pill.getAttribute('role')]).toEqual(['Phòng không tồn tại.', 'status']);
+  expect(pill.classList.contains('status-banner') && pill.classList.contains('visible')).toBe(true);
+  // SocketClient owns #status-banner: the notice is its own element and leaves the connection pill alone.
+  const conn = document.getElementById('status-banner')!;
+  expect(conn).not.toBe(pill);
+  expect([conn.textContent, conn.classList.contains('visible')]).toEqual(['', false]);
+
+  notice.value = '';
+  await flush();
+  expect(document.querySelector('.v2-notice')).toBeNull();
 });

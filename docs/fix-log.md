@@ -567,3 +567,4 @@
 | 2026-12-21 02:10 | #658 Keep requests below Focus Mode clocks and match Mock B seat layout and clock sizing | [detail](fix-log/2026-12-21-room-dock-review.md) |
 | 2026-12-21 02:20 | #658 Remove the Stone board gradient so the board matches the Room gutters | [detail](fix-log/2026-12-21-stone-background.md) |
 | 2026-12-21 02:27 | #658 Narrow the desktop room dock and allow collapse while waiting | [detail](fix-log/2026-12-21-room-dock-width.md) |
+| 2026-12-21 02:30 | Room-gone notice uses the same floating pill as the connection status | [detail](fix-log/2026-12-21-room-notice-pill.md) |

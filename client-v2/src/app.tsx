@@ -248,7 +248,7 @@ export function App() {
           <Button variant="primary" data-testid="tmatch-pending-join" onClick={() => navigate(tournamentMatchPath(pendingMatch.value!.tournamentId, pendingMatch.value!.pairingId))}>{t('tmatch.pending_join')}</Button>
         </div>
       )}
-      {notice.value && <p class="v2-notice" role="status">{notice.value}</p>}
+      {notice.value && <p class="status-banner visible v2-notice" role="status">{notice.value}</p>}
       <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
       <DmDrawer />
       <ToastStack />
