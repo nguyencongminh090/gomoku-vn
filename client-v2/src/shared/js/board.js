@@ -382,6 +382,7 @@
       svg.style.display = 'block';
       svg.style.userSelect = 'none';
       this.svg = svg;
+      this.tightPhoneEdges = !!opts.tightPhoneEdges;
       this.canvas = svg; // legacy name some callers read
       this.uid = 'b' + (++uidSeq);
 
@@ -439,7 +440,12 @@
       for (const [ev, fn] of Object.entries(this._handlers)) svg.addEventListener(ev, fn, ev === 'touchmove' ? { passive: false } : undefined);
 
       if (!this._pinnedPrefs) {
-        this._onPrefs = () => { this.displayMode = this.prefs.theme; this._draw(); };
+        this._onPrefs = () => {
+          this.displayMode = this.prefs.theme;
+          // The phone margin depends on the theme, so refit the pitch as well as repainting.
+          if (this.tightPhoneEdges && compactScreen()) this.resize();
+          else this._draw();
+        };
         root.addEventListener('boardprefschange', this._onPrefs);
       }
       // Redraw on container size changes (rAF-gated, never per move — see #90).
@@ -571,7 +577,9 @@
       const n = this.boardSize;
       const edge = this.prefs.coords !== 'cell';
       const compact = compactScreen();
-      const m0 = compact ? (edge ? 26 : 2) : (edge ? 34 : 12);
+      // Stone has half a cell between the edge and the first line. Paper needs room for two digits.
+      const phoneMargin = this.tightPhoneEdges ? (this.prefs.theme === 'stone' ? 16 : 24) : 26;
+      const m0 = compact ? (edge ? phoneMargin : 2) : (edge ? 34 : 12);
       // resize() sets _q = device px per cell. The margin is then rounded to a whole number of
       // device px, so the first grid line (and every one after it) starts on a pixel boundary.
       const q = this._q;
@@ -1013,10 +1021,11 @@
 
       // Coordinates
       if (edge) {
+        const inset = compact && this.tightPhoneEdges && !paper ? 12 : m / 2;
         const t = [];
         for (let i = 0; i < n; i++) {
           const L = LETTERS[i], num = n - i;
-          t.push(`<text x="${c(i)}" y="${W - m / 2}">${L}</text><text x="${m / 2}" y="${c(i)}">${num}</text>`);
+          t.push(`<text x="${c(i)}" y="${W - inset}">${L}</text><text x="${inset}" y="${c(i)}">${num}</text>`);
           if (!compact) t.push(`<text x="${c(i)}" y="${m / 2}">${L}</text><text x="${W - m / 2}" y="${c(i)}">${num}</text>`);
         }
         out.push(`<g fill="rgba(${inkRgb},${A.edge})" font-size="${compact ? 18 : 14}" font-weight="600" text-anchor="middle" dominant-baseline="central" font-family="Nunito,system-ui,sans-serif">${t.join('')}</g>`);

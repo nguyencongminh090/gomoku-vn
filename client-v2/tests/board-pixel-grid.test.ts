@@ -12,7 +12,7 @@ const BoardPrefs = (window as any).BoardPrefs;
 const P = 40;
 const near = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
 
-function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edge' | 'cell') {
+function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edge' | 'cell', tightPhoneEdges = false) {
   Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
   document.body.innerHTML = '<div id="h"><svg id="s"></svg></div>';
   const host = document.getElementById('h')!;
@@ -22,7 +22,7 @@ function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edg
   const svg = document.getElementById('s') as unknown as SVGSVGElement;
   svg.getBoundingClientRect = () => ({ top: 10.37, left: 76.91, width: 700, height: 700 }) as DOMRect;
   const prefs = Object.assign({}, BoardPrefs.get(), { theme, coords });
-  const r = new BoardRenderer(svg, { boardSize: 19, prefs });
+  const r = new BoardRenderer(svg, { boardSize: 19, prefs, tightPhoneEdges });
   r.setState({ boardSize: 19, board: Array.from({ length: 19 }, () => Array(19).fill(0)), interactive: false });
   r.resize();
   return { r, svg };
@@ -104,4 +104,19 @@ test('Stone board uses the same solid background as the Room gutters', () => {
   const { svg } = make(745, 1, 'stone', 'edge');
   const layers = [...svg.querySelectorAll(':scope > rect')];
   expect(layers.map(rect => rect.getAttribute('fill'))).toEqual([BoardPrefs.get().stone.bg]);
+});
+
+test('phone Room tightens Stone labels without moving taps off the corner cells', () => {
+  vi.stubGlobal('innerWidth', 390);
+  const normal = make(390, 3, 'stone', 'edge').r;
+  const { r, svg } = make(390, 3, 'stone', 'edge', true);
+  expect(r.geo.m).toBeLessThan(normal.geo.m * 0.7);
+  expect(r._q).toBeGreaterThan(normal._q);
+  const rect = svg.getBoundingClientRect();
+  const scale = rect.width / r.geo.VW;
+  for (const i of [0, 18]) {
+    const x = rect.left + r._center(i) * scale;
+    const y = rect.top + (r._center(i) - r.geo.vy) * scale;
+    expect(r._cellFromClient(x, y)).toEqual({ x: i, y: i });
+  }
 });

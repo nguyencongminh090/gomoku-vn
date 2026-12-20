@@ -8,10 +8,18 @@ body.arena-room .rdock__btn--click[data-hint]::after {
 /* While typing, #btn-send comes back (room-arena.css): the switch gives its place up, so the field keeps its width. */
 body.arena-room .rdock:has(#chat-input:not(:placeholder-shown)) .rdock__btn--click { display: none; }
 
+/* Share spare height with the swipe area below the board. Both collapse on short screens. */
+@media (max-width: 768px) {
+  body.arena-room.room-side .room,
+  body.arena-room.room-side .board-area-shell { background: var(--board-bg, var(--c-bg)); }
+  body.arena-room.room-side .room::before { content: ""; order: 2; flex: 1 1 0; min-height: 0; }
+  body.arena-room.room-side .gtoasts:not(:has(.gtoast)) { margin: 0; }
+  body.arena-room.room-side .gboard:not(:focus-visible) { outline: none; }
+}
+
 /* ── #658 Desktop: the board fills the height under the nav, everything else is one dock on the right (mock B,
    room-desktop-mockup.html). Scoped to .room-side, the body class only room.tsx sets: room-arena.css is shared with the
-   tournament match page, which keeps its own desktop layout. Phones are untouched (nothing here below 769px but the two
-   desktop-only bits hidden right below). */
+   tournament match page, which keeps its own desktop layout. */
 body.arena-room .aud__eye, body.arena-room .seatcard__turn, body.arena-room .seatcard__role { display: none; }
 @media (min-width: 769px) {
   body.arena-room.room-side { --dock-w: clamp(240px, 100vw - (100dvh - var(--nav-h)), clamp(320px, 30vw, 460px)); --dock-pad: 16px; --line: 1px solid var(--c-border); }
