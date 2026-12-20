@@ -501,15 +501,14 @@ test('"back to your game" and "match ready" are pills with their button, in one 
   elsewhere.value = null;
 });
 
-test('the home screen has its own "your game" card, so the back-to-game pill shows only on its Rooms panel', async () => {
+test('the back-to-game pill stays on the home screen; only the desktop CSS hides it, because phones hide the "your game" card', async () => {
+  const fs = await import('node:fs' as any);
   await preloadPage('home');
   navigate('/');
   render(<App />, document.getElementById('app')!);
   elsewhere.value = 'R1';
   await flush();
-  expect([document.querySelectorAll('.v2-return').length, document.querySelectorAll('[data-testid="resume-my-game"]').length]).toEqual([0, 1]);
-  navigate('/#rooms');
-  await flush();
-  expect(document.querySelectorAll('.v2-return')).toHaveLength(1);
+  expect(document.querySelectorAll('.v2-return--game')).toHaveLength(1);
+  expect(fs.readFileSync('src/app.css', 'utf8')).toMatch(/@media \(min-width: 861px\) \{ body\.zen-lobby\.is-home \.v2-return--game \{ display: none; \} \}/);
   elsewhere.value = null;
 });

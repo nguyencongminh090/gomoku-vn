@@ -17,13 +17,19 @@ body:not(.arena-room) .v2-pills { position: fixed; top: 72px; left: 12px; right:
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 body:not(.arena-room) .v2-pills > .status-banner { position: static; transform: none; }
 body:not(.arena-room) .v2-pills > #status-banner:not(.visible) { position: absolute; }
+/* The desktop home screen (home.tsx DESKTOP_MQ) lists the running game in its own card; on phones that card is hidden. */
+@media (min-width: 861px) { body.zen-lobby.is-home .v2-return--game { display: none; } }
 /* Phone: above the tab bar (as .status-banner); at the top while the DM drawer is open, its input is down there. */
 @media (max-width: 768px) {
   body:not(.arena-room) .v2-pills { top: auto; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); flex-direction: column-reverse; }
   body:not(.arena-room) #app:has(.v2-dm) .v2-pills { top: 72px; bottom: auto; flex-direction: column; }
 }
-/* In a room the pill takes its own row: floating, it would cover the board or the controls of a live game. */
-body.arena-room .v2-return { position: relative; inset: auto; transform: none; margin: 8px auto; }
+/* In a room nothing may cover the board or the controls of a live game. Desktop: over the top bar, whose middle only
+   holds the room code. Phone: that bar is full, so the pill takes its own row. */
+body.arena-room .v2-return { top: 2px; max-width: min(560px, calc(100vw - 24px)); }
+@media (max-width: 768px) {
+  body.arena-room .v2-return { position: relative; inset: auto; transform: none; margin: 4px auto; }
+}
 .v2-box { margin: 0; padding: 12px; background: var(--c-surface); border-radius: var(--radius-lg); }
 .v2-box p { margin: 0 0 8px; }
 .v2-box p:last-child { margin: 0; }

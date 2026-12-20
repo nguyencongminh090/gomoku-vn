@@ -222,14 +222,12 @@ function trimShell(end: HTMLTemplateElement | null) {
 }
 
 export function App() {
-  // The home screen lists the running game in its own card; its Rooms panel does not.
-  const onHomeCard = route.value.name === 'home' && route.value.hash !== '#rooms';
   return (
     <>
       <div class="v2-pills">
         <StatusBanner />
-        {elsewhere.value && !onHomeCard && (
-          <div class="status-banner visible v2-return" role="alert">
+        {elsewhere.value && (
+          <div class="status-banner visible v2-return v2-return--game" role="alert">
             <span>{t('v2.back_to_game')}</span>
             <Button variant="primary" onClick={() => navigate(roomPath(elsewhere.value!))}>{t('v2.back')}</Button>
           </div>
