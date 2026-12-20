@@ -43,7 +43,7 @@ const MARKUP = `
       <div class="vtabs rooms-tabs" id="rooms-tabs" role="tablist" data-i18n-aria="rooms.tabs_aria"></div>
     </div>
     <div id="rooms-main" role="tabpanel">
-      <div class="rooms-tools"><b class="rooms-tools__n" id="rooms-n-tables"></b><label class="rooms-sort"><span data-i18n="rooms.sort"></span><select class="vselect" id="rooms-sort"></select></label></div>
+      <div class="rooms-tools"><b class="rooms-tools__n" id="rooms-n-tables"></b></div>
       <div id="room-list" class="rooms-grid" aria-live="off"></div>
       <button type="button" class="vmore rooms-more" id="rooms-more" hidden></button>
     </div>

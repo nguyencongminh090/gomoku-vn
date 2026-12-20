@@ -233,11 +233,15 @@ test('Phòng (#rooms) is v1\'s room screen: cards, paging, patches, roster → u
   await flush();
   expect(document.querySelectorAll('#room-list [data-room-id]')).toHaveLength(2);
 
+  // No sort control: tables always come in the server's default order.
+  expect(document.querySelector('#panel-tables select')).toBeNull();
+
   const more = document.querySelector('#rooms-more') as HTMLButtonElement;
   expect(more.hidden).toBe(false);
   more.click();
   const moreReq = h.client.acks.find((a) => a.ev === 'lobby:rooms_query' && a.data.offset === 2);
   expect(moreReq).toBeDefined();
+  expect(moreReq!.data).toEqual({ rule: 'freestyle', offset: 2 });
   moreReq!.cb(null, { rooms: [sampleRoom('#R03')], stats: { rooms: 3, playing: 1 } });
   await flush();
   expect(document.querySelectorAll('#room-list [data-room-id]')).toHaveLength(3);

@@ -7,10 +7,10 @@
  *   online faces with "Xem tất cả" (opens the roster sheet), and compact rows instead of cards
  *   desktop: online roster rail (rank in the selected rule, search, groups, "Tải thêm"), collapsible to faces
  *   rule tabs Luật 1 / Luật 2 / Tiêu chuẩn / Renju (+ table counts) and "Luật chơi" (RoomRulesGuide)
- *   sort → compact table cards (card v3)
+ *   compact table cards (card v3)
  *
  * Data (#439): `lobby:subscribe {rule}` mirrors one page of that rule's tables (snapshot + patches, stats on
- * every message); `lobby:rooms_query` pages / sorts on the server (one-off copies: held cards are
+ * every message); `lobby:rooms_query` pages on the server (one-off copies: held cards are
  * still updated in place by patches); `lobby:online_query {rule, q, offset}` = roster in rank order.
  * The subscribe itself lives in lobby-home.js (screen visibility); a tab switch fires `rooms:rule` on window.
  *
@@ -21,10 +21,8 @@
  */
 (function (global) {
   const RULES = ['freestyle', 'caro', 'standard', 'renju']; // tab order = the create-room rule select
-  const SORTS = ['state', 'rank', 'time'];
   const RULE_KEY = 'gvn_rooms_rule';
   const ROSTER_REFRESH_MS = 1500;  // online patches arrive debounced 1.5 s server-side
-  const QUERY_DEBOUNCE_MS = 300;   // sort changes → one rooms_query (server throttles at 200 ms)
   const SEARCH_DEBOUNCE_MS = 250;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -79,14 +77,11 @@
 
     let rule = (() => { try { const r = storage && storage.getItem(RULE_KEY); return RULES.includes(r) ? r : 'freestyle'; } catch (e) { return 'freestyle'; } })();
     let tab = rule;                       // a rule id, or 'rules'
-    let sort = 'state';
     let stats = null;                     // last stats of this rule's channel ({rooms, open, live, watch, playing, byRule})
     let rooms = new Map();                // what the grid shows, in order
-    let matched = null;                   // sorted mode: how many tables match on the server
     let querySeq = 0;
-    let queryTimer = null;
     let moreBusy = false;
-    let awaiting = false;                 // a tab / sort change is waiting for its first answer: draw no "empty" yet
+    let awaiting = false;                 // a tab change is waiting for its first answer: draw no "empty" yet
     // Phones: +1 per presence event, snapshot and rule switch. The socket is ordered, so an answer is at least as new as
     // every event received before it: it takes the version of the moment it arrives. Behind = ask again.
     let peopleVer = 0;
@@ -102,7 +97,6 @@
 
     const wide = global.matchMedia ? global.matchMedia('(min-width: 861px)') : null; // = rooms-h.css breakpoint
     const isPhone = () => !(wide && wide.matches);
-    const sorted = () => sort !== 'state';  // a non-default order is asked from the server
     const ruleLabel = (r = rule) => t('rule.' + r);
 
     // ── Counts ────────────────────────────────────────────────────────────
@@ -153,7 +147,7 @@
       if (ruleChanged) {
         rule = id;
         try { if (storage) storage.setItem(RULE_KEY, rule); } catch (e) { /* private mode */ }
-        rooms = new Map(); matched = null; querySeq++; awaiting = true;
+        rooms = new Map(); querySeq++; awaiting = true;
         roster.users = []; roster.extra = false; roster.seq++; previewSeq++; peopleVer++;
       }
       renderTabs();
@@ -170,38 +164,21 @@
       if (global.RoomRulesGuide) global.RoomRulesGuide.render($('rooms-rules'), { t, active: [rule], badgeKey: 'guide.selected' });
     }
 
-    // ── Sort ──────────────────────────────────────────────────────────────
-    function renderSort() {
-      $('rooms-sort').innerHTML = SORTS.map((s) => `<option value="${s}"${s === sort ? ' selected' : ''}>${esc(t('rooms.sort_' + s))}</option>`).join('');
-    }
-    /** Sort changed: a non-default order asks the server; back to default waits for a fresh snapshot. */
-    function refetch() {
-      rooms = new Map(); matched = null; querySeq++; awaiting = true;
-      renderGrid();
-      clearTimeout(queryTimer);
-      queryTimer = setTimeout(() => queryRooms(0), QUERY_DEBOUNCE_MS);
-    }
-    function queryPayload(offset) {
-      const p = { rule, offset };
-      if (sort !== 'state') p.sort = sort;
-      return p;
-    }
-    /** One page of the rule's tables from `offset`; offset 0 replaces the grid, later pages append. */
+    // ── Paging ────────────────────────────────────────────────────────────
+    /** One more page of the rule's tables from `offset`, appended to the grid. */
     function queryRooms(offset, retry = true) {
       const seq = ++querySeq;
       const want = rule;
-      if (offset > 0) { moreBusy = true; renderMore(); }
-      client.emitAck('lobby:rooms_query', queryPayload(offset), 5000, (err, res) => {
-        if (seq !== querySeq || want !== rule) return; // a later tab / filter change owns the grid now
+      moreBusy = true; renderMore();
+      client.emitAck('lobby:rooms_query', { rule, offset }, 5000, (err, res) => {
+        if (seq !== querySeq || want !== rule) return; // a later tab change owns the grid now
         moreBusy = false;
         if (!err && res && res.error === 'RATE_LIMITED' && retry) { setTimeout(() => { if (seq === querySeq) queryRooms(offset, false); }, 300); return; }
         if (err || !res || !Array.isArray(res.rooms)) { renderMore(); return; }
         if (res.stats) stats = res.stats;
-        if (sorted()) matched = Number.isFinite(res.matched) ? res.matched : null;
-        if (offset === 0) { rooms = new Map(); awaiting = false; }
         const fresh = res.rooms.filter((r) => r.winningRule === rule && !rooms.has(r.roomId));
         for (const r of fresh) rooms.set(r.roomId, r);
-        if (offset === 0) renderGrid(); else appendCards(fresh);
+        appendCards(fresh);
         renderCounts();
       });
     }
@@ -256,8 +233,8 @@
     function renderGrid() {
       const grid = $('room-list');
       if (!rooms.size) {
-        // Before the first answer for this tab/filter there is nothing to say yet (no false "no tables").
-        grid.innerHTML = !awaiting && (stats || matched != null) ? emptyHtml() : '';
+        // Before the first answer for this tab there is nothing to say yet (no false "no tables").
+        grid.innerHTML = !awaiting && stats ? emptyHtml() : '';
       } else {
         let html = '';
         for (const room of rooms.values()) html += cardHtml(room);
@@ -270,11 +247,11 @@
       if (grid.querySelector('.vempty')) { renderGrid(); return; }
       grid.insertAdjacentHTML('beforeend', list.map(cardHtml).join(''));
     }
-    /** "Xem thêm N bàn": tables of this rule (or filter) the server holds beyond the grid. */
+    /** "Xem thêm N bàn": tables of this rule the server holds beyond the grid. */
     function renderMore() {
       const btn = $('rooms-more');
       if (!btn) return;
-      const total = sorted() ? matched : stats && Number.isFinite(stats.rooms) ? stats.rooms : null;
+      const total = stats && Number.isFinite(stats.rooms) ? stats.rooms : null;
       const rest = total == null ? 0 : total - rooms.size;
       btn.hidden = rest <= 0 || tab === 'rules';
       btn.disabled = moreBusy;
@@ -284,16 +261,13 @@
     // ── Live data ─────────────────────────────────────────────────────────
     function onSnapshot(data) {
       if (data && data.stats) stats = data.stats;
-      if (sorted()) { clearTimeout(queryTimer); queryRooms(0); }
-      else {
-        awaiting = false;
-        rooms = new Map(((data && data.rooms) || []).filter((r) => r.winningRule === rule).map((r) => [r.roomId, r]));
-        if (tab !== 'rules') renderGrid();
-      }
+      awaiting = false;
+      rooms = new Map(((data && data.rooms) || []).filter((r) => r.winningRule === rule).map((r) => [r.roomId, r]));
+      if (tab !== 'rules') renderGrid();
       renderCounts();
       reloadPeople();
     }
-    /** Incremental (B117): only changed cards are touched. Filtered mode updates held cards, adds none. */
+    /** Incremental (B117): only changed cards are touched. */
     function onPatch(data) {
       if (!data) return;
       if (data.stats) stats = data.stats;
@@ -304,7 +278,6 @@
       for (const id of data.removed || []) {
         if (!rooms.delete(id)) continue;
         const n = nodes.get(id); if (n) n.remove();
-        if (matched != null) matched = Math.max(0, matched - 1);
       }
       const added = [];
       for (const room of data.upserts || []) {
@@ -312,7 +285,7 @@
         if (rooms.has(room.roomId)) {
           rooms.set(room.roomId, room);
           const n = nodes.get(room.roomId); if (n) updateCard(n, room);
-        } else if (!sorted()) {
+        } else {
           rooms.set(room.roomId, room); added.push(room);
         }
       }
@@ -511,7 +484,6 @@
       e.preventDefault();
       selectTab(next, { focus: true });
     });
-    $('rooms-sort').addEventListener('change', (e) => { sort = SORTS.includes(e.target.value) ? e.target.value : 'state'; refetch(); });
     for (const id of ['rooms-q', 'rooms-sheet-q']) { const el = $(id); if (el) el.addEventListener('input', (e) => onSearch(e.target.value)); }
 
     function render() {
@@ -519,7 +491,7 @@
       const rulesTab = tab === 'rules';
       $('rooms-main').hidden = rulesTab;
       $('rooms-rules').hidden = !rulesTab;
-      if (rulesTab) renderGuide(); else { renderSort(); renderGrid(); }
+      if (rulesTab) renderGuide(); else renderGrid();
       const b = $('rooms-rail-toggle');
       if (b) b.setAttribute('aria-label', t(b.getAttribute('aria-expanded') === 'true' ? 'rooms.rail_collapse' : 'rooms.rail_expand'));
       renderRail();
@@ -541,5 +513,5 @@
     };
   }
 
-  global.RoomsH = { create, RULES, SORTS, timeText, eloChip, cardKind, standingOf, groupOf };
+  global.RoomsH = { create, RULES, timeText, eloChip, cardKind, standingOf, groupOf };
 })(typeof window !== 'undefined' ? window : globalThis);
