@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play3CR · Phòng trên điện thoại</title>
+<link rel="stylesheet" href="public/vendor/phosphor/regular/style.css">
+<link rel="stylesheet" href="public/vendor/fonts/nunito/style.css">
+<style>
+.sort{min-height:44px}
+.friends{display:flex;margin:2px 12px 10px;justify-content:space-around;gap:4px}
+.friends button{flex-direction:column;font-size:12px;gap:4px;flex:1;min-width:0}
+.face{display:block;position:relative;width:40px;height:40px}
+.face svg{border-radius:50%;display:block;width:100%}
+.friends .face:after{content:"";position:absolute;bottom:0;right:0;width:9px;height:9px;border-radius:50%;border:2px solid var(--paper);background:#389751}
+.friends .playing:after{background:#cf741c}
+.B .friends{justify-content:flex-start;margin:0 16px 12px}
+.B .friends button{flex:none}
+.B .friends .face{width:32px;height:32px}
+.B .friends button+button{margin-left:-9px}
+.B .friends svg{outline:2px solid var(--paper)}
+.B .friends .face:after,.B .friends small{display:none}
+.B .friends button:last-child{margin-left:10px;font-size:13px;color:var(--green)}
+.friends small{font:inherit}
+.seat .face,header .face{width:32px;height:32px;flex:none}
+.B .seat .face{width:28px;height:28px}
+.person{display:flex;gap:12px;align-items:center;margin:9px 0;font-size:14px}
+.person .face{width:32px;height:32px}
+.person small{margin-left:auto}
+*{box-sizing:border-box}
+body{margin:0;background:#e5e9e5;color:#202c25;font:650 14px/1.35 Nunito,sans-serif}
+button,select{font:inherit;color:inherit;border:0;background:none;padding:0;min-height:44px;cursor:pointer}
+button,.row,header,footer,nav,summary,.seat,.bar,.tabs,.identity{display:flex;align-items:center;gap:7px}
+button{justify-content:center;font-weight:800}
+.ph{font-size:21px}
+main{display:flex;gap:32px;justify-content:center;padding:0 16px 30px}
+section{width:min(100%,390px);min-width:0}
+aside{display:flex;justify-content:center;gap:16px;padding:10px}
+aside button{padding:0 12px;border-radius:12px;background:white}
+aside button[aria-pressed=true]{background:#233c31;color:white}
+h2{text-align:center;font-size:16px}
+.phone{--green:#346740;--muted:#58665f;--line:#e0e6e0;--tint:#e6f2e6;--paper:#f5f7f4;background:var(--paper);border-radius:26px;overflow:auto;height:844px;display:flex;flex-direction:column;box-shadow:0 12px 32px #25302712;scrollbar-width:none;container-type:inline-size}
+.phone>*{flex-shrink:0}
+header,footer,.bar,.row,.tabs{justify-content:space-between}
+header{background:white;padding:6px 16px;border-bottom:1px solid var(--line)}
+.identity{font-size:21px;letter-spacing:-.8px;font-weight:900;margin-right:auto;gap:0}
+.identity span{color:var(--green)}
+.logo{width:27px;height:27px;display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-right:8px;transform:rotate(-8deg)}
+.logo i{border-radius:50%;background:var(--green)}
+.logo i:nth-child(2),.logo i:nth-child(3){background:#9aba79;border-radius:4px}
+header button{width:44px}
+.avatar{border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-size:12px;font-weight:900;background:#dfece0;color:#28563b;flex:none}
+.bar{padding:16px 16px 12px}
+h1{margin:0;font-size:26px;letter-spacing:-.9px;font-weight:900}
+.stats{color:var(--muted);font-size:13px;min-height:44px;margin:-6px 0 -9px;font-weight:700;gap:6px}
+.stats:before,.state:before{content:"";width:7px;height:7px;border-radius:50%;background:#459555}
+.stats i,.tabs i,footer i,.sort i{font-size:16px}
+.cta{border-radius:14px;padding:0 16px;background:var(--green);color:white;font-size:15px}
+.cta i{font-size:18px}
+.tabs{margin:0 16px;border-bottom:1px solid #d4dcd5}
+.tabs button{color:var(--muted);padding:0 6px;border-bottom:3px solid transparent}
+.tabs .active{color:var(--green);border-bottom-color:currentColor}
+.tabs b{background:#e6eae5;font-size:12px;padding:1px 7px;border-radius:18px}
+.active b{background:var(--green);color:white}
+.sort{margin:0 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.sort label{display:flex;align-items:center;gap:5px;position:relative}
+.sort select{position:absolute;inset:0;width:100%;opacity:0}
+.sort label:focus-within{outline:2px solid var(--green)}
+article{margin:0 14px 10px;padding:12px 14px 6px;background:white;border-radius:18px;border:1px solid var(--line);box-shadow:0 2px 4px #25302705}
+.row{font-size:13px;color:var(--muted)}
+.state{display:flex;align-items:center;gap:6px;border-radius:8px;padding:4px 8px;margin-right:auto;font-weight:850;background:var(--tint);color:var(--green)}
+.live .state{background:#fff1df;color:#8b5014}
+.live .state:before{background:#cb721a}
+.ready .state{background:#ebedf6;color:#50577a}
+.ready .state:before{background:#71799c}
+.row i{font-size:17px}
+.players{margin:8px 0;flex:1;min-width:0}
+.seat{gap:10px;height:39px;font-size:15px}
+.seat strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800}
+.seat b{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.seat:nth-child(2) .avatar{background:#ece8f7;color:#5b487c}
+.live .seat:first-child .avatar{background:#f6e4ce;color:#874e24}
+.ready .seat:first-child .avatar{background:#dceaf8;color:#355974}
+.seat.empty .avatar{border:1px dashed #93a499;background:transparent}
+.empty{color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted);padding-top:5px;flex-wrap:wrap}
+.action{border-radius:12px;background:var(--tint);color:var(--green);padding:0 13px;font-size:14px}
+.open .action{background:var(--green);color:white}
+nav{margin-top:auto;position:sticky;bottom:0;background:white;border-top:1px solid var(--line);padding:7px 2px max(8px,env(safe-area-inset-bottom));gap:0;z-index:1}
+nav button{flex:1;flex-direction:column;gap:3px;color:var(--muted);font-size:12px}
+nav i.ph{padding:4px 14px;font-size:23px;border-radius:16px}
+nav .active{color:var(--green)}
+nav .active i{background:var(--tint)}
+.blank{text-align:center;margin:48px auto;color:var(--muted)}
+.blank i{font-size:34px}
+.blank button{margin:auto;color:var(--green)}
+.B{--paper:#fffbf3;--line:#e5dfd1;--green:#395c45;--muted:#666457;--tint:#e7eee0}
+.B header,.B nav{background:var(--paper)}
+.B h1{font: bold 28px Georgia,serif}
+.B .cta,.B .action{border-radius:24px}
+.B article{background:none;border:none;border-radius:0;margin:0 16px;padding:14px 0;box-shadow:none;border-top:1px solid var(--line)}
+.B .mid{display:flex;align-items:center;gap:14px}
+.B .seat{height:33px;font-size:14px;gap:7px}
+.B .avatar{width:27px;height:27px;font-size:11px}
+.B footer{border:0;padding:0}
+.B .action{min-width:92px}
+.B .state{background:none;padding:0}
+.B .tabs{border:0;justify-content:start;gap:10px}
+.B .tabs button{border:1px solid var(--line);border-radius:24px;padding:0 11px}
+.B .tabs .active{background:var(--green);color:white}
+.B .active b{background:#ffffff30}
+.B .tabs button:last-child{margin-left:auto;border:none;padding:0}
+@container(max-width:355px){
+ header,.bar{padding-inline:10px}header{gap:0}
+ .tabs,.B .tabs{gap:3px;margin-inline:9px}
+ .tabs button,.B .tabs button{padding:0 5px;font-size:13px}
+ .cta{padding:0 10px;font-size:14px}
+ article{margin-inline:8px;padding-inline:10px}
+ .B .mid{gap:7px}
+ .action{padding:0 9px}
+ footer,.stats{font-size:12px}
+}
+@media(max-width:740px){
+ main{display:block;padding:0}section{margin:auto}section:not(.chosen){display:none}
+ aside{gap:5px;padding:4px}aside button{font-size:13px;padding:0 9px}
+ h2{display:none}.phone{height:calc(100dvh - 52px);border-radius:0}section{width:min(100%,480px)}
+}
+@media(min-width:741px){aside .variant{display:none}}
+dialog{max-width:min(90vw,340px);border:0;border-radius:18px;color:inherit;padding:24px}
+dialog::backdrop{background:#10281866}
+dialog button{margin:auto;color:#346740}
+</style>
+<aside><button class="variant" onclick="variant()">A → B</button><button aria-pressed="true" onclick="demo(false)">3 bàn mẫu</button><button aria-pressed="false" onclick="demo(true)">Như ảnh gốc</button></aside>
+<main><section class="chosen"><h2>A · Thẻ thoáng</h2><div class="phone A"></div></section><section><h2>B · Danh sách gọn</h2><div class="phone B"></div></section></main>
+<dialog><div></div><form method="dialog"><button>Đóng</button></form></dialog>
+<script>
+const icon=name=>'<i aria-hidden="true" class="ph ph-'+name+'"></i>'
+const phones=document.querySelectorAll('.phone')
+const people=['Minh Anh','Hoàng Kiên Quyết','PN25','Lâm Sơn','An Nhiên','Ngọc Minh','Kiwi','Thảo','Bảo']
+function online(){return single?[5,1,2,6,7]:[0,1,2,3,4,5,6,7,8]}
+function face(n){
+ const hair=['#372732','#242b39','#663922','#202529','#783d30','#323038','#342b26','#4f3330','#202a33'][n]
+ const color=['#ea9177','#7199b9','#689f77','#9c87cf','#d9953e','#3c896e','#d87383','#6ba9ae','#cc875a'][n]
+ const skin=['#ffcfaa','#eeb28a','#ffdfb7'][n%3]
+ const long=[0,4,7].includes(n)
+ return `<span class="face ${n===1||n===2?'playing':''}"><svg viewBox="0 0 48 48" aria-hidden="true">
+ <rect width="48" height="48" fill="${['#f7dbbd','#c7dfed','#cee9cf','#dfdaf4','#f4d2c6'][n%5]}"/>
+ <rect x="9" y="7" width="30" height="${long?36:24}" rx="14" fill="${hair}"/>
+ ${n===0?'<circle cx="31" cy="8" r="7" fill="#372732"/>':''}
+ <path fill="${color}" d="M4 50Q7 35 24 35T44 50"/>
+ <g fill="${skin}"><rect x="20" y="30" width="8" height="10" rx="4"/><circle cx="12" cy="24" r="3"/><circle cx="36" cy="24" r="3"/><rect x="12" y="9" width="24" height="26" rx="12"/></g>
+ <path fill="${hair}" d="${long?'M10 24Q7 6 24 6T38 23Q30 19 28 13Q21 21 10 24':'M10 21Q6 14 13 9L11 5L19 7Q35 0 38 12L37 22L31 15Q24 19 14 16Z'}"/>
+ <g fill="#342a29"><circle cx="19" cy="23" r="1.4"/><circle cx="29" cy="23" r="1.4"/></g>
+ <g stroke="#493536" fill="none" stroke-width="1.3"><path d="M21 28Q24 31 27 28"/>${n%3===1?'<circle cx="18" cy="23" r="4.5"/><circle cx="30" cy="23" r="4.5"/><path d="M23 23h2"/>':''}</g></svg></span>`
+}
+function roster(){
+ dialog.firstElementChild.innerHTML='<b>Đang online · '+online().length+'</b>'+online().map(n=>`<div class="person">${face(n)} ${people[n]} <small>${[1,2].includes(n)?'Đang đấu':'Online'}</small></div>`).join('')
+ dialog.showModal()
+}
+function friends(compact){
+ const ids=online().slice(0,5)
+ return '<div class="friends">'+ids.map(n=>`<button onclick="roster()" aria-label="${people[n]}">${face(n)}<small>${people[n].split(' ').pop()}</small></button>`).join('')+`<button onclick="roster()">${compact?'Xem tất cả':single?icon('users'):'+4'}<small>Tất cả</small></button></div>`
+}
+const rooms=[
+ ['open','M42','Chờ đối thủ','Vào bàn','1 phút/nước','Giao hữu',0,['Minh Anh',1420],null],
+ ['live','YX8','Đang đấu','Xem ván','30 giây/nước','Tính điểm',2,['Hoàng Kiên Quyết',1254],['PN25',1374]],
+ ['ready','K19','Đủ người','Xem bàn','5 phút + 5 giây','Tính điểm',0,['Lâm Sơn',1536],['An Nhiên',1488]]
+]
+let single=false,rule='Luật 1',order=0
+const sorts=['Bàn chờ trước','Elo cao trước','Thời gian ngắn trước']
+function seat(p){
+ if(!p)return '<div class="seat empty"><span class="avatar">'+icon('plus')+'</span>Ghế trống</div>'
+ return '<div class="seat">'+face(people.indexOf(p[0]))+'<strong>'+p[0]+'</strong><b>'+p[1]+'</b></div>'
+}
+function card([type,code,state,action,time,mode,count,p,q],compact){
+ const button='<button class="action" onclick="show(\''+action+' #'+code+'\')">'+action+'</button>'
+ return `<article class="${type}"><div class="row"><b>#${code}</b><span class="state">${state}</span>${count?icon('eye')+count+' người xem':''}</div>
+ <div class="mid"><div class="players">${seat(p)+seat(q)}</div>${compact?button:''}</div>
+ <footer><span class="row">${icon('timer')}${time} · ${mode}</span>${compact?'':button}</footer></article>`
+}
+function render(){
+ const list=rule!=='Luật 1'?[]:single?[rooms[1]]:[[0,1,2],[2,0,1],[1,0,2]][order].map(i=>rooms[i])
+ phones.forEach((el,i)=>{
+ el.innerHTML=`<header><div class="identity"><div class="logo"><i></i><i></i><i></i><i></i></div>Play<span>3CR</span></div>
+ ${['sun','chat-circle','bell'].map((n,j)=>'<button aria-label="'+['Giao diện','Tin nhắn','Thông báo'][j]+'">'+icon(n)+'</button>').join('')}<button aria-label="Tài khoản">${face(5)}</button></header>
+ <div class="bar"><div><h1>Phòng</h1><button class="stats" onclick="roster()">${single?5:9} online · 2 đang chơi ${icon('caret-right')}</button></div><button class="cta" onclick="show('Mở bàn')">${icon('plus')} Mở bàn</button></div>
+ ${friends(i)}<div class="tabs">${['Luật 1','Luật 2'].map((r,k)=>`<button class="${r===rule?'active':''}" onclick="choose('${r}')">${r} <b>${k?0:single?1:3}</b></button>`).join('')}<button class="${rule.startsWith('Luật')?'':'active'}" onclick="more()">${rule.startsWith('Luật')?'Luật khác':rule} ${icon('caret-down')}</button></div>
+ <div class="sort"><b>${list.length} bàn</b><label>${icon('arrows-down-up')}${sorts[order]}${icon('caret-down')}<select aria-label="Sắp xếp" onchange="order=this.selectedIndex;render()">${sorts.map((s,k)=>'<option '+(order===k?'selected':'')+'>'+s+'</option>').join('')}</select></label></div>
+ ${list.map(r=>card(r,i)).join('')||'<div class="blank">'+icon('squares-four')+'<p>Chưa có bàn '+rule+' nào đang mở.</p><button onclick="show(\'Mở bàn\')">+ Mở bàn đầu tiên</button></div>'}
+ <nav>${['Trang chủ','Phòng','Xếp hạng','Giải','Tôi'].map((s,k)=>'<button class="'+(k===1?'active':'')+'">'+icon(['house','squares-four','ranking','trophy','user'][k])+s+'</button>').join('')}</nav>`
+ })
+}
+const dialog=document.querySelector('dialog')
+function show(title){dialog.firstElementChild.innerHTML='<strong>'+title+'</strong><p>Bản mẫu giao diện. Thao tác này chưa kết nối với máy chủ.</p>';dialog.showModal()}
+function choose(r){dialog.close();rule=r;render()}
+function more(){dialog.firstElementChild.innerHTML=['Tiêu chuẩn','Renju'].map(r=>`<button onclick="choose('${r}')">${r}</button>`).join('')+'<button onclick="show(\'Hướng dẫn luật\')">Hướng dẫn luật</button>';dialog.showModal()}
+function variant(){const b=document.querySelector(".variant");b.textContent=b.textContent==="A → B"?"B → A":"A → B";phones.forEach(p=>p.parentNode.classList.toggle('chosen'))}
+function demo(value){single=value;rule='Luật 1';order=0;document.querySelectorAll('aside [aria-pressed]').forEach((b,i)=>b.setAttribute('aria-pressed',Boolean(i)===single));render()}
+render()
+</script>
+</html>

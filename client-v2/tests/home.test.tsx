@@ -561,3 +561,226 @@ describe('#623 desktop C2 slides', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+// ── #656: phone lobby (mockup B). Phones hide the rail in CSS, which jsdom has not loaded: hide it by hand. ──
+describe('#656 phone rooms lobby', () => {
+  const people = (n: number, tag = 'p') => Array.from({ length: n }, (_, i) => ({ userId: `${tag}${i}`, displayName: `${tag}${i}`, avatarUrl: `/api/profile/avatar/${tag}${i}.webp?v=1`, isGuest: false, ratings: {} }));
+  const faces = () => [...document.querySelectorAll<HTMLElement>('#rooms-faces .pav')].map((e) => /avatar\/(\w+)\.webp/.exec(e.getAttribute('style') ?? '')?.[1]);
+  const asks = () => h.client.acks.filter((a) => a.ev === 'lobby:online_query');
+  const snapshot = (rooms: unknown[] = []) => h.fire('lobby:update', { rooms, stats: { rooms: rooms.length, playing: 0, byRule: { freestyle: { total: rooms.length } } } });
+  const open = async () => {
+    h.setStoredUser(MEMBER);
+    me.value = MEMBER;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ items: [] }) } as any);
+    connect();
+    startRoomStore();
+    navigate('/#rooms');
+    render(<Home />, document.getElementById('app')!);
+    await flush();
+    document.querySelector<HTMLElement>('#rooms-rail')!.style.display = 'none';
+  };
+  const answer = (users: unknown[], total = users.length) => asks().at(-1)!.cb(null, { users, total, matched: total });
+  const presence = () => h.fire('lobby:online_patch', { joined: [], left: ['p0'] });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  test('sheet closed: the snapshot and presence changes refresh up to five faces', async () => {
+    await open();
+    snapshot();
+    expect(asks()).toHaveLength(1);
+    answer(people(7));
+    expect(faces()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4']);
+    expect(document.querySelector('#rooms-n-online')!.textContent).toBe('7');
+
+    vi.useFakeTimers();
+    presence();
+    presence();
+    vi.advanceTimersByTime(1500);
+    expect(asks()).toHaveLength(2); // debounced to one query
+    answer(people(2, 'q'));
+    expect(faces()).toEqual(['q0', 'q1']);
+  });
+
+  test('searching and paging in the sheet leave the faces alone; they still refresh by their own query', async () => {
+    await open();
+    snapshot();
+    answer(people(5));
+    vi.useFakeTimers();
+    document.querySelector<HTMLElement>('#rooms-people')!.click();
+    expect(document.querySelector<HTMLElement>('#rooms-sheet')!.hidden).toBe(false);
+    answer(people(5), 60);
+    document.querySelector<HTMLElement>('#rooms-sheet-list [data-roster-more]')!.click();
+    expect(asks().at(-1)!.data.offset).toBe(5);
+    answer(people(3, 'late'), 60);
+    expect(faces()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4']);
+
+    const q = document.querySelector<HTMLInputElement>('#rooms-sheet-q')!;
+    q.value = 'zed';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(250);
+    expect(asks().at(-1)!.data.q).toBe('zed');
+    answer(people(1, 'zed'));
+    expect(document.querySelectorAll('#rooms-sheet-list [data-user-id]')).toHaveLength(1);
+    expect(faces()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4']);
+
+    // Sheet closed with the search still typed in: presence goes on updating the faces, not the list.
+    document.querySelector<HTMLElement>('#rooms-sheet .vicon-btn')!.click();
+    presence();
+    vi.advanceTimersByTime(1500);
+    expect(asks().at(-1)!.data).toEqual({ rule: 'freestyle', q: '', offset: 0 });
+    answer(people(2, 'n'));
+    expect(faces()).toEqual(['n0', 'n1']);
+    expect(document.querySelectorAll('#rooms-roster [data-user-id]')).toHaveLength(1);
+  });
+
+  // Review of #656: a closed sheet kept the users it had paged / searched to, with no refresh on reopening.
+  const listed = () => [...document.querySelectorAll<HTMLElement>('#rooms-sheet-list [data-user-id]')].map((e) => e.dataset.userId);
+  const tap = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
+  const pageOn = () => { tap('#rooms-sheet-list [data-roster-more]'); answer(people(3, 'late'), 60); };
+  const searchFor = (text: string) => {
+    const q = document.querySelector<HTMLInputElement>('#rooms-sheet-q')!;
+    q.value = text;
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.advanceTimersByTime(250);
+    answer(people(1, text));
+  };
+  const openedSheet = async () => {
+    await open();
+    snapshot();
+    answer(people(5), 60);
+    vi.useFakeTimers();
+    tap('#rooms-people');
+    answer(people(5), 60);
+  };
+
+  test.each([
+    ['paging, presence after closing', pageOn, '', false, 1500],
+    ['paging, presence while still open', pageOn, '', true, 1500],
+    ['paging, reopened before the debounce ends', pageOn, '', false, 100],
+    ['a search, presence after closing', () => searchFor('zed'), 'zed', false, 1500],
+  ])('reopening the sheet after %s asks for the first page again', async (_name, act, q, whileOpen, wait) => {
+    await openedSheet();
+    act();
+    if (!whileOpen) tap('#rooms-sheet .vicon-btn');
+    presence();
+    vi.advanceTimersByTime(wait);
+    if (wait === 1500) answer(people(5, 'n'), 60); // the faces' own query
+    if (whileOpen) tap('#rooms-sheet .vicon-btn');
+    const n = asks().length;
+    tap('#rooms-people');
+    expect(asks()).toHaveLength(n + 1);
+    expect(asks().at(-1)!.data).toEqual({ rule: 'freestyle', q, offset: 0 });
+    tap('#rooms-sheet-list [data-roster-more], #rooms-sheet-q'); // "Tải thêm" must not drop the refresh on its way
+    expect(asks()).toHaveLength(n + 1);
+    answer(people(2, 'n'));
+    expect(listed()).toEqual(['n0', 'n1']);
+  });
+
+  test('reopening with no presence change keeps the pages already loaded and asks nothing', async () => {
+    await openedSheet();
+    pageOn();
+    tap('#rooms-sheet .vicon-btn');
+    const n = asks().length;
+    tap('#rooms-people');
+    expect(asks()).toHaveLength(n);
+    expect(listed()).toHaveLength(8);
+  });
+
+  test('a refresh that failed leaves the list due: the next opening asks again', async () => {
+    await openedSheet();
+    tap('#rooms-sheet .vicon-btn');
+    presence();
+    tap('#rooms-people');
+    asks().at(-1)!.cb(new Error('timeout'));
+    tap('#rooms-sheet .vicon-btn');
+    const n = asks().length;
+    tap('#rooms-people');
+    expect(asks()).toHaveLength(n + 1);
+  });
+
+  // What the server sends for one lobby:subscribe: snapshot, online list, and the total when it exceeds one page.
+  const subscribed = () => {
+    snapshot();
+    h.fire('lobby:online_users', people(5));
+    h.fire('lobby:online_patch', { joined: [], left: [], total: 60 });
+  };
+
+  test('one subscribe asks once, a doubled one too; a later presence change still refreshes', async () => {
+    await open();
+    vi.useFakeTimers();
+    subscribed();
+    subscribed(); // home-rooms subscribes when attached and again on connect
+    expect(asks()).toHaveLength(1);
+    answer(people(5), 60);
+    vi.advanceTimersByTime(5000);
+    expect(asks()).toHaveLength(1);
+    presence();
+    vi.advanceTimersByTime(1500);
+    expect(asks()).toHaveLength(2);
+  });
+
+  test('an answer slower than the debounce is waited for; a failed one is asked again', async () => {
+    await open();
+    vi.useFakeTimers();
+    subscribed();
+    vi.advanceTimersByTime(3000);
+    expect(asks()).toHaveLength(1);
+    asks()[0]!.cb(new Error('timeout'));
+    vi.advanceTimersByTime(1500);
+    expect(asks()).toHaveLength(2);
+    answer(people(2));
+    expect(faces()).toEqual(['p0', 'p1']);
+  });
+
+  test('a reconnect asks again although the query of the dropped connection is unanswered', async () => {
+    await open();
+    h.client.socket.id = 'a';
+    snapshot();
+    h.client.socket.id = 'b';
+    snapshot();
+    expect(asks()).toHaveLength(2);
+    answer(people(2));
+    expect(faces()).toEqual(['p0', 'p1']);
+  });
+
+  test('a rate-limited faces query is asked once more; a late answer for the previous rule is dropped', async () => {
+    await open();
+    vi.useFakeTimers();
+    snapshot();
+    asks().at(-1)!.cb(null, { error: 'RATE_LIMITED' });
+    vi.advanceTimersByTime(300);
+    expect(asks()).toHaveLength(2);
+    const old = asks().at(-1)!;
+    document.querySelector<HTMLElement>('#rtab-caro')!.click();
+    old.cb(null, { users: people(3), total: 3, matched: 3 });
+    expect(faces()).toEqual([]);
+    snapshot();
+    expect(asks().at(-1)!.data.rule).toBe('caro');
+    answer(people(1, 'c'));
+    expect(faces()).toEqual(['c0']);
+  });
+
+  const two = [{ displayName: 'Carol', rating: 1600 }, { displayName: 'Dan', rating: 1580 }];
+  const rooms = () => [sampleRoom('#O1', { playerCount: 1 }), sampleRoom('#F1', { playerCount: 2, players: two }), sampleRoom('#L1', { state: 'playing', playerCount: 2, userCount: 4, players: two })];
+  const buttons = () => [...document.querySelectorAll('#room-list [data-action=joinRoom]')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.parentElement!.className]);
+
+  test.each([
+    ['vi', ['Vào bàn', 'Xem bàn', 'Xem ván']],
+    ['en', ['Join table', 'View table', 'Watch game']],
+  ])('the action names what it does: open, full, live (%s)', async (lng, labels) => {
+    await setLang(lng as any);
+    await open();
+    snapshot(rooms());
+    expect(buttons()).toEqual(labels.map((l, i) => [l, `${l} ${['#O1', '#F1', '#L1'][i]}`, 'h-card__mid']));
+    // A seat taken while the card is on screen changes its label.
+    h.fire('lobby:patch', { upserts: [sampleRoom('#O1', { playerCount: 2, players: two })], removed: [] });
+    expect(buttons()[0]![0]).toBe(labels[1]);
+  });
+
+  test('desktop keeps "Vào" in the card header and asks for no faces', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width: 861px/.test(q), addEventListener() {}, removeEventListener() {} }));
+    await open();
+    snapshot(rooms());
+    expect(buttons()).toEqual(['#O1', '#F1', '#L1'].map((c) => ['Vào', `Vào bàn ${c}`, 'h-card__top']));
+    expect(asks()).toHaveLength(0); // the (hidden here) rail is desktop's only roster
+  });
+});

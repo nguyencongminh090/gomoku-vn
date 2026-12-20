@@ -3,7 +3,8 @@
 /**
  * rooms-h.js — the Phòng screen, direction H (#440, features/rooms-redesign-v4/h-hai-cot.html).
  *
- *   sticky stats bar (online, playing, "Xem người online" on phones, "Mở bàn")
+ *   sticky stats bar (online, playing, "Mở bàn"); phones (#656): heading + counts + "Mở bàn", then up to five
+ *   online faces with "Xem tất cả" (opens the roster sheet), and compact rows instead of cards
  *   desktop: online roster rail (rank in the selected rule, search, groups, "Tải thêm"), collapsible to faces
  *   rule tabs Luật 1 / Luật 2 / Tiêu chuẩn / Renju (+ table counts) and "Luật chơi" (RoomRulesGuide)
  *   sort → compact table cards (card v3)
@@ -86,13 +87,21 @@
     let queryTimer = null;
     let moreBusy = false;
     let awaiting = false;                 // a tab / sort change is waiting for its first answer: draw no "empty" yet
-    let rosterStale = false;              // presence changed while no roster was on screen (phone, sheet closed)
+    // Phones: +1 per presence event, snapshot and rule switch. The socket is ordered, so an answer is at least as new as
+    // every event received before it: it takes the version of the moment it arrives. Behind = ask again.
+    let peopleVer = 0;
     let onlineTotal = 0;
-    const roster = { users: [], total: 0, matched: 0, q: '', seq: 0, busy: false, extra: false };
+    let preview = [];                     // phones: first faces of the unfiltered roster, whatever the sheet is searching
+    let previewSeq = 0;
+    let previewSeen = -1;
+    let previewAsk = null;
+    const roster = { users: [], total: 0, matched: 0, q: '', seq: 0, busy: false, extra: false, seen: -1, ask: null };
     let rosterTimer = null;
     let searchTimer = null;
     let sheetReturn = null;
 
+    const wide = global.matchMedia ? global.matchMedia('(min-width: 861px)') : null; // = rooms-h.css breakpoint
+    const isPhone = () => !(wide && wide.matches);
     const sorted = () => sort !== 'state';  // a non-default order is asked from the server
     const ruleLabel = (r = rule) => t('rule.' + r);
 
@@ -105,6 +114,7 @@
         const n = stats && stats.byRule && stats.byRule[r] ? stats.byRule[r].total : 0;
         const badge = root.querySelector(`.vtab[data-tab="${r}"] .vtab__n`);
         if (badge) { setText(badge, n); badge.setAttribute('aria-label', t('rooms.tab_count', { n })); }
+        if (r === rule) setText($('rooms-n-tables'), t('rooms.tab_count', { n }));
       }
       renderMore();
     }
@@ -144,7 +154,7 @@
         rule = id;
         try { if (storage) storage.setItem(RULE_KEY, rule); } catch (e) { /* private mode */ }
         rooms = new Map(); matched = null; querySeq++; awaiting = true;
-        roster.users = []; roster.extra = false; roster.seq++;
+        roster.users = []; roster.extra = false; roster.seq++; previewSeq++; peopleVer++;
       }
       renderTabs();
       $('rooms-main').hidden = rulesTab;
@@ -205,16 +215,21 @@
       const kind = cardKind(room);
       const code = codeOf(room);
       const w = watchersOf(room);
-      const eye = w ? `<span class="h-card__eye" title="${esc(t('lobby.card_watchers', { n: w }))}">${icon('ph-regular-eye')}<span>${w}</span><span class="sr-only"> ${esc(t('rooms.viewers'))}</span></span>` : '';
+      const phone = isPhone();
+      const eye = !w ? '' : phone ? `<span class="h-card__eye">${icon('ph-regular-eye')}<span>${esc(t('lobby.card_watchers', { n: w }))}</span></span>`
+        : `<span class="h-card__eye" title="${esc(t('lobby.card_watchers', { n: w }))}">${icon('ph-regular-eye')}<span>${w}</span><span class="sr-only"> ${esc(t('rooms.viewers'))}</span></span>`;
       const seats = Array.isArray(room.players) ? room.players : [null, null];
       const time = timeText(room, t);
       const spec = (time ? `<span class="h-spec__i h-spec__time">${icon('ph-regular-timer')}<span>${esc(time)}</span></span><span class="sr-only">, </span>` : '')
         + `<span class="h-spec__i">${esc(t(room.ranked === false ? 'rooms.mode_friendly' : 'rooms.mode_rated'))}</span>`
         // F453: only the creator's club mates (or invitees) may sit — anyone can still enter and watch.
         + (room.scope === 'clubs' ? `<span class="sr-only">, </span><span class="h-spec__i h-spec__club">${icon('ph-regular-users-three')}<span>${esc(t('rooms.scope_clubs'))}</span></span>` : '');
-      return `<header class="h-card__top"><span class="vcode">${esc(code)}</span><span class="vstate is-${kind}">${esc(t('rooms.st_' + kind))}</span>${eye}`
-        + `<button type="button" class="vbtn ${kind === 'open' ? 'vbtn--primary' : 'vbtn--ghost'}" data-action="joinRoom" data-arg="${esc(room.roomId)}" aria-label="${esc(t('rooms.enter_aria', { code }))}">${esc(t('lobby.btn_join'))}</button></header>`
-        + `<ul class="h-card__seats">${seatHtml(seats[0])}${seatHtml(seats[1])}</ul>`
+      // Phones say what the tap does (sit / look / watch), beside the seats; the aria-label starts with the visible text.
+      const act = phone ? t('rooms.act_' + kind) : t('lobby.btn_join');
+      const btn = `<button type="button" class="vbtn ${kind === 'open' ? 'vbtn--primary' : 'vbtn--ghost'}" data-action="joinRoom" data-arg="${esc(room.roomId)}" aria-label="${esc(phone ? `${act} ${code}` : t('rooms.enter_aria', { code }))}">${esc(act)}</button>`;
+      const list = `<ul class="h-card__seats">${seatHtml(seats[0])}${seatHtml(seats[1])}</ul>`;
+      return `<header class="h-card__top"><span class="vcode">${esc(code)}</span><span class="vstate is-${kind}">${esc(t('rooms.st_' + kind))}</span>${eye}${phone ? '' : btn}</header>`
+        + (phone ? `<div class="h-card__mid">${list}${btn}</div>` : list)
         + `<footer class="h-card__foot">${spec}</footer>`;
     }
     const cardClass = (room) => `room-row h-card h-card--${cardKind(room)}`;
@@ -276,7 +291,7 @@
         if (tab !== 'rules') renderGrid();
       }
       renderCounts();
-      if (rosterShown()) loadRoster(0); else rosterStale = true;
+      reloadPeople();
     }
     /** Incremental (B117): only changed cards are touched. Filtered mode updates held cards, adds none. */
     function onPatch(data) {
@@ -311,23 +326,58 @@
     client.on('lobby:patch', onPatch);
 
     // ── Roster (rail + phone sheet) ───────────────────────────────────────
+    const connId = () => client.socket && client.socket.id;
+    /** Still awaiting its answer (or its rate-limit retry). A request of a dropped connection is not: its answer is lost. */
+    const pending = (ask, seq) => !!ask && ask.seq === seq && ask.conn === connId();
     function loadRoster(offset, retry = true) {
       const seq = ++roster.seq;
       const want = rule;
       roster.busy = true;
+      roster.ask = { seq, conn: connId() };
       const q = roster.q;
       client.emitAck('lobby:online_query', { rule, q, offset }, 5000, (err, res) => {
         if (seq !== roster.seq || want !== rule) return;
         roster.busy = false;
         if (!err && res && res.error === 'RATE_LIMITED' && retry) { setTimeout(() => { if (seq === roster.seq) loadRoster(offset, false); }, 300); return; }
+        roster.ask = null;
         if (err || !res || !Array.isArray(res.users)) { renderRail(); return; }
         roster.users = offset ? roster.users.concat(res.users.filter((u) => !roster.users.some((x) => x.userId === u.userId))) : res.users;
         roster.extra = offset > 0;
+        if (!offset) roster.seen = peopleVer;
         roster.total = res.total || 0;
         roster.matched = Number.isFinite(res.matched) ? res.matched : roster.users.length;
         if (!q && roster.total > onlineTotal) { onlineTotal = roster.total; renderCounts(); }
+        if (!q && !offset) { previewSeq++; previewSeen = peopleVer; setPreview(res.users); }
         renderRail();
       });
+    }
+    /** Phones: the faces above the tables. Own query, so a search or a later page in the sheet never replaces them. */
+    function loadPreview(retry = true) {
+      const seq = ++previewSeq;
+      previewAsk = { seq, conn: connId() };
+      client.emitAck('lobby:online_query', { rule, q: '', offset: 0 }, 5000, (err, res) => {
+        if (seq !== previewSeq) return; // a newer answer, or another rule's order, owns the faces
+        if (!err && res && res.error === 'RATE_LIMITED' && retry) { setTimeout(() => { if (seq === previewSeq) loadPreview(false); }, 300); return; }
+        previewAsk = null;
+        if (err || !res || !Array.isArray(res.users)) return;
+        if (res.total > onlineTotal) { onlineTotal = res.total; renderCounts(); }
+        previewSeen = peopleVer;
+        setPreview(res.users);
+      });
+    }
+    function setPreview(users) {
+      preview = users.slice(0, 5);
+      const html = preview.map((u) => avatar(u.avatarUrl, u.displayName, 'pav--sm')).join('');
+      const el = $('rooms-faces');
+      if (el && el._html !== html) { el.innerHTML = html; el._html = html; }
+    }
+    /** First page again for whatever is on screen; a hidden roster is only left behind `peopleVer`. */
+    function reloadPeople() {
+      const shown = rosterShown();
+      peopleVer++;
+      if (shown) loadRoster(0);
+      // An unfiltered roster load brings the faces itself; one already asked on this connection answers a repeated snapshot.
+      if (isPhone() && (!shown || roster.q) && !pending(previewAsk, previewSeq)) loadPreview();
     }
     function rosterHtml() {
       const myId = (me() || {}).userId;
@@ -368,13 +418,22 @@
       }
     }
     /** Presence changed (online events reach lobby subscribers only): refresh the first page, not while
-        the player has paged further or is searching. */
+        the player has paged further or is searching (then only the phone's faces are refreshed). */
     function refreshRoster() {
-      if (roster.extra || roster.q) return;
+      peopleVer++;
       clearTimeout(rosterTimer);
-      rosterTimer = setTimeout(() => { if (rosterShown()) loadRoster(0); else rosterStale = true; }, ROSTER_REFRESH_MS);
+      rosterTimer = setTimeout(refreshPeople, ROSTER_REFRESH_MS);
     }
-    /** A roster is on screen: the desktop rail, or the phone sheet. Otherwise presence changes only mark it stale. */
+    function refreshPeople() {
+      const firstPage = !roster.extra && !roster.q;
+      if (!isPhone()) { if (firstPage) reloadPeople(); return; }
+      const list = firstPage && rosterShown();
+      // Every lobby:subscribe echoes the online list right after its snapshot: that snapshot's query already covers it.
+      if ((list ? roster.seen : previewSeen) === peopleVer) return;
+      if (list ? pending(roster.ask, roster.seq) : pending(previewAsk, previewSeq)) { rosterTimer = setTimeout(refreshPeople, ROSTER_REFRESH_MS); return; }
+      if (list) loadRoster(0); else loadPreview();
+    }
+    /** A roster is on screen: the desktop rail, or the phone sheet. */
     function rosterShown() {
       const sheet = $('rooms-sheet');
       if (sheet && !sheet.hidden) return true;
@@ -394,7 +453,7 @@
       sheet.hidden = false;
       document.body.classList.add('rooms-sheet-open');
       renderRail();
-      if (rosterStale || (!roster.users.length && !roster.busy)) { rosterStale = false; loadRoster(0); }
+      if (roster.seen !== peopleVer) loadRoster(0); // also after paging or a search: the list starts over, the search stays
       const close = sheet.querySelector('[data-sheet-close]');
       if (close && close.focus) close.focus();
     }
@@ -415,7 +474,11 @@
       const cr = tg.closest('[data-create-rule]');
       if (cr) { if (opts.openCreate) opts.openCreate(cr.dataset.createRule); return; }
       if (tg.closest('#rooms-more')) { if (!moreBusy) queryRooms(rooms.size); return; }
-      if (tg.closest('[data-roster-more]')) { loadRoster(roster.users.length); return; }
+      if (tg.closest('[data-roster-more]')) {
+        // Phones: a page added now would drop the refresh on its way and extend the outdated list.
+        if (!isPhone() || !pending(roster.ask, roster.seq)) loadRoster(roster.users.length);
+        return;
+      }
       if (tg.closest('#rooms-people')) { openSheet(); return; }
       if (tg.closest('[data-sheet-close]')) { closeSheet(); return; }
       if (tg.closest('#rooms-rail-toggle')) {
@@ -457,9 +520,8 @@
     global.addEventListener('langchange', render);
     // The sheet must not outlive its screen (Back to Home) or its breakpoint: it holds body's scroll lock.
     global.addEventListener('hashchange', closeSheet);
-    if (global.matchMedia) {
-      const wide = global.matchMedia('(min-width: 861px)');
-      const onWide = () => { if (wide.matches) closeSheet(); };
+    if (wide) {
+      const onWide = () => { if (wide.matches) closeSheet(); render(); reloadPeople(); }; // card markup differs per side
       if (wide.addEventListener) wide.addEventListener('change', onWide); else if (wide.addListener) wide.addListener(onWide);
     }
     render();
