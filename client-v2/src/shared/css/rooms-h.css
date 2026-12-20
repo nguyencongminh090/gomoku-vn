@@ -109,8 +109,7 @@ body.zen-lobby .lobby:has(#panel-tables.is-active) { max-width: 1240px; padding-
 .rooms-tabs .vtab::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
 .rooms-tabs .vtab:hover::after { background: var(--c-border-strong, var(--c-ink-3)); }
 .rooms-tabs .vtab[aria-selected="true"]::after { background: var(--c-brand-text); }
-.rooms-tools { display: flex; align-items: center; justify-content: flex-end; margin: 14px 0; }
-.rooms-sort { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 700; color: var(--c-ink-2); white-space: nowrap; }
+.rooms-tools { margin: 14px 0 0; }
 .rooms-rg { margin-top: 20px; }
 .rooms-more { margin-top: 12px; }
 
@@ -216,10 +215,8 @@ body.rooms-sheet-open { overflow: hidden; }
   #rooms-tabs-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
   #rooms-tabs-more[aria-expanded="false"] + .rooms-tabs .vtab:nth-child(n+3) { display: none; }
 
-  .rooms-tools { justify-content: space-between; gap: 8px; margin: 4px 0 0; }
+  .rooms-tools { margin: 10px 0 8px; }
   .rooms-tools__n { display: block; font-size: 13px; color: var(--c-ink-2); white-space: nowrap; }
-  .rooms-sort > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } /* the chosen order says it */
-  #panel-tables .rooms-sort .vselect { min-height: 44px; padding-left: 8px; border-color: transparent; background-color: transparent; font-size: 13px; text-align: right; text-align-last: right; color: var(--c-ink-2); }
 
   .rooms-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #panel-tables .h-card.room-row, #panel-tables .h-card.room-row:hover { gap: 4px; padding: 12px 0; border: 0; border-top: 1px solid var(--c-border); border-radius: 0; background: none; box-shadow: none; }
