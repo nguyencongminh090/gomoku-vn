@@ -11,7 +11,7 @@ import { ChallengeDialog } from '../challenge-dialog';
 import { openDmByUsername } from '../dm-open';
 import { serverMessage, t } from '../i18n';
 import { href, profilePath } from '../router';
-import { dmThreads, loadDmConversations, markNotifRead, notifications, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
+import { dmThreads, loadDmConversations, markNotifRead, notifications, notifPageOpen, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
 import { me } from '../socket';
 import type { Coded } from '../types';
 import { Avatar, Button, Icon, Link } from '../ui';
@@ -322,6 +322,11 @@ export function Social() {
 
 function Notifs({ onBack }: { onBack: () => void }) {
   const items = notifications.value;
+  useEffect(() => {
+    notifPageOpen.value = true;
+    void refreshNotifications(); // marks what it shows as seen
+    return () => { notifPageOpen.value = false; };
+  }, []);
   return (
     <div class="sc-notifs">
       <header class="sc-th__head">

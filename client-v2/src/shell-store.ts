@@ -7,7 +7,7 @@
  *   - Only the ONE server-chosen preferred tab (without `silent: true`) plays a sound.
  *   - Only the ONE server-chosen preferred tab (or the tab where the user clicked Accept) auto-redirects to a room.
  */
-import { batch, signal } from '@preact/signals';
+import { batch, effect, signal } from '@preact/signals';
 import { serverMessage, t } from './i18n';
 import { expectRoom } from './room-store';
 import { navigate, replayPath, roomPath } from './router';
@@ -81,6 +81,8 @@ export interface ActionStatus {
 export const notifications = signal<NotifItem[]>([]);
 export const notifUnread = signal(0);
 export const notifOpen = signal(false);
+/** The Social #notifs view is mounted (the other place the list is shown). */
+export const notifPageOpen = signal(false);
 export const actionState = signal<Record<string, ActionStatus>>({});
 export const toasts = signal<ShellToast[]>([]);
 
@@ -212,15 +214,48 @@ function startBellFetch(): number {
   return ++bellVersion;
 }
 
+// States: unread (badge + highlight) → seen (list was on screen: read on the server, badge gone, row highlighted until
+// the list closes) → read (no highlight). A hidden tab shows nothing, so it never marks anything seen.
+const viewingNotifs = () => (notifOpen.value || notifPageOpen.value) && !document.hidden;
+
+async function postNotifRead(id: number | null): Promise<number | null> {
+  try {
+    const res = await fetch('/api/notifications/read', {
+      method: 'POST', credentials: 'same-origin', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(id == null ? {} : { id }),
+    });
+    if (!res.ok) return null;
+    const d = await res.json() as { unread?: number };
+    bellVersion++; // an in-flight fetch may predate this read
+    return typeof d.unread === 'number' ? d.unread : notifUnread.value;
+  } catch { return null; /* next poll reconciles */ }
+}
+
+async function markSeenIfViewing(): Promise<void> {
+  if (!isMember() || !viewingNotifs() || notifUnread.value === 0) return;
+  const unread = await postNotifRead(null);
+  if (unread != null) notifUnread.value = unread;
+}
+
+effect(() => {
+  if (notifOpen.value || notifPageOpen.value || notifUnread.peek() > 0) return;
+  if (notifications.peek().some((n) => !n.read)) notifications.value = notifications.peek().map((n) => ({ ...n, read: true }));
+});
+
 function applyBell(d: Bell, version: number): void {
   if (version !== bellVersion) return; // a newer poll or account switch won
   const late = Array.isArray(d.items) ? pushedDuringFetch.filter((p) => !d.items!.some((x) => x.id === p.id)) : [];
   pushedDuringFetch = [];
   batch(() => {
-    if (Array.isArray(d.items)) notifications.value = late.length ? [...late, ...d.items] : d.items;
+    if (Array.isArray(d.items)) {
+      const fresh = new Set(viewingNotifs() ? notifications.value.filter((n) => !n.read).map((n) => n.id) : []);
+      notifications.value = [...late, ...d.items.map((n) => (fresh.has(n.id) ? { ...n, read: false } : n))];
+    }
     if (typeof d.unread === 'number') notifUnread.value = d.unread + late.length;
     if (typeof d.dmUnread === 'number') dmUnread.value = d.dmUnread;
   });
+  void markSeenIfViewing();
 }
 
 export async function refreshNotifications(): Promise<void> {
@@ -234,20 +269,12 @@ export async function refreshNotifications(): Promise<void> {
 
 export async function markNotifRead(id: number | null): Promise<void> {
   if (!isMember()) return;
-  try {
-    const res = await fetch('/api/notifications/read', {
-      method: 'POST', credentials: 'same-origin', keepalive: true,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(id == null ? {} : { id }),
-    });
-    if (!res.ok) return;
-    const d = await res.json() as { unread?: number };
-    bellVersion++;
-    batch(() => {
-      notifications.value = notifications.value.map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
-      if (typeof d.unread === 'number') notifUnread.value = d.unread;
-    });
-  } catch { /* next poll reconciles */ }
+  const unread = await postNotifRead(id);
+  if (unread == null) return;
+  batch(() => {
+    notifications.value = notifications.value.map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
+    notifUnread.value = unread;
+  });
 }
 
 function setAction(key: string, next: ActionStatus | null): void {
@@ -338,6 +365,7 @@ function onNotify(n: NotifItem): void {
     notifications.value = [n, ...notifications.value.filter((x) => x.id !== n.id)];
     notifUnread.value = typeof n.unread === 'number' ? n.unread : notifUnread.value + 1;
   });
+  void markSeenIfViewing();
   const p = n.payload ?? {};
   if (n.type === 'room_invite' && p.inviteId) {
     pushToast({ kind: 'room_invite', text: notifText(n), inviteId: p.inviteId, notifId: n.id });
@@ -403,6 +431,16 @@ async function markDmRead(userId: string): Promise<void> {
   } catch { /* ignore */ }
 }
 
+/** The open thread is on screen: read what arrived while the drawer was closed or the tab hidden. */
+function readActiveDm(): void {
+  const uid = dmActivePeer.value;
+  const th = uid && dmOpen.value && !document.hidden ? dmThreads.value[uid] : undefined;
+  if (!uid || !th?.unread) return;
+  const next = { ...dmThreads.value, [uid]: { ...th, unread: 0 } };
+  batch(() => { dmThreads.value = next; recalcDmUnread(next); });
+  void markDmRead(uid);
+}
+
 export async function openDm(userId: string, info?: { displayName?: string; username?: string; avatarUrl?: string | null; online?: boolean }): Promise<void> {
   if (!userId || userId === myId()) return;
   dmError.value = '';
@@ -430,7 +468,8 @@ export async function openDm(userId: string, info?: { displayName?: string; user
     notifOpen.value = false;
   });
   warmDmProfanity();
-  if (!isMember() || next[userId]?.loadedHistory) return;
+  if (!isMember()) return;
+  if (cur?.loadedHistory) { void markDmRead(userId); return; } // no history fetch to learn about unread rows from
   try {
     const res = await fetch(`/api/dm/id/${encodeURIComponent(userId)}`, { credentials: 'same-origin' });
     if (!res.ok) return;
@@ -478,6 +517,7 @@ export function toggleDmDrawer(open?: boolean): void {
   dmOpen.value = next;
   if (next) {
     notifOpen.value = false;
+    readActiveDm();
     void loadDmConversations();
   }
 }
@@ -655,7 +695,7 @@ export function startShellStore(): void {
   if (started) return;
   started = true;
   pollTimer = setInterval(() => { if (!document.hidden && isMember()) void refreshNotifications(); }, POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && isMember()) void refreshNotifications(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isMember()) { readActiveDm(); void refreshNotifications(); } });
 }
 
 export function _resetShellForTest(): void {
