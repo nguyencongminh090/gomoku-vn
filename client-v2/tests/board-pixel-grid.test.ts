@@ -12,7 +12,7 @@ const BoardPrefs = (window as any).BoardPrefs;
 const P = 40;
 const near = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
 
-function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edge' | 'cell', tightPhoneEdges = false) {
+function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edge' | 'cell', tightPhoneEdges = false, boardSize = 19) {
   Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
   document.body.innerHTML = '<div id="h"><svg id="s"></svg></div>';
   const host = document.getElementById('h')!;
@@ -22,8 +22,8 @@ function make(width: number, dpr: number, theme: 'paper' | 'stone', coords: 'edg
   const svg = document.getElementById('s') as unknown as SVGSVGElement;
   svg.getBoundingClientRect = () => ({ top: 10.37, left: 76.91, width: 700, height: 700 }) as DOMRect;
   const prefs = Object.assign({}, BoardPrefs.get(), { theme, coords });
-  const r = new BoardRenderer(svg, { boardSize: 19, prefs, tightPhoneEdges });
-  r.setState({ boardSize: 19, board: Array.from({ length: 19 }, () => Array(19).fill(0)), interactive: false });
+  const r = new BoardRenderer(svg, { boardSize, prefs, tightPhoneEdges });
+  r.setState({ boardSize, board: Array.from({ length: boardSize }, () => Array(boardSize).fill(0)), interactive: false });
   r.resize();
   return { r, svg };
 }
@@ -118,5 +118,35 @@ test('phone Room tightens Stone labels without moving taps off the corner cells'
     const x = rect.left + r._center(i) * scale;
     const y = rect.top + (r._center(i) - r.geo.vy) * scale;
     expect(r._cellFromClient(x, y)).toEqual({ x: i, y: i });
+  }
+});
+
+test.each([[320, 1], [390, 3], [504, 2.625]])('Room Paper fills %i px at DPR %f without clipping the frame', (width, dpr) => {
+  vi.stubGlobal('innerWidth', width);
+  for (const n of [17, 19]) {
+    const { r, svg } = make(width, dpr, 'paper', 'edge', true, n);
+    const { VW, VH, vy, m } = r.geo;
+    const scale = r.cssSize * dpr / VW;
+    expect(r.cssSize * dpr).toBeCloseTo(Math.floor(width * dpr));
+    const lines = svg.querySelectorAll('g[shape-rendering="crispEdges"] > rect');
+    const attr = (el: Element, key: string) => Number(el.getAttribute(key));
+    expect(attr(lines.item(0), 'y')).toBeCloseTo(vy);
+    expect(attr(lines.item(1), 'x') + attr(lines.item(1), 'width')).toBeCloseTo(VW);
+    for (const line of lines) {
+      for (const key of ['x', 'y', 'width', 'height']) expect(near(attr(line, key) * scale)).toBe(true);
+    }
+    const labels = svg.querySelectorAll('text');
+    const letter = labels.item(0), number = labels.item(1);
+    expect(number.getAttribute('text-anchor')).toBe('start');
+    expect(attr(number, 'x') * scale / dpr).toBeCloseTo(1);
+    expect(parseFloat(svg.style.height) * dpr / VH).toBeCloseTo(scale);
+    expect(vy + VH - attr(letter, 'y')).toBeCloseTo(9 + dpr / scale);
+    const gap = (attr(lines.item(0), 'x') - attr(number, 'x') - 1.2 * 18) * scale / dpr;
+    expect(gap).toBeGreaterThanOrEqual(3.99);
+    const rect = svg.getBoundingClientRect();
+    for (const x of [0, n - 1]) for (const y of [0, n - 1]) {
+      expect(r._cellFromClient(rect.left + r._center(x) * rect.width / VW,
+        rect.top + (r._center(y) - vy) * rect.height / VH)).toEqual({ x, y });
+    }
   }
 });

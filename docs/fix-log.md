@@ -571,3 +571,4 @@
 | 2026-12-21 02:40 | Center the phone Room board, match the gutters and tighten edge labels. | [detail](fix-log/2026-12-21-room-mobile-center.md) |
 | 2026-12-21 02:49 | #658 Own-seat name keeps a usable width in the narrowed room dock | [detail](fix-log/2026-12-21-dock-seat-name-width.md) |
 | 2026-12-21 02:49 | Back-to-game and match-ready notices use the connection status pill, in one stack | [detail](fix-log/2026-12-21-return-pills.md) |
+| 2026-12-21 02:51 | Fit Paper coordinates and align the grid to the top and right in phone Rooms | [detail](fix-log/2026-12-21-mobile-paper-edges.md) |

@@ -351,6 +351,7 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   let uidSeq = 0;
+  const phoneLinePx = dpr => Math.max(1, Math.round(dpr * 0.5));
   const compactScreen = () => (root.innerWidth || 1024) <= 768;
 
   // ─── Renderer ──────────────────────────────────────────────────────────────
@@ -537,7 +538,20 @@
       this._dpr = dpr;
       let g = this._computeGeometry();
       let q = Math.floor((size * dpr * P) / g.VW);
-      if (q >= 8) {
+      let height;
+      if (g.roomPaper) {
+        // Fit the full viewport. The grid renderer snaps individual rects to device pixels.
+        const span = Math.floor(size * dpr);
+        const rim = phoneLinePx(dpr); // half the outer stroke
+        // Allow 1.2 em for two digits (18 / 40 cell font), 1px outside and 4px inside.
+        const digitPair = 1.2 * 18 / P;
+        const available = span - 2 * rim - 5 * dpr;
+        this._q = Math.floor(available * g.n / (g.n + digitPair)) / g.n;
+        size = span / dpr;
+        this.cssSize = size;
+        g = this._computeGeometry();
+        height = g.VH * this._q / P / dpr;
+      } else if (q >= 8) {
         // Snapping the margin can widen the board by < 1 device px: step q down until it fits.
         for (; q >= 8; q--) {
           this._q = q;
@@ -548,7 +562,7 @@
         else this._q = 0;
       }
       svg.style.width = size + 'px';
-      svg.style.height = size + 'px';
+      svg.style.height = (height ?? size) + 'px';
       this.cssSize = size;
       this._alignToPixels(dpr);
       this._draw();
@@ -577,18 +591,30 @@
       const n = this.boardSize;
       const edge = this.prefs.coords !== 'cell';
       const compact = compactScreen();
+      const roomPaper = compact && edge && this.tightPhoneEdges && this.prefs.theme === 'paper';
+      const q = this._q;
+      if (roomPaper && q) {
+        const unit = P / q;
+        const rim = phoneLinePx(this._dpr) * unit;
+        const span = Math.round(this.cssSize * this._dpr) * unit;
+        const m = span - n * P - rim;
+        // A single capital needs less space below than two digits need on the left.
+        const bottom = Math.ceil(16 / unit + 5 * this._dpr) * unit;
+        const VH = n * P + 2 * rim + bottom;
+        this.geo = { m, n, W: 2 * m + n * P, vx: 0, vy: m - rim, VW: span, VH, edge, compact, roomPaper };
+        return this.geo;
+      }
       // Stone has half a cell between the edge and the first line. Paper needs room for two digits.
       const phoneMargin = this.tightPhoneEdges ? (this.prefs.theme === 'stone' ? 16 : 24) : 26;
       const m0 = compact ? (edge ? phoneMargin : 2) : (edge ? 34 : 12);
       // resize() sets _q = device px per cell. The margin is then rounded to a whole number of
       // device px, so the first grid line (and every one after it) starts on a pixel boundary.
-      const q = this._q;
       const snap = (u) => (q ? Math.round((u * q) / P) * P / q : u);
       const m = snap(m0);
       const W = 2 * m + n * P;
       // Phones label only the left and bottom edges; crop the unlabelled margins to a hairline.
       const cut = compact && edge ? snap(m0 - 2) : 0;
-      this.geo = { m, n, W, vx: 0, vy: cut, VW: W - cut, VH: W - cut, edge, compact };
+      this.geo = { m, n, W, vx: 0, vy: cut, VW: W - cut, VH: W - cut, edge, compact, roomPaper };
       return this.geo;
     }
 
@@ -917,7 +943,7 @@
     // What a full draw depends on besides the board cells, the last move and the history.
     _drawSig(ctx) {
       const g = ctx.g;
-      return JSON.stringify([ctx.s, g.n, g.m, g.W, g.vy, g.edge, g.compact, this.uid,
+      return JSON.stringify([ctx.s, g.n, g.m, g.W, g.vy, g.VH, g.edge, g.compact, this.uid,
         this.showZones ? this.firstMoveZones : null, this.winLine, this.portals]);
     }
 
@@ -995,7 +1021,7 @@
         // Whole-device-pixel rects: the browser has no stroke to round, so every line is the same thickness.
         const q = this._q, u = P / q;
         // Compact boards have smaller cells. Aim for half a CSS pixel, keeping at least one device pixel.
-        const t = Math.max(1, Math.round(this._dpr * (compact ? 0.5 : 1)));
+        const t = compact ? phoneLinePx(this._dpr) : Math.max(1, Math.round(this._dpr));
         const edge0 = (centre, w) => Math.floor(centre - w / 2 + 0.5 + 1e-9);
         const at0 = [], wid = [];
         for (let i = 0; i < count; i++) {
@@ -1022,10 +1048,14 @@
       // Coordinates
       if (edge) {
         const inset = compact && this.tightPhoneEdges && !paper ? 12 : m / 2;
+        const pad = g.roomPaper && this._q ? P * this._dpr / this._q : 0;
+        const numberX = pad || inset;
+        const letterY = pad ? g.vy + g.VH - pad - 9 : W - inset; // leave room for Q
+        const anchor = pad ? ' text-anchor="start"' : '';
         const t = [];
         for (let i = 0; i < n; i++) {
           const L = LETTERS[i], num = n - i;
-          t.push(`<text x="${c(i)}" y="${W - inset}">${L}</text><text x="${inset}" y="${c(i)}">${num}</text>`);
+          t.push(`<text x="${c(i)}" y="${letterY}">${L}</text><text${anchor} x="${numberX}" y="${c(i)}">${num}</text>`);
           if (!compact) t.push(`<text x="${c(i)}" y="${m / 2}">${L}</text><text x="${W - m / 2}" y="${c(i)}">${num}</text>`);
         }
         out.push(`<g fill="rgba(${inkRgb},${A.edge})" font-size="${compact ? 18 : 14}" font-weight="600" text-anchor="middle" dominant-baseline="central" font-family="Nunito,system-ui,sans-serif">${t.join('')}</g>`);
