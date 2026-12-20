@@ -711,7 +711,7 @@ export default function Room() {
   // #658 Focus Mode: the dock shrinks to the two clocks. CSS only hides things, so the clocks and the board stay mounted.
   // A player in an opening needs the dock's choice buttons, so it stays open until the opening is over.
   const [wantFocus, setFocus] = useState(false);
-  const canFocus = !phone && live && !(g!.opening && player && control);
+  const canFocus = !phone && g?.status !== 'finished' && !(g?.opening && player && control);
   const focus = canFocus && wantFocus;
   useEffect(() => { setFocus(false); }, [live, g?.gameId]);
   // Layout effect: the listener is there in the frame that shows the collapsed dock, so a quick Esc is not lost.

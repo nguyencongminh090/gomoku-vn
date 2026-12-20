@@ -14,7 +14,7 @@ body.arena-room .rdock:has(#chat-input:not(:placeholder-shown)) .rdock__btn--cli
    desktop-only bits hidden right below). */
 body.arena-room .aud__eye, body.arena-room .seatcard__turn, body.arena-room .seatcard__role { display: none; }
 @media (min-width: 769px) {
-  body.arena-room.room-side { --dock-w: clamp(240px, 100vw - (100dvh - var(--nav-h)), 640px); --dock-pad: 16px; --line: 1px solid var(--c-border); }
+  body.arena-room.room-side { --dock-w: clamp(240px, 100vw - (100dvh - var(--nav-h)), clamp(320px, 30vw, 460px)); --dock-pad: 16px; --line: 1px solid var(--c-border); }
   body.arena-room.room-side .room {
     position: relative; overflow: hidden;
     grid-template-columns: minmax(0, 1fr) var(--dock-w); grid-template-rows: minmax(0, 1fr);
@@ -154,6 +154,10 @@ body.arena-room .aud__eye, body.arena-room .seatcard__turn, body.arena-room .sea
   body.arena-room .dock-toggle:hover { color: var(--c-ink); background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface-2)); }
   body.arena-room .dock-toggle:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
   body.arena-room .dock-toggle[aria-expanded="false"] { color: var(--c-brand-text); }
+
+  /* Waiting rooms have no clocks to keep visible. The restore button sits outside the rail. */
+  body.arena-room.room-side .room--focus[data-status="none"] { grid-template-columns: minmax(0, 1fr) 0px; }
+  body.arena-room.room-side .room--focus[data-status="none"] .rail { display: none; }
 
   /* Focus Mode: only the two clocks. Everything else is hidden, not unmounted. */
   body.arena-room.room-side .room--focus { grid-template-columns: minmax(0, 1fr) 112px; }

@@ -1211,7 +1211,19 @@ test('#658 requests stay answerable in Focus Mode; opening Settings from the men
   expect(sel('[data-testid=tab-settings]')!.getAttribute('aria-selected')).toBe('true');
 });
 
-test('#658 no toggle on phones, in a player’s opening or outside a game; the next game starts expanded', async () => {
+test('#658 an empty waiting room can collapse and reopen before anyone sits', async () => {
+  h.fire('room:joined', joined({ state: 'waiting', users: [], gameState: null }));
+  await flush();
+  toggle()!.click(); await flush();
+  expect(focused()).toBe(true);
+  esc(); await flush();
+  expect(focused()).toBe(false);
+  toggle()!.click(); await flush();
+  h.fire('game:init', gameState({ gameId: 'g2' })); await flush();
+  expect(focused()).toBe(false);
+});
+
+test('#658 no toggle on phones, in a player’s opening or after a game; the next game starts expanded', async () => {
   isPhone.value = true; await flush();
   expect(toggle()).toBeNull();
   isPhone.value = false; await flush();
