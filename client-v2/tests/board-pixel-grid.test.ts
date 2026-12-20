@@ -99,3 +99,9 @@ for (const theme of ['stone', 'paper'] as const) {
     });
   });
 }
+
+test('Stone board uses the same solid background as the Room gutters', () => {
+  const { svg } = make(745, 1, 'stone', 'edge');
+  const layers = [...svg.querySelectorAll(':scope > rect')];
+  expect(layers.map(rect => rect.getAttribute('fill'))).toEqual([BoardPrefs.get().stone.bg]);
+});
