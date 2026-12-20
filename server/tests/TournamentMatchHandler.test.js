@@ -931,12 +931,13 @@ describe('TournamentMatchHandler — tmatch:chat_message', () => {
       expect(chatMsgs(s).map((m) => m.text)).toEqual(['play H8!', 'glhf']);
     }
 
-    // 3. System messages (e.g. draw offer) reach both players and spectators
+    // 3. System messages (e.g. a declined draw) reach both players and spectators
     fire(p1tab1, 'tmatch:draw_offer', { tournamentId: 't1', pairingId: 'p1' });
+    fire(p2sock, 'tmatch:draw_decline', { tournamentId: 't1', pairingId: 'p1' });
     for (const s of [p1tab1, p1tab2, p2sock, spec1, spec2]) {
       const sys = chatMsgs(s).filter((m) => m.isSystem);
       expect(sys).toHaveLength(1);
-      expect(sys[0].code).toBe('GAME_DRAW_OFFERED');
+      expect(sys[0].code).toBe('GAME_DRAW_DECLINED');
     }
 
     realChatHandler.cleanupUser(entry1.userId);
@@ -1097,7 +1098,7 @@ describe('TournamentMatchHandler — tmatch:presence', () => {
 // ---------------------------------------------------------------------------
 
 describe('TournamentMatchHandler — draw offer', () => {
-  test('a participant offering a draw broadcasts tmatch:draw_offered + a system chat line', () => {
+  test('a participant offering a draw broadcasts tmatch:draw_offered (a toast), with no chat line', () => {
     const { entry1 } = setupTournamentAndPairing();
     const io = makeIo();
     TournamentMatchHandler.startMatch(io, 't1', 'p1');
@@ -1108,8 +1109,7 @@ describe('TournamentMatchHandler — draw offer', () => {
 
     const offered = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'tmatch:draw_offered');
     expect(offered.data).toMatchObject({ pairingId: 'p1', from: entry1.userId, fromName: 'Player One' });
-    const chat = io._toEmitted['tournament-match:p1'].find((e) => e.event === 'chat:message' && e.data.code === 'GAME_DRAW_OFFERED');
-    expect(chat).toBeDefined();
+    expect(io._toEmitted['tournament-match:p1'].some((e) => e.event === 'chat:message')).toBe(false);
   });
 
   test('a non-participant offering a draw is rejected with NO_ACTIVE_MATCH', () => {

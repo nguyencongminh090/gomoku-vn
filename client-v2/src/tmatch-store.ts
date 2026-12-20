@@ -22,7 +22,7 @@ import { serverMessage, t } from './i18n';
 import { getClickMode } from './click-mode';
 import { navigate, route, tournamentMatchPath, tournamentPath } from './router';
 import { pushToast } from './shell-store';
-import { elsewhere as roomElsewhere, game as roomGame } from './room-store';
+import { elsewhere as roomElsewhere, game as roomGame, systemText } from './room-store';
 import { getClient, me, onClient, onDisconnect } from './socket';
 import { BoardRenderer, GvnSession, MovedCodec, pieceSvg, SocketClient } from './v1';
 import type {
@@ -552,8 +552,7 @@ function onInit(data: TMatchGameState & { series?: SeriesInfo | null; disconnect
   awayPlayers = new Map();
   for (const d of data.disconnected || []) {
     const text = t('room.disconnected', { name: d.playerName, seconds: d.secondsLeft });
-    awayPlayers.set(d.playerId, text);
-    say(text);
+    awayPlayers.set(d.playerId, text); // shown as a toast while they are away, not in the chat
   }
   if (awayPlayers.size && gs.status === 'ongoing') gs.status = 'interrupted';
 
@@ -745,18 +744,12 @@ onClient((c) => {
     if (!current || d.pairingId !== current.pairingId) return;
     const text = t('room.disconnected', { name: d.playerName, seconds: d.secondsLeft });
     awayPlayers.set(d.playerId, text);
-    say(text);
     if (d.timerSync) clock.sync(d.timerSync);
     syncAwayState();
   });
   c.on('tmatch:resumed', (d: { pairingId: string; playerId: string; playerName: string; timerSync?: TimerSync }) => {
     if (!current || d.pairingId !== current.pairingId) return;
     awayPlayers.delete(d.playerId);
-    if (d.playerId !== myId()) {
-      if (awayPlayers.size) say(t('sys.player_reconnected_waiting', { name: d.playerName }));
-      else if (mine()) say(t('room.reconnected'));
-      else say(t('sys.player_reconnected_resumed', { name: d.playerName }));
-    }
     if (d.timerSync) clock.sync(d.timerSync);
     syncAwayState();
   });
@@ -785,7 +778,7 @@ onClient((c) => {
   });
   c.on('chat:message', (m: ChatMsg) => {
     if (!current || !m) return;
-    if (m.isSystem) say(m.text ?? '');
+    if (m.isSystem) say(systemText(m));
     else pushChat({ sys: false, from: m.from, fromId: m.fromId, text: m.text ?? '' });
   });
   c.on('tmatch:error', (d: Coded) => {

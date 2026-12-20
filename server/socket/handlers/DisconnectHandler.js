@@ -13,6 +13,7 @@ const { snapshotFor } = require('../snapshot');
  */
 
 const logger      = require('../../utils/logger');
+const { SYS, systemChat, announceHost } = require('../system-chat');
 const roomManager = require('../../managers/RoomManager');
 const config      = require('../../config');
 const presenceCore = require('../../presence/presence-core');
@@ -164,14 +165,6 @@ function clearAbsence(uid) {
   return e;
 }
 
-/** Vietnamese fallback text for the system chat line (clients translate by code: sys.<code>). */
-const ABSENCE_TEXT = {
-  PLAYER_ABANDONED: (n) => `${n} không quay lại. Xử thua vì bỏ ván.`,
-  GAME_ABORTED_ABSENT: (n) => `${n} không quay lại khi một bên chưa kịp đi nước nào. Ván đấu huỷ, không ghi điểm.`,
-  GAME_BOTH_ABSENT: () => 'Cả hai người chơi đều mất kết nối. Ván đấu huỷ, không ghi điểm.',
-  GAME_OUTAGE_VOID: () => 'Kết nối tới máy chủ gián đoạn. Ván đấu huỷ, không ghi điểm.',
-};
-
 /** End a rated game because of absence; exactly one ending (callers checked status === 'ongoing'). */
 function endByAbsence(io, room, { winner, reason, voided, code, name }) {
   const engine = room.gameState;
@@ -189,10 +182,7 @@ function endByAbsence(io, room, { winner, reason, voided, code, name }) {
     for (const id of ab.absentAtEnd) abandonment.record(id, engine.gameId, reason);
   }
   io.to(roomId).emit('game:ended', { result: engine.result, scoreTable: room.scoreTable, scoreHistory: room.scoreHistory || [] });
-  io.to(roomId).emit('chat:message', {
-    from: null, fromId: null, text: ABSENCE_TEXT[code](name), code, vars: { name },
-    timestamp: Date.now(), isSystem: true,
-  });
+  systemChat(io, roomId, code, { name });
   // The absent seats lapse now, as the old grace expiry did (#367: they stay in the room as viewers).
   for (const id of ab.absentAtEnd) {
     clearAbsence(id);
@@ -222,7 +212,7 @@ function absenceTick(io, roomId, user) {
   const other = engine.players.find((p) => p.userId !== uid);
   const oe = other && disconnectTimers.get(other.userId);
   if (oe && oe.kind === 'absence' && oe.roomId === roomId && now - Math.max(entry.since, oe.since) >= BOTH_GONE_MS) {
-    endByAbsence(io, room, { winner: null, reason: 'both_absent', voided: true, code: 'GAME_BOTH_ABSENT', name: user.displayName });
+    endByAbsence(io, room, { winner: null, reason: 'both_absent', voided: true, code: SYS.GAME_BOTH_ABSENT, name: user.displayName });
     return;
   }
   if (entry.abortAt !== null) {
@@ -230,7 +220,7 @@ function absenceTick(io, roomId, user) {
       entry.abortAt = null;
     } else {
       if (now >= entry.abortAt) {
-        endByAbsence(io, room, { winner: null, reason: 'abort', voided: true, code: 'GAME_ABORTED_ABSENT', name: user.displayName });
+        endByAbsence(io, room, { winner: null, reason: 'abort', voided: true, code: SYS.GAME_ABORTED_ABSENT, name: user.displayName });
       }
       return;
     }
@@ -245,9 +235,9 @@ function absenceTick(io, roomId, user) {
   else entry.until = until;
   if (ab.left[uid] > 0) return;
   if (outageCovers(engine.players.map((p) => p.userId), now)) {
-    endByAbsence(io, room, { winner: null, reason: 'disconnect', voided: true, code: 'GAME_OUTAGE_VOID', name: user.displayName });
+    endByAbsence(io, room, { winner: null, reason: 'disconnect', voided: true, code: SYS.GAME_OUTAGE_VOID, name: user.displayName });
   } else {
-    endByAbsence(io, room, { winner: other ? other.userId : null, reason: 'abandon', voided: false, code: 'PLAYER_ABANDONED', name: user.displayName });
+    endByAbsence(io, room, { winner: other ? other.userId : null, reason: 'abandon', voided: false, code: SYS.PLAYER_ABANDONED, name: user.displayName });
   }
 }
 
@@ -470,20 +460,9 @@ function finalizeNormalLeave(io, roomId, user, result) {
     // countdown timer to match.
     clearReadyState(io, result.room);
     broadcastRoomUpdate(io, result.room);
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đã mất kết nối.`,
-      code: 'PLAYER_DISCONNECTED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, roomId, SYS.ROOM_PLAYER_LEFT, { name: user.displayName });
     if (result.hostTransferred) {
-      const newHost = result.room.users.get(result.room.host);
-      io.to(roomId).emit('chat:message', {
-        from: null, fromId: null,
-        text: `${newHost ? newHost.displayName : '—'} là chủ phòng mới.`,
-        code: 'ROOM_NEW_HOST', vars: { name: newHost ? newHost.displayName : '—' },
-        timestamp: Date.now(), isSystem: true,
-      });
+      announceHost(io, result.room);
     }
     broadcastLobbyUpdate(io, roomId);
   }
@@ -503,22 +482,9 @@ function finalizeSeatRelease(io, roomId, user, result) {
   const room = result.room;
   clearReadyState(io, room);
   broadcastRoomUpdate(io, room);
-  if (result.wasSeated) {
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đã mất kết nối.`,
-      code: 'PLAYER_DISCONNECTED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
-  }
+  // No chat line: they are still in the room, and a game that ended this way already announced its result.
   if (result.hostTransferred) {
-    const newHost = room.users.get(room.host);
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${newHost ? newHost.displayName : '—'} là chủ phòng mới.`,
-      code: 'ROOM_NEW_HOST', vars: { name: newHost ? newHost.displayName : '—' },
-      timestamp: Date.now(), isSystem: true,
-    });
+    announceHost(io, room);
   }
   broadcastLobbyUpdate(io, roomId);
 }
@@ -671,11 +637,7 @@ function startDisconnectGrace(io, room, user) {
   const roomUser = room.users.get(user.userId);
   if (roomUser) roomUser.presence = 'disconnected';
 
-  // No server-side chat:message here — the client's own game:interrupted
-  // handler (room-socket.js) already shows this same announcement via
-  // ChatUI.appendSystemMessage(t('room.disconnected', ...)) + a toast.
-  // Emitting both produced two near-identical lines in the chat panel for
-  // one event (TODO #47).
+  // No chat line from here: the client writes it from game:interrupted (TODO #47).
   io.to(roomId).emit('game:interrupted', {
     playerId: user.userId,
     playerName: user.displayName,
@@ -703,12 +665,7 @@ function startDisconnectGrace(io, room, user) {
         scoreTable: room.scoreTable,
         scoreHistory: room.scoreHistory || [],
       });
-      io.to(roomId).emit('chat:message', {
-        from: null, fromId: null,
-        text: `${user.displayName} không kết nối lại. Ván đấu huỷ, không ghi điểm.`,
-        code: 'PLAYER_DISCONNECT_TIMEOUT', vars: { name: user.displayName },
-        timestamp: Date.now(), isSystem: true,
-      });
+      systemChat(io, roomId, SYS.PLAYER_DISCONNECT_TIMEOUT, { name: user.displayName });
     }
 
     // #367: the game is over for them, but they stay in the room as a viewer so a
@@ -791,12 +748,6 @@ function cancelDisconnectGrace(io, socket) {
       controlling,
     });
     if (!controlling) gameControl.emitRoomControl(socket, entry.roomId, false);
-    io.to(entry.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đã kết nối lại, đang chờ đối thủ...`,
-      code: 'PLAYER_RECONNECTED_WAITING', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
     logger.debug(`[Disconnect] ${user.displayName} reconnected to room ${entry.roomId} but another player is still in grace — not resuming yet`);
     broadcastRoomUpdate(io, room);
     return true;
@@ -812,9 +763,7 @@ function cancelDisconnectGrace(io, socket) {
   // the reconnecting socket gets only game:init, which already carries timerSync, and whose client
   // handler sets status 'ongoing' + re-arms the watchdog. Rooms are in-memory only, so no pre-#398
   // tab can be mid-game on this server — no compat timer:sync kept.
-  // No server-side chat:message here either — the client's game:resumed
-  // handler already shows ChatUI.appendSystemMessage(t('room.reconnected'))
-  // + a toast. See the matching comment in startDisconnectGrace (TODO #47).
+  // A reconnect is not announced in the chat.
   socket.to(entry.roomId).emit('game:resumed', { playerId: user.userId, timerSync });
   socket.emit('game:init', {
     ...snapshotFor(socket, room.gameState.serialize()),

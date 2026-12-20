@@ -186,3 +186,26 @@ describe('mid-opening game end records provisional colours (#430)', () => {
     ]));
   });
 });
+
+test('a forbidden move ends the game and the chat line names the player (the room has no gameState by then)', () => {
+  const io = makeIo();
+  const engine = new GameEngine({
+    roomId: 'room1', boardSize: 15, walls: [], portals: [], firstMoveZones: [], winningRule: 'renju',
+    players: [{ userId: 'p1', displayName: 'An', color: 'BLACK' }, { userId: 'p2', displayName: 'Binh', color: 'WHITE' }],
+  });
+  const room = {
+    roomId: 'room1', gameState: engine, state: 'playing', host: 'p1', settings: {}, scoreTable: {}, scoreHistory: [],
+    users: new Map([['p1', { userId: 'p1', displayName: 'An', slot: 1 }], ['p2', { userId: 'p2', displayName: 'Binh', slot: 2 }]]),
+  };
+  mockRoomManager.getRoomByUser.mockReturnValue(room);
+  const s = { p1: makeSocket('p1'), p2: makeSocket('p2') };
+  for (const k of ['p1', 'p2']) GameHandler.register(io, s[k]);
+  // Black leaves a gap at x = 3, then fills it: six in a row (overline).
+  const black = [0, 1, 2, 4, 5, 3];
+  black.forEach((x, i) => {
+    s.p1.handlers['game:move2']([x, 0, `b${i}`]);
+    if (i < black.length - 1) s.p2.handlers['game:move2']([i * 2, 10, `w${i}`]);
+  });
+  expect(room.gameState).toBeNull();
+  expect(events(io, 'chat:message').filter((m) => m.code.startsWith('GAME_FORBIDDEN'))).toMatchObject([{ code: 'GAME_FORBIDDEN_OVERLINE', vars: { name: 'An' } }]);
+});

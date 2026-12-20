@@ -28,6 +28,7 @@ const { openingRecord } = require('../../managers/opening-record');
  */
 
 const logger          = require('../../utils/logger');
+const { SYS, systemChat } = require('../system-chat');
 const { onValidated } = require('../../contracts/socket');
 const { gameNoPayloadSchema, gameSwap2PlaceSchema, gameSwap2ChoiceSchema } = require('../../contracts/game');
 /** @type {any} */
@@ -47,7 +48,7 @@ const MovedCodec      = require('../../../client-v2/src/shared/js/moved-codec');
 const moveLag         = require('../../utils/move-lag'); // TEMP — TODO.md #167 measurement harness
 const attachments     = require('../attachments');
 const gameControl     = require('../game-control');
-const FORBIDDEN_CODE = { overline: 'GAME_FORBIDDEN_OVERLINE', double_three: 'GAME_FORBIDDEN_DOUBLE_THREE', double_four: 'GAME_FORBIDDEN_DOUBLE_FOUR' }; // #425
+const FORBIDDEN_CODE = { overline: SYS.GAME_FORBIDDEN_OVERLINE, double_three: SYS.GAME_FORBIDDEN_DOUBLE_THREE, double_four: SYS.GAME_FORBIDDEN_DOUBLE_FOUR }; // #425
 const NOT_CTRL_MSG = 'Ván đấu đang được điều khiển ở tab khác.';
 const {
   timerMap,
@@ -227,20 +228,11 @@ function register(io, socket) {
       // announcement of it, matching the wording already used for an agreed
       // draw (game:draw_accept below).
       if (result.forbidden) {
-        io.to(room.roomId).emit('chat:message', {
-          from: null, fromId: null,
-          text: 'Đen đi nước cấm nên thua ván.',
-          code: FORBIDDEN_CODE[result.forbidden] || 'GAME_FORBIDDEN_OVERLINE',
-          timestamp: Date.now(), isSystem: true,
-        });
+        const black = engine.players.find((p) => p.color === 'BLACK'); // only Black has forbidden moves
+        systemChat(io, room.roomId, FORBIDDEN_CODE[result.forbidden] || SYS.GAME_FORBIDDEN_OVERLINE, { name: black ? black.displayName : '—' });
       }
       if (result.draw) {
-        io.to(room.roomId).emit('chat:message', {
-          from: null, fromId: null,
-          text: 'Ván đấu hoà do bàn cờ đã đầy.',
-          code: 'GAME_DRAW_BOARD_FULL',
-          timestamp: Date.now(), isSystem: true,
-        });
+        systemChat(io, room.roomId, SYS.GAME_DRAW_BOARD_FULL);
       }
     }
   }
@@ -387,12 +379,7 @@ function register(io, socket) {
       scoreTable: room.scoreTable,
       scoreHistory: room.scoreHistory || [],
     });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đã đầu hàng.`,
-      code: 'GAME_RESIGNED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, room.roomId, SYS.GAME_RESIGNED, { name: user.displayName });
   });
 
   // ── game:draw_offer ──────────────────────────────────────────────────────
@@ -409,12 +396,6 @@ function register(io, socket) {
     }
 
     io.to(room.roomId).emit('game:draw_offered', { from: user.userId, fromName: user.displayName });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đề nghị hoà.`,
-      code: 'GAME_DRAW_OFFERED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
   });
 
   // ── game:draw_accept ─────────────────────────────────────────────────────
@@ -437,12 +418,7 @@ function register(io, socket) {
       scoreTable: room.scoreTable,
       scoreHistory: room.scoreHistory || [],
     });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: 'Ván đấu hoà theo thoả thuận.',
-      code: 'GAME_DRAW_AGREED',
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, room.roomId, SYS.GAME_DRAW_AGREED);
   });
 
   // ── game:draw_decline ────────────────────────────────────────────────────
@@ -459,12 +435,7 @@ function register(io, socket) {
     }
 
     io.to(room.roomId).emit('game:draw_declined', { by: user.userId });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} từ chối hoà.`,
-      code: 'GAME_DRAW_DECLINED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, room.roomId, SYS.GAME_DRAW_DECLINED, { name: user.displayName });
   });
 
   // ── game:undo_request ────────────────────────────────────────────────────
@@ -491,12 +462,6 @@ function register(io, socket) {
     }
 
     io.to(room.roomId).emit('game:undo_offered', { from: user.userId, fromName: user.displayName });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} xin đi lại.`,
-      code: 'GAME_UNDO_REQUESTED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
   });
 
   // ── game:undo_accept ─────────────────────────────────────────────────────
@@ -552,12 +517,6 @@ function register(io, socket) {
       });
     }
 
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đồng ý đi lại.`,
-      code: 'GAME_UNDO_ACCEPTED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
     room.lastActivity = Date.now();
   });
 
@@ -575,12 +534,7 @@ function register(io, socket) {
     }
 
     io.to(room.roomId).emit('game:undo_declined', { by: user.userId });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} từ chối đi lại.`,
-      code: 'GAME_UNDO_DECLINED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, room.roomId, SYS.GAME_UNDO_DECLINED, { name: user.displayName });
   });
 
   // ── game:request_time ────────────────────────────────────────────────────
@@ -628,12 +582,7 @@ function register(io, socket) {
         const color = player.color === 'BLACK' ? 'black' : 'white';
         timer.addTime(color, config.TIME_REQUEST_BONUS);
         io.to(room.roomId).emit('timer:sync', timer.getSync());
-        io.to(room.roomId).emit('chat:message', {
-          from: null, fromId: null,
-          text: `${user.displayName} đã dùng quyền thêm thời gian tự động (+${config.TIME_REQUEST_BONUS}s). Còn ${remaining} lần.`,
-          code: 'GAME_TIME_AUTO_BONUS', vars: { name: user.displayName, bonus: config.TIME_REQUEST_BONUS, remaining },
-          timestamp: Date.now(), isSystem: true,
-        });
+        systemChat(io, room.roomId, SYS.GAME_TIME_AUTO_BONUS, { name: user.displayName, bonus: config.TIME_REQUEST_BONUS, remaining });
       }
       return;
     }
@@ -644,12 +593,6 @@ function register(io, socket) {
       from: user.userId,
       fromName: user.displayName,
       bonus: config.TIME_REQUEST_BONUS,
-    });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} xin thêm ${config.TIME_REQUEST_BONUS} giây (đã hết lượt tự động).`,
-      code: 'GAME_TIME_REQUESTED_MANUAL', vars: { name: user.displayName, bonus: config.TIME_REQUEST_BONUS },
-      timestamp: Date.now(), isSystem: true,
     });
   });
 
@@ -689,12 +632,7 @@ function register(io, socket) {
         playerId: requesterId,
         bonus: config.TIME_REQUEST_BONUS,
       });
-      io.to(room.roomId).emit('chat:message', {
-        from: null, fromId: null,
-        text: `${user.displayName} đồng ý cho thêm ${config.TIME_REQUEST_BONUS} giây.`,
-        code: 'GAME_TIME_ACCEPTED', vars: { name: user.displayName, bonus: config.TIME_REQUEST_BONUS },
-        timestamp: Date.now(), isSystem: true,
-      });
+      systemChat(io, room.roomId, SYS.GAME_TIME_ACCEPTED, { name: user.displayName, bonus: config.TIME_REQUEST_BONUS });
     }
   });
 
@@ -722,12 +660,7 @@ function register(io, socket) {
 
     room._timeRequestPending = null;
     io.to(room.roomId).emit('game:time_declined', { by: user.userId });
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} từ chối yêu cầu xin thời gian.`,
-      code: 'GAME_TIME_DECLINED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, room.roomId, SYS.GAME_TIME_DECLINED, { name: user.displayName });
   });
 
 }
@@ -776,10 +709,7 @@ function startTimerForGame(io, room, engine, idOverride, restore) {
         engine.result = { winner: null, reason: 'disconnect' };
         handleGameEnd(io, room, { noScore: true });
         io.to(roomId).emit('game:ended', { result: engine.result, scoreTable: room.scoreTable, scoreHistory: room.scoreHistory || [] });
-        io.to(roomId).emit('chat:message', {
-          from: null, fromId: null, text: 'Kết nối tới máy chủ gián đoạn. Ván đấu huỷ, không ghi điểm.',
-          code: 'GAME_OUTAGE_VOID', vars: {}, timestamp: Date.now(), isSystem: true,
-        });
+        systemChat(io, roomId, SYS.GAME_OUTAGE_VOID);
         return;
       }
       engine.handleTimeout(timedOutPlayerId);
@@ -791,12 +721,7 @@ function startTimerForGame(io, room, engine, idOverride, restore) {
         scoreTable: room.scoreTable,
         scoreHistory: room.scoreHistory || [],
       });
-      io.to(roomId).emit('chat:message', {
-        from: null, fromId: null,
-        text: `${timedOutUser ? timedOutUser.displayName : '—'} hết thời gian!`,
-        code: 'GAME_TIMED_OUT', vars: { name: timedOutUser ? timedOutUser.displayName : '—' },
-        timestamp: Date.now(), isSystem: true,
-      });
+      systemChat(io, roomId, SYS.GAME_TIMED_OUT, { name: timedOutUser ? timedOutUser.displayName : '—' });
     },
   });
 
@@ -835,12 +760,7 @@ function finishOpening(io, room, engine, lastStone, hadOwnUndoOffer) {
   if (timer) io.to(room.roomId).emit('timer:sync', timer.getSync());
 
   const whiteP = engine.players.find(p => p.color === 'WHITE');
-  io.to(room.roomId).emit('chat:message', {
-    from: null, fromId: null,
-    text: `Khai cuộc kết thúc! ${whiteP ? whiteP.displayName : '—'} (Trắng) đi trước.`,
-    code: 'SWAP2_OPENING_DONE', vars: { name: whiteP ? whiteP.displayName : '—' },
-    timestamp: Date.now(), isSystem: true,
-  });
+  systemChat(io, room.roomId, SYS.SWAP2_OPENING_DONE, { name: whiteP ? whiteP.displayName : '—' });
 }
 
 /**
@@ -859,13 +779,8 @@ function refreshOpeningClock(room, engine, userId) {
 /** Renju: name the opening once move 3 is down (#425; via the opening path for #427). */
 function emitOpeningName(io, roomId, engine) {
   const o = engine.opening;
-  io.to(roomId).emit('chat:message', {
-    from: null, fromId: null,
-    text: o ? `Khai cuộc: ${o.name} (${o.no}).` : 'Khai cuộc tự do (free-open).',
-    code: o ? (o.group === 'indirect' ? 'GAME_OPENING_INDIRECT' : 'GAME_OPENING_DIRECT') : 'GAME_OPENING_FREE',
-    vars: o ? { name: o.name, no: o.no } : undefined,
-    timestamp: Date.now(), isSystem: true,
-  });
+  if (!o) systemChat(io, roomId, SYS.GAME_OPENING_FREE);
+  else systemChat(io, roomId, o.group === 'indirect' ? SYS.GAME_OPENING_INDIRECT : SYS.GAME_OPENING_DIRECT, { name: o.name, no: o.no });
 }
 
 /**
@@ -1004,15 +919,8 @@ function startGame(io, room) {
     _syncRoomControllers(io, roomId, [blackPlayer.userId, whitePlayer.userId]);
     broadcastRoomUpdate(io, room);
     broadcastLobbyUpdate(io, room.roomId);
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: engine.openingRule
-        ? `${engine.openingRule === 'yamaguchi' ? 'Yamaguchi' : 'Taraguchi-10'}: ${blackPlayer.displayName} cầm Đen tạm thời.`
-        : `Swap2: ${blackPlayer.displayName} đặt 3 quân mở màn.`,
-      code: engine.openingRule ? 'RENJU_OPENING_START' : 'SWAP2_PLACED_OPENING',
-      vars: engine.openingRule ? { name: blackPlayer.displayName, rule: engine.openingRule === 'yamaguchi' ? 'Yamaguchi' : 'Taraguchi-10' } : { name: blackPlayer.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    if (engine.openingRule) systemChat(io, roomId, SYS.RENJU_OPENING_START, { name: blackPlayer.displayName, rule: engine.openingRule === 'yamaguchi' ? 'Yamaguchi' : 'Taraguchi-10' });
+    else systemChat(io, roomId, SYS.SWAP2_PLACED_OPENING, { name: blackPlayer.displayName });
     logger.info(`[Game] Swap2 opening started in room ${roomId}`);
     return;
   }
@@ -1049,12 +957,7 @@ function startGame(io, room) {
   _syncRoomControllers(io, roomId, [blackPlayer.userId, whitePlayer.userId]);
   broadcastRoomUpdate(io, room);
   broadcastLobbyUpdate(io, room.roomId);
-  io.to(roomId).emit('chat:message', {
-    from: null, fromId: null,
-    text: 'Ván đấu bắt đầu! Đen đi trước.',
-    code: 'GAME_STARTED',
-    timestamp: Date.now(), isSystem: true,
-  });
+  systemChat(io, roomId, SYS.GAME_STARTED, { name: blackPlayer.displayName });
   logger.info(`[Game] Game started in room ${roomId}`);
 }
 

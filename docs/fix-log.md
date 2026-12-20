@@ -563,3 +563,4 @@
 | 2026-12-20 23:03 | #656 Retry the mobile roster on reopen after clearing a search times out | [detail](fix-log/2026-12-20-656-roster-timeout.md) |
 | 2026-12-20 23:18 | Remove the table sort control from the Rooms screen | [detail](fix-log/2026-12-20-remove-rooms-sort.md) |
 | 2026-12-20 23:51 | Bell badge clears when the list is viewed (seen state); DM badge no longer returns after reopening a loaded thread | [detail](fix-log/2026-12-20-bell-seen-state.md) |
+| 2026-12-21 00:40 | System chat lines: one syntax, one sender, no reconnect lines, fewer duplicates | [detail](fix-log/2026-12-21-system-chat-lines.md) |

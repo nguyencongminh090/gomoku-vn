@@ -9,6 +9,7 @@
  */
 
 const logger      = require('../utils/logger');
+const { SYS, systemChat } = require('./system-chat');
 const config      = require('../config');
 const roomManager = require('../managers/RoomManager');
 const TimerManager = require('../managers/TimerManager');
@@ -1480,20 +1481,10 @@ function handleReadyWindowTimeout(io, roomId) {
 
   broadcastRoomUpdate(io, room);
   if (kicked) {
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${kicked.displayName} không bấm Bắt đầu kịp thời (lần 3/3) nên bị rời khỏi vị trí.`,
-      code: 'READY_MISS_KICKED', vars: { name: kicked.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, roomId, SYS.READY_MISS_KICKED, { name: kicked.displayName });
     broadcastLobbyUpdate(io, roomId);
   } else {
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `Chưa đủ 2 người bấm Bắt đầu kịp thời (lần ${missCount}/3). Hãy bấm lại.`,
-      code: 'READY_MISS_RETRY', vars: { count: missCount },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, roomId, SYS.READY_MISS_RETRY, { count: missCount });
   }
 }
 

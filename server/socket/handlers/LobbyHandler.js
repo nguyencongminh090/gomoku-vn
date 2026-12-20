@@ -13,6 +13,7 @@ const { emitJoined } = require('../snapshot');
  */
 
 const logger      = require('../../utils/logger');
+const { SYS, systemChat } = require('../system-chat');
 const roomManager = require('../../managers/RoomManager');
 const database    = require('../../db/database');
 const attachments = require('../attachments');
@@ -202,12 +203,8 @@ function register(io, socket) {
     broadcastRoomUpdate(io, room);
     broadcastLobbyUpdate(io, room.roomId);
 
-    io.to(room.roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đã vào phòng.`,
-      code: 'ROOM_PLAYER_JOINED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    // Only a real entry: a member's page also sends room:join after a reload or a reconnect.
+    if (!result.rejoined) systemChat(io, room.roomId, SYS.ROOM_PLAYER_JOINED, { name: user.displayName });
   });
 }
 
