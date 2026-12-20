@@ -5,7 +5,7 @@ import { cellPosition } from './helpers/board';
 import { act, confirmAct } from './helpers/actions';
 
 /** #658: desktop Room = board + right dock (mock B), and Focus Mode. */
-const SIZES = [[1024, 768], [1366, 768], [1440, 900], [1920, 1080]] as const;
+const SIZES = [[1024, 768], [1366, 768], [1440, 900], [1873, 1003], [1920, 1080]] as const;
 
 async function guest(browser: Browser, actor: string, reducedMotion: 'reduce' | 'no-preference' = 'reduce') {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion });
@@ -32,7 +32,11 @@ test('dock layout, Focus Mode, clicks after recentring, requests, reconnect, rem
   const A = await guest(browser, 'A'); const B = await guest(browser, 'B'); const C = await guest(browser, 'C');
   const url = await createRoom(A.page, { wall: false });
   await joinRoom(B.page, url); await joinRoom(C.page, url);
-  await expect(toggle(A.page)).toHaveCount(0);
+  await toggle(A.page).click();
+  await expect(A.page.locator('#rail')).toBeHidden();
+  await expect(A.page.locator('#board-area-shell')).toHaveCSS('width', '1366px');
+  await A.page.keyboard.press('Escape');
+  await expect(A.page.locator('#rail')).toBeVisible();
   await sitBoth(A.page, B.page);
   await start(A.page, B.page);
   await play([A, B], 7, 7);
@@ -48,7 +52,7 @@ test('dock layout, Focus Mode, clicks after recentring, requests, reconnect, rem
     await expect.poll(async () => { const m = await box(); return m.areaH - m.board; }).toBeLessThan(22);
     let m = await box();
     expect(m).toMatchObject({ areaH: height - 56, dockRight: width, overlap: false, page: width });
-    expect(m.dock).toBeLessThanOrEqual(640);
+    expect(m.dock).toBeLessThanOrEqual(Math.min(Math.max(320, 0.3 * width), 460) + 1);
     expect(m.off).toBeLessThan(2);
     const clocks = A.page.locator('#rail .seatcard__clock');
     const positions = await clocks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
@@ -168,7 +172,7 @@ test('Renju opening keeps the dock open for the players; low time stays marked i
     return [...seen];
   });
   expect(widths.at(-1)).toBe(112);
-  expect(widths.filter((w) => w > 112 && w < 640).length).toBeGreaterThan(2);
+  expect(widths.filter((w) => w > 112 && w < 460).length).toBeGreaterThan(2);
   const low = A.page.locator('.seatcard--low .seatcard__clock');
   await expect(low).toBeVisible({ timeout: 15_000 });
   expect(await low.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
