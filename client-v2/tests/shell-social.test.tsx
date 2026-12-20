@@ -331,3 +331,131 @@ test('F586 page:set fires on route changes between lobby/rankings and room', asy
   await flush();
   expect(sockEmit).toHaveBeenCalledWith('page:set', { page: 'lobby' });
 });
+
+/** Stateful bell + DM server: read state lives here, so a badge the client only hid locally comes back on the next poll. */
+function fakeBellServer(init: { items?: any[]; dm?: number } = {}) {
+  const srv = { items: init.items ?? [], dm: init.dm ?? 0, readPosts: 0 };
+  vi.mocked(fetch).mockImplementation(async (url: any, opts: any) => {
+    const s = String(url);
+    const unread = () => srv.items.filter((n) => !n.read).length;
+    if (s === '/api/notifications/read') {
+      srv.readPosts++;
+      const { id } = JSON.parse(opts.body);
+      srv.items = srv.items.map((n) => (id == null || n.id === id ? { ...n, read: true } : n));
+      return Response.json({ unread: unread() });
+    }
+    if (s === '/api/notifications') return Response.json({ items: srv.items, unread: unread(), dmUnread: srv.dm });
+    if (s === '/api/dm/id/u2/read') { srv.dm = 0; return Response.json({ unread: 0 }); }
+    if (s === '/api/dm/id/u2') return Response.json({ with: { userId: 'u2', displayName: 'Bob' }, messages: [] });
+    if (s === '/api/dm') return Response.json({ conversations: srv.dm ? [{ with: { userId: 'u2', displayName: 'Bob' }, unread: srv.dm }] : [] });
+    if (s === '/api/friends') return Response.json({ friends: [], incoming: [], outgoing: [] });
+    if (s === '/api/challenges') return Response.json({ incoming: [], outgoing: [] });
+    return Response.json({ userId: 'u1', ratings: {}, players: [], clubs: [], minGames: 5, pagination: { page: 1, total: 0, totalPages: 1 } });
+  });
+  return srv;
+}
+const friendReq = (id: number, read = false) => ({ id, type: 'friend_request', read, createdAt: new Date().toISOString(), payload: { from: { username: `p${id}`, displayName: `P${id}` } } });
+const bell = () => document.querySelector('[data-testid=notif-bell]') as HTMLButtonElement;
+const badge = () => document.querySelector('[data-testid=notif-badge]')?.textContent ?? null;
+const unreadRows = () => document.querySelectorAll('[data-testid=notif-panel] .is-unread').length;
+const setHidden = (v: boolean) => vi.spyOn(document, 'hidden', 'get').mockReturnValue(v);
+
+test('opening the bell marks everything seen: badge stays gone after a poll, new rows stay highlighted until it closes', async () => {
+  const srv = fakeBellServer({ items: [friendReq(2), friendReq(1, true)] });
+  render(<App />, document.getElementById('app')!);
+  await shell.refreshNotifications();
+  await flush();
+  expect(badge()).toBe('1'); // not viewed yet: polling alone never marks it
+  expect(srv.readPosts).toBe(0);
+
+  bell().click();
+  await flush();
+  expect(badge()).toBeNull();
+  expect(unreadRows()).toBe(1);
+  await shell.refreshNotifications(); // a poll while open keeps the highlight
+  await flush();
+  expect([badge(), unreadRows(), srv.readPosts]).toEqual([null, 1, 1]);
+
+  bell().click();
+  await shell.refreshNotifications();
+  await flush();
+  expect(badge()).toBeNull();
+  bell().click();
+  await flush();
+  expect(unreadRows()).toBe(0);
+});
+
+test('a push while the bell is open is seen at once; in a hidden tab only when the tab is shown again', async () => {
+  const srv = fakeBellServer();
+  shell.startShellStore();
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  bell().click();
+  await flush();
+  const push = (id: number) => { srv.items = [friendReq(id), ...srv.items]; h.fire('notify:new', { ...friendReq(id), unread: 1, silent: true }); };
+  push(5);
+  await flush();
+  expect([badge(), unreadRows(), srv.readPosts]).toEqual([null, 1, 1]);
+
+  setHidden(true);
+  push(6);
+  await flush();
+  expect([badge(), srv.readPosts]).toEqual(['1', 1]);
+  setHidden(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  expect([badge(), srv.readPosts]).toEqual([null, 2]);
+});
+
+test('a failed read request leaves the badge up', async () => {
+  fakeBellServer({ items: [friendReq(1)] });
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url: any, opts: any) => (String(url) === '/api/notifications/read' ? new Response(null, { status: 500 }) : real(url, opts)));
+  render(<App />, document.getElementById('app')!);
+  bell().click();
+  await flush();
+  expect(badge()).toBe('1');
+});
+
+test('the Social #notifs view counts as seeing the notifications', async () => {
+  const srv = fakeBellServer({ items: [friendReq(1)] });
+  await preloadPage('social');
+  navigate('/social#notifs', { replace: true });
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  await flush();
+  expect(document.querySelector('.sc-notifs')).not.toBeNull();
+  expect([badge(), srv.readPosts]).toEqual([null, 1]);
+  expect(document.querySelectorAll('.sc-notifs .is-unread').length).toBe(1);
+});
+
+test.each([
+  ['reopening the thread', async () => { await shell.openDm('u2'); }],
+  ['reopening the drawer on the same thread', async () => { shell.toggleDmDrawer(true); }],
+])('DM in an already loaded thread is read on the server by %s', async (_name, reopen) => {
+  const srv = fakeBellServer();
+  await shell.openDm('u2');
+  shell.toggleDmDrawer(false);
+  srv.dm = 1;
+  h.fire('private_message:receive', { messageId: 'm9', fromUserId: 'u2', conversationWith: 'u2', text: 'yo', silent: true });
+  expect(shell.dmUnread.value).toBe(1);
+  await reopen();
+  await flush();
+  await shell.refreshNotifications(); // next poll
+  expect([srv.dm, shell.dmUnread.value]).toEqual([0, 0]);
+});
+
+test('DM arriving in the open thread of a hidden tab is read when the tab is shown', async () => {
+  const srv = fakeBellServer();
+  shell.startShellStore();
+  await shell.openDm('u2');
+  setHidden(true);
+  srv.dm = 1;
+  h.fire('private_message:receive', { messageId: 'm10', fromUserId: 'u2', conversationWith: 'u2', text: 'yo', silent: true });
+  await flush();
+  expect([srv.dm, shell.dmUnread.value]).toEqual([1, 1]);
+  setHidden(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  expect([srv.dm, shell.dmUnread.value]).toEqual([0, 0]);
+});

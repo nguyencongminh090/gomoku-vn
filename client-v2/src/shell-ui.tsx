@@ -115,7 +115,7 @@ export function ShellNavActions() {
             <div class="pbell__panel" data-testid="notif-panel">
               <div class="pbell__head">
                 <b>{t('notif.title')}</b>
-                <button type="button" class="pbell__link" disabled={nUnread === 0} onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</button>
+                <button type="button" class="pbell__link" disabled={nUnread === 0 && items.every((n) => n.read)} onClick={() => void markNotifRead(null)}>{t('notif.read_all')}</button>
               </div>
               {items.length === 0
                 ? <p class="pbell__empty">{t('notif.empty')}</p>
