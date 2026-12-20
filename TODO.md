@@ -19,4 +19,3 @@ in the detail file / fix-log).
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#654.** Remove the dead `gvn:conn` event dispatched by SocketClient (no listener in v2) `[Model: Haiku]` — [detail](docs/todo/U654-gvn-conn-dead-event.md)
 - **#655.** Replace native confirm()/alert() with the site modal (room, club, replay, puzzle editor, admin) `[Model: Sonnet]` — [detail](docs/todo/U655-native-dialogs.md)
-- **#656.** Redesign the mobile Rooms lobby with visible online avatars and compact tables (option B) `[Model: Sonnet]` — [detail](docs/todo/U656-mobile-rooms-lobby.md)
