@@ -329,7 +329,6 @@
     return `<defs>` +
       `<radialGradient id="gB${uid}" cx="36%" cy="30%" r="72%"><stop offset="0" stop-color="#6e6e6e"/><stop offset=".35" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient>` +
       `<radialGradient id="gW${uid}" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#ececea"/><stop offset="1" stop-color="#b9b9b4"/></radialGradient>` +
-      `<linearGradient id="gS${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>` +
       `<pattern id="pH${uid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="${wall}"/><rect width="2.5" height="7" fill="#000" fill-opacity=".3"/></pattern>` +
       `</defs>`;
   }
@@ -978,7 +977,6 @@
       this.svg.setAttribute('aria-label', `${n}×${n}`);
       const rx = 0; // square frame on every screen
       out.push(`<rect width="${W}" height="${W}" rx="${rx}" fill="${bg}"/>`);
-      if (!paper) out.push(`<rect width="${W}" height="${W}" rx="${rx}" fill="url(#gS${uid})"/>`);
 
       // Grid: paper = n+1 cell borders, stone = n lines through the centres. Outer lines bolder.
       const count = paper ? n + 1 : n;
