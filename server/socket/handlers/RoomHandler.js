@@ -21,6 +21,7 @@
  */
 
 const logger      = require('../../utils/logger');
+const { SYS, systemChat, announceHost } = require('../system-chat');
 const roomManager = require('../../managers/RoomManager');
 const attachments = require('../attachments');
 const gameControl = require('../game-control');
@@ -80,6 +81,7 @@ function register(io, socket) {
     }
 
     if (room) {
+      let forfeit = false;
       // Force-resign if an active game is in progress
       if (room.gameState && room.gameState.status === 'ongoing') {
         const isPlayer = room.gameState.players.some(p => p.userId === user.userId);
@@ -93,22 +95,12 @@ function register(io, socket) {
               scoreTable: room.scoreTable,
               scoreHistory: room.scoreHistory || [],
             });
-            io.to(roomId).emit('chat:message', {
-              from: null, fromId: null,
-              text: `${user.displayName} rời phòng (xử thua).`,
-              code: 'ROOM_PLAYER_LEFT_FORFEIT', vars: { name: user.displayName },
-              timestamp: Date.now(), isSystem: true,
-            });
+            forfeit = true;
           }
         }
       }
 
-      io.to(roomId).emit('chat:message', {
-        from: null, fromId: null,
-        text: `${user.displayName} đã rời phòng.`,
-        code: 'ROOM_PLAYER_LEFT', vars: { name: user.displayName },
-        timestamp: Date.now(), isSystem: true,
-      });
+      systemChat(io, roomId, forfeit ? SYS.ROOM_PLAYER_LEFT_FORFEIT : SYS.ROOM_PLAYER_LEFT, { name: user.displayName });
     }
 
     getDisconnectHandler().dropGrace(user.userId, roomId);
@@ -133,13 +125,7 @@ function register(io, socket) {
       clearReadyState(io, result.room);
       broadcastRoomUpdate(io, result.room);
       if (result.hostTransferred) {
-        const newHost = result.room.users.get(result.room.host);
-        io.to(roomId).emit('chat:message', {
-          from: null, fromId: null,
-          text: `${newHost ? newHost.displayName : '—'} là chủ phòng mới.`,
-          code: 'ROOM_NEW_HOST', vars: { name: newHost ? newHost.displayName : '—' },
-          timestamp: Date.now(), isSystem: true,
-        });
+        announceHost(io, result.room);
       }
       broadcastLobbyUpdate(io, roomId);
     }
@@ -225,12 +211,7 @@ function register(io, socket) {
     broadcastRoomUpdate(io, result.room, { settings: true });
     broadcastLobbyUpdate(io, result.room.roomId);
     if (!result.changes || !result.changes.length) return; // no-op save: nothing to announce (#286)
-    io.to(roomId).emit('chat:message', {
-      from: null, fromId: null,
-      text: 'Cài đặt phòng đã được thay đổi.',
-      code: 'ROOM_SETTINGS_CHANGED', vars: { changes: result.changes },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, roomId, SYS.ROOM_SETTINGS_CHANGED, { changes: result.changes });
   });
 
   onValidated(socket, 'room:ready', roomReadySchema, () => {
@@ -283,6 +264,7 @@ function register(io, socket) {
     clearReadyState(io, result.room);
     broadcastRoomUpdate(io, result.room);
     broadcastLobbyUpdate(io, kickedRoomId);
+    systemChat(io, kickedRoomId, SYS.ROOM_PLAYER_KICKED, { name: result.displayName });
   });
 }
 

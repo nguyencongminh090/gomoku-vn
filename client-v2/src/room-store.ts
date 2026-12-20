@@ -294,7 +294,7 @@ function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void 
       // Superseded (a snapshot, undo or swap changed the position). A refusal still has to take
       // back its own stone, but never a newer one at another cell.
       const s = board?.optimisticStone;
-      if (res?.error && s && s.x === x && s.y === y) { clearPending(); say(serverMessage(res)); }
+      if (res?.error && s && s.x === x && s.y === y) { clearPending(); warn(serverMessage(res)); }
       return;
     }
     if (err) {
@@ -311,7 +311,7 @@ function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void 
     }
     if (res?.error) {
       clearPending();
-      say(serverMessage(res));
+      warn(serverMessage(res));
       return;
     }
     // Socket.IO delivers the broadcast before its ack. A higher confirmed count proves a gap.
@@ -508,6 +508,7 @@ function settingLabel(k: string, v: unknown): string | null {
   }
 }
 
+/** Text of a system line: the server sends only a code (server/socket/system-chat.js has the house syntax). */
 export function systemText(m: ChatMsg): string {
   if (!m.code) return m.text ?? '';
   if (m.code === 'ROOM_SETTINGS_CHANGED' && Array.isArray(m.vars?.changes)) {
@@ -696,7 +697,6 @@ onClient((c) => {
   c.on('series:end', (v: SeriesView) => {
     if (!v?.score) return;
     const { name, text } = seriesScore(v);
-    if (v.reason === 'abandoned') say(t('series.end_abandoned'));
     say(v.winnerId ? t('series.end_win', { name: name(v.winnerId), score: text }) : t('series.end_tie', { score: text }));
     const swap = v.rating?.swap;
     if (swap) say(t('series.swap', { name: name(swap.winnerId), r: swap.winnerAfter }));
@@ -755,9 +755,8 @@ onClient((c) => {
   c.on('game:absent', (d: { playerName: string; abortable?: boolean }) => { // rated: the clock runs on
     if (gs) say(t(d.abortable ? 'room.absent_abortable' : 'room.absent', { name: d.playerName }));
   });
-  c.on('game:resumed', (d: { playerId?: string; timerSync?: TimerSync }) => {
+  c.on('game:resumed', (d: { timerSync?: TimerSync }) => {
     if (!gs) return;
-    if (d?.playerId !== myId() && mine()) say(t('room.reconnected'));
     setStatus('ongoing', d?.timerSync);
   });
   c.on('game:error', (d: Coded) => warn(serverMessage(d)));

@@ -439,6 +439,20 @@ describe('LobbyHandler — room:join', () => {
     expect(require('../socket/attachments').isInRoom(socket, 'room-abc')).toBe(true);
   });
 
+  test.each([[undefined, 1], [true, 0]])('chat: a new member is announced, a member coming back is not (rejoined=%s)', (rejoined, lines) => {
+    const io = makeIo();
+    const socket = makeSocket('u2', 'Bob');
+    const handlers = {};
+    socket.on = jest.fn((event, fn) => { handlers[event] = fn; });
+    mockRoomManager.joinRoom.mockReturnValue({ room: { roomId: 'room-abc', users: new Map() }, rejoined });
+
+    LobbyHandler.register(io, socket);
+    handlers['room:join']({ roomId: 'room-abc' });
+
+    const chat = (io._toEmitted['room-abc'] || []).filter((e) => e.event === 'chat:message');
+    expect(chat.map((e) => e.data.code)).toEqual(Array(lines).fill('ROOM_PLAYER_JOINED'));
+  });
+
   test('emits room:error when joinRoom fails', () => {
     const io = makeIo();
     const socket = makeSocket();

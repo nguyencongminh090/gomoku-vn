@@ -307,6 +307,18 @@ describe('#568 pause enforcement & #566 disconnect grace', () => {
     expect(h.client.acks[0]!.ev).toBe('tmatch:move2');
   });
 
+  test('chat: drop and return are not announced (a toast shows the absence); system codes are translated', () => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', makeInit());
+    h.fire('tmatch:interrupted', { pairingId: 'P1', playerId: 'u2', playerName: 'Bob', secondsLeft: 45 });
+    expect(store.awayNotices.value).toHaveLength(1);
+    h.fire('tmatch:resumed', { pairingId: 'P1', playerId: 'u2', playerName: 'Bob' });
+    expect(store.awayNotices.value).toHaveLength(0);
+    expect(store.chat.value).toEqual([]);
+    h.fire('chat:message', { isSystem: true, code: 'GAME_DRAW_DECLINED', vars: { name: 'Bob' } });
+    expect(store.chat.value).toEqual([{ sys: true, text: 'Bob declined the draw' }]);
+  });
+
   test('tmatch:init with disconnected players immediately enters interrupted state', () => {
     navigate(tournamentMatchPath('T1', 'P1'));
     h.fire('tmatch:init', makeInit({

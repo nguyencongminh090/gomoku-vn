@@ -17,7 +17,7 @@
  *
  * Two code families, two i18n namespaces:
  *   - `{ error/message: '...', code: 'X' }` (auth/room/game errors) → `err.<code>`
- *   - `{ text: '...', code: 'X', vars: {...} }` (chat:message system announcements) → `sys.<code>`
+ *   - SYS in server/socket/system-chat.js (chat:message system announcements) → `sys.<code>`
  * These must be told apart (not just unioned into one set) because a code
  * used only as a chat announcement has no reason to also exist under `err.*`,
  * and mixing the two would let a genuinely-missing key hide behind the other
@@ -103,12 +103,16 @@ function loadTranslationKeys() {
   return {
     vi: new Set(Object.keys(TRANSLATIONS.vi)),
     en: new Set(Object.keys(TRANSLATIONS.en)),
+    texts: TRANSLATIONS,
   };
 }
 
+const { SYS } = require('../socket/system-chat');
+
 describe('server error codes ↔ client i18n consistency (TODO #45)', () => {
-  const { errCodes, sysCodes } = allServerCodes();
-  const { vi, en } = loadTranslationKeys();
+  const { errCodes } = allServerCodes();
+  const sysCodes = new Set(Object.values(SYS));
+  const { vi, en, texts } = loadTranslationKeys();
 
   test('sanity: found a non-trivial number of codes and keys', () => {
     // Loose bounds — this just guards against the regex/eval silently
@@ -129,6 +133,21 @@ describe('server error codes ↔ client i18n consistency (TODO #45)', () => {
     const key = 'sys.' + code.toLowerCase();
     expect(vi.has(key)).toBe(true);
     expect(en.has(key)).toBe(true);
+  });
+
+  test.each([...sysCodes].sort())('system chat text of %s follows the house syntax and uses the same vars in vi and en', (code) => {
+    const [v, e] = [texts.vi, texts.en].map((d) => d['sys.' + code.toLowerCase()]);
+    for (const s of [v, e]) expect(s).toMatch(/^(\{name\} |[^:.!]+: )[^.!…·]+$/);
+    for (const s of [v, e]) expect(s).not.toMatch(/Đen|Trắng|Black|White/); // the Paper skin draws X and O
+    const vars = (s) => (s.match(/\{\w+\}/g) || []).sort();
+    expect(vars(v)).toEqual(vars(e));
+  });
+
+  test('system lines are sent only through system-chat.js', () => {
+    const dir = path.join(REPO_ROOT, 'server');
+    const raw = fs.readdirSync(dir, { recursive: true }).map(String)
+      .filter((f) => f.endsWith('.js') && !f.startsWith('tests') && fs.readFileSync(path.join(dir, f), 'utf8').includes('isSystem: true'));
+    expect(raw).toEqual([path.join('socket', 'system-chat.js')]);
   });
 
   test('vi and en TRANSLATIONS have the same key set (pre-existing invariant, still holds)', () => {

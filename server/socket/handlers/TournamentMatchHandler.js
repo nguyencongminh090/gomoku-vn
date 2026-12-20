@@ -34,6 +34,7 @@ const { openingRecord } = require('../../managers/opening-record');
  */
 
 const logger = require('../../utils/logger');
+const { SYS, systemChat } = require('../system-chat');
 const { onValidated } = require('../../contracts/socket');
 const T = require('../../contracts/tournament');
 const { v4: uuidv4 } = require('uuid');
@@ -1218,12 +1219,6 @@ function register(io, socket) {
     io.to(matchRoom(payload.pairingId)).emit('tmatch:draw_offered', {
       pairingId: payload.pairingId, from: user.userId, fromName: user.displayName,
     });
-    io.to(matchRoom(payload.pairingId)).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} đề nghị hoà.`,
-      code: 'GAME_DRAW_OFFERED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
   });
 
   onValidated(socket, 'tmatch:draw_accept', T.tmatchContextSchema, (payload) => {
@@ -1243,12 +1238,7 @@ function register(io, socket) {
       return;
     }
 
-    io.to(matchRoom(payload.pairingId)).emit('chat:message', {
-      from: null, fromId: null,
-      text: 'Ván đấu hoà theo thoả thuận.',
-      code: 'GAME_DRAW_AGREED',
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, matchRoom(payload.pairingId), SYS.GAME_DRAW_AGREED);
     _endMatch(io, payload.tournamentId, payload.pairingId, match.engine.result); // emits tmatch:ended itself
   });
 
@@ -1270,12 +1260,7 @@ function register(io, socket) {
     }
 
     io.to(matchRoom(payload.pairingId)).emit('tmatch:draw_declined', { pairingId: payload.pairingId, by: user.userId });
-    io.to(matchRoom(payload.pairingId)).emit('chat:message', {
-      from: null, fromId: null,
-      text: `${user.displayName} từ chối hoà.`,
-      code: 'GAME_DRAW_DECLINED', vars: { name: user.displayName },
-      timestamp: Date.now(), isSystem: true,
-    });
+    systemChat(io, matchRoom(payload.pairingId), SYS.GAME_DRAW_DECLINED, { name: user.displayName });
   });
 }
 

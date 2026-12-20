@@ -169,11 +169,19 @@ test.each(['game:init', 'room:joined'])('compact %s restores cells and move hist
   expect(sent('game:resync')).toBe(0);
 });
 
+test('chat: a player who drops gets one line; coming back adds none', () => {
+  h.fire('game:interrupted', { playerName: 'Opp', secondsLeft: 60 });
+  expect(store.chat.value.map((l) => l.text)).toEqual(['room.disconnected']);
+  h.fire('game:resumed', { playerId: 'opp' });
+  expect(store.chat.value).toHaveLength(1);
+  expect(store.game.value?.status).toBe('ongoing');
+});
+
 test('refused move takes the stone back', () => {
   board().onCellClick(7, 7);
   h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });
   expect(board().optimisticStone).toBeNull();
-  expect(store.chat.value.at(-1)?.text).toBe('no');
+  expect(store.chat.value.at(-1)?.text).toBe('⚠ no');
 });
 
 test('a refusal that arrives after another update still takes its own stone back', () => {
@@ -182,7 +190,7 @@ test('a refusal that arrives after another update still takes its own stone back
   expect(board().optimisticStone).not.toBeNull();
   h.client.acks[0]!.cb(null, { error: 'no', code: 'X' });
   expect(board().optimisticStone).toBeNull();
-  expect(store.chat.value.at(-1)?.text).toBe('no');
+  expect(store.chat.value.at(-1)?.text).toBe('⚠ no');
 });
 
 test('lost ack: one retry with the same move id, then a resync', () => {

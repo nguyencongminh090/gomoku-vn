@@ -196,7 +196,7 @@ class RoomManager extends EventEmitter {
    *
    * @param {object} userInfo  — { userId, displayName, isGuest }
    * @param {string} roomId
-   * @returns {{ room: object } | { error: string }}
+   * @returns {{ room: object, rejoined?: boolean } | { error: string }} rejoined: was already a member
    */
   joinRoom(userInfo, roomId) {
     const room = this.rooms.get(roomId);
@@ -207,7 +207,7 @@ class RoomManager extends EventEmitter {
     // Already in this room? (reconnect scenario)
     if (room.users.has(userInfo.userId)) {
       room.lastActivity = Date.now();
-      return { room };
+      return { room, rejoined: true };
     }
 
     // Already in another room?
@@ -547,7 +547,7 @@ class RoomManager extends EventEmitter {
    *
    * @param {string} hostId — userId of the host performing the kick
    * @param {string} targetId — userId of the user to kick
-   * @returns {{ room?: any, kicked?: boolean, error?: string, code?: string }}
+   * @returns {{ room?: any, kicked?: boolean, displayName?: string, error?: string, code?: string }}
    */
   kickUser(hostId, targetId) {
     const room = this._getUserRoom(hostId);
@@ -570,7 +570,8 @@ class RoomManager extends EventEmitter {
     }
 
     // Remove the user
-    const wasSeated = room.users.get(targetId).slot !== null;
+    const { slot, displayName } = room.users.get(targetId);
+    const wasSeated = slot !== null;
     room.users.delete(targetId);
     room.joinOrder = room.joinOrder.filter(id => id !== targetId);
     this.userRoomMap.delete(targetId);
@@ -580,7 +581,7 @@ class RoomManager extends EventEmitter {
     if (room.memberIds) room.memberIds.delete(targetId);
     if (room.invitedIds) room.invitedIds.delete(targetId); // F453: a kick revokes an invite's seat grant
 
-    return { room, kicked: true };
+    return { room, kicked: true, displayName };
   }
 
   // ---------------------------------------------------------------------------
