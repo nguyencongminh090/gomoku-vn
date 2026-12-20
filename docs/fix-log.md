@@ -560,3 +560,4 @@
 | 2026-12-19 01:40 | #653 follow-up: superseded move refusal still clears its stone; notify push merges into in-flight bell fetch | [detail](fix-log/2026-12-19-653-review-ack-bell.md) |
 | 2026-12-19 02:00 | Create-room dialog no longer auto-focuses the name input (mobile keyboard) | [detail](fix-log/2026-12-19-create-room-no-autofocus.md) |
 | 2026-12-20 22:50 | #656 review: phone header counts no longer run under "Mở bàn", reopened roster refreshes, no duplicate online queries | [detail](fix-log/2026-12-20-656-review-header-roster-queries.md) |
+| 2026-12-20 23:03 | #656 Retry the mobile roster on reopen after clearing a search times out | [detail](fix-log/2026-12-20-656-roster-timeout.md) |

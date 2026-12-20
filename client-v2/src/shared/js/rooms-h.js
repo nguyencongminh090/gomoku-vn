@@ -333,7 +333,8 @@
       const seq = ++roster.seq;
       const want = rule;
       roster.busy = true;
-      roster.ask = { seq, conn: connId() };
+      if (!offset && isPhone()) clearTimeout(searchTimer); // reopening can start this search before the debounce fires
+      roster.ask = { seq, conn: connId(), offset };
       const q = roster.q;
       client.emitAck('lobby:online_query', { rule, q, offset }, 5000, (err, res) => {
         if (seq !== roster.seq || want !== rule) return;
@@ -441,7 +442,12 @@
       return !!rail && global.getComputedStyle(rail).display !== 'none';
     }
     function onSearch(value) {
-      roster.q = String(value || '').trim().slice(0, 40);
+      const q = String(value || '').trim().slice(0, 40);
+      if (isPhone() && q !== roster.q) {
+        roster.seen = -1; // only a successful first page for this query can restore freshness
+        roster.seq++; // ignore the previous query even during the debounce
+      }
+      roster.q = q;
       for (const id of ['rooms-q', 'rooms-sheet-q']) { const el = $(id); if (el && el.value !== value) el.value = value; }
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => loadRoster(0), SEARCH_DEBOUNCE_MS);
@@ -453,7 +459,8 @@
       sheet.hidden = false;
       document.body.classList.add('rooms-sheet-open');
       renderRail();
-      if (roster.seen !== peopleVer) loadRoster(0); // also after paging or a search: the list starts over, the search stays
+      const loadingFirstPage = pending(roster.ask, roster.seq) && roster.ask.offset === 0;
+      if (roster.seen !== peopleVer && !loadingFirstPage) loadRoster(0);
       const close = sheet.querySelector('[data-sheet-close]');
       if (close && close.focus) close.focus();
     }

@@ -636,10 +636,13 @@ describe('#656 phone rooms lobby', () => {
   const listed = () => [...document.querySelectorAll<HTMLElement>('#rooms-sheet-list [data-user-id]')].map((e) => e.dataset.userId);
   const tap = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
   const pageOn = () => { tap('#rooms-sheet-list [data-roster-more]'); answer(people(3, 'late'), 60); };
-  const searchFor = (text: string) => {
+  const typeSearch = (text: string) => {
     const q = document.querySelector<HTMLInputElement>('#rooms-sheet-q')!;
     q.value = text;
     q.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const searchFor = (text: string) => {
+    typeSearch(text);
     vi.advanceTimersByTime(250);
     answer(people(1, text));
   };
@@ -683,6 +686,45 @@ describe('#656 phone rooms lobby', () => {
     tap('#rooms-people');
     expect(asks()).toHaveLength(n);
     expect(listed()).toHaveLength(8);
+  });
+
+  test('a late search reply during debounce cannot mark the cleared search fresh', async () => {
+    await openedSheet();
+    typeSearch('Zed');
+    vi.advanceTimersByTime(250);
+    typeSearch('');
+    answer(people(1, 'zed'));
+    expect(listed()).not.toContain('zed0');
+    tap('#rooms-sheet .vicon-btn');
+    const n = asks().length;
+    tap('#rooms-people');
+    vi.advanceTimersByTime(250);
+    expect(asks()).toHaveLength(n + 1);
+    expect(asks().at(-1)!.data).toMatchObject({ q: '', offset: 0 });
+    answer(people(2));
+    expect(listed()).toEqual(['p0', 'p1']);
+  });
+
+  test('clearing an empty search times out: reopen retries once without a presence change', async () => {
+    await openedSheet();
+    typeSearch('Zed');
+    vi.advanceTimersByTime(250);
+    asks().at(-1)!.cb(null, { users: [], matched: 0, total: 60 });
+    expect(listed()).toEqual([]);
+    typeSearch('');
+    vi.advanceTimersByTime(250);
+    asks().at(-1)!.cb(new Error('timeout'));
+    const n = asks().length;
+    const reopen = () => { tap('#rooms-sheet .vicon-btn'); tap('#rooms-people'); };
+    reopen();
+    expect(asks()).toHaveLength(n + 1);
+    expect(asks().at(-1)!.data).toEqual({ rule: 'freestyle', q: '', offset: 0 });
+    reopen(); // still pending
+    expect(asks()).toHaveLength(n + 1);
+    answer(people(2));
+    reopen(); // now fresh
+    expect(asks()).toHaveLength(n + 1);
+    expect(listed()).toEqual(['p0', 'p1']);
   });
 
   test('a refresh that failed leaves the list due: the next opening asks again', async () => {

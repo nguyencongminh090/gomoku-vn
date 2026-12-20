@@ -1,5 +1,5 @@
 # U656 — Mobile Rooms lobby, option B
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-20 on dev
 **Area:** client-v2/src/shared/js/{rooms-h,i18n}.js, client-v2/src/shared/css/rooms-h.css, client-v2/src/pages/home-rooms.ts (markup)
 **From:** User selected [mockup B](../../rooms-mobile-mockup.html) on 2026-12-20. **Depends:** —
 
@@ -31,7 +31,7 @@ the room feels empty. Controls take four rows and “Vào” gives spectators li
   tap targets, roster access, rule switching, sorting, entry and scrolling past the bottom bar.
 - Verify desktop remains unchanged and cache-bust checks pass.
 
-## Implementation (2026-12-20, `ui/rooms-mobile-b`)
+## Implementation (merged into dev at `e7a494f2`) · [Timeout reproduction](../notes/2026-12-20-656-roster-timeout.md) · [Roster recovery](../fix-log/2026-12-20-656-roster-timeout.md)
 - Phone card markup comes from a JS branch at the same 861 px breakpoint, so desktop markup is unchanged.
 - The faces use their own unfiltered query; an unfiltered first-page roster load also fills them.
 - Differs from B: state colours keep the app's meaning (green = playing, amber = waiting); CSS dividers
