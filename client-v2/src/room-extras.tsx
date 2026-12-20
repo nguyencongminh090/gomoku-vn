@@ -211,7 +211,8 @@ export function onChatLine(on: (l: store.ChatLine) => void): () => void {
 function bubblePlace(card: Element, top: boolean): { cls: string; style: Record<string, string> } {
   const r = card.getBoundingClientRect();
   const px = (n: number) => `${Math.round(n)}px`;
-  if (!isPhone.peek()) {
+  // #658: the room's desktop dock is on the right edge, where a bubble must grow inwards (as on phones).
+  if (!isPhone.peek() && !document.body.classList.contains('room-side')) {
     const b = document.getElementById('board-area-shell')?.getBoundingClientRect();
     const side = !!(b && b.width && r.right <= b.left + 1);
     return {
@@ -219,8 +220,10 @@ function bubblePlace(card: Element, top: boolean): { cls: string; style: Record<
       style: side ? { top: px(r.top + 14), left: px(r.right - 24) } : { top: px(r.bottom + 8), left: px(r.left + 12) },
     };
   }
-  return top ? { cls: 'speech speech--top', style: { top: px(r.bottom + 8), left: px(r.left + 12) } }
-    : { cls: 'speech speech--top speech--right speech--mine', style: { top: px(r.bottom + 8), right: px(window.innerWidth - r.right + 12) } };
+  // A narrow dock stacks the two cards: the bubble goes under both, or it would cover the lower clock.
+  const under = isPhone.peek() ? r.bottom : Math.max(...[...document.querySelectorAll('.seatcard')].map((c) => c.getBoundingClientRect().bottom));
+  return top ? { cls: 'speech speech--top', style: { top: px(under + 8), left: px(r.left + 12) } }
+    : { cls: 'speech speech--top speech--right speech--mine', style: { top: px(under + 8), right: px(window.innerWidth - r.right + 12) } };
 }
 
 /** A seated player's last line, next to their seat card. */
