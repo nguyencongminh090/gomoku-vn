@@ -7,10 +7,17 @@
 /* #604: v1 gap. Without touch-action the browser takes the pan on the phone stage (pointercancel) and swipe-up never
    opens the sheet. No scrolling is lost: the stage only has height when .room has nothing to scroll. */
 @media (max-width: 768px) { body.arena-room .rail > .stage { touch-action: pinch-zoom; } }
-.v2-notice, .v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
-.v2-notice:empty { display: none; }
-/* On the home screen v1's nav floats over the top of the page: a banner or notice sits below it, or it is covered. */
-body.zen-lobby.is-home #pl-shell + :is(.v2-return, .v2-notice) { position: relative; z-index: 11; top: 56px; }
+.v2-return { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 8px 16px; background: var(--c-warning-bg); color: var(--c-ink); }
+/* Room closed / not found: the connection pill's look (.status-banner, main.css). Nothing is in progress, so the dot is still.
+   max-content: a fixed box at left:50% would otherwise shrink to half the viewport and wrap on phones. */
+.status-banner { width: max-content; }
+.status-banner.v2-notice { margin: 0; }
+.status-banner.v2-notice::before { animation: none; }
+/* Both pills at once: the notice stacks past the connection pill (two lines of text at most). */
+#status-banner.visible ~ .v2-notice { top: 144px; }
+@media (max-width: 768px) { #status-banner.visible ~ .v2-notice { top: auto; bottom: calc(176px + env(safe-area-inset-bottom, 0px)); } }
+/* On the home screen v1's nav floats over the top of the page: a banner sits below it, or it is covered. */
+body.zen-lobby.is-home #pl-shell + .v2-return { position: relative; z-index: 11; top: 56px; }
 .v2-box { margin: 0; padding: 12px; background: var(--c-surface); border-radius: var(--radius-lg); }
 .v2-box p { margin: 0 0 8px; }
 .v2-box p:last-child { margin: 0; }
