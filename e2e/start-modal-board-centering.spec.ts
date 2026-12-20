@@ -12,7 +12,7 @@ import { createRoom, joinRoom, sitBoth } from './helpers/room';
  * Arena Focus (#216) replaced the drawer/bottom sheet with a `.rail` column
  * (desktop) and a one-column stack (<=768px: opponent card, board, my card,
  * tiles, panel). The invariant carries over unchanged in two shapes:
- *   - desktop: overlay stays inside the board column — zero overlap with `.rail`;
+ *   - desktop: overlay stays inside the board column — zero overlap with the right dock (#658);
  *   - phone:   overlay spans the board only — zero overlap with either player
  *     card, and it keeps the full viewport width. Checked with the chat panel
  *     minimized AND expanded (the expanded state un-pins the sticky stack).
@@ -64,22 +64,23 @@ async function geometry(page: Page) {
       rpanelLeft: rpanel.left,
       top: overlap(overlay, top),
       bottom: overlap(overlay, bottom),
-      leftColRight: Math.max(top.right, bottom.right),
+      cardsLeft: Math.min(top.left, bottom.left),
     };
   });
 }
 
 test.describe('Start Modal overlay stays over the board, not over the other room chrome', () => {
-  test('desktop: card centres on the board and the overlay clears both side columns', async ({ browser }) => {
+  test('desktop: card centres on the board and the overlay clears the dock', async ({ browser }) => {
     test.setTimeout(60_000);
     const { A, B } = await roomWithStartModal(browser, DESKTOP);
 
     const g = await geometry(A.page);
     expect(Math.abs(g.card.cx - g.canvas.cx)).toBeLessThanOrEqual(2);
-    expect(g.top.x, 'overlay must not reach into the left seatcard column').toBe(0);
-    expect(g.bottom.x, 'overlay must not reach into the left seatcard column').toBe(0);
-    expect(g.overlay.left).toBeGreaterThanOrEqual(g.leftColRight - 1);
-    expect(g.rpanelOverlap.x, 'overlay must not reach into the right panel column').toBe(0);
+    expect(g.top.x, 'overlay must not reach into the seat cards').toBe(0);
+    expect(g.bottom.x, 'overlay must not reach into the seat cards').toBe(0);
+    expect(g.overlay.left).toBe(0);
+    expect(g.overlay.right).toBeLessThanOrEqual(g.cardsLeft + 1);
+    expect(g.rpanelOverlap.x, 'overlay must not reach into the tabs panel').toBe(0);
     expect(g.overlay.right).toBeLessThanOrEqual(g.rpanelLeft + 1);
 
     await A.ctx.close();

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play3CR · Room desktop</title>
+<link rel="stylesheet" href="public/vendor/fonts/nunito/style.css">
+<link rel="stylesheet" href="public/vendor/phosphor/regular/style.css">
+<style>
+*{box-sizing:border-box}
+body{--board:calc(100dvh - 56px);margin:0;background:#1e1e1e;color:#f2f2ef;font:600 15px Nunito,sans-serif;--lime:#98cf51;--muted:#aaa;--line:1px solid #363636}
+main{display:grid;grid-template-columns:1fr var(--board) 1fr;height:var(--board)}
+figure{margin:0;height:var(--board);background:var(--board-bg)}
+figure svg{margin-inline:auto;width:var(--board)!important;height:100%!important;pointer-events:none}
+aside,section{min-width:0;min-height:0;display:flex;flex-direction:column}
+aside{container-type:inline-size;padding:0 clamp(16px,1.6vw,36px);overflow:auto}
+header,.row,button,.tabs,nav,.player,.actions,.entry{display:flex;align-items:center;gap:10px}
+header{height:56px;display:grid;grid-template-columns:1fr auto 1fr;padding:0 24px;border-bottom:var(--line)}
+.tools{justify-self:end;gap:18px}
+.leave{padding:6px 12px;border:var(--line);border-radius:5px}
+.viewers{height:56px;border-bottom:var(--line);display:flex;align-items:center;flex:none}
+.logo{font-size:24px;letter-spacing:-.8px;font-weight:750}
+em{font-style:normal;color:var(--lime)}
+i.ph{font-size:19px}
+.end{margin-left:auto}
+small,.muted,time{color:var(--muted);font-size:13px}
+button{border:0;background:none;color:var(--muted);font:inherit;cursor:pointer;justify-content:center;padding:0}
+button:hover,button[aria-pressed=true]{color:white}
+.room{padding:6px 12px;border:var(--line);background:#262626;border-radius:10px;font-size:14px}
+.room em{padding-left:12px;border-left:var(--line)}
+.room i{font-size:16px}
+.match{margin:auto 0}
+.score{justify-content:space-between;padding-bottom:22px;font-size:14px;color:#bbb}
+.score strong{color:white;font-size:21px;letter-spacing:2px}
+.player{padding:18px 0;border-top:var(--line);gap:12px}
+.player:last-child{border-bottom:var(--line)}
+.player b,.player small{display:block}
+.player b{font-weight:800}
+.avatar{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#353535;font-size:13px;font-weight:800}
+.avatar span{position:absolute;right:-4px;bottom:-3px;background:#fcfaf4;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font:700 15px Arial;color:#245ec5}
+.avatar .x{color:#d53333;font-size:19px;line-height:18px}
+.clock{font-size:clamp(30px,2.85vw,56px);letter-spacing:-1px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+.active .clock,.active small{color:var(--lime)}
+.active .avatar{background:#50761f}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:24px 0}
+.action,.seat{background:#292929;border-radius:6px;justify-content:center;height:43px;color:#ccc;font-size:14px;gap:7px}
+.seat{height:58px;color:var(--lime);margin:12px 0}
+.chat{flex:1}
+.tabs{height:56px;gap:24px;flex:none;border-bottom:var(--line)}
+.tabs button{height:100%;font-size:14px;border-bottom:2px solid transparent}
+.tabs button[aria-pressed=true]{border-color:var(--lime)}
+.log{overflow:auto;flex:1;font-size:14px}
+.event{font-size:13px;color:#aaa;text-align:center;margin:22px 0}
+p{margin:14px 0;line-height:1.55;overflow-wrap:anywhere;color:#ddd}
+p b{color:#fafafa;margin-right:7px}
+.entry{margin:14px 0 20px;border-radius:24px;background:#292929;padding:11px 15px;font-size:14px;color:#aaa}
+nav{font-size:13px;gap:5px;justify-content:space-between;min-height:52px;border-top:var(--line)}
+nav button{white-space:nowrap;padding:5px 4px;border-radius:5px}
+nav button[aria-pressed=true]{background:#353535}
+.move{padding:9px 0;border-bottom:var(--line)}
+.single main{grid-template-columns:minmax(var(--board),1fr) clamp(240px,100% - var(--board),640px)}
+.single aside{position:relative;height:100%;padding-inline:16px;border-left:var(--line)}
+.single .score{margin-top:18px}
+.single .match{margin:0}
+.single .score{padding:0 0 9px}
+.single .pair{display:grid;grid-template-columns:1fr 1fr;border-block:var(--line)}
+.single .player{border:0;display:grid;grid-template-columns:auto 1fr;padding:12px;gap:8px 12px}
+.single .player+.player{border-left:var(--line)}
+.single .clock{grid-column:span 2;margin:auto}
+.single .actions{grid-template-columns:repeat(4,1fr);padding:14px 0 0}
+.single .action{font-size:13px}
+.single .tabs{height:48px}
+.single .entry{margin:10px 0}
+.single .seat{margin:12px}
+
+@media(max-aspect-ratio: 3/2){
+.single .action{flex-direction:column;height:54px;gap:3px}
+.single aside{padding-inline:12px}
+.single .player{padding:10px 4px;gap:6px}
+.single .player b{font-size:14px}
+}
+@media(max-height:760px){
+.single .clock{font-size:30px}.single .player{padding-block:6px}.event{margin:12px 0}
+}
+@container (max-width: 390px){
+  .single .actions{grid-template-columns:1fr 1fr}
+  .single .action{flex-direction:row;height:36px;gap:6px}
+  .single .tabs{gap:10px}
+}
+@container (max-width: 300px){
+  .single .pair{display:block}
+  .single .player{display:flex;gap:10px}
+  .single .player+.player{border-left:none;border-top:var(--line)}
+  .single .clock{margin:0 0 0 auto}
+  .single .tabs{gap:8px}
+  .single .tabs .row{gap:4px;font-size:12px}
+  .single .tabs i{font-size:15px}
+}
+
+#focus[hidden]{display:none}
+#focus{position:absolute;z-index:1;top:50%;right:0;transform:translateY(-50%);width:32px;height:52px;border-radius:9px 0 0 9px;background:#292929}
+.single aside:has(#focus) .log{margin-right:22px}
+#focus:hover{background:#303030}
+#focus[aria-pressed=true]{color:var(--lime)}
+#focus i{font-size:20px}
+.single.focus main{grid-template-columns:minmax(var(--board),1fr) 112px}
+.single.focus aside{padding:0;justify-content:center}
+.focus :is(.score,.actions,.chat,nav,.player>div:not(.clock)){display:none}
+.single.focus .pair{display:block;border:0}
+.single.focus .player{display:block;padding:22px 0;text-align:center;border:0}
+.single.focus .player+.player{border-top:var(--line)}
+.single.focus .clock{font-size:32px;margin:0}
+@media(prefers-reduced-motion:no-preference){
+  .single main{transition:grid-template-columns 220ms ease-out}
+}
+</style>
+<header>
+  <div class="logo">Play<em>3CR</em></div>
+  <div class="row room">#S56 <i class="ph ph-copy muted"></i>
+    <em class="row"><i class="ph ph-handshake"></i> Luật 1 <i class="ph ph-info"></i></em>
+  </div>
+  <div class="row tools"><div class="row leave"><i class="ph ph-sign-out"></i>Rời phòng</div><i class="ph ph-list"></i></div>
+</header>
+<main></main>
+<script src="client-v2/src/shared/js/board.js"></script>
+<script>
+const moves=[[9,9],[10,9],[8,8],[10,8],[10,10],[7,7],[8,9],[10,7],[10,6],[7,9],[9,8],[11,8],[9,10],[9,7],[8,10],[7,10],[11,10],[12,10]]
+const icon=name=>'<i class="ph ph-'+name+'"></i>'
+const main=document.querySelector('main')
+const toggle=document.createElement('button')
+toggle.id='focus'
+function setFocus(on){
+  document.body.classList.toggle('focus',on)
+  toggle.innerHTML=icon(on?'caret-left':'caret-right')
+  toggle.setAttribute('aria-pressed',String(on))
+  toggle.title=on?'Mở rộng bảng bên phải (Esc)':'Tập trung · Chỉ hiện đồng hồ'
+  toggle.setAttribute('aria-label',toggle.title)
+}
+toggle.onclick=()=>setFocus(!document.body.classList.contains('focus'))
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.body.classList.contains('focus'))setFocus(false)
+})
+let renderer,side=true,waiting=false,historyOpen=false
+function render(){
+  renderer?.destroy()
+  const narrow=innerWidth-main.clientHeight<500
+  const single=side||narrow
+  document.body.classList.toggle('single',single)
+  toggle.hidden=!single||waiting
+  setFocus(!toggle.hidden&&document.body.classList.contains('focus'))
+  const board='<figure><svg aria-label="Bàn cờ 19 × 19"></svg></figure>'
+  const players=waiting?`<div class="match"><div class="pair"><div class="seat row">Ngồi vào #2</div><div class="seat row">Ngồi vào #1</div></div></div>`:`
+    <div class="match">
+      <div class="score row">Ván 3 <strong>1 – 1</strong> 1 phút</div>
+      <div class="pair">
+        <div class="player"><div class="avatar">QB<span>O</span></div><div><b>Quốc Bảo</b><small>Đối thủ</small></div><div class="clock end" aria-label="Quốc Bảo">0:35</div></div>
+        <div class="player active"><div class="avatar">MA<span class="x">×</span></div><div><b>Minh Anh</b><small>Lượt bạn</small></div><div class="clock end" aria-label="Minh Anh">0:42</div></div>
+      </div>
+      <div class="actions">${[['arrow-counter-clockwise','Lùi'],['hourglass','Xin time'],['handshake','Cầu hoà'],['flag','Đầu hàng']].map(([ic,t])=>'<div class="row action">'+icon(ic)+t+'</div>').join('')}</div>
+    </div>`
+  const viewers='<div class="row muted">'+icon('eye')+(waiting?1:4)+' đang xem</div>'
+  const chat=`<section class="chat">
+    <div class="tabs"><button data-tab="chat" aria-pressed="${!historyOpen}">Chat</button><button data-tab="moves" aria-pressed="${historyOpen}">Nước đi</button><span class="end"></span>${single?viewers:''}${icon('gear')}</div>
+    <div class="log"></div>
+    ${historyOpen?'':'<div class="entry">Bình luận…<span class="end"></span>'+icon('hand-waving')+'</div>'}
+  </section>`
+  const controls=`<nav aria-label="Mockup">${narrow?'':`<button data-mode="center" aria-pressed="${!single}">A · Giữa</button><button data-mode="side" aria-pressed="${single}">B · Dock</button>`}
+  <button class="end" data-state>${waiting?'Vào ván':'Phòng chờ'}</button></nav>`
+  main.innerHTML=single?board+'<aside>'+players+chat+controls+'</aside>':
+    '<aside>'+players+'</aside>'+board+'<aside><div class="viewers">'+viewers+'</div>'+chat+controls+'</aside>'
+  if(!toggle.hidden)main.querySelector("aside").prepend(toggle)
+  const grid=Array.from({length:19},()=>Array(19).fill(0))
+  const history=(waiting?[]:moves).map(([x,y],i)=>{
+    const color=i%2+1
+    grid[y][x]=color
+    return {x,y,color}
+  })
+  renderer=new BoardRenderer(main.querySelector('svg'),{boardSize:19})
+  renderer.setState({board:grid,moveHistory:history,lastMove:history.at(-1)||null,interactive:false})
+  renderer.resize()
+  const prefs=renderer.prefs
+  main.style.setProperty("--board-bg",prefs[prefs.theme].bg)
+  const log=main.querySelector('.log')
+  log.innerHTML=historyOpen?(waiting?'<div class="event">Chưa có nước đi</div>':history.map(({x,y,color},i)=>`<div class="move row"><small>${i+1}</small>${color===1?'Minh Anh':'Quốc Bảo'}<b class="end">${String.fromCharCode(65+x)}${19-y}</b></div>`).join('')):
+    waiting?'<div class="event">Minh Anh vào phòng</div>':
+    '<div class="event">Ván 3 bắt đầu · Minh Anh đi trước</div><p><b>Hà My</b>Hai bạn đánh nhanh thật!</p><p><b>Quốc Bảo</b>Mình gỡ nhé!</p><p><b>Minh Anh</b>Mời bạn!</p><p><b>Tuấn</b>Chặn kịp ở M9 rồi!</p>'
+  log.scrollTop=log.scrollHeight
+}
+main.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b||b===toggle)return
+  if(b.dataset.mode)side=b.dataset.mode==='side'
+  if(b.hasAttribute('data-state'))waiting=!waiting
+  if(b.dataset.tab)historyOpen=b.dataset.tab==='moves'
+  render()
+}
+window.addEventListener('resize',render)
+render()
+</script>
+</html>

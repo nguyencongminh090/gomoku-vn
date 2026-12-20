@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { confirmDialog } from '../confirm-dialog';
 import type { Armed } from '../room-extras';
 import { burst } from '../room-dom';
-import { Bubble, CONFIRM_MS, ClickModeButton, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
+import { Bubble, CONFIRM_MS, ClickModeButton, Face, Moves, Passing, Pills, QrDialog, RulesBody, ScoreHero, activeRules, buildCross, isPhone, isRated, onChatLine, useArmed } from '../room-extras';
 import { bindRoomKeyboard } from '../room-keyboard';
 import { getClickMode, setClickMode } from '../click-mode';
 import * as store from '../room-store';
@@ -68,7 +68,10 @@ function Seat({ slot, user, top }: { slot: 1 | 2; user: RoomUser | undefined; to
       </div>
       <div class="seatcard__id">
         <div class="seatcard__name" title={user.displayName}>{user.displayName}</div>
-        <div class="seatcard__meta"><span class={`ready-dot ready-dot${mod} pres-dot pres-dot--${tone} pres-dot--${glyph}`} role="img" aria-label={t(key)} title={t(key)} /></div>
+        <div class="seatcard__meta"><span class={`ready-dot ready-dot${mod} pres-dot pres-dot--${tone} pres-dot--${glyph}`} role="img" aria-label={t(key)} title={t(key)} />
+          {/* The clock sets .seatcard--turn by itself, so both texts exist and room-dock.css shows one (no render per move). */}
+          {side && <span class="seatcard__turn">{t(isMe ? 'room.your_move' : 'room.to_move')}</span>}
+          {self?.slot && !isMe && <span class="seatcard__role">{t('game.opponent_generic')}</span>}</div>
       </div>
       {isMe && r.state !== 'playing' && <button type="button" class="seatcard__stand" data-testid="stand" title={t('room.stand_up')} aria-label={t('room.stand_up')} onClick={store.stand}><Icon name="ph-regular-x" /></button>}
       {side && <div ref={text} class="seatcard__clock" data-testid={`clock-${side}`} />}
@@ -254,13 +257,14 @@ function Chat({ visible }: { visible: boolean }) {
           if (l.sys) return <div key={i} class="chat-msg chat-msg--system">{l.text}</div>;
           // The server puts the display name in `from` (ChatHandler.js); own lines are matched on it, as v1 does.
           const self = l.from === myName;
+          const named = !self || !isPhone.value; // the desktop dock lists every line as "name text"
           const sender = users.find((u) => u.userId === l.fromId);
           const seated = !!sender?.slot;
           return (
             <div key={i} class={`chat-msg chat-msg--${self ? 'self' : 'other'}${seated ? ' chat-msg--player' : ''}`}>
               {!self && <span class="chat-msg__av" aria-hidden="true"><Face user={sender ?? { displayName: l.from }} /></span>}
               <div class="chat-msg__bubble">
-                {!self && <div class="chat-msg__name">{l.from}{seated && <span class="chat-msg__tag">{t('room.player_tag')}</span>}</div>}
+                {named && <div class="chat-msg__name">{l.from}{seated && <span class="chat-msg__tag">{t('room.player_tag')}</span>}</div>}
                 <div class="chat-msg__text">{decodeChatText(l.text)}</div>
               </div>
             </div>
@@ -332,6 +336,7 @@ function Audience({ r }: { r: RoomData }) {
         {list.slice(0, 3).map((u) => <span key={u.userId} class="aud__av"><Face user={u} /></span>)}
         {list.length > 3 && <span class="aud__more">+{list.length - 3}</span>}
         <span class="aud__label" aria-hidden="true">{label}</span>
+        <span class="aud__eye" aria-hidden="true"><Icon name="ph-regular-eye" /><b>{list.length}</b></span>
       </button>
       <div class="aud-pop" id="aud-pop" hidden={!open || !list.length}>
         <div class="aud-pop__title"><Icon name="ph-regular-eye" />{label}</div>
@@ -349,14 +354,18 @@ function Audience({ r }: { r: RoomData }) {
 const openingOf = (s: RoomSettings) => s.openingRule || (s.ruleSwap2 ? 'swap2' : 'none');
 const RULES = ['freestyle', 'standard', 'caro', 'renju'];
 
+function timeControl(s: RoomSettings): string {
+  const key = ({ per_move: 'settings.timer_move_low', per_game: 'settings.timer_game_low', blitz: 'settings.timer_blitz_low' } as Record<string, string>)[s.timerMode ?? ''] ?? 'settings.timer_move_low';
+  return t(key, { n: s.timerSeconds ?? 60, inc: s.timerIncrementSeconds ?? 0 });
+}
+
 function summary(s: RoomSettings): string {
   const rules = [t(`rule.${s.winningRule || 'freestyle'}`)];
   if (s.ruleWall) rules.push(t('room.rule_wall'));
   if (s.rulePortal) rules.push(t('room.rule_portal'));
   if (s.ruleSwap2) rules.push('Swap2');
   if (s.openingRule) rules.push(t(`rule.opening_${s.openingRule}`));
-  const key = ({ per_move: 'settings.timer_move_low', per_game: 'settings.timer_game_low', blitz: 'settings.timer_blitz_low' } as Record<string, string>)[s.timerMode ?? ''] ?? 'settings.timer_move_low';
-  return t('settings.summary', { board: `${s.boardSize}×${s.boardSize}`, rules: rules.join(', '), timer: t(key, { n: s.timerSeconds ?? 60, inc: s.timerIncrementSeconds ?? 0 }) });
+  return t('settings.summary', { board: `${s.boardSize}×${s.boardSize}`, rules: rules.join(', '), timer: timeControl(s) });
 }
 
 /** A save not yet echoed by the server; a second change made before the echo builds on it, not on the old set. */
@@ -636,12 +645,38 @@ function TopBar({ r, rated, locked, canInvite, url, onLeave, onInvite, onSetting
   );
 }
 
+// ── Desktop right dock (#658, mock B): score line and Focus Mode ────────────
+
+/** Round, head-to-head of the two seats, time control. The line opens the crosstable (ScoreHero), which has no other place on desktop. */
+function DockHead({ r, left, right, live, children }: { r: RoomData; left: RoomUser | undefined; right: RoomUser | undefined; live: boolean; children: ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  const log = r.gameLog ?? [];
+  const { rows, cells } = buildCross(r);
+  if (!live && !log.length && !rows.length) return null;
+  const last = log[log.length - 1]?.n ?? log.length; // the log is capped: its length is not the round
+  const cell = left && right ? cells.get(`${left.userId}|${right.userId}`) : undefined;
+  return (
+    <>
+      <button type="button" class="dock-head" data-testid="dock-head" aria-expanded={open} aria-controls="dock-score" title={t('room.score_title')} onClick={() => setOpen(!open)}>
+        <span>{t('room.game_no', { n: live ? last + 1 : Math.max(1, last) })}</span>
+        <b>{cell?.w ?? 0} – {cell?.l ?? 0}</b>
+        <span>{timeControl(r.settings)}</span>
+      </button>
+      <div id="dock-score" class="dock-score" hidden={!open}>{children}</div>
+    </>
+  );
+}
+
+/** Esc leaves Focus Mode, unless it has something nearer to close: a dialog, the menu or the rules. Capture: runs before they close. */
+const ESC_FIRST = '.modal-overlay [role="dialog"], .modal-overlay[role="dialog"], #room-menu:not([hidden]), #rules-pop:not([hidden])';
+
 // ── Page (= room.html) ──────────────────────────────────────────────────────
 
 type Tab = 'moves' | 'chat' | 'people' | 'settings';
 
 export default function Room() {
   const host = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
   const reacts = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>('chat');
@@ -653,16 +688,44 @@ export default function Room() {
   // room-arena.css is written against this body class, and the room has its own bar instead of the site's (app.tsx).
   useLayoutEffect(() => {
     const body = document.body.classList;
-    body.add('arena-room');
+    body.add('arena-room', 'room-side');
     body.remove('pl', 'pshell', 'zen-lobby', 'is-home');
-    return () => { body.remove('arena-room', 'stage-sheet-open'); body.add('pl', 'pshell'); };
+    return () => { body.remove('arena-room', 'room-side', 'stage-sheet-open'); body.add('pl', 'pshell'); };
   }, []);
   useEffect(() => store.mountBoard(host.current!), []);
+  // The gutters beside the board take the board's own colour.
+  useLayoutEffect(() => {
+    const paint = () => { const p = (window as any).BoardPrefs.get(); main.current!.style.setProperty('--board-bg', p[p.theme].bg); };
+    paint();
+    window.addEventListener('boardprefschange', paint);
+    return () => window.removeEventListener('boardprefschange', paint);
+  }, []);
   useEffect(bindRoomKeyboard, []);
   useEffect(() => store.bindReactions((kind) => burst(reacts.current!, kind)), []);
   const phone = isPhone.value;
   const open = phone && sheetOpen;
-  const chatVisible = tab === 'chat' && (!phone || open);
+  const g = store.game.value;
+  const player = !!g?.players.some((p) => p.userId === myId());
+  const live = !!g && g.status !== 'finished';
+  const control = store.controlling.value;
+  // #658 Focus Mode: the dock shrinks to the two clocks. CSS only hides things, so the clocks and the board stay mounted.
+  // A player in an opening needs the dock's choice buttons, so it stays open until the opening is over.
+  const [wantFocus, setFocus] = useState(false);
+  const canFocus = !phone && live && !(g!.opening && player && control);
+  const focus = canFocus && wantFocus;
+  useEffect(() => { setFocus(false); }, [live, g?.gameId]);
+  // Layout effect: the listener is there in the frame that shows the collapsed dock, so a quick Esc is not lost.
+  useLayoutEffect(() => {
+    if (!focus) return undefined;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector(ESC_FIRST)) setFocus(false); };
+    window.addEventListener('keydown', key, true);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      const moves = document.getElementById('tab-moves'); // a hidden list loses its scroll position
+      if (moves) moves.scrollTop = moves.scrollHeight;
+    };
+  }, [focus]);
+  const chatVisible = tab === 'chat' && (phone ? open : !focus);
   const seen = useRef(chatVisible);
   seen.current = chatVisible;
   useEffect(() => onChatLine((l) => { if (!l.sys && !seen.current) setUnread((n) => n + 1); }), []);
@@ -684,10 +747,6 @@ export default function Room() {
     const release = lockBack(() => { dismissToast(hint); hint = pushToast({ kind: 'info', text: t('v2.back_locked') }); });
     return () => { release(); dismissToast(hint); };
   }, [joined]);
-  const g = store.game.value;
-  const player = !!g?.players.some((p) => p.userId === myId());
-  const live = !!g && g.status !== 'finished';
-  const control = store.controlling.value;
   const seats = ([1, 2] as const).map((s) => r?.users.find((u) => u.slot === s));
   // = room-ui.js renderPlayerCards: the opponent on top, you at the bottom (a spectator: seat #2, then #1).
   const mySlot = r?.users.find((u) => u.userId === myId())?.slot;
@@ -719,19 +778,22 @@ export default function Room() {
       )}
       <TopBar r={r} rated={!!r && isRated(r, live ? g!.rated : undefined)} locked={locked} canInvite={!!r && r.hostId === myId() && !me.value?.isGuest} url={url}
         onLeave={async () => { if (!(live && player && control) || await confirmDialog({ title: t('room.leave_title'), message: t('room.confirm_leave'), confirmLabel: t('room.leave_btn'), danger: true })) store.leaveRoom(); }}
-        onInvite={() => setInviting(true)} onQr={() => setQr(true)} onSettings={() => { setTab('settings'); if (phone) setSheetOpen(true); }} />
-      <main class="room v2-room" role="main" data-status={g?.status ?? 'none'} data-controlling={String(control)} data-locked={String(locked)}>
+        onInvite={() => setInviting(true)} onQr={() => setQr(true)} onSettings={() => { setTab('settings'); setFocus(false); if (phone) setSheetOpen(true); }} />
+      <main ref={main} class={`room v2-room${focus ? ' room--focus' : ''}`} role="main" data-status={g?.status ?? 'none'} data-controlling={String(control)} data-locked={String(locked)}>
         <section class="board-area-shell" id="board-area-shell">
           <div ref={host} class="board-area" id="board-area" />
           {r && <StartModal r={r} seats={seats} />}
         </section>
 
-        <aside class="rail" id="rail" aria-label={t('room.tab_moves')}>
+        <aside class="rail" id="rail" data-tab={tab} aria-label={t('room.tab_moves')}>
           {r && <Seat key="top" slot={order[0]!} user={seats[order[0]! - 1]} top />}
           <div class="scorecard" id="scorecard">
-            <div class="scorecard__title">{t('room.tab_scores')}</div>
-            {!phone && hero}
-            <p class="scorecard__empty">{t('room.score_empty')}</p>
+            {!phone && r && (
+              <DockHead r={r} left={seats[order[0]! - 1]} right={seats[order[1]! - 1]} live={live}>
+                {hero}
+                <p class="scorecard__empty">{t('room.score_empty')}</p>
+              </DockHead>
+            )}
           </div>
 
           <div class="rpanel">
@@ -778,9 +840,16 @@ export default function Room() {
             </div>
           )}
         </aside>
+        {canFocus && (
+          <button type="button" id="dock-toggle" class="dock-toggle" data-testid="dock-toggle" aria-expanded={!focus} aria-controls="rail"
+            title={t(focus ? 'room.dock_restore' : 'room.dock_focus')} aria-label={t(focus ? 'room.dock_restore' : 'room.dock_focus')} onClick={() => setFocus(!focus)}>
+            <Icon name={focus ? 'ph-regular-caret-left' : 'ph-regular-caret-right'} />
+          </button>
+        )}
         {open && <div class="rsheet-scrim" id="rsheet-scrim" data-testid="sheet-scrim" onClick={() => setSheetOpen(false)} />}
       </main>
-      {r && (
+      {/* On desktop the chat sits under the cards: a bubble would repeat the line and cover the buttons. */}
+      {r && (phone || !(focus || chatVisible)) && (
         <div class="speech-layer" id="speech-layer" aria-hidden="true">
           <Bubble userId={seats[order[0]! - 1]?.userId ?? ''} top decode={decodeChatText} />
           <Bubble userId={seats[order[1]! - 1]?.userId ?? ''} top={false} decode={decodeChatText} />

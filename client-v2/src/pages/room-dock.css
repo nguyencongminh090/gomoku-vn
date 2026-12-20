@@ -7,3 +7,196 @@ body.arena-room .rdock__btn--click[data-hint]::after {
 }
 /* While typing, #btn-send comes back (room-arena.css): the switch gives its place up, so the field keeps its width. */
 body.arena-room .rdock:has(#chat-input:not(:placeholder-shown)) .rdock__btn--click { display: none; }
+
+/* ── #658 Desktop: the board fills the height under the nav, everything else is one dock on the right (mock B,
+   room-desktop-mockup.html). Scoped to .room-side, the body class only room.tsx sets: room-arena.css is shared with the
+   tournament match page, which keeps its own desktop layout. Phones are untouched (nothing here below 769px but the two
+   desktop-only bits hidden right below). */
+body.arena-room .aud__eye, body.arena-room .seatcard__turn, body.arena-room .seatcard__role { display: none; }
+@media (min-width: 769px) {
+  body.arena-room.room-side { --dock-w: clamp(240px, 100vw - (100dvh - var(--nav-h)), 640px); --dock-pad: 16px; --line: 1px solid var(--c-border); }
+  body.arena-room.room-side .room {
+    position: relative; overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) var(--dock-w); grid-template-rows: minmax(0, 1fr);
+    gap: 0; padding: 0; background: var(--board-bg, var(--c-bg));
+  }
+  body.arena-room.room-side .room::before { display: none; }
+  body.arena-room.room-side .board-area-shell { grid-area: 1 / 1; margin: 0; }
+  body.arena-room.room-side .gboard { box-shadow: none; outline: 0; }
+  body.arena-room.room-side .rail > .stage { grid-area: auto; position: absolute; inset: 0 var(--dock-w) 0 0; }
+  body.arena-room.room-side .rail[data-tab="chat"] .stage__fly { display: none; } /* the open chat already shows the line */
+
+  /* The dock: score line, seats (rows 2-3), actions, tabs + pane, comment field. It stays position: static: the stage inside
+     it is placed against .room, over the board. Its width is fixed while the column grows back, so reopening
+     reveals it instead of reflowing it. */
+  body.arena-room.room-side .rail {
+    grid-area: 1 / 2; box-sizing: border-box; width: var(--dock-w); container-type: inline-size;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, max-content) minmax(120px, 1fr) max-content; gap: 0;
+    padding: 0 var(--dock-pad); overflow: hidden auto;
+    background: var(--c-surface); border-left: var(--line);
+  }
+
+  /* Score line */
+  body.arena-room.room-side .scorecard { grid-area: 1 / 1 / 2 / 3; margin: 0; padding: 0; overflow: visible; background: none; }
+  body.arena-room.room-side .dock-head {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 0;
+    border: 0; background: none; color: var(--c-ink-2); font: inherit; font-size: 14px; line-height: 1.25; text-align: left; cursor: pointer;
+  }
+  body.arena-room.room-side .dock-head b { color: var(--c-ink); font-size: 21px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  body.arena-room.room-side .dock-head span:last-child { text-align: right; }
+  body.arena-room.room-side .dock-head:hover { color: var(--c-ink); }
+  body.arena-room.room-side .dock-head:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+  body.arena-room.room-side .dock-score { max-height: 36dvh; overflow: auto; border-top: var(--line); }
+  body.arena-room.room-side .dock-score[hidden] { display: none; }
+  body.arena-room.room-side .scorecard .score-games, body.arena-room.room-side .scorecard .score-hero__p { display: revert; }
+  body.arena-room.room-side .scorecard .score-hero__p { display: flex; }
+
+  /* The two seats, side by side */
+  body.arena-room.room-side .seatcard {
+    grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; gap: 8px 12px; margin: 0; padding: 12px;
+    border: 0; border-block: var(--line); border-radius: 0; background: none;
+  }
+  body.arena-room.room-side .seatcard--top { grid-area: 2 / 1; padding-left: 0; }
+  body.arena-room.room-side .seatcard--bottom { grid-area: 2 / 2; padding-right: 0; border-left: var(--line); }
+  body.arena-room.room-side .seatcard--empty { grid-template-columns: minmax(0, 1fr); }
+  body.arena-room.room-side .seatcard__sit { min-height: 52px; min-width: 0; }
+  body.arena-room.room-side .seatcard--empty > .seatcard__seat, body.arena-room.room-side .seatcard--empty > .seatcard__empty { text-align: center; }
+  body.arena-room.room-side .seatcard__av { width: 36px; height: 36px; }
+  body.arena-room.room-side .seatcard__piece { width: 18px; height: 18px; }
+  body.arena-room.room-side .seatcard__meta { min-width: 0; color: var(--c-ink-2); font-size: 13px; white-space: nowrap; }
+  body.arena-room.room-side .seatcard__role { display: inline; overflow: hidden; text-overflow: ellipsis; }
+  body.arena-room.room-side .seatcard--turn .seatcard__turn { display: inline; overflow: hidden; text-overflow: ellipsis; color: var(--c-brand-text); }
+  body.arena-room.room-side .seatcard--turn .seatcard__role { display: none; }
+  body.arena-room.room-side .seatcard__clock {
+    grid-column: 1 / -1; justify-self: center; min-width: 0; padding: 0 10px; background: none; color: var(--c-ink);
+    font-size: clamp(30px, 2.85vw, 56px); line-height: 1.2; letter-spacing: -1px; text-align: center;
+  }
+  /* Running clock: colour plus the bar under it; low time keeps the filled red box. */
+  body.arena-room.room-side .seatcard--turn .seatcard__clock { background: none; color: var(--c-brand-text); box-shadow: inset 0 -3px 0 currentColor; border-radius: 0; }
+  body.arena-room.room-side .seatcard--low .seatcard__clock { background: var(--c-danger-fill); color: var(--c-on-danger); box-shadow: none; border-radius: var(--radius); }
+
+  /* Actions and opening choices */
+  body.arena-room.room-side .game-controls { grid-area: 4 / 1 / 5 / 3; grid-auto-flow: column; grid-template-columns: none; gap: 7px; margin: 0; padding: 14px 0 0; }
+  body.arena-room.room-side .game-controls .act { min-height: 44px; background: var(--c-surface-2); border-radius: 6px; }
+  body.arena-room.room-side .game-controls .swap2-hint { background: none; padding-block: 4px; }
+
+  /* Tabs, with viewers and the gear on the same line */
+  body.arena-room.room-side .rpanel { grid-area: 5 / 1 / 6 / 3; margin: 0; padding: 0; border: 0; box-shadow: none; background: none; }
+  body.arena-room.room-side .rsheet .sidebar-tabs { gap: 24px; min-height: 48px; padding: 0; align-items: stretch; background: none; border-bottom: var(--line); box-shadow: none; }
+  body.arena-room.room-side .rsheet .tab-btn { flex: none; min-height: 48px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--c-ink-2); font-size: 14px; overflow: visible; }
+  body.arena-room.room-side .rsheet .tab-btn:hover, body.arena-room.room-side .rsheet .tab-btn--active { color: var(--c-ink); }
+  body.arena-room.room-side .rsheet .tab-btn--active { box-shadow: inset 0 -2px 0 var(--c-brand-text); }
+  body.arena-room.room-side .rsheet .sidebar-tabs > .tab-btn[data-tab]::before, body.arena-room.room-side .rsheet .sidebar-tabs > .tab-btn[data-tab]::after { content: none; }
+  body.arena-room.room-side .rsheet .tab-btn[data-tab="tab-settings"] { flex: 0 0 32px; margin-left: auto; }
+  body.arena-room.room-side .rsheet .tab-btn[data-tab="tab-settings"] > .icon { width: 19px; height: 19px; }
+  body.arena-room.room-side .rsheet .tab-content--active { background: none; border-radius: 0; }
+  body.arena-room.room-side:has(.dock-toggle) .tab-content--active { margin-right: 22px; }
+  body.arena-room.room-side .rail #tab-settings { padding: 12px 0; }
+  body.arena-room.room-side .rail .moves-grid { padding: 10px 0; }
+
+  body.arena-room.room-side .rail > .rdock { display: contents; }
+  body.arena-room.room-side .rdock > .aud { grid-area: 5 / 1 / 6 / 3; place-self: start end; z-index: 2; height: 48px; margin-right: 40px; padding: 0 4px; border: 0; color: var(--c-ink-2); }
+  body.arena-room.room-side .rdock > .aud > :is(.aud__live, .aud__av, .aud__more) { display: none; }
+  body.arena-room.room-side .aud__eye { order: -1; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  body.arena-room.room-side .aud__eye .icon { width: 19px; height: 19px; }
+  body.arena-room.room-side .aud__eye b { display: none; font-weight: 700; }
+  body.arena-room.room-side .aud__label { margin-left: 7px; font-weight: 600; }
+  body.arena-room.room-side .aud-pop { grid-area: 5 / 1 / 6 / 3; position: relative; inset: auto; place-self: start end; margin-top: 50px; max-width: 100%; }
+
+  /* Chat: plain "name text" lines */
+  body.arena-room.room-side .rsheet .chat-messages { padding: 10px 0; }
+  body.arena-room.room-side .rsheet .chat-msg { display: block; max-width: none; margin: 0 0 10px; }
+  body.arena-room.room-side .rsheet .chat-msg--system { text-align: center; font-style: normal; font-size: 13px; padding: 2px 0; }
+  body.arena-room.room-side .rsheet .chat-msg :is(.chat-msg__av, .chat-msg__tag) { display: none; }
+  body.arena-room.room-side .rsheet .chat-msg .chat-msg__bubble { display: block; max-width: none; padding: 0; background: none; color: var(--c-ink); border-radius: 0; }
+  body.arena-room.room-side .rsheet .chat-msg__name { display: inline; margin-right: 7px; color: var(--c-ink); font-size: 14px; font-weight: 800; }
+  body.arena-room.room-side .rsheet .chat-msg__text { display: inline; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+
+  /* Comment field, on the Chat tab only */
+  body.arena-room.room-side .rdock > .chat-input { grid-area: 6 / 1 / 7 / 3; margin: 10px 52px 16px 0; }
+  body.arena-room.room-side .rdock > #btn-react { grid-area: 6 / 2; place-self: start end; margin-top: 10px; }
+  body.arena-room.room-side .rail:not([data-tab="chat"]) > .rdock > :is(.chat-input, #btn-react) { display: none; }
+
+  body.arena-room.room-side .gtoasts { top: 54px; left: 0; right: 0; }
+  body.arena-room.room-side .speech { max-width: min(280px, calc(var(--dock-w) - 24px)); }
+
+  /* Compact docks */
+  @container (max-width: 390px) {
+    body.arena-room.room-side .game-controls:has(.act:nth-child(3)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.arena-room.room-side .game-controls .act { min-height: 38px; }
+    body.arena-room.room-side .game-controls .swap2-choice { grid-auto-flow: row; }
+    body.arena-room.room-side .rsheet .sidebar-tabs { gap: 14px; }
+    body.arena-room.room-side .aud__label { display: none; }
+    body.arena-room.room-side .aud__eye b { display: inline; }
+    body.arena-room.room-side .seatcard { column-gap: 8px; padding-inline: 6px; }
+    body.arena-room.room-side .seatcard__av { width: 32px; height: 32px; }
+    body.arena-room.room-side .seatcard__meta { gap: 5px; }
+    body.arena-room.room-side .dock-head { font-size: 13px; }
+    body.arena-room.room-side .rail .moves-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* Too narrow for two clocks side by side: one seat per line, the clock at its end */
+  @container (max-width: 300px) {
+    body.arena-room.room-side .seatcard { grid-template-columns: auto minmax(0, 1fr) auto auto; padding: 8px 0; }
+    body.arena-room.room-side .seatcard--empty { grid-template-columns: minmax(0, 1fr); }
+    body.arena-room.room-side .seatcard--top { grid-area: 2 / 1 / 3 / 3; border-bottom: 0; }
+    body.arena-room.room-side .seatcard--bottom { grid-area: 3 / 1 / 4 / 3; border-left: 0; }
+    body.arena-room.room-side .seatcard__clock { grid-column: 4; font-size: clamp(24px, 10.5cqi, 30px); padding: 0 4px; }
+  }
+
+  /* ‹ › halfway down the right edge. No translate: the shared button:active transform would replace it, and the button
+     would jump from under the pointer between press and release (the click was lost). */
+  body.arena-room .dock-toggle {
+    position: absolute; z-index: 8; top: calc(50% - 26px); right: 0;
+    display: grid; place-items: center; width: 32px; height: 52px; padding: 0;
+    border: 1px solid var(--c-border); border-right: 0; border-radius: 9px 0 0 9px; background: var(--c-surface-2); color: var(--c-ink-2); cursor: pointer;
+  }
+  body.arena-room .dock-toggle .icon { width: 20px; height: 20px; }
+  body.arena-room .dock-toggle:hover { color: var(--c-ink); background: color-mix(in srgb, var(--c-ink) 8%, var(--c-surface-2)); }
+  body.arena-room .dock-toggle:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+  body.arena-room .dock-toggle[aria-expanded="false"] { color: var(--c-brand-text); }
+
+  /* Focus Mode: only the two clocks. Everything else is hidden, not unmounted. */
+  body.arena-room.room-side .room--focus { grid-template-columns: minmax(0, 1fr) 112px; }
+  body.arena-room.room-side .room--focus .rail {
+    width: 100%; padding: 0; overflow: visible;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  }
+  body.arena-room.room-side .room--focus :is(.scorecard, .game-controls, .rsheet, .rail > .rdock, .rail > .stage, .seatcard > :not(.seatcard__clock)) { display: none; }
+  body.arena-room.room-side .room--focus .seatcard { display: block; min-height: 0; padding: 22px 0; border: 0; text-align: center; }
+  body.arena-room.room-side .room--focus .seatcard--top { grid-area: 2 / 1; }
+  body.arena-room.room-side .room--focus .seatcard--bottom { grid-area: 3 / 1; border-top: var(--line); }
+  body.arena-room.room-side .room--focus .seatcard__clock { display: inline-block; padding: 0 4px; font-size: 32px; }
+  /* A request still has to be answered: it sits under the clocks, never over the board. Lines that only inform wait for the dock. */
+  body.arena-room.room-side .room--focus .rpanel { display: contents; }
+  body.arena-room.room-side .room--focus .gtoasts {
+    position: static; grid-area: 4 / 1; justify-content: safe end; margin: 0 4px 8px;
+    overflow-y: auto; pointer-events: auto;
+  }
+  body.arena-room.room-side .room--focus .gtoasts > div { flex: none; }
+  body.arena-room.room-side .room--focus .gtoast { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 4px; }
+  body.arena-room.room-side .room--focus .gtoast__t { flex: 1 0 100%; font-size: 12px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+  body.arena-room.room-side .room--focus .gtoast__btn--text { padding: 0 6px; font-size: 12px; white-space: normal; }
+  body.arena-room.room-side .room--focus .gtoast:not(:has(button)) { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1099px) { body.arena-room.room-side { --dock-pad: 12px; } }
+@media (min-width: 769px) and (max-height: 760px) {
+  body.arena-room.room-side .seatcard { padding-block: 6px; row-gap: 4px; }
+  body.arena-room.room-side .seatcard__clock { font-size: 30px; }
+  body.arena-room.room-side .dock-head { min-height: 44px; }
+  body.arena-room.room-side .room--focus .gtoast > .icon { display: none; }
+}
+/* The open crosstable pushes the tabs down to ‹ ›: the dock leaves the button a lane */
+@media (min-width: 769px) {
+  body.arena-room.room-side:has(.dock-toggle[aria-expanded="true"]) .rail:has(.dock-score:not([hidden])) { padding-right: 42px; }
+}
+/* A landscape phone: ‹ › has no free spot halfway down, same lane */
+@media (min-width: 769px) and (max-height: 520px) {
+  body.arena-room.room-side:has(.dock-toggle[aria-expanded="true"]) .rail { padding-right: 42px; }
+  body.arena-room.room-side:has(.dock-toggle) .tab-content--active { margin-right: 0; }
+  body.arena-room.room-side .room--focus .seatcard--bottom { padding-bottom: 0; }
+  body.arena-room.room-side .room--focus .seatcard--top { padding-top: 0; }
+}
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+  body.arena-room.room-side .room { transition: grid-template-columns 220ms ease-out; }
+}

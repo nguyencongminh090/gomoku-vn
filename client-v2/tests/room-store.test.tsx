@@ -964,6 +964,8 @@ test('rules of the table and the rated badge', async () => {
 });
 
 test('chat on the stage: a player’s line by their seat, a spectator’s passes over the board', async () => {
+  (document.querySelector('[data-testid=tab-moves]') as HTMLElement).click(); // desktop: bubbles stand in for a chat out of sight (#658)
+  await flush();
   h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'gg &lt;3' });
   h.fire('chat:message', { from: 'Zed', fromId: 'zed', text: 'hay' });
   await flush();
@@ -1125,4 +1127,129 @@ test('#655: leaving a live game asks in the site modal (no native confirm); Canc
   await answerConfirm(flush);
   expect([confirmOpen(), sent('room:leave')]).toEqual([false, 1]);
   native.mockRestore();
+});
+
+// ── #658 desktop right dock and Focus Mode ──────────────────────────────────
+
+const sel = (s: string) => document.querySelector(s) as HTMLElement | null;
+const toggle = () => sel('[data-testid=dock-toggle]');
+const focused = () => !!sel('main.room--focus');
+const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+test('#658 Focus Mode: ‹ › and Esc toggle it; clocks, board and the chosen tab survive and stay live', async () => {
+  sel('[data-testid=tab-moves]')!.click();
+  await flush();
+  const nodes = () => ['[data-testid=clock-black]', '[data-testid=clock-white]', '#game-canvas', '#moves-grid'].map(sel);
+  const before = nodes();
+  expect(toggle()!.getAttribute('aria-expanded')).toBe('true');
+  toggle()!.click();
+  await flush();
+  expect(focused()).toBe(true);
+  expect(toggle()!.getAttribute('aria-expanded')).toBe('false');
+  moved(7, 7, 1);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(sel('[data-testid=clock-white]')!.textContent).toBe('9:57');
+  expect(sel('.seatcard--turn')!.dataset.clock).toBe('white');
+  esc();
+  await flush();
+  expect(focused()).toBe(false);
+  nodes().forEach((n, i) => expect(n).toBe(before[i]));
+  expect(sel('[data-testid=tab-moves]')!.getAttribute('aria-selected')).toBe('true');
+  expect(sel('#moves-grid')!.children).toHaveLength(1);
+  toggle()!.click(); await flush();
+  toggle()!.click(); await flush();
+  expect(focused()).toBe(false);
+});
+
+test('#658 a chat line that arrives in Focus Mode is there, scrolled to, after reopening', async () => {
+  toggle()!.click();
+  await flush();
+  const list = sel('#chat-messages')!;
+  Object.defineProperty(list, 'scrollHeight', { value: 777, configurable: true });
+  list.scrollTop = 0;
+  h.fire('chat:message', { from: 'opp', fromId: 'opp', text: 'while away' });
+  await flush();
+  list.scrollTop = 0; // what display:none does to it
+  esc();
+  await flush();
+  expect(list.textContent).toContain('while away');
+  expect(list.scrollTop).toBe(777);
+});
+
+test('#658 Esc closes a dialog or the menu first, Focus Mode after', async () => {
+  toggle()!.click();
+  await flush();
+  sel('[data-testid=room-menu]')!.click();
+  await flush();
+  esc();
+  await flush();
+  expect(sel('#room-menu')!.hidden).toBe(true);
+  expect(focused()).toBe(true);
+  mountConfirmHost();
+  sel('[data-testid=leave]')!.click();
+  await flush();
+  expect(sel('[data-testid=confirm-dialog]')).not.toBeNull();
+  esc();
+  await flush();
+  expect(sel('[data-testid=confirm-dialog]')).toBeNull();
+  expect(focused()).toBe(true);
+  esc();
+  await flush();
+  expect(focused()).toBe(false);
+});
+
+test('#658 requests stay answerable in Focus Mode; opening Settings from the menu reopens the dock', async () => {
+  toggle()!.click();
+  await flush();
+  h.fire('game:draw_offered', { from: 'opp', fromName: 'opp' });
+  await flush();
+  expect(focused()).toBe(true);
+  expect(sel('[data-testid=offer-draw] button')).not.toBeNull();
+  sel('[data-testid=room-settings]')!.click();
+  await flush();
+  expect(focused()).toBe(false);
+  expect(sel('[data-testid=tab-settings]')!.getAttribute('aria-selected')).toBe('true');
+});
+
+test('#658 no toggle on phones, in a player’s opening or outside a game; the next game starts expanded', async () => {
+  isPhone.value = true; await flush();
+  expect(toggle()).toBeNull();
+  isPhone.value = false; await flush();
+  toggle()!.click(); await flush();
+  expect(focused()).toBe(true);
+  h.fire('game:ended', { result: { winner: 'me' } }); await flush();
+  expect(toggle()).toBeNull();
+  expect(focused()).toBe(false);
+  h.fire('game:init', gameState({ gameId: 'g2' })); await flush();
+  expect(toggle()).not.toBeNull();
+  expect(focused()).toBe(false);
+  openingGame(); await flush();
+  expect(toggle()).toBeNull();
+});
+
+test('#658 dock score line: round from the capped log, head-to-head by seat, time control; it opens the crosstable', async () => {
+  const p = [{ userId: 'me' }, { userId: 'opp' }];
+  h.fire('room:updated', { gameLog: [{ n: 31, winnerId: 'me', players: p }, { n: 32, winnerId: 'opp', players: p }],
+    scoreTable: { me: { name: 'me', win: 2, loss: 1, draw: 0 }, opp: { name: 'opp', win: 1, loss: 2, draw: 0 } }, settings: { boardSize: 15, timerMode: 'per_move', timerSeconds: 45 } });
+  await flush();
+  const spans = [...sel('[data-testid=dock-head]')!.children].map((e) => e.textContent);
+  expect(spans).toEqual([t('room.game_no', { n: 33 }), '1 – 2', t('settings.timer_move_low', { n: 45, inc: 0 })]);
+  expect(sel('#dock-score')!.hidden).toBe(true);
+  sel('[data-testid=dock-head]')!.click();
+  await flush();
+  expect(sel('#dock-score')!.hidden).toBe(false);
+  expect(sel('#dock-score [data-testid=crosstable]')).not.toBeNull();
+});
+
+test('#658 the gutters follow the board background, also when the look changes', async () => {
+  const prefs = (window as any).BoardPrefs;
+  const bg = () => sel('main.room')!.style.getPropertyValue('--board-bg');
+  const want = () => { const p = prefs.get(); return p[p.theme].bg; };
+  expect(bg()).toBe(want());
+  const was = prefs.get().theme;
+  const old = bg();
+  prefs.set({ theme: was === 'stone' ? 'paper' : 'stone' });
+  expect(bg()).toBe(want());
+  expect(bg()).not.toBe(old);
+  prefs.set({ theme: was });
 });

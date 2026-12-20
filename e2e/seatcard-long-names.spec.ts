@@ -28,7 +28,7 @@ async function member(browser: Browser, displayName: string) {
   return { ctx, page };
 }
 
-/** Every card's content must stay inside the card, and the left column must not widen into the board (#369 dissolved .rail via display:contents). */
+/** Every card's content must stay inside the card, and the cards must not reach over the board from the right dock (#658). */
 async function cardColumnGeometry(page: Page) {
   return await page.evaluate(() => {
     const box = (el: Element) => el.getBoundingClientRect();
@@ -38,6 +38,7 @@ async function cardColumnGeometry(page: Page) {
       const inner = [...card.querySelectorAll('.seatcard__av, .seatcard__id, .seatcard__stand, .seatcard__clock, .seatcard__sit')]
         .map((e) => box(e).right);
       return {
+        cardLeft: +c.left.toFixed(1),
         cardRight: +c.right.toFixed(1),
         cardWidth: +c.width.toFixed(1),
         // How far any child sticks out past the card's right edge — the defect.
@@ -48,7 +49,7 @@ async function cardColumnGeometry(page: Page) {
     const colWidth = cards.length ? Math.max(...cards.map((c) => c.cardWidth)) : 0;
     return {
       colWidth,
-      boardLeft: +board.left.toFixed(1),
+      boardRight: +board.right.toFixed(1),
       boardWidth: +board.width.toFixed(1),
       cards,
       vw: innerWidth,
@@ -62,7 +63,7 @@ function expectCardColumnIntact(g: Awaited<ReturnType<typeof cardColumnGeometry>
     expect(c.cardRight, `card must stay inside the viewport (${when})`).toBeLessThanOrEqual(g.vw);
     expect(c.childOverflow, `card content must stay inside the card (${when})`).toBeLessThanOrEqual(1);
     expect(c.scrollOverflow, `card must not scroll horizontally (${when})`).toBeLessThanOrEqual(1);
-    expect(c.cardRight, `card must stay left of the board (${when})`).toBeLessThanOrEqual(g.boardLeft + 1);
+    expect(c.cardLeft, `card must stay right of the board (${when})`).toBeGreaterThanOrEqual(g.boardRight - 1);
   }
 }
 
@@ -98,7 +99,7 @@ test.describe('rail player cards: long names never widen the rail (TODO.md #142)
     const nameEl = A.page.locator('[data-slot="1"] .seatcard__name');
     await expect(nameEl).toHaveText(NAME_A, { timeout: 15000 });
 
-    // The server caps names at 24 chars and those fit the 340px rail, so force
+    // The server caps names at 24 chars and those fit the dock, so force
     // the overflow: a 60-char name in the same box.
     const before = await cardColumnGeometry(A.page);
     const m = await nameEl.evaluate((el) => {
