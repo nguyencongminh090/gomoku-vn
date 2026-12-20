@@ -22,7 +22,7 @@ they live in agent memory (`reference-vps-ssh`) or with the user.
 ## Deploy from GitHub Actions (#648)
 `.github/workflows/deploy.yml` runs `push-v2-dist.sh` + `update-gomoku.sh -y` for the `dev` tip. Owner setup, once:
 1. PC: `ssh-keygen -t ed25519 -N '' -C github-actions-deploy -f ~/.ssh/gomoku-actions`; append the `.pub` line to `~deploy/.ssh/authorized_keys` with the prefix `restrict `.
-2. GitHub → Settings → Environments → `production`: allow only branch `main`, add yourself as required reviewer.
+2. GitHub → Settings → Environments → `production`: allow only branch `main`. No required reviewer (owner's choice, 2026-12-21): starting the workflow is the go, so start it only when the owner says deploy.
 3. Environment secrets: `VPS_SSH_KEY` (private key file), `VPS_HOST` (`deploy@…`), `VPS_KNOWN_HOSTS` (`ssh-keygen -F <ip>` on the PC, without the `#` line).
 4. Actions → Deploy production → Run workflow → type `deploy`. Rollback stays by hand (`vps-deploy` §5).
 
