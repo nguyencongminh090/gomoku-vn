@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 250 250">
+  <defs>
+    <linearGradient id="metal" x2="0.35" y2="1">
+      <stop stop-color="#d9ffdf"/>
+      <stop offset=".32" stop-color="#41c7b1"/>
+      <stop offset=".64" stop-color="#184d55"/>
+      <stop offset=".88" stop-color="#d9ffdf"/>
+      <stop offset="1" stop-color="#41c7b1"/>
+    </linearGradient>
+    <radialGradient id="stone" cx=".32" cy=".22" r=".78">
+      <stop stop-color="#8893a5"/>
+      <stop offset=".46" stop-color="#283145"/>
+      <stop offset="1" stop-color="#080d18"/>
+    </radialGradient>
+  </defs>
+  <circle r="106" fill="none" stroke="#184d55" stroke-width="12"/>
+  <circle r="106" fill="none" stroke="url(#metal)" stroke-width="9"/>
+  <circle r="102" fill="none" stroke="#d9ffdf" stroke-width="1.5"/>
+  <g transform="rotate(0) translate(0 111)">
+    <circle r="10.5" fill="#d9ffdf" stroke="#184d55" stroke-width="1.5"/>
+    <circle r="8.5" fill="url(#stone)"/>
+  </g>
+  <path d="M0 -121L4 -114L12 -110L4 -107L0 -101L-4 -107L-12 -110L-4 -114Z" fill="#d9ffdf" stroke="#184d55" stroke-width="1.6"/>
+</svg>
