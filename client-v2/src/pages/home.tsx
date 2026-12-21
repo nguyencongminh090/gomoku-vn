@@ -5,7 +5,7 @@
  */
 import './home.css'; // v1's lobby sheets, in v1's order
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { C2About, HomeC2 } from './home-c2';
+import { HomeAbout, HomeK1 } from './home-k1';
 import { attachRooms } from './home-rooms';
 import { UserCardModal } from './home-user-card';
 import { HomeScreen, type HomeLiveGame, type HomePayload } from './home-screen';
@@ -209,7 +209,7 @@ function CreateRoomModal({
 }
 
 
-/** #623: desktop Trang chủ is the C2 slides (home-c2.tsx); phones keep v1's home screen. No matchMedia (jsdom) = phone. */
+/** #623: desktop Trang chủ is the K1 design (home-k1.tsx); phones keep v1's home screen. No matchMedia (jsdom) = phone. */
 const DESKTOP_MQ = '(min-width: 861px)';
 function useDesktop(): boolean {
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia(DESKTOP_MQ) : null;
@@ -252,7 +252,7 @@ export function Home() {
   const rooms = !!user && route.value.hash === '#rooms';
   const roomsHost = useRef<HTMLDivElement>(null);
   const desktop = useDesktop();
-  const c2 = desktop && !rooms;
+  const k1 = desktop && !rooms;
 
   // Load /api/home + 60 s fallback poll
   useEffect(() => {
@@ -377,10 +377,10 @@ export function Home() {
   // which server/v2/shell.js landingHtml mirrors. ──
   return (
     <>
-    <div class={`lobby-layout lobby-layout--single${c2 ? ' c2-layout' : user ? '' : ' lp-first'}`}>
-      <main class={c2 ? 'lobby c2-main' : 'lobby'} role="main" data-testid={user ? 'rooms-section' : undefined}>
-        {rooms ? <div key="rooms" ref={roomsHost} style={{ display: 'contents' }} /> : c2 ? (
-          <HomeC2 key="c2" data={homeData} displayName={user?.displayName ?? null} member={isMember} landing={!user} elsewhere={elsewhere.value}
+    <div class={`lobby-layout lobby-layout--single${k1 ? ' k1-layout' : user ? '' : ' lp-first'}`}>
+      <main class={k1 ? 'lobby k1-main' : 'lobby'} role="main" data-testid={user ? 'rooms-section' : undefined}>
+        {rooms ? <div key="rooms" ref={roomsHost} style={{ display: 'contents' }} /> : k1 ? (
+          <HomeK1 key="k1" data={homeData} member={isMember} elsewhere={elsewhere.value}
             enter={(path) => asGuest({ path })} busy={guestBusy} error={guestErr} />
         ) : (
           <HomeScreen
@@ -398,8 +398,8 @@ export function Home() {
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />
       )}
     </div>
-    {!user && c2 && <C2About />}
-    {!user && !c2 && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
+    {!user && k1 && <HomeAbout />}
+    {!user && !k1 && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
     </>
   );
 }

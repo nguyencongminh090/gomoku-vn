@@ -58,7 +58,6 @@ const { navigate, route } = await import('../src/router');
 const { startRoomStore } = await import('../src/room-store');
 const shell = await import('../src/shell-store');
 const { Home, parseRoomCode } = await import('../src/pages/home');
-const { c2Frame, C2_GAME, C2_STILL } = await import('../src/pages/home-c2');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
 const flush = () => new Promise((r) => setTimeout(r, 25));
@@ -382,187 +381,74 @@ test('html.gvn-session follows the signed-in user', () => {
   expect(cls()).toBe(false);
 });
 
-// ── #623: desktop (≥861px) Trang chủ is the C2 slides; phones keep v1's home screen (every test above: no matchMedia). ──
-describe('#623 desktop C2 slides', () => {
-  const desktop = (reduced = false) => vi.stubGlobal('matchMedia', (q: string) => ({
-    matches: /min-width: 861px/.test(q) || (reduced && /reduce/.test(q)),
-    addEventListener() {}, removeEventListener() {},
-  }));
-  const HOME = (live: number) => ({
-    myGame: { roomId: '#MY1', state: 'playing', opponent: 'Bob', myTurn: true },
-    myMatches: [],
-    news: [{ id: 1, body: 'Season 2 live', link: '/rankings' }],
-    live: [{ roomId: '#LV1', black: 'Ana', white: 'Ben', viewers: 3, moves: 12, thumb: { cols: 3, rows: 3, cells: '....b..w.', last: 4 } },
-      { roomId: '#LV2', black: 'Cam', white: 'Dan', viewers: 1, moves: 4, thumb: null }].slice(0, live),
-    stats: { online: 12, playing: live ? 2 : 0 },
-    learn: { total: 312, solved: 41 },
-    tournaments: [{ tournamentId: 't1', name: 'A', status: 'draft' }, { tournamentId: 't2', name: 'B', status: 'draft' }, { tournamentId: 't3', name: 'C', status: 'active' }],
-  });
-  const mockApi = (live = 1, opt: { registered?: boolean; myClubs?: number; solved?: number; rated?: boolean } = {}) => {
-    const asked: string[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any) => {
-      const s = String(url);
-      asked.push(s);
-      const home = HOME(live);
-      if (opt.solved != null) home.learn.solved = opt.solved;
-      if (opt.registered) (home.tournaments[0] as any).registered = true;
-      const body = s === '/api/home' ? home
-        : s === '/api/auth/guest' ? { user: { userId: 'g1', displayName: 'guest1', isGuest: true } }
-        : s.startsWith('/api/rankings/me') ? { ratings: opt.rated === false ? {} : { freestyle: { rating: 1532 } } }
-        : s.startsWith('/api/rankings') ? { category: 'freestyle', players: [{ rating: 2104 }] }
-        : s === '/api/clubs/mine' ? { clubs: Array.from({ length: opt.myClubs ?? 0 }, (_, i) => ({ slug: 'c' + i })) }
-        : s.startsWith('/api/clubs') ? { clubs: [], pagination: { total: 7 } }
-        : { items: [], unread: 0, messages: [] };
-      return { ok: true, json: async () => body } as any;
-    });
-    return asked;
-  };
+describe('#665 desktop Home', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  test('signed in: one h1 with the name, replay board, live strip, five stones with real teasers, resume row, news', async () => {
-    desktop();
-    h.setStoredUser(MEMBER);
-    me.value = MEMBER;
-    mockApi(2);
-    connect();
+  async function open(member: boolean) {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('min-width: 861px'), addEventListener() {}, removeEventListener() {},
+    }));
+    h.setStoredUser(member ? MEMBER : null);
+    me.value = member ? MEMBER : null;
+    const home = {
+      stats: { online: 12, playing: 0 }, live: [],
+      myGame: member ? { roomId: '#MY1', state: 'playing', opponent: 'Bob' } : null,
+      myMatches: member ? ['InProgress', 'Ready'].map((state, i) => ({
+        state, tournamentId: 't' + i, pairingId: 'p' + i, tournamentName: 'Cup', opponent: 'Ana',
+      })) : [],
+    };
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+      ok: true, json: async () => url === '/api/home' ? home :
+        url === '/api/auth/guest' ? { user: { userId: 'g1', displayName: 'guest1', isGuest: true } } : {},
+    }) as Response);
+    if (member) connect();
     render(<Home />, document.getElementById('app')!);
     await flush();
+    return fetcher;
+  }
+
+  test('empty landing still enters rooms through guest login', async () => {
+    const fetcher = await open(false);
+    expect(document.querySelector('h1')?.textContent).toBe('Làm ván Caro nhé?');
+    expect(document.querySelector('.broadcast')?.textContent).toBe('Chưa có ván công khai');
+    expect(document.querySelector('.toggle')).toBeNull();
+    expect(document.querySelector('#public-landing .k1-guides')).not.toBeNull();
+    document.querySelector<HTMLElement>('[data-testid=home-play]')!.click();
     await flush();
-    expect(document.querySelector('#screen-home')).toBeNull(); // no v1 home screen
-        expect([...document.querySelectorAll('h1')].map((e) => e.textContent)).toEqual(['Alice ơi, làm một ván nhé?']);
-    expect(document.querySelector('.c2-face svg')).not.toBeNull(); // the real BoardRenderer
-    expect(document.querySelector('.c2-mv')?.textContent).toBe('Nước 3');
-    expect(document.querySelectorAll('[data-testid=home-live-list] .c2-g')).toHaveLength(2);
-    expect(document.querySelectorAll('.c2-target')).toHaveLength(1); // the morph lands on the first card only
-    const n = [...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent);
-    // #626: no tournament entry, no club: those two stones are hollow and show the next step.
-    expect(n).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', 'Đăng ký một giải', 'Vào một hội']);
-    expect(document.querySelector('[data-testid=resume-my-game]')?.textContent).toContain('Bob');
-    expect(document.querySelector('[data-testid=home-news]')?.textContent).toContain('Season 2 live');
-    expect(document.querySelector('[data-testid=home-stats]')?.textContent).toContain('ván đang chơi');
-    expect(document.querySelector('[data-testid=public-landing]')).toBeNull(); // slide 4 is for visitors
-    h.fire('home:live', []); // the strip empties: the morph lands in the empty table slot instead
     await flush();
-    expect(document.querySelector('.c2-slot .c2-target')).not.toBeNull();
-    document.querySelector<HTMLElement>('[data-testid=c2-play]')!.click();
-    await flush();
+    expect(fetcher.mock.calls.map(a => a[0])).toContain('/api/auth/guest');
     expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
   });
 
-  // ── #626: the five stones show the member's own progress. ──
-  const stonesState = () => [...document.querySelectorAll('.c2-five__col:not(.c2-five__col--me) .c2-five__stone')].map((e) => !e.classList.contains('is-hollow'));
-  const segs = () => [...document.querySelectorAll('.c2-five__col')].map((e) => e.classList.contains('has-seg') ? (e.classList.contains('has-seg--open') ? 'open' : 'seg') : '');
-  const open = async (user: boolean, live: number, opt = {}) => {
-    desktop();
-    h.setStoredUser(user ? MEMBER : null);
-    me.value = user ? MEMBER : null;
-    const asked = mockApi(live, opt);
-    connect();
-    render(<Home />, document.getElementById('app')!);
+  test('room and both match states have independent destinations', async () => {
+    await open(true);
+    expect([...document.querySelectorAll('aside a')].map(a => a.getAttribute('href'))).toEqual([
+      '/room?id=%23MY1', '/tournament-match?tournamentId=t0&pairingId=p0', '/tournament?id=t1',
+    ]);
+  });
+
+  test('socket updates change the featured game and list independently of the sheet', async () => {
+    await open(true);
+    const sheet = document.querySelector('.sheet svg');
+    expect(sheet).not.toBeNull();
+    const games = ['Ana', 'Mai', 'Bao'].map((black, i) => ({ roomId: '#LV' + i, black, white: 'Ben', viewers: i }));
+    h.fire('home:stats', { online: 0, playing: 3 });
+    h.fire('home:live', games);
     await flush();
+    expect(document.querySelector('.online b')?.textContent).toBe('0');
+    expect(document.querySelector('.featured')?.textContent).toContain('Ana — Ben');
+    expect(document.querySelector('.game')).toBeNull();
+    document.querySelector<HTMLElement>('.toggle')!.click();
     await flush();
-    return asked;
-  };
-
-  test('#626 member who did nothing: four hollow stones, no line, 0/4 lead', async () => {
-    await open(true, 1, { solved: 0, rated: false });
-    expect(stonesState()).toEqual([false, false, false, false]);
-    expect(segs()).toEqual(['', '', '', '', '']);
-    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['Giải bài đầu tiên', 'Chơi ván xếp hạng đầu tiên', 'Đăng ký một giải', 'Vào một hội']);
-    expect(document.querySelector('#c2-five-h')!.nextElementSibling!.textContent).toBe('Bạn đã đặt 0/4 quân. Quân thứ năm là một ván thật.');
-  });
-
-  test('#626 non-adjacent stones (Học + Giải đấu) draw no segment', async () => {
-    await open(true, 1, { rated: false, registered: true });
-    expect(stonesState()).toEqual([true, false, true, false]);
-    expect(segs()).toEqual(['', '', '', '', '']);
-    expect([...document.querySelectorAll('.c2-five__n')][2]?.textContent).toBe('1giải bạn đã đăng ký');
-    expect(document.querySelectorAll('.c2-five__col .c2-sr')).toHaveLength(2); // placed state is also spoken
-  });
-
-  test('#626 two neighbours (Học + Xếp hạng) draw one segment between them', async () => {
-    await open(true, 1, { rated: true, myClubs: 0 });
-    expect(stonesState()).toEqual([true, true, false, false]);
-    expect(segs()).toEqual(['seg', '', '', '', '']);
-  });
-
-  test('#626 all four placed: the line runs through them, dashed on to stone 5; original lead', async () => {
-    await open(true, 1, { registered: true, myClubs: 2 });
-    expect(stonesState()).toEqual([true, true, true, true]);
-    expect(segs()).toEqual(['seg', 'seg', 'seg', 'open', '']);
-    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['41/ 312 bài đã giải', '1.532điểm Elo của bạn', '1giải bạn đã đăng ký', '2hội của bạn']);
-    expect(document.querySelector('#c2-five-h')!.nextElementSibling!.textContent).toBe('Bốn quân đã có sẵn trên Play3CR. Quân thứ năm là của bạn.');
-  });
-
-  test('#626 signed out: all hollow, public numbers, no member-only calls', async () => {
-    const asked = await open(false, 1);
-    expect(stonesState()).toEqual([false, false, false, false]);
-    expect(segs()).toEqual(['', '', '', '', '']);
-    expect([...document.querySelectorAll('.c2-five__n')].map((e) => e.textContent)).toEqual(['312bài puzzle', '2.104Elo cao nhất', '2giải đang mở đăng ký', '7hội đang hoạt động']);
-    expect(asked.some((u) => u.startsWith('/api/rankings/me') || u === '/api/clubs/mine')).toBe(false); // 401 = console error
-  });
-
-  test('signed out: the landing h1, slide 4 instead of the phone intro, no /rankings/me; Vào chơi = guest, then Phòng', async () => {
-    desktop();
-    me.value = null;
-    h.setStoredUser(null);
-    const asked = mockApi(0);
-    render(<Home />, document.getElementById('app')!);
+    expect(document.querySelectorAll('.game')).toHaveLength(3);
+    expect(document.querySelector('.featured')).toBeNull();
+    h.fire('home:live', games.slice(1));
     await flush();
-    expect([...document.querySelectorAll('h1')].map((e) => e.id)).toEqual(['c2-h1']);
-    expect(document.querySelector('h1')!.textContent).toBe(t('landing.title'));
-    expect(document.querySelector('.c2-slot')).not.toBeNull(); // zero live: the empty table
-    expect(document.querySelector('[data-testid=home-stats]')?.textContent).not.toContain('ván đang chơi'); // no "0 ván đang chơi"
-    expect(document.querySelector('[data-testid=public-landing] .c2-guides')).not.toBeNull();
-    expect(document.querySelector('[data-testid=landing-guest]')).toBeNull();
-    expect(asked.some((u) => u.startsWith('/api/rankings/me'))).toBe(false); // 401 for visitors = a console error
-    document.querySelector<HTMLElement>('[data-testid=c2-play]')!.click();
+    expect(document.querySelector('.game')?.getAttribute('href')).toBe('/room?id=%23LV1');
+    h.fire('home:live', []);
     await flush();
-    await flush();
-    expect(asked).toContain('/api/auth/guest');
-    expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
-  });
-
-  test('reduced motion: replay frozen on move 17, stones already down', async () => {
-    desktop(true);
-    h.setStoredUser(MEMBER);
-    me.value = MEMBER;
-    mockApi(1);
-    render(<Home />, document.getElementById('app')!);
-    await flush();
-    expect(document.querySelector('.c2-mv')?.textContent).toBe('Nước 17');
-    expect(document.querySelector('.c2-five')?.classList.contains('is-in')).toBe(true);
-  });
-
-  test('the sample game: 17 stones at the still frame, black five on the last move', () => {
-    expect(c2Frame(C2_STILL).board.flat().filter(Boolean)).toHaveLength(17);
-    expect(c2Frame(C2_GAME.length).winLine).toHaveLength(5);
-    expect(c2Frame(C2_GAME.length - 1).winLine).toBeNull();
-  });
-  // ── #627: pulse the newest move, fade games in/out. ──
-  const G = (id: string, last: number, moves: number) => ({ roomId: id, black: 'A' + id, white: 'B' + id, viewers: 1, moves, thumb: { cols: 3, rows: 3, cells: '....b..w.', last } });
-  test('#627 a changed last move pulses that card only; the first card node survives (morph target)', async () => {
-    await open(true, 2);
-    const cards = () => [...document.querySelectorAll<HTMLElement>('[data-testid=home-live-list] .c2-g')];
-    const first = cards()[0]!;
-    expect(cards().some((c) => c.classList.contains('c2-pulse'))).toBe(false); // first load: nothing pulses
-    h.fire('home:live', [G('#LV1', 4, 12), G('#LV2', 5, 5)]); // LV2 moved, LV1 did not
-    await flush();
-    expect(cards().map((c) => c.classList.contains('c2-pulse'))).toEqual([false, true]);
-    expect(cards()[0]).toBe(first);
-    expect(document.querySelectorAll('.c2-target')).toHaveLength(1);
-  });
-  test('#627 a new game fades in, a finished one fades out in place then goes', async () => {
-    await open(true, 2);
-    vi.useFakeTimers();
-    try {
-      h.fire('home:live', [G('#LV1', 4, 12), G('#LV3', 1, 1)]); // LV2 left, LV3 arrived
-      await vi.advanceTimersByTimeAsync(50);
-      const li = () => [...document.querySelectorAll('[data-testid=home-live-list] > li')];
-      expect(li().map((e) => e.className)).toEqual(['', 'c2-out', 'c2-in']);
-      await vi.advanceTimersByTimeAsync(600);
-      expect(li().map((e) => e.className)).toEqual(['', '']);
-    } finally { vi.useRealTimers(); }
+    expect(document.querySelector('.toggle')).toBeNull();
+    expect(document.querySelector('.sheet svg')).toBe(sheet);
   });
 });
 

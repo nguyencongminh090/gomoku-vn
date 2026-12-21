@@ -1,6 +1,6 @@
 /**
  * home-screen.tsx — v1's "Trang chủ" (#604): the DOM of client/index.html's #screen-home with its classes and ids, so
- * home-hero.css styles it unchanged. Phones only since #623: ≥861px renders home-c2.tsx.
+ * home-hero.css styles it unchanged. Phones only since #623: ≥861px renders home-k1.tsx.
  */
 import { useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';

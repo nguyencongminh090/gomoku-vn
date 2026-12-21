@@ -125,8 +125,7 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
     .toEqual([`${pre}/rules`, `${pre}/guides/caro-rules`, `${pre}/guides/renju`, `${pre}/guides/wall-portal`]);
 });
 
-// #623: desktop (≥861px) renders the C2 slides; slide 1 (the LCP h1) is the server's, node for node.
-test.each(['vi', 'en'] as const)('#623: desktop signed-out home keeps the shell\'s slide 1 and its h1 (%s)', async (l) => {
+test.each(['vi', 'en'] as const)('#665: desktop keeps the shell frame and replaces the fallback (%s)', async (l) => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width: 861px/.test(q), addEventListener() {}, removeEventListener() {} }));
   try {
   const app = homeShell(l, false);
@@ -138,16 +137,14 @@ test.each(['vi', 'en'] as const)('#623: desktop signed-out home keeps the shell\
   navigate('/', { replace: true });
   await Promise.all([setLang(l), preloadPage('home')]);
   render(<App />, app);
-  const after = slide();
-  expect(after).toHaveLength(before.slide.length);
-  after.forEach((el, i) => expect(el).toBe(before.slide[i]));
+  expect(slide()).toHaveLength(0);
   expect(app.querySelector('header')).toBe(before.nav);
   expect(app.querySelector('main.lobby')).toBe(before.main);
-  expect(app.querySelector('#public-landing')).toBe(before.intro); // slide 4 takes over the intro's node
+  expect(app.querySelector('#public-landing')).toBe(before.intro);
   expect(app.querySelectorAll('#public-landing')).toHaveLength(1);
   expect(app.querySelector('#screen-home')).toBeNull();
-  expect([...app.querySelectorAll('h1')].map((h) => h.id)).toEqual(['c2-h1']);
-  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? vi_['landing.title'] : en_['landing.title']);
+  expect([...app.querySelectorAll('h1')].map((h) => h.id)).toEqual(['invitation']);
+  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? 'Làm ván Caro nhé?' : 'Up for Caro?');
   } finally { vi.unstubAllGlobals(); }
 });
 
