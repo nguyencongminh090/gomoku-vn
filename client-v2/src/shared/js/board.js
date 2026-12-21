@@ -541,9 +541,7 @@
       }
       size = Math.max(Math.floor(size), 160);
       if (!(size > 0) || !isFinite(size)) { this._draw(); return; }
-      // Make one cell a whole number of device pixels (as the reference board does):
-      // with crispEdges every grid line then rounds the same way, so no line renders
-      // thicker than its neighbours.
+      // Prefer whole device pixels per cell so adjacent lines share the same pixel coverage.
       const dpr = root.devicePixelRatio || 1;
       this._q = 0;
       // Zoom or a monitor change can leave the host at exactly the same CSS size.
@@ -582,24 +580,7 @@
       svg.style.width = size + 'px';
       svg.style.height = (height ?? size) + 'px';
       this.cssSize = size;
-      this._alignToPixels(dpr);
       this._draw();
-    }
-
-    /**
-     * Size alone is not enough: a board centred in its container (flex, auto margins) sits at a
-     * fractional CSS offset, so its grid lines land on a different sub-pixel phase than the cell
-     * pitch assumes and some round to 2 device px while the rest stay 1. Nudge the SVG by the
-     * sub-pixel remainder so its top-left corner sits on a device-pixel boundary.
-     */
-    _alignToPixels(dpr) {
-      const svg = this.svg;
-      svg.style.transform = '';
-      const r = svg.getBoundingClientRect();
-      if (!r.width) return;
-      const dx = Math.round(r.left * dpr) / dpr - r.left;
-      const dy = Math.round(r.top * dpr) / dpr - r.top;
-      if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4) svg.style.transform = `translate(${dx}px, ${dy}px)`;
     }
 
     clearPending() { this._pendingCell = null; this._drawOverlay(); }
@@ -1036,7 +1017,9 @@
       const end = base + (count - 1) * P;
       const gridColor = paper ? s.paper.grid : s.stone.line;
       if (this._q && this._dpr) {
-        // Whole-device-pixel rects: the browser has no stroke to round, so every line is the same thickness.
+        // Keep snapped widths but allow partial pixel coverage. A centred SVG can land
+        // half a pixel off after layout. A corrective transform plus crispEdges can
+        // round both edges of a thin rect onto the same pixel and erase it.
         const q = this._q, u = P / q;
         // Compact boards have smaller cells. Aim for half a CSS pixel, keeping at least one device pixel.
         const t = compact ? phoneLinePx(this._dpr) : Math.max(1, Math.round(this._dpr));
@@ -1051,7 +1034,7 @@
         for (let i = 0; i < count; i++) {
           rects.push(`<rect x="${at0[i] * u}" y="${lo * u}" width="${wid[i] * u}" height="${(hi - lo) * u}"/><rect x="${lo * u}" y="${at0[i] * u}" width="${(hi - lo) * u}" height="${wid[i] * u}"/>`);
         }
-        out.push(`<g fill="${gridColor}" shape-rendering="crispEdges">${rects.join('')}</g>`);
+        out.push(`<g fill="${gridColor}" shape-rendering="geometricPrecision">${rects.join('')}</g>`);
       } else {
         const lines = [];
         for (let i = 0; i < count; i++) {
@@ -1059,7 +1042,7 @@
           const sw = i === 0 || i === count - 1 ? 2 : 1;
           lines.push(`<line x1="${v}" y1="${base}" x2="${v}" y2="${end}" stroke-width="${sw}"/><line x1="${base}" y1="${v}" x2="${end}" y2="${v}" stroke-width="${sw}"/>`);
         }
-        out.push(`<g stroke="${gridColor}" shape-rendering="crispEdges" vector-effect="non-scaling-stroke">${lines.join('')}</g>`);
+        out.push(`<g stroke="${gridColor}" shape-rendering="geometricPrecision" vector-effect="non-scaling-stroke">${lines.join('')}</g>`);
       }
       if (!paper) out.push(`<g fill="${s.stone.line}">${starPoints(n).map(([x, y]) => `<circle cx="${c(x)}" cy="${c(y)}" r="3.6"/>`).join('')}</g>`);
 

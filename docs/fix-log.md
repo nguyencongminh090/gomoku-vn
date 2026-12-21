@@ -573,3 +573,4 @@
 | 2026-12-21 02:49 | Back-to-game and match-ready notices use the connection status pill, in one stack | [detail](fix-log/2026-12-21-return-pills.md) |
 | 2026-12-21 02:51 | Fit Paper coordinates and align the grid to the top and right in phone Rooms | [detail](fix-log/2026-12-21-mobile-paper-edges.md) |
 | 2026-12-21 11:03 | Refit the board grid when pixel density or coordinate margins change | [detail](fix-log/2026-12-21-room-grid-resolution.md) |
+| 2026-12-21 11:08 | Keep thin grid lines visible on fractionally centred boards | [detail](fix-log/2026-12-21-board-grid-offset.md) |
