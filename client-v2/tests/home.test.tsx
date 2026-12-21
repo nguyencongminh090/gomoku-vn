@@ -589,7 +589,7 @@ describe('#656 phone rooms lobby', () => {
 
   test('#659 roster, preview and room seats share a fallback and keep valid photos', async () => {
     await open();
-    const users = people(3).map((p, i) => ({ ...p, avatarUrl: i ? p.avatarUrl : null }));
+    const users = people(3).map((p, i) => ({ ...p, frameTier: i ? 10 : 1, avatarUrl: i ? p.avatarUrl : null }));
     snapshot(users.map((p, i) => sampleRoom('#A' + i, { players: [p, null] })));
     answer(users);
     document.querySelector<HTMLElement>('#rooms-people')!.click();
@@ -599,6 +599,7 @@ describe('#656 phone rooms lobby', () => {
       expect(images).toHaveLength(3);
       const missing = images.find(img => img.src.includes('player-default'))!;
       expect(missing.parentElement!.textContent).toBe('');
+      expect(missing.parentElement!.classList.contains('rk-frame--1')).toBe(true);
       const broken = images.find(img => img.src.includes('p1.webp'))!;
       broken.dispatchEvent(new Event('error'));
       expect(broken.src).toBe(missing.src);

@@ -8,6 +8,7 @@
 jest.useFakeTimers();
 jest.mock('../utils/logger', () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
 jest.mock('../db/database', () => ({}));
+jest.mock('../managers/rank-cache', () => ({ frameOf: () => undefined }));
 jest.mock('../managers/SessionManager', () => ({
   getValidSession: (sid) => (sid === 'good' ? { userId: 'u1', isGuest: false, displayName: 'Me' } : null),
 }));

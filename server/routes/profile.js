@@ -1,6 +1,8 @@
 // @ts-check
 'use strict';
 
+const { frameOf } = require('../managers/rank-cache');
+
 /**
  * profile.js — public profile + avatar (#177).
  *
@@ -318,7 +320,7 @@ router.get('/card/:userId', (req, res, next) => {
     }
     const body = {
       userId: user.id, username: user.username, displayName: user.display_name,
-      avatarUrl: avatarUrl(user), country: user.country || '', city: user.city || '',
+      frameTier: frameOf(user.id), avatarUrl: avatarUrl(user), country: user.country || '', city: user.city || '',
       ratings, stats, isSelf, friendship: friendService.statusBetween(viewerId, user.id),
     };
     if (viewerId && !isSelf) {
@@ -377,7 +379,7 @@ router.get('/:username', (req, res, next) => {
       username: user.username,
       displayName: user.display_name,
       createdAt: user.created_at,
-      avatarUrl: avatarUrl(user),
+      frameTier: frameOf(user.id), avatarUrl: avatarUrl(user),
       bio: isSelf || !user.hide_bio ? user.bio : null,
       country: user.country || '',
       city: user.city || '',

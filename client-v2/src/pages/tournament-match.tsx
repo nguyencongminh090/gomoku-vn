@@ -58,8 +58,8 @@ function ScoreHero() {
   const s = store.series.value;
   const m = store.matchMeta.value;
   if (!m || !s || !isSeriesMatch()) return <div class="score-hero" id="score-hero" />;
-  const [a, b] = s.scores || m.players.map((p) => ({ displayName: p.displayName, score: 0, avatarUrl: p.avatarUrl }));
-  const side = (x: { displayName: string; avatarUrl?: string | null }) => (
+  const [a, b] = s.scores || m.players.map((p) => ({ displayName: p.displayName, score: 0, frameTier: p.frameTier, avatarUrl: p.avatarUrl }));
+  const side = (x: { displayName: string; frameTier?: number; avatarUrl?: string | null }) => (
     <div class="score-hero__p"><span class="score-hero__av"><Face user={x} /></span><span class="score-hero__name">{x.displayName}</span></div>
   );
   return (

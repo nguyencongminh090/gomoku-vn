@@ -45,7 +45,7 @@ export function installTMatchKit(k: TMatchKit): void { kit = k; }
 
 export interface TMatchTarget { tournamentId: string; pairingId: string }
 
-export interface SeriesScoreItem { displayName: string; score: number; avatarUrl?: string | null }
+export interface SeriesScoreItem { displayName: string; score: number; frameTier?: number; avatarUrl?: string | null }
 export interface SeriesInfo {
   seriesMode?: 'single' | 'fixedCount' | 'raceToMargin';
   gameIndex?: number;
@@ -57,7 +57,7 @@ export interface SeriesInfo {
 }
 
 export interface TMatchPlayer extends Player {
-  avatarUrl?: string | null;
+  frameTier?: number; avatarUrl?: string | null;
 }
 
 export interface TMatchMeta {
@@ -109,7 +109,7 @@ export interface TMatchWaiting {
   pairingId: string;
   tournamentName?: string | null;
   noShowAt: number | null;
-  opponent: { displayName: string; avatarUrl?: string | null } | null;
+  opponent: { displayName: string; frameTier?: number; avatarUrl?: string | null } | null;
 }
 
 export const matchMeta = signal<TMatchMeta | null>(null);

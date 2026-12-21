@@ -499,7 +499,7 @@ export default function PuzzlesPlay() {
                     ? <span class="muted small">{t('puzzles.solvers_none')}</span>
                     : solvers.solvers.map((s: PuzzleSolver) => (
                       <div key={s.username} class="prow">
-                        <Avatar url={s.avatarUrl} name={s.displayName} small />
+                        <Avatar frameTier={s.frameTier} url={s.avatarUrl} name={s.displayName} small />
                         <Link to={profilePath(s.username)} class="prow__link">{s.displayName}</Link>
                         <span class="muted small">{t('puzzles.solver_tries', { n: s.tries })}</span>
                       </div>

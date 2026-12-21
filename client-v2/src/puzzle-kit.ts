@@ -125,7 +125,7 @@ export interface PuzzleSolver {
   displayName: string;
   tries: number;
   solvedAt?: string;
-  avatarUrl: string | null;
+  frameTier?: number; avatarUrl: string | null;
 }
 
 export interface PuzzleSolversResponse {

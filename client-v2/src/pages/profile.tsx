@@ -38,7 +38,7 @@ interface Rating { category: string; rating: number; games: number; rank: number
 interface Opponent { name: string; username?: string; wins: number; losses: number; draws: number }
 interface Club { slug: string; name: string; role: string; members: number; avatarUrl: string | null }
 interface Profile {
-  username: string; displayName: string; avatarUrl: string | null; bio: string | null; country?: string | null; city?: string | null; createdAt: string;
+  username: string; displayName: string; frameTier?: number; avatarUrl: string | null; bio: string | null; country?: string | null; city?: string | null; createdAt: string;
   isSelf: boolean; privacy?: { hideBio?: boolean }; ratings: Rating[]; stats: { games: number; wins: number; draws: number } | null;
   streak?: { current: number; best: number }; badges?: string[]; puzzles?: { solved: number; level: string | null; threshold?: number };
   clubs?: Club[]; opponents?: Opponent[]; opponentTotal?: number; friendship?: string; can?: { dm: boolean; challenge: boolean; friend: boolean };
@@ -213,7 +213,7 @@ function Social({ p, reload, setStatus }: { p: Profile; reload: () => void; setS
       {p.friendship === 'incoming' && <>{btn('friends.accept', 'POST', `${base}/accept`, 'primary', 'check')}{btn('friends.decline', 'DELETE', base, 'ghost', 'x')}</>}
       {!['friends', 'outgoing', 'incoming'].includes(p.friendship ?? '') && (can.friend ? btn('friends.add', 'POST', base, 'default', 'user-plus') : <span class="pnote">{t('privacy.no_friend')}</span>)}
       {can.dm
-        ? <Button data-testid="pf-dm" onClick={() => void openDmByUsername(p.username, { displayName: p.displayName, avatarUrl: p.avatarUrl })}>{ic('chat-circle')}{t('dm.btn')}</Button>
+        ? <Button data-testid="pf-dm" onClick={() => void openDmByUsername(p.username, { displayName: p.displayName, frameTier: p.frameTier, avatarUrl: p.avatarUrl })}>{ic('chat-circle')}{t('dm.btn')}</Button>
         : <span class="pnote">{t('privacy.no_dm')}</span>}
       {sent && <span class="pnote" role="status">{t('challenge.sent')}</span>}
       {dialog && <ChallengeDialog to={{ username: p.username, displayName: p.displayName }} onSent={() => setSent(true)} onClose={() => setDialog(false)} />}
@@ -306,7 +306,7 @@ export function ProfilePage() {
       <article class="pf-cv" data-testid="pf-content">
         <aside class="pf-side">
           <div class="pf-id">
-            <RankAvatar player={{ avatarUrl: p.avatarUrl, displayName: p.displayName, rank: main?.rank ?? null, provisional: main?.provisional ?? false }} small={false} cls="pav--xl pf-av" />
+            <RankAvatar player={p} small={false} cls="pav--xl pf-av" />
             <div class="pf-id__txt">
               <p class="pf-id__name">{p.displayName}</p>
               {main && <p class="pf-tag"><span>{t('profile.tag_player', { cat: t(`rankings.cat_${main.category}`) })}</span>{main.rank ? <b class="num">#{main.rank}</b> : null}</p>}

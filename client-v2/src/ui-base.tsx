@@ -1,5 +1,5 @@
 /** ui.tsx — small shared pieces. Classes come from v1's platform CSS. */
-import { PlayerPhoto } from './player-avatar';
+import { frameClass, PlayerPhoto } from './player-avatar';
 import type { ComponentChildren } from 'preact';
 import { href, navigate } from './router';
 
@@ -35,10 +35,10 @@ export function Seg({ options, active, onPick, label }: { options: Array<[string
   );
 }
 
-export function Avatar({ url, name, small, cls: extra, club }: { club?: boolean; url: string | null; name: string; small?: boolean; cls?: string }) {
+export function Avatar({ url, name, small, cls: extra, club, frameTier }: { frameTier?: number; club?: boolean; url: string | null; name: string; small?: boolean; cls?: string }) {
   const cls = `pav${small ? ' pav--sm' : ''}${extra ? ` ${extra}` : ''}`;
   if (club) {
     return <span class={cls} aria-hidden="true">{url ? <img src={url} alt="" loading="lazy" /> : name.trim().slice(0, 2).toUpperCase()}</span>;
   }
-  return <span class={cls} aria-hidden="true"><PlayerPhoto url={url} /></span>;
+  return <span class={cls + frameClass(frameTier)} aria-hidden="true"><PlayerPhoto url={url} /></span>;
 }

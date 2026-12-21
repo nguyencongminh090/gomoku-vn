@@ -42,8 +42,8 @@ function UserRow({ u, meta, children }: { u: Person; meta?: string; children?: p
   );
 }
 
-function PersonAv({ m, cls }: { m: { displayName: string; avatarUrl?: string | null }; cls: string }) {
-  return <Avatar cls={cls} url={m.avatarUrl ?? null} name={m.displayName} />;
+function PersonAv({ m, cls }: { m: { displayName: string; frameTier?: number; avatarUrl?: string | null }; cls: string }) {
+  return <Avatar cls={cls} frameTier={m.frameTier} url={m.avatarUrl ?? null} name={m.displayName} />;
 }
 
 export function Club() {

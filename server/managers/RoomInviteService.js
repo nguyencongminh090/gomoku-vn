@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * RoomInviteService — the host invites an online member into the room they are in (F443).
  *
@@ -50,7 +52,7 @@ const publicUser = (u) => ({
   userId: u.id,
   username: u.username,
   displayName: u.display_name,
-  avatarUrl: u.avatar_v ? `/api/profile/avatar/${u.id}.webp?v=${u.avatar_v}` : null,
+  frameTier: frameOf(u.id), avatarUrl: u.avatar_v ? `/api/profile/avatar/${u.id}.webp?v=${u.avatar_v}` : null,
 });
 
 function remove(c) {

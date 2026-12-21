@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * ClubService — clubs, membership and roles (#178).
  *
@@ -702,7 +704,7 @@ function listMessages(userId, slug, { before, after } = {}) {
   return rows.map((r) => {
     const out = {
       id: r.id, kind: r.kind, text: r.body, createdAt: r.created_at, mine: r.sender_id === userId,
-      username: r.username, displayName: r.display_name, avatarUrl: avatarOf(r.sender_id, r.avatar_v),
+      username: r.username, displayName: r.display_name, frameTier: frameOf(r.sender_id), avatarUrl: avatarOf(r.sender_id, r.avatar_v),
     };
     if (r.edited_at) out.editedAt = r.edited_at;
     if (r.meta) { try { out.meta = JSON.parse(r.meta); } catch (_) { /* corrupt meta: show the row bare */ } }
@@ -797,7 +799,7 @@ function pollVoters(userId, slug, messageId) {
   const options = JSON.parse(poll.options).map(() => []);
   for (const v of db().prepare(`SELECT v.option, v.user_id, u.username, u.display_name, u.avatar_v FROM club_poll_votes v
     JOIN users u ON u.id = v.user_id WHERE v.message_id = ? ORDER BY v.voted_at, v.user_id`).all(id)) {
-    if (options[v.option]) options[v.option].push({ username: v.username, displayName: v.display_name, avatarUrl: avatarOf(v.user_id, v.avatar_v) });
+    if (options[v.option]) options[v.option].push({ username: v.username, displayName: v.display_name, frameTier: frameOf(v.user_id), avatarUrl: avatarOf(v.user_id, v.avatar_v) });
   }
   return options;
 }
@@ -1152,7 +1154,7 @@ function weeklyBoard(clubId) {
     GROUP BY m.user_id HAVING wins > 0
     ORDER BY wins DESC, played ASC, u.username LIMIT @lim`)
     .all({ since, club: clubId, lim: WEEKLY_SHOWN })
-    .map((r, i) => ({ rank: i + 1, username: r.username, displayName: r.display_name, avatarUrl: avatarOf(r.user_id, r.avatar_v), wins: r.wins, played: r.played }));
+    .map((r, i) => ({ rank: i + 1, username: r.username, displayName: r.display_name, frameTier: frameOf(r.user_id), avatarUrl: avatarOf(r.user_id, r.avatar_v), wins: r.wins, played: r.played }));
 }
 
 function clubActivity(userId, slug) {
@@ -1167,7 +1169,7 @@ function clubActivity(userId, slug) {
     JOIN users u ON u.id=m.user_id WHERE u.hide_history=0 AND g.started_at>=m.joined_at
     GROUP BY m.user_id ORDER BY games DESC,u.username LIMIT 30`)
     .all({ since: new Date(Date.now()-WEEK_MS).toISOString(), club: club.id })
-    .map((r) => ({ username: r.username, displayName: r.display_name, avatarUrl: avatarOf(r.user_id, r.avatar_v), games: r.games }));
+    .map((r) => ({ username: r.username, displayName: r.display_name, frameTier: frameOf(r.user_id), avatarUrl: avatarOf(r.user_id, r.avatar_v), games: r.games }));
   const recent = db().prepare(`SELECT g.id,b.display_name AS black,w.display_name AS white,g.ended_at AS endedAt,g.winner_color AS result
     FROM club_members bm JOIN games g ON g.black_player_id=bm.user_id
     JOIN club_members wm ON wm.club_id=bm.club_id AND wm.user_id=g.white_player_id
@@ -1219,7 +1221,7 @@ function getClubDetail(slug, viewerId, category) {
     tournaments: clubTournaments(club.id),
     leaderboard: rows.map((r, i) => ({
       rank: i + 1, username: r.username, displayName: r.display_name, role: r.role, mine: r.user_id === viewerId,
-      avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
+      frameTier: frameOf(r.user_id), avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
       rating: r.rating == null ? null : Math.round(r.rating), games: r.games || 0,
     })),
   };

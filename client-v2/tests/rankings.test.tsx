@@ -80,10 +80,11 @@ test('Rankings table wrapper has id="rk-wrap" for platform mobile CSS', async ()
   expect(wrap!.querySelector('table.ptbl tbody tr')).not.toBeNull();
 });
 
-test('Rankings uses one frame for the displayed settled rank in every list', async () => {
+test('Rankings uses one frame for the global tier regardless of displayed position in every list', async () => {
   me.value = { userId: 'u2', displayName: 'Bob', isGuest: false };
-  const players = [1, 2, 3, 4, 10, 11, 100, 101, 500, 501].map(rank => player(rank));
-  players.push(player(502, { rank: null }), player(503, { rank: undefined }), player(504, { rank: 10, provisional: true }));
+  const tiers = [100, 1, 10, 10, 10, 100, 100, 500, 500, undefined];
+  const players = [1, 2, 3, 4, 10, 11, 100, 101, 500, 501].map((rank, i) => player(rank, { frameTier: tiers[i] }));
+  players.push(player(502, { rank: null }), player(503, { rank: undefined }), player(504, { rank: 10, provisional: true, frameTier: 1 }));
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({
     players, nearby: players.slice(0, 3), movers: [players[7], players[5]],
     pagination: { total: players.length, totalPages: 1 },
@@ -94,12 +95,12 @@ test('Rankings uses one frame for the displayed settled rank in every list', asy
 
   const frames = (selector: string) => [...document.querySelectorAll(selector + ' .pav')].map(av =>
     [...av.classList].filter(c => c.startsWith('rk-frame--') || c.startsWith('rank-frame')));
-  expect(frames('#rk-pod')).toEqual([['rk-frame--1'], ['rk-frame--10'], ['rk-frame--10']]);
+  expect(frames('#rk-pod')).toEqual([['rk-frame--100'], ['rk-frame--1'], ['rk-frame--10']]);
   expect(frames('#rk-wrap')).toEqual([
     ['rk-frame--10'], ['rk-frame--10'], ['rk-frame--100'], ['rk-frame--100'],
-    ['rk-frame--500'], ['rk-frame--500'], [], [], [], [],
+    ['rk-frame--500'], ['rk-frame--500'], [], [], [], ['rk-frame--1'],
   ]);
-  expect(frames('.rk-rivals')).toEqual([['rk-frame--1'], ['rk-frame--10']]);
+  expect(frames('.rk-rivals')).toEqual([['rk-frame--100'], ['rk-frame--10']]);
   expect(frames('.rk-week')).toEqual([['rk-frame--500'], ['rk-frame--100']]);
   expect(document.querySelector('#rk-pod img')?.getAttribute('src')).toBe('/api/profile/avatar/u1.webp?v=1');
 });

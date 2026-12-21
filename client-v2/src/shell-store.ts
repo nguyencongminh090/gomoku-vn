@@ -15,7 +15,7 @@ import { getClient, me, onClient, onDisconnect } from './socket';
 import type { Coded } from './types';
 
 export interface NotifPayload {
-  from?: { userId?: string; username?: string; displayName?: string; avatarUrl?: string | null };
+  from?: { userId?: string; username?: string; displayName?: string; frameTier?: number; avatarUrl?: string | null };
   club?: { slug?: string; name?: string };
   event?: { title?: string; startsAt?: string };
   roomId?: string;
@@ -51,7 +51,7 @@ export interface DmThread {
   userId: string;
   username?: string;
   displayName: string;
-  avatarUrl?: string | null;
+  frameTier?: number; avatarUrl?: string | null;
   messages: DmMessage[];
   loadedHistory: boolean;
   unread: number;
@@ -394,7 +394,7 @@ export async function loadDmConversations(): Promise<void> {
     if (!res.ok) return;
     const d = await res.json() as {
       conversations?: Array<{
-        with: { userId: string; username?: string; displayName: string; avatarUrl?: string | null };
+        with: { userId: string; username?: string; displayName: string; frameTier?: number; avatarUrl?: string | null };
         last?: { text?: string; createdAt?: string };
         unread?: number;
       }>;
@@ -409,7 +409,7 @@ export async function loadDmConversations(): Promise<void> {
         userId: uid,
         username: row.with.username ?? cur?.username,
         displayName: row.with.displayName || cur?.displayName || uid,
-        avatarUrl: row.with.avatarUrl ?? cur?.avatarUrl ?? null,
+        frameTier: row.with.frameTier, avatarUrl: row.with.avatarUrl ?? cur?.avatarUrl ?? null,
         messages: cur?.messages ?? [],
         loadedHistory: cur?.loadedHistory ?? false,
         unread: dmOpen.value && dmActivePeer.value === uid ? 0 : (row.unread ?? cur?.unread ?? 0),
@@ -441,7 +441,7 @@ function readActiveDm(): void {
   void markDmRead(uid);
 }
 
-export async function openDm(userId: string, info?: { displayName?: string; username?: string; avatarUrl?: string | null; online?: boolean }): Promise<void> {
+export async function openDm(userId: string, info?: { displayName?: string; username?: string; frameTier?: number; avatarUrl?: string | null; online?: boolean }): Promise<void> {
   if (!userId || userId === myId()) return;
   dmError.value = '';
   const cur = dmThreads.value[userId];
@@ -451,7 +451,7 @@ export async function openDm(userId: string, info?: { displayName?: string; user
       userId,
       username: info?.username ?? cur?.username,
       displayName: info?.displayName ?? cur?.displayName ?? userId,
-      avatarUrl: info?.avatarUrl ?? cur?.avatarUrl ?? null,
+      frameTier: info?.frameTier ?? cur?.frameTier, avatarUrl: info?.avatarUrl ?? cur?.avatarUrl ?? null,
       messages: cur?.messages ?? [],
       loadedHistory: cur?.loadedHistory ?? false,
       unread: 0,
@@ -474,7 +474,7 @@ export async function openDm(userId: string, info?: { displayName?: string; user
     const res = await fetch(`/api/dm/id/${encodeURIComponent(userId)}`, { credentials: 'same-origin' });
     if (!res.ok) return;
     const d = await res.json() as {
-      with?: { userId?: string; username?: string; displayName?: string; avatarUrl?: string | null };
+      with?: { userId?: string; username?: string; displayName?: string; frameTier?: number; avatarUrl?: string | null };
       messages?: Array<{ id: string | number; text: string; mine: boolean; read?: boolean; createdAt?: string }>;
     };
     const latest = dmThreads.value[userId];
@@ -501,7 +501,7 @@ export async function openDm(userId: string, info?: { displayName?: string; user
         ...latest,
         username: d.with?.username ?? latest.username,
         displayName: d.with?.displayName ?? latest.displayName,
-        avatarUrl: d.with?.avatarUrl ?? latest.avatarUrl,
+        frameTier: d.with ? d.with.frameTier : latest.frameTier, avatarUrl: d.with?.avatarUrl ?? latest.avatarUrl,
         messages: merged,
         loadedHistory: true,
         lastAt: last?.timestamp ?? latest.lastAt,
@@ -569,7 +569,7 @@ function onPrivateMessage(msg: WireDm): void {
     userId: peerId,
     username: cur?.username,
     displayName,
-    avatarUrl: cur?.avatarUrl ?? null,
+    frameTier: cur?.frameTier, avatarUrl: cur?.avatarUrl ?? null,
     messages: [...(cur?.messages ?? []), { id, fromUserId: msg.fromUserId, text: decoded, mine: self, timestamp: ts }],
     loadedHistory: cur?.loadedHistory ?? false,
     unread: viewingThis ? 0 : (cur?.unread ?? 0) + unreadDelta,
@@ -595,7 +595,7 @@ function onPrivateMessage(msg: WireDm): void {
 
 // ── Socket & lifecycle wiring ───────────────────────────────────────────────
 
-type AccountInfo = { userId: string; username?: string; avatarUrl?: string; ratings?: Record<string, { rating: number; games: number }> };
+type AccountInfo = { userId: string; username?: string; frameTier?: number; avatarUrl?: string; ratings?: Record<string, { rating: number; games: number }> };
 let initialAccount: { uid: string; result: Promise<AccountInfo | null> } | null = null;
 
 // The first nav mount consumes the same /api/shell request as the bell and permissions.

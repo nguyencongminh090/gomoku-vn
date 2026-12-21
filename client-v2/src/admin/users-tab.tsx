@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { confirmDialog } from '../confirm-dialog';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
-import { PlayerPhoto } from '../player-avatar';
+import { frameClass, PlayerPhoto } from '../player-avatar';
 import { Button } from '../ui';
 
 const ROLES = ['member', 'moderator', 'admin'] as const;
@@ -15,7 +15,7 @@ interface AdminUserRow {
   role: string;
   locked: boolean;
   google?: boolean;
-  avatarUrl?: string | null;
+  frameTier?: number; avatarUrl?: string | null;
   lastIp?: string | null;
   lastIpGeo?: string | null;
 }
@@ -212,7 +212,7 @@ export function UsersTab() {
             {ipParts.length > 0 && <p id="us-ip" class="muted small">{t('admin.u_last_ip', { value: ipParts.join(' · ') })}</p>}
             {u.avatarUrl && (
               <div id="us-avatar" class="us-avatar">
-                <PlayerPhoto id="us-avatar-img" url={u.avatarUrl} size={64} />
+                <span class={'admin-photo' + frameClass(u.frameTier)}><PlayerPhoto id="us-avatar-img" url={u.avatarUrl} size={64} /></span>
                 <Button
                   id="us-avatar-remove"
                   variant="ghost" small

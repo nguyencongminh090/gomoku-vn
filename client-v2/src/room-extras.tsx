@@ -2,7 +2,7 @@
  * room-extras.tsx — what client/room.html has around the board and rail (#600), with v1's markup (#604): the QR invite,
  * the score hero (#369), the move list (#216), chat bubbles and passing lines (#368/#369), the rules of the table (#376).
  */
-import { PlayerPhoto } from './player-avatar';
+import { frameClass, PlayerPhoto } from './player-avatar';
 import { effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from './i18n';
@@ -20,9 +20,11 @@ export const isPhone = signal(!!phoneMq?.matches);
 phoneMq?.addEventListener?.('change', () => { isPhone.value = phoneMq.matches; });
 
 const AVATAR_URL = /^\/api\/profile\/avatar\/[\w-]+\.webp\?v=\d+$/;
-export function Face({ user }: { user: { displayName?: string; avatarUrl?: string | null } }) {
+export function Face({ user }: { user: { displayName?: string; frameTier?: number; avatarUrl?: string | null } }) {
   const url = user.avatarUrl;
-  return <PlayerPhoto cls="seatcard__img" url={url && AVATAR_URL.test(url) ? url : null} />;
+  const photo = <PlayerPhoto cls="seatcard__img" url={url && AVATAR_URL.test(url) ? url : null} />;
+  const frame = frameClass(user.frameTier);
+  return frame ? <span class={'room-photo' + frame}>{photo}</span> : photo;
 }
 
 // ── QR invite (= room-ui.js openQrModal) ────────────────────────────────────
@@ -239,7 +241,7 @@ export function Bubble({ userId, top, decode }: { userId: string; top: boolean; 
 
 /** Spectators' lines rise from the board's corner; system lines too while the chat list is out of sight. */
 export function Passing({ chatHidden, decode }: { chatHidden: boolean; decode: (s: string) => string }) {
-  const [items, setItems] = useState<Array<{ id: number; from: string; avatarUrl?: string | null; text: string }>>([]);
+  const [items, setItems] = useState<Array<{ id: number; from: string; frameTier?: number; avatarUrl?: string | null; text: string }>>([]);
   const hidden = useRef(chatHidden);
   hidden.current = chatHidden;
   useEffect(() => {
@@ -249,7 +251,7 @@ export function Passing({ chatHidden, decode }: { chatHidden: boolean; decode: (
       const sender = store.room.peek()?.users.find((u) => u.userId === l.fromId);
       if (l.sys ? !hidden.current : sender?.slot) return;
       const id = ++n;
-      setItems((v) => [...v.slice(1 - FLY_MAX), { id, from: l.from ?? '', avatarUrl: sender?.avatarUrl, text: l.sys ? l.text : decode(l.text) }]);
+      setItems((v) => [...v.slice(1 - FLY_MAX), { id, from: l.from ?? '', frameTier: sender?.frameTier, avatarUrl: sender?.avatarUrl, text: l.sys ? l.text : decode(l.text) }]);
       timers.add(setTimeout(() => setItems((v) => v.filter((x) => x.id !== id)), FLY_MS));
     });
     return () => { off(); timers.forEach(clearTimeout); };

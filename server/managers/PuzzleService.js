@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * PuzzleService — member-submitted puzzles, admin review, solving (TODO.md #203, features/learn).
  *
@@ -479,7 +481,7 @@ function solvers(id) {
     total,
     solvers: rows.map((r) => ({
       username: r.username, displayName: r.display_name, tries: r.tries, solvedAt: r.solved_at,
-      avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.id}.webp?v=${r.avatar_v}` : null,
+      frameTier: frameOf(r.id), avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.id}.webp?v=${r.avatar_v}` : null,
     })),
   };
 }

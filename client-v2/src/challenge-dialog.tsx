@@ -11,7 +11,7 @@ import { serverMessage, t } from './i18n';
 import type { Coded } from './types';
 import { Avatar, DialogButton, Modal } from './ui';
 
-export interface ChallengeTarget { username: string; displayName: string; avatarUrl?: string | null }
+export interface ChallengeTarget { username: string; displayName: string; frameTier?: number; avatarUrl?: string | null }
 interface Friend extends ChallengeTarget { st?: { c?: string; a?: number; k?: string } }
 
 type Desc = { state: string; key: string; tone: string; glyph: string };
@@ -96,7 +96,7 @@ function Picker({ onPick, onCancel }: { onPick: (f: Friend) => void; onCancel: (
           const s = statusOf(f);
           return (
             <button key={f.username} type="button" class="prow pchal__friend" {...({ role: 'listitem' } as object)} onClick={() => onPick(f)}>
-              <Avatar url={f.avatarUrl ?? null} name={f.displayName} small />
+              <Avatar frameTier={f.frameTier} url={f.avatarUrl ?? null} name={f.displayName} small />
               <span class="prow__body"><span class="prow__t">{f.displayName}</span><span class="prow__m">{s.label}</span></span>
               <span class={`pres-dot pres-dot--${s.desc.tone} pres-dot--${s.desc.glyph} pchal__pd`} aria-hidden="true" />
             </button>
@@ -161,7 +161,7 @@ function Settings({ friend, initialRule, onBack, onCancel, onSent }: { initialRu
         <DialogButton kind="cancel" onClick={onCancel}>{t('modal.btn_cancel')}</DialogButton>
         <DialogButton type="submit" disabled={busy} data-testid="challenge-send">{t('challenge.send')}</DialogButton>
       </>}>
-        <div class="prow pchal__who"><Avatar url={friend.avatarUrl ?? null} name={friend.displayName} small /><div class="prow__body"><div class="prow__t">{friend.displayName}</div></div></div>
+        <div class="prow pchal__who"><Avatar frameTier={friend.frameTier} url={friend.avatarUrl ?? null} name={friend.displayName} small /><div class="prow__body"><div class="prow__t">{friend.displayName}</div></div></div>
         <Seg name="mode" label={t('modal.mode')} options={[['rated', t('room.mode_rated')], ['friendly', t('room.mode_friendly')]]} value={mode} onChange={setMode} />
         <Seg name="board" label={t('modal.board_size')} options={BOARD_SIZES.map((n) => [String(n), `${n}×${n}`])} value={String(board)} onChange={(v) => setBoard(Number(v))} />
         <Seg name="rule" label={t('modal.win_rule')} options={RULES.map((r) => [r, t(`rule.${r}`)])} value={rule}

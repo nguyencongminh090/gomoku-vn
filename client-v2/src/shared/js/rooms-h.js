@@ -186,7 +186,7 @@
     // ── Cards (card v3) ───────────────────────────────────────────────────
     function seatHtml(p) {
       if (!p) return `<li class="h-seat h-seat--empty"><span class="h-seat__hole" aria-hidden="true"></span><span class="h-seat__n">${esc(t('lobby.seat_empty'))}</span></li>`;
-      return `<li class="h-seat">${avatar(p.avatarUrl, p.displayName, 'pav--xs')}<span class="h-seat__n">${esc(p.displayName)}</span>${eloChip(p, t)}</li>`;
+      return `<li class="h-seat">${avatar(p.avatarUrl, p.displayName, 'pav--xs', p.frameTier)}<span class="h-seat__n">${esc(p.displayName)}</span>${eloChip(p, t)}</li>`;
     }
     function cardInner(room) {
       const kind = cardKind(room);
@@ -341,7 +341,7 @@
     }
     function setPreview(users) {
       preview = users.slice(0, 5);
-      const html = preview.map((u) => avatar(u.avatarUrl, u.displayName, 'pav--sm')).join('');
+      const html = preview.map((u) => avatar(u.avatarUrl, u.displayName, 'pav--sm', u.frameTier)).join('');
       const el = $('rooms-faces');
       if (el && el._html !== html) { el.innerHTML = html; el._html = html; }
     }
@@ -372,7 +372,7 @@
         const name = `<span class="vrow__n">${esc(u.displayName)}${mine ? `<span class="vrow__you"> ${esc(t('rooms.you'))}</span>` : ''}</span>`;
         // Others: the #159 control (profile card / PM) via private-chat.js's [data-online-roster] delegate.
         const act = mine ? '' : ` role="button" tabindex="0" data-user-id="${esc(u.userId)}" aria-label="${esc(u.displayName)}"`;
-        html += `<li class="vrow${mine ? ' vrow--me' : ''}" title="${esc(u.displayName)}"${act}>${avatar(u.avatarUrl, u.displayName, 'pav--sm')}${name}${elo}${chip}</li>`;
+        html += `<li class="vrow${mine ? ' vrow--me' : ''}" title="${esc(u.displayName)}"${act}>${avatar(u.avatarUrl, u.displayName, 'pav--sm', u.frameTier)}${name}${elo}${chip}</li>`;
       }
       if (!roster.users.length && !roster.busy) html = `<li class="vrow vrow--empty">${esc(t(roster.q ? 'rooms.search_none' : 'lobby.no_one_online'))}</li>`;
       const rest = roster.matched - roster.users.length;

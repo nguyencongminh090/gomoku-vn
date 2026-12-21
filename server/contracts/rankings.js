@@ -51,6 +51,7 @@ const rankingPlayerSchema = z.object({
   userId: z.string(),
   username: z.string(),
   avatarUrl: z.string().nullable(),
+  frameTier: z.number().int().optional(),
   displayName: z.string(),
   rating: z.number(),
   games: z.number().int(),
@@ -90,6 +91,7 @@ const rankingsMeResponseSchema = z.object({
   userId: z.string().nullable(),
   username: z.string().nullable(),
   avatarUrl: z.string().nullable(),
+  frameTier: z.number().int().optional(),
   minGames: z.number().int(),
   ratings: z.record(z.string(), rankingsMeCategorySchema),
 });

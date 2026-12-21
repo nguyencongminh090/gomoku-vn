@@ -1,5 +1,7 @@
 // @ts-check
 'use strict';
+
+const { frameOf } = require('../../managers/rank-cache');
 const { snapshotFor } = require('../snapshot');
 const { openingRecord } = require('../../managers/opening-record');
 
@@ -194,8 +196,8 @@ function _seriesInfo(tournament, pairing) {
   const entry2 = tournament.entries.get(pairing.player2EntryId);
   const scores = pairing.seriesScore
     ? [
-        { displayName: entry1 ? entry1.displayName : '—', score: pairing.seriesScore[pairing.player1EntryId] || 0, avatarUrl: _avatarOf(entry1) },
-        { displayName: entry2 ? entry2.displayName : '—', score: pairing.seriesScore[pairing.player2EntryId] || 0, avatarUrl: _avatarOf(entry2) },
+        { displayName: entry1 ? entry1.displayName : '—', score: pairing.seriesScore[pairing.player1EntryId] || 0, frameTier: frameOf(entry1?.userId), avatarUrl: _avatarOf(entry1) },
+        { displayName: entry2 ? entry2.displayName : '—', score: pairing.seriesScore[pairing.player2EntryId] || 0, frameTier: frameOf(entry2?.userId), avatarUrl: _avatarOf(entry2) },
       ]
     : null;
   return {

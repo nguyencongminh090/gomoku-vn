@@ -243,8 +243,8 @@ async function mountReplay(path = '/replay/g1', games: Record<string, unknown> =
 }
 
 describe('v2 Replay page (F594)', () => {
-  test('#630: seat avatar gets a frame from the CURRENT rank, labelled as not the rank at game time; placement/unranked get none', async () => {
-    const seat = (rank: number | null, provisional: boolean) => ({ username: 'lan_anh', avatarUrl: null, rating: 1535, rank, provisional });
+  test('#630: seat uses global frame and retains the current rule rank tooltip', async () => {
+    const seat = (rank: number | null, provisional: boolean) => ({ username: 'lan_anh', avatarUrl: null, rating: 1535, rank, provisional, frameTier: provisional || !rank ? undefined : 1 });
     const frameOf = async (rank: number | null, provisional: boolean) => {
       render(null, document.getElementById('app')!);
       await mountReplay('/replay/g1', { '/api/games/g1': { body: { game: makeGame({ seats: { black: seat(rank, provisional), white: null } }) } } });
@@ -252,10 +252,10 @@ describe('v2 Replay page (F594)', () => {
       return { cls: av.className, title: av.parentElement!.getAttribute('title') };
     };
     const settled = await frameOf(2, false);
-    expect(settled.cls).toContain('rank-frame--2');
+    expect(settled.cls).toContain('rk-frame--1');
     expect(settled.title).toContain('2');
-    expect((await frameOf(2, true)).cls).not.toContain('rank-frame');
-    expect((await frameOf(null, false)).cls).not.toContain('rank-frame');
+    expect((await frameOf(2, true)).cls).not.toContain('rk-frame');
+    expect((await frameOf(null, false)).cls).not.toContain('rk-frame');
   });
 
   test('renders XSS-safe players, member avatar/link/rating, meta chips, think times, and mounts BoardRenderer imperatively', async () => {

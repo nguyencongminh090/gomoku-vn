@@ -284,6 +284,7 @@ function _onlineEntry(u) {
     isGuest: !!u.isGuest,
     // Same lookup the room payload uses (null for guests / no avatar) — the lobby faces
     // drew initials for everyone while this was missing.
+    ...(!u.isGuest && roomManager.frameLookup && { frameTier: roomManager.frameLookup(u.userId) }),
     avatarUrl: u.isGuest || !roomManager.avatarLookup ? null : roomManager.avatarLookup(u.userId),
   };
   if (!u.isGuest) entry.ratings = rankCache.ratingsOf(u.userId);
@@ -779,13 +780,16 @@ function sendLobbySnapshot(io, socket, key = LOBBY_ALL) {
 /**
  * #439: rank-cache rebuilt after a rating write. The online roster carries every member's rank/Elo
  * (any rank may have moved, the diff finds which), and a seated member's card shows their Elo.
- * @param {Set<string>|string[]} changedUserIds  members whose Elo / provisional flag changed
+ * @param {Set<string>|string[]} changedUserIds  members whose Elo, placement or frame tier changed
  */
 function onRatingsChanged(io, changedUserIds) {
   broadcastOnlineUsers(io);
   for (const userId of changedUserIds) {
     const roomId = roomManager.getRoomIdByUser(userId);
-    if (roomId) broadcastLobbyUpdate(io, roomId);
+    if (!roomId) continue;
+    broadcastLobbyUpdate(io, roomId);
+    const room = roomManager.getRoom(roomId);
+    if (room) broadcastRoomUpdate(io, room);
   }
 }
 

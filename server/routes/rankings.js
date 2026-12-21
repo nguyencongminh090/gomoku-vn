@@ -1,6 +1,8 @@
 // @ts-check
 'use strict';
 
+const { frameOf } = require('../managers/rank-cache');
+
 /**
  * rankings.js — REST API for the leaderboards (#176).
  *
@@ -107,7 +109,7 @@ router.get('/', validateQuery(rankingsQuerySchema), (req, res, next) => {
       rank: r.rank,
       userId: r.user_id,
       username: r.username,
-      avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
+      frameTier: frameOf(r.user_id), avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.user_id}.webp?v=${r.avatar_v}` : null,
       displayName: r.display_name,
       rating: Math.round(r.rating),
       games: r.games,
@@ -156,7 +158,7 @@ function buildMe(userId, scope = 'all') {
   }
   const me = userId ? database.getUserById(userId) : null;
   const avatarUrl = me && me.avatar_v ? `/api/profile/avatar/${me.id}.webp?v=${me.avatar_v}` : null; // nav chip (B211 follow-up)
-  return { userId: userId || null, username: me ? me.username : null, avatarUrl, minGames: database.RANKING_MIN_GAMES, ratings: mine };
+  return { userId: userId || null, username: me ? me.username : null, avatarUrl, frameTier: frameOf(userId), minGames: database.RANKING_MIN_GAMES, ratings: mine };
 }
 
 router.get('/me', verifyToken, (req, res, next) => {

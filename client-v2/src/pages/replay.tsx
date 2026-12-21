@@ -34,7 +34,7 @@ const ReplayCore = ((ReplayCoreMod as unknown as ReplayCoreApi | undefined)?.mov
 
 interface SeatInfo {
   username: string;
-  avatarUrl: string | null;
+  frameTier?: number; avatarUrl: string | null;
   rating: number | null;
   rank?: number | null;
   provisional?: boolean;
@@ -170,7 +170,7 @@ function PlayerRow({ id, name, seat, winnerSeat, info }: {
         <>
           <span class="rp-av">
             <span title={info.rank && !info.provisional ? t('replay.rank_now', { rank: info.rank }) : undefined}>
-              <RankAvatar player={{ avatarUrl: info.avatarUrl, displayName: label, rank: info.rank ?? null, provisional: info.provisional ?? false }} small={false} cls="pav--rp" />
+              <RankAvatar player={{ ...info, displayName: label }} small={false} cls="pav--rp" />
             </span>
             <span class={`${stoneCls} rp-stone--badge`} aria-hidden="true">{glyph}</span>
           </span>

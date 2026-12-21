@@ -57,7 +57,7 @@ function NotifRow({ n }: { n: NotifItem }) {
     return (
       <button type="button" class={`pbell__item v2-bell-btn${n.read ? '' : ' is-unread'}`} onClick={() => {
         if (!n.read) void markNotifRead(n.id);
-        void openDm(p.from!.userId!, { displayName: p.from!.displayName, username: p.from!.username, avatarUrl: p.from!.avatarUrl });
+        void openDm(p.from!.userId!, { displayName: p.from!.displayName, username: p.from!.username, frameTier: p.from!.frameTier, avatarUrl: p.from!.avatarUrl });
       }}>{notifText(n)}</button>
     );
   }
@@ -162,7 +162,7 @@ export function DmDrawer() {
                 <button key={th.userId} type="button" class={`v2-dm__row${th.unread ? ' is-unread' : ''}`}
                   data-testid={`dm-thread-${th.userId}`}
                   onClick={() => void openDm(th.userId)}>
-                  <Avatar url={th.avatarUrl ?? null} name={th.displayName} small />
+                  <Avatar frameTier={th.frameTier} url={th.avatarUrl ?? null} name={th.displayName} small />
                   <span class="v2-dm__row-body">
                     <b>{th.displayName}</b>
                     <small>{th.lastPreview || (th.username ? `@${th.username}` : '')}</small>

@@ -372,6 +372,7 @@ describe('streak + badges from rated games (#199)', () => {
     for (let i = 0; i < 5; i++) game('BLACK');
     database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'caro', 1600, 80, 0.06, 25, ?)").run(DAVE, NOW);
     database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'caro', 1200, 80, 0.06, 25, ?)").run(CAROL, NOW);
+    require('../managers/rank-cache').invalidate('caro');
     // Behind the settled Caro leader. Provisional Renju #1 must not give top_1.
     const ranks = ['top_500', 'top_100', 'top_10'];
     const all = ['first_win', 'wins_10', ...ranks];
@@ -380,6 +381,7 @@ describe('streak + badges from rated games (#199)', () => {
     const other = await profile(DAVE);
     expect(other.streak).toBeNull();
     expect(other.badges).toEqual(ranks);
+    expect(other.frameTier).toBe(10);
     const owner = await profile(CAROL);
     expect(owner.streak.best).toBeGreaterThanOrEqual(5);
     expect(owner.badges).toEqual(all);
