@@ -1,3 +1,4 @@
+- ✅ **#662.** Apply approved avatar frames to Rankings `[Model: Sonnet]` — [detail](F662-rankings-avatar-frames.md)
 - ✅ **#661.** Create avatar frame images for earned badges `[Model: Sonnet]` — [detail](F661-achievement-avatar-frames.md)
 - ✅ **#660.** Expand player badges and achievements `[Model: Opus]` — [detail](F660-player-achievements.md)
 - ✅ **#659.** Replace player initials with a consistent avatar fallback `[Model: Sonnet]` — [detail](U659-avatar-fallback.md)

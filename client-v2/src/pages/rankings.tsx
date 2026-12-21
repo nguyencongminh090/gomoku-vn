@@ -112,21 +112,21 @@ function Standing({ nearby, viewer, scope }: { nearby: RankingPlayer[]; viewer: 
     </section>
     {nearby.length > 1 && <ol class="ppanel rk-rivals" aria-label={t('rankings.you')}>
       {nearby.filter(p => p !== mine).map(p => <li key={p.userId}>
-        <b>#{p.rank}</b><RankAvatar player={p} /><Name p={p} /><b>{p.rating}</b><Challenge p={p} />
+        <b>#{p.rank}</b><RankAvatar leaderboard player={p} /><Name p={p} /><b>{p.rating}</b><Challenge p={p} />
       </li>)}
     </ol>}
   </>;
 }
 
 function Board({ data, viewer }: { data: RankingsResponse; viewer: string | null }) {
-  const podium = data.players.filter(p => !data.q && !p.provisional && p.rank <= 3);
+  const podium = data.players.filter(p => !data.q && !p.provisional && p.rank >= 1 && p.rank <= 3);
   const rows = data.players.filter(p => !podium.includes(p));
   const canPlay = rows.some(p => p.canChallenge);
   return <div class="rk-board">
     {podium.length > 0 && <ol id="rk-pod" aria-label={t('rankings.podium')}>
       {podium.map(p => <li key={p.userId} class={`ppanel rk-medal rk-medal--${p.rank}`}>
         <b class="rk-place"><Icon name={p.rank === 1 ? 'ph-regular-crown-simple' : 'ph-regular-medal'} />{p.rank}</b>
-        <RankAvatar player={p} small={false} />
+        <RankAvatar leaderboard player={p} small={false} />
         <div class="rk-id"><Flag code={p.country} /><Name p={p} /></div>
         <div class="rk-score"><strong>{p.rating}</strong><span title={t('rankings.col_delta')}><Change value={p.delta7} /></span></div>
         <Challenge p={p} />
@@ -143,7 +143,7 @@ function Board({ data, viewer }: { data: RankingsResponse; viewer: string | null
       </tr></thead>
       <tbody>{rows.map(p => <tr key={p.userId} class={p.userId === viewer ? 'is-me' : ''}>
         <td>{p.rank}</td>
-        <td><div class="rk-id"><RankAvatar player={p} /><Flag code={p.country} />
+        <td><div class="rk-id"><RankAvatar leaderboard player={p} /><Flag code={p.country} />
           <div class="rk-player"><Name p={p} />{p.provisional && <small class="rk-badge">{t('rankings.placement')}</small>}</div>
         </div></td>
         <td class="num"><b>{p.rating}</b></td>
@@ -223,7 +223,7 @@ export default function Rankings() {
           <section class="ppanel rk-week">
             <h2 class="ph2"><Icon name="ph-regular-arrow-up" />{t('rankings.movers')}</h2>
             {data.movers?.length ? <ol>{data.movers.map(p => <li key={p.userId}>
-              <RankAvatar player={p} /><Name p={p} /><Change value={p.delta7} />
+              <RankAvatar leaderboard player={p} /><Name p={p} /><Change value={p.delta7} />
             </li>)}</ol> : <p class="pnote">{t('rankings.quiet')}</p>}
           </section>
           <p class="pnote rk-policy">{t('rankings.policy')}</p>
