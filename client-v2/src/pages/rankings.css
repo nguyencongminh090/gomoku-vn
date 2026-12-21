@@ -102,3 +102,18 @@
 }
 @media (max-height: 500px) { #rk-mine { position: static; } }
 .rk-loading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Clip the photo only. The SVG's 200-unit opening spans the photo on a 250-unit canvas. */
+.pav.rk-frame { position: relative; overflow: visible; }
+.rk-frame img { border-radius: inherit; }
+.rk-frame::after {
+  content: '';
+  position: absolute;
+  inset: -12.5%;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.rk-frame--1::after { background-image: url('../../../features/player-achievements/frames/top_1.svg?no-inline'); }
+.rk-frame--10::after { background-image: url('../../../features/player-achievements/frames/top_10.svg?no-inline'); }
+.rk-frame--100::after { background-image: url('../../../features/player-achievements/frames/top_100.svg?no-inline'); }
+.rk-frame--500::after { background-image: url('../../../features/player-achievements/frames/top_500.svg?no-inline'); }

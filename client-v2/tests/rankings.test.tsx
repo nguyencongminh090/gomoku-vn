@@ -80,6 +80,30 @@ test('Rankings table wrapper has id="rk-wrap" for platform mobile CSS', async ()
   expect(wrap!.querySelector('table.ptbl tbody tr')).not.toBeNull();
 });
 
+test('Rankings uses one frame for the displayed settled rank in every list', async () => {
+  me.value = { userId: 'u2', displayName: 'Bob', isGuest: false };
+  const players = [1, 2, 3, 4, 10, 11, 100, 101, 500, 501].map(rank => player(rank));
+  players.push(player(502, { rank: null }), player(503, { rank: undefined }), player(504, { rank: 10, provisional: true }));
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({
+    players, nearby: players.slice(0, 3), movers: [players[7], players[5]],
+    pagination: { total: players.length, totalPages: 1 },
+  }) } as Response);
+  navigate('/rankings');
+  render(<Rankings />, document.getElementById('app')!);
+  await vi.advanceTimersByTimeAsync(150);
+
+  const frames = (selector: string) => [...document.querySelectorAll(selector + ' .pav')].map(av =>
+    [...av.classList].filter(c => c.startsWith('rk-frame--') || c.startsWith('rank-frame')));
+  expect(frames('#rk-pod')).toEqual([['rk-frame--1'], ['rk-frame--10'], ['rk-frame--10']]);
+  expect(frames('#rk-wrap')).toEqual([
+    ['rk-frame--10'], ['rk-frame--10'], ['rk-frame--100'], ['rk-frame--100'],
+    ['rk-frame--500'], ['rk-frame--500'], [], [], [], [],
+  ]);
+  expect(frames('.rk-rivals')).toEqual([['rk-frame--1'], ['rk-frame--10']]);
+  expect(frames('.rk-week')).toEqual([['rk-frame--500'], ['rk-frame--100']]);
+  expect(document.querySelector('#rk-pod img')?.getAttribute('src')).toBe('/api/profile/avatar/u1.webp?v=1');
+});
+
 test('search input debounces fetch and history.pushState by 250 ms', async () => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
@@ -239,7 +263,7 @@ test('placement has no medal or frame and never shows a negative target across g
   render(<Rankings />, document.getElementById('app')!);
   await vi.advanceTimersByTimeAsync(150);
   expect(document.querySelectorAll('#rk-pod li')).toHaveLength(1);
-  expect(document.querySelector('#rk-wrap .rank-frame')).toBeNull();
+  expect(document.querySelector('#rk-wrap .rk-frame, #rk-wrap .rank-frame')).toBeNull();
   expect(document.querySelector('#rk-mine .rk-badge')).not.toBeNull();
   expect(document.querySelector('.rk-goal')?.textContent).not.toMatch(/-510/);
 });
