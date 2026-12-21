@@ -5,6 +5,7 @@
  */
 import '@shared/js/room-rules-guide.js';
 import '@shared/js/rooms-h.js';
+import { avatarHtml as avatar, onAvatarError } from '../player-avatar';
 import { t } from '../i18n';
 import { navigate, roomPath } from '../router';
 import { me } from '../socket';
@@ -13,11 +14,6 @@ import type { SocketClientApi } from '../types';
 const w = window as any;
 const SPRITE = '/assets/icons/phosphor-sprite.svg';
 const icon = (name: string, cls = 'icon') => `<svg class="${cls}" width="18" height="18" aria-hidden="true"><use href="${SPRITE}#${name}"></use></svg>`;
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const avatar = (url: string | null | undefined, name: string, cls: string) => (url
-  ? `<span class="pav ${cls}" aria-hidden="true" style="background-image:url('${esc(encodeURI(url))}')"></span>`
-  : `<span class="pav ${cls}" aria-hidden="true">${esc(String(name || '?').trim().slice(0, 2).toUpperCase())}</span>`);
-
 const search = (id: string) => `<span class="sr-only" data-i18n="rooms.search"></span><input id="${id}" type="search" data-i18n-placeholder="rooms.search" autocomplete="off" />`;
 
 const MARKUP = `
@@ -79,6 +75,7 @@ function build(client: SocketClientApi): Screen {
   const el = document.createElement('div');
   el.className = 'tab-panel is-active';
   el.id = 'panel-tables';
+  el.addEventListener('error', onAvatarError, true);
   el.innerHTML = MARKUP;
   translate(el);
   const screen = { el, hooks: { openCreate() {}, openUser() {} } as RoomsHooks } as unknown as Screen;

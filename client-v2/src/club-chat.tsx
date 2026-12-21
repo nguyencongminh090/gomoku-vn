@@ -8,7 +8,7 @@ import type { ClubData, Msg, Person, Poll } from './club-util';
 import { P, dayKey, dayLabel, decode, fmtWhen, ic } from './club-util';
 import { lang, t } from './i18n';
 import { profilePath } from './router';
-import { Button, Link } from './ui';
+import { Avatar, Button, Link } from './ui';
 
 export type Act = (method: string, path: string, body?: unknown, confirmKey?: string) => Promise<Record<string, any> | null>;
 
@@ -154,7 +154,7 @@ function HintRow({ h, i, on, onPick }: { h: Hint; i: number; on: boolean; onPick
   return (
     <li class="cl-hint" id={`cb-hint-${i}`} role="option" aria-selected={on} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(i)}>
       {h.person
-        ? <span class="pav cl-hint__av" aria-hidden="true" style={h.person.avatarUrl ? { backgroundImage: `url("${h.person.avatarUrl}")` } : undefined}>{h.person.avatarUrl ? '' : (h.name ?? '').slice(0, 2).toUpperCase()}</span>
+        ? <Avatar cls="cl-hint__av" url={h.person.avatarUrl ?? null} name={h.name ?? ''} />
         : <span class="cl-hint__tile">{ic(h.kind ? CMD_ICONS[h.kind]! : 'users-three')}</span>}
       <span class="cl-hint__main">
         <span class="cl-hint__t">{h.kind ? <><b>{h.cmd}</b><code class="cl-hint__args">{h.args}</code></> : <Marked name={h.name ?? ''} range={h.range ?? null} />}</span>
@@ -414,7 +414,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
           </>
         ) : (
           <>
-            <span class="pav cl-av40" aria-hidden="true" style={m.avatarUrl ? { backgroundImage: `url("${m.avatarUrl}")` } : undefined}>{m.avatarUrl ? '' : m.displayName.trim().slice(0, 2).toUpperCase()}</span>
+            <Avatar cls="cl-av40" url={m.avatarUrl ?? null} name={m.displayName} />
             <div class="cb-chat__body">
               <div class="cb-chat__who">
                 {m.username ? <Link to={profilePath(m.username)} class="cl-nm cb-chat__name">{m.displayName}</Link> : <b class="cl-nm cb-chat__name">{m.displayName}</b>}

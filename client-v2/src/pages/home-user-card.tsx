@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { openDm } from '../shell-store';
 import { me } from '../socket';
+import { PlayerPhoto } from '../player-avatar';
 import { Modal } from '../ui';
 
 interface ProfileCard {
@@ -10,19 +11,6 @@ interface ProfileCard {
   friendship?: string; can?: { friend?: boolean; dm?: boolean };
   ratings?: Array<{ category: string; rating: number; provisional?: boolean; rank?: number | null }>;
   stats?: { games: number; wins: number };
-}
-
-// = private-chat.js: the roster's initials and per-person avatar hue.
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
-}
-function hueOf(str: string): number {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360;
-  return h;
 }
 
 /** Friend control; the state comes from card.friendship, the server re-checks every action. */
@@ -79,8 +67,8 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
   return (
     <Modal id="modal-user-card" testid="modal-user-card" title={t('card.title')} closeLabel={t('card.close')} onClose={onClose} class="ucard" overlayClass="ucard-overlay" bodyClass="ucard__body">
           <div class="ucard__who">
-            <span class="online-users-list__avatar ucard__avatar" style={{ '--h': String(hueOf(userId || name)) }}>
-              {card?.avatarUrl ? <img src={card.avatarUrl} alt="" /> : initials(name)}
+            <span class="online-users-list__avatar ucard__avatar">
+              <PlayerPhoto url={card?.avatarUrl} />
             </span>
             <div class="ucard__names">
               <div class="ucard__name">{name}</div>

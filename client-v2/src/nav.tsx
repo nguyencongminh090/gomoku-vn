@@ -11,7 +11,7 @@ import { navigate, route, type Route } from './router';
 import { canAdmin, loadAccount } from './shell-store';
 import { ShellNavActions } from './shell-ui';
 import { logout, me } from './socket';
-import { Icon, Link } from './ui';
+import { Avatar, Icon, Link } from './ui';
 
 const w = window as any;
 
@@ -100,7 +100,7 @@ function Account() {
     let live = true;
     void loadAccount(user.userId)
       .then((m) => { if (live && m) myChip.value = { id: user.userId, username: m.username, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
-      .catch(() => { /* the chip keeps the initials */ });
+      .catch(() => { /* the chip keeps the default avatar */ });
     return () => { live = false; };
   }, [user.userId]);
 
@@ -123,7 +123,7 @@ function Account() {
     <div class="pnav__acct" ref={wrap}>
       <button type="button" class="pnav__me" data-testid="me" aria-haspopup="true" aria-expanded={open}
         aria-label={t('shell.account_menu')} onClick={() => setOpen((o) => !o)}>
-        <span class="pav" style={url ? { backgroundImage: `url("${url}")` } : undefined}>{url ? '' : user.displayName.trim().slice(0, 2).toUpperCase()}</span>
+        <Avatar url={url} name={user.displayName} />
         <span class="pnav__name">{user.displayName}</span>
         <Icon name="ph-regular-caret-down" />
       </button>

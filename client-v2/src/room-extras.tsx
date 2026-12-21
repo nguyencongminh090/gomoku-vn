@@ -2,6 +2,7 @@
  * room-extras.tsx — what client/room.html has around the board and rail (#600), with v1's markup (#604): the QR invite,
  * the score hero (#369), the move list (#216), chat bubbles and passing lines (#368/#369), the rules of the table (#376).
  */
+import { PlayerPhoto } from './player-avatar';
 import { effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { lang, t } from './i18n';
@@ -18,18 +19,10 @@ const phoneMq = typeof window.matchMedia === 'function' ? window.matchMedia('(ma
 export const isPhone = signal(!!phoneMq?.matches);
 phoneMq?.addEventListener?.('change', () => { isPhone.value = phoneMq.matches; });
 
-// ── Faces (= room-ui.js avatarInner): the uploaded picture, else initials ───
-
 const AVATAR_URL = /^\/api\/profile\/avatar\/[\w-]+\.webp\?v=\d+$/;
-export function initials(name: string | undefined): string {
-  const parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0]![0]! + parts[parts.length - 1]![0]! : (parts[0] || '?').slice(0, 2)).toUpperCase();
-}
 export function Face({ user }: { user: { displayName?: string; avatarUrl?: string | null } }) {
-  const [broken, setBroken] = useState<string | null>(null);
   const url = user.avatarUrl;
-  if (!url || url === broken || !AVATAR_URL.test(url)) return <>{initials(user.displayName)}</>;
-  return <img class="seatcard__img" src={url} alt="" onError={() => setBroken(url)} />;
+  return <PlayerPhoto cls="seatcard__img" url={url && AVATAR_URL.test(url) ? url : null} />;
 }
 
 // ── QR invite (= room-ui.js openQrModal) ────────────────────────────────────
@@ -246,23 +239,24 @@ export function Bubble({ userId, top, decode }: { userId: string; top: boolean; 
 
 /** Spectators' lines rise from the board's corner; system lines too while the chat list is out of sight. */
 export function Passing({ chatHidden, decode }: { chatHidden: boolean; decode: (s: string) => string }) {
-  const [items, setItems] = useState<Array<{ id: number; from: string; text: string }>>([]);
+  const [items, setItems] = useState<Array<{ id: number; from: string; avatarUrl?: string | null; text: string }>>([]);
   const hidden = useRef(chatHidden);
   hidden.current = chatHidden;
   useEffect(() => {
     let n = 0;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const off = onChatLine((l) => {
-      if (l.sys ? !hidden.current : !!store.room.peek()?.users.find((u) => u.userId === l.fromId)?.slot) return;
+      const sender = store.room.peek()?.users.find((u) => u.userId === l.fromId);
+      if (l.sys ? !hidden.current : sender?.slot) return;
       const id = ++n;
-      setItems((v) => [...v.slice(1 - FLY_MAX), { id, from: l.from ?? '', text: l.sys ? l.text : decode(l.text) }]);
+      setItems((v) => [...v.slice(1 - FLY_MAX), { id, from: l.from ?? '', avatarUrl: sender?.avatarUrl, text: l.sys ? l.text : decode(l.text) }]);
       timers.add(setTimeout(() => setItems((v) => v.filter((x) => x.id !== id)), FLY_MS));
     });
     return () => { off(); timers.forEach(clearTimeout); };
   }, []);
   return (
     <div class="stage__fly" id="stage-fly" data-testid="passing">
-      {items.map((x) => <div key={x.id} class="fly">{x.from && <span class="fly__av">{initials(x.from)}</span>}<span class="fly__text">{x.from && <b>{x.from}</b>} {x.text}</span></div>)}
+      {items.map((x) => <div key={x.id} class="fly">{x.from && <span class="fly__av"><Face user={x} /></span>}<span class="fly__text">{x.from && <b>{x.from}</b>} {x.text}</span></div>)}
     </div>
   );
 }

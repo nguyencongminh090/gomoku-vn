@@ -162,6 +162,21 @@ const profileApi = (over: object = {}): Handler => (url) => {
   if (url.startsWith('/api/profile/bob/rating-history')) return json({ points: [{ rating: 1400 }, { rating: 1500 }], peak: 1500 });
 };
 
+test.each([null, '/api/profile/avatar/u2.webp?v=7'])('#659 profile fallback for %s', async (avatarUrl) => {
+  mockFetch(profileApi({ avatarUrl }));
+  navigate('/u/bob');
+  render(<Profile />, app());
+  await flush();
+  const image = app().querySelector<HTMLImageElement>('.pf-id .pav img')!;
+  if (avatarUrl) {
+    expect(image.getAttribute('src')).toBe(avatarUrl);
+    image.dispatchEvent(new Event('error'));
+  }
+  expect(image.src).toContain('player-default');
+  expect(image.parentElement!.textContent).toBe('');
+  expect(app().querySelector('h1')!.textContent).toBe('Bob');
+});
+
 test('Profile: CV sheet shows rating, stats, hidden lower badge tier, clubs and the same avatar URL as v1', async () => {
   mockFetch(profileApi());
   navigate('/u/bob');
@@ -172,6 +187,7 @@ test('Profile: CV sheet shows rating, stats, hidden lower badge tier, clubs and 
   expect(app().querySelector('.pf-skills')!.textContent).toContain('1500');
   expect(app().querySelector('.pf-skills')!.textContent).toContain('1300?'); // provisional marker
   expect(app().querySelectorAll('.pbadge').length).toBe(2); // wins_100 is superseded by wins_1000
+  expect(app().querySelector('.pf-club__av')!.textContent).toBe('HU');
   expect(app().querySelector('.pf-club__n')!.textContent).toBe('Hue');
   expect(app().querySelector('.pchart polyline')).not.toBeNull();
   expect(document.title).toContain('Bob');
