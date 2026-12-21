@@ -1,8 +1,4 @@
-/**
- * Board grid lines must all be the same thickness. With shape-rendering crispEdges that only holds when the
- * cell pitch, the margin and the whole board are whole device pixels (and the corner sits on a pixel).
- * Real rendering was checked in Chrome (stone theme, dpr 1.75 drew some lines 2 px); jsdom checks the arithmetic.
- */
+// These tests check grid geometry. e2e/board-grid-pixels.spec.ts checks painted pixels.
 import { afterEach, expect, test, vi } from 'vitest';
 import src from '../src/shared/js/board.js?raw';
 
@@ -47,20 +43,12 @@ for (const dpr of [1, 1.25, 1.5, 1.75, 2, 3]) {
   }
 }
 
-test('the SVG corner is nudged onto a device pixel', () => {
-  const { svg } = make(745, 1.75, 'stone', 'edge');
-  const m = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(svg.style.transform);
-  expect(m).not.toBeNull();
-  expect(near((76.91 + Number(m![1])) * 1.75)).toBe(true);
-  expect(near((10.37 + Number(m![2])) * 1.75)).toBe(true);
-});
-
 for (const dpr of [1, 1.5, 2]) {
   for (const theme of ['paper', 'stone'] as const) {
     test(`dpr ${dpr}, ${theme}: every grid line is a rect on whole device px, interior lines all equal`, () => {
       const { r, svg } = make(745, dpr, theme, 'edge');
       const q = r._q, u = P / q;
-      const rects = [...svg.querySelectorAll('g[fill][shape-rendering="crispEdges"] > rect')] as SVGRectElement[];
+      const rects = [...svg.querySelectorAll('g[fill][shape-rendering="geometricPrecision"] > rect')] as SVGRectElement[];
       expect(rects.length).toBe(2 * (theme === 'paper' ? 20 : 19));
       const px = (a: string | null) => Number(a) / u;
       for (const e of rects) for (const a of ['x', 'y', 'width', 'height']) expect(near(px(e.getAttribute(a)))).toBe(true);
@@ -77,7 +65,7 @@ for (const dpr of [1, 1.5, 2]) {
       r.setState({ boardSize, board: Array.from({ length: boardSize }, () => Array(boardSize).fill(0)) });
       const scale = parseFloat(svg.style.width) * dpr / r.geo.VW;
       expect(P * scale).toBeCloseTo(r._q);
-      const line = svg.querySelector('g[shape-rendering="crispEdges"] > rect:nth-child(3)')!;
+      const line = svg.querySelector('g[shape-rendering="geometricPrecision"] > rect:nth-child(3)')!;
       expect(Number(line.getAttribute('width')) * scale).toBeCloseTo(Math.round(dpr));
     }
   });
@@ -90,7 +78,7 @@ for (const theme of ['stone', 'paper'] as const) {
     vi.stubGlobal('innerWidth', width);
     const { r, svg } = make(width, dpr, theme, 'edge');
     const scale = parseFloat(svg.style.width) * dpr / r.geo.VW;
-    const lines = svg.querySelectorAll<SVGRectElement>('g[shape-rendering="crispEdges"] > rect');
+    const lines = svg.querySelectorAll<SVGRectElement>('g[shape-rendering="geometricPrecision"] > rect');
     expect(lines.length).toBe(theme === 'stone' ? 38 : 40);
     lines.forEach((line, i) => {
       const edge = i < 2 || i >= lines.length - 2;
@@ -128,7 +116,7 @@ test.each([[320, 1], [390, 3], [504, 2.625]])('Room Paper fills %i px at DPR %f 
     const { VW, VH, vy, m } = r.geo;
     const scale = r.cssSize * dpr / VW;
     expect(r.cssSize * dpr).toBeCloseTo(Math.floor(width * dpr));
-    const lines = svg.querySelectorAll('g[shape-rendering="crispEdges"] > rect');
+    const lines = svg.querySelectorAll('g[shape-rendering="geometricPrecision"] > rect');
     const attr = (el: Element, key: string) => Number(el.getAttribute(key));
     expect(attr(lines.item(0), 'y')).toBeCloseTo(vy);
     expect(attr(lines.item(1), 'x') + attr(lines.item(1), 'width')).toBeCloseTo(VW);
