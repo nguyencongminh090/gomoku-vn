@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * replay-seats.js — public per-seat player info for the replay endpoints (#500).
  *
@@ -33,7 +35,7 @@ function seat(gameId, userId) {
   const cur = r && r.category ? database.getUserRanking(userId, r.category) : null;
   return {
     username: user.username,
-    avatarUrl: avatarUrlFor(userId),
+    frameTier: frameOf(userId), avatarUrl: avatarUrlFor(userId),
     rating: r ? Math.round(r.rating_before) : null,
     rank: cur ? cur.rank : null,
     provisional: cur ? cur.rd > PROVISIONAL_RD : false,

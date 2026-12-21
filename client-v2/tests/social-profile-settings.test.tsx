@@ -228,19 +228,19 @@ test('Profile: CV sheet shows rating, stats, hidden lower badge tier, clubs and 
   expect(document.title).toContain('Bob');
 });
 
-test('Profile (#630): avatar frame follows the main rule — settled gets a tier, placement and unranked get none', async () => {
-  const frame = async (ratings: object[]) => {
+test('Profile (#630): avatar uses the global frame independently of the main rule', async () => {
+  const frame = async (ratings: object[], frameTier?: number) => {
     render(null, app());
-    mockFetch(profileApi({ ratings }));
+    mockFetch(profileApi({ ratings, frameTier }));
     navigate('/u/bob');
     render(<Profile />, app());
     await flush();
     return app().querySelector('.pf-id .pav')!.className;
   };
-  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 12, provisional: false }])).toContain('rank-frame--100');
-  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 2, provisional: true }])).not.toContain('rank-frame');
-  expect(await frame([{ category: 'caro', rating: 1500, games: 3, rank: null, provisional: false }])).not.toContain('rank-frame');
-  expect(await frame([])).not.toContain('rank-frame');
+  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 12, provisional: false }], 1)).toContain('rk-frame--1');
+  expect(await frame([{ category: 'caro', rating: 1500, games: 30, rank: 2, provisional: true }])).not.toContain('rk-frame');
+  expect(await frame([{ category: 'caro', rating: 1500, games: 3, rank: null, provisional: false }])).not.toContain('rk-frame');
+  expect(await frame([])).not.toContain('rk-frame');
 });
 
 test('Profile: friend actions use the friends API and refresh the state', async () => {

@@ -14,10 +14,10 @@ export interface Policy {
 }
 export const P = ((ClubPolicyModule as unknown as Policy | undefined)?.isMember ? ClubPolicyModule : (window as any).ClubPolicy) as Policy;
 
-export interface Member { username: string; displayName: string; avatarUrl: string | null; role: string; rating: number | null; rank: number; mine?: boolean }
-export interface Person { username: string; displayName: string; avatarUrl?: string | null }
+export interface Member { username: string; displayName: string; frameTier?: number; avatarUrl: string | null; role: string; rating: number | null; rank: number; mine?: boolean }
+export interface Person { username: string; displayName: string; frameTier?: number; avatarUrl?: string | null }
 export interface Poll { options: string[]; counts: number[]; total: number; myOption: number | null; closed: boolean; closesAt: string; canClose?: boolean }
-export interface Msg { id: number; kind?: string; text: string; username?: string; displayName: string; avatarUrl: string | null; createdAt: string; mine?: boolean; editedAt?: string | null; mentioned?: string[]; meta?: { rule?: string; time?: string; to?: { displayName: string } }; poll?: Poll }
+export interface Msg { id: number; kind?: string; text: string; username?: string; displayName: string; frameTier?: number; avatarUrl: string | null; createdAt: string; mine?: boolean; editedAt?: string | null; mentioned?: string[]; meta?: { rule?: string; time?: string; to?: { displayName: string } }; poll?: Poll }
 export interface EventRow { id: string; title: string; startsAt: string; going: number; mine?: boolean }
 export interface Tournament { id: string; name: string; status: string; format?: string; players: number; startedAt?: string; createdAt: string; teams?: Array<{ name: string }> }
 export interface HistoryRow { type: string; at: string; detail?: string; actor?: Person | null; target?: Person | null }

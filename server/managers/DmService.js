@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * DmService — persisted member ↔ member direct messages (#198 slice 4).
  *
@@ -58,7 +60,7 @@ const person = (u) => ({
   userId: u.id, // v2 opens its DM drawer by id
   username: u.username,
   displayName: u.display_name,
-  avatarUrl: u.avatar_v ? `/api/profile/avatar/${u.id}.webp?v=${u.avatar_v}` : null,
+  frameTier: frameOf(u.id), avatarUrl: u.avatar_v ? `/api/profile/avatar/${u.id}.webp?v=${u.avatar_v}` : null,
 });
 
 function findUser(username) {

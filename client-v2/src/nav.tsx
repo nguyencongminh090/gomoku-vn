@@ -16,7 +16,7 @@ import { Avatar, Icon, Link } from './ui';
 const w = window as any;
 
 /** The member's picture and best rating on the account chip; settings writes the picture here after a change. */
-export const myChip = signal<{ id: string; username?: string; avatarUrl: string | null; rating: string }>({ id: '', avatarUrl: null, rating: '' });
+export const myChip = signal<{ id: string; username?: string; frameTier?: number; avatarUrl: string | null; rating: string }>({ id: '', avatarUrl: null, rating: '' });
 
 const LINKS: Array<[string, string, string]> = [
   ['lobby', '/', 'shell.lobby'],
@@ -99,7 +99,7 @@ function Account() {
     if (!member) return undefined;
     let live = true;
     void loadAccount(user.userId)
-      .then((m) => { if (live && m) myChip.value = { id: user.userId, username: m.username, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
+      .then((m) => { if (live && m) myChip.value = { id: user.userId, username: m.username, frameTier: m.frameTier, avatarUrl: m.avatarUrl ?? null, rating: bestRating(m.ratings) }; })
       .catch(() => { /* the chip keeps the default avatar */ });
     return () => { live = false; };
   }, [user.userId]);
@@ -123,7 +123,7 @@ function Account() {
     <div class="pnav__acct" ref={wrap}>
       <button type="button" class="pnav__me" data-testid="me" aria-haspopup="true" aria-expanded={open}
         aria-label={t('shell.account_menu')} onClick={() => setOpen((o) => !o)}>
-        <Avatar url={url} name={user.displayName} />
+        <Avatar frameTier={chip?.frameTier} url={url} name={user.displayName} />
         <span class="pnav__name">{user.displayName}</span>
         <Icon name="ph-regular-caret-down" />
       </button>

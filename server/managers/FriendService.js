@@ -1,5 +1,7 @@
 'use strict';
 
+const { frameOf } = require('./rank-cache');
+
 /**
  * FriendService — mutual friendships (#198 slice 1).
  *
@@ -149,7 +151,7 @@ function friendIds(me) {
 const person = (r) => ({
   username: r.username,
   displayName: r.display_name,
-  avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.id}.webp?v=${r.avatar_v}` : null,
+  frameTier: frameOf(r.id), avatarUrl: r.avatar_v ? `/api/profile/avatar/${r.id}.webp?v=${r.avatar_v}` : null,
 });
 
 const OFFLINE_ST = Object.freeze({ c: 'off' });

@@ -25,7 +25,7 @@ export interface Swap2 {
   tentativeBlackId?: string;
 }
 export interface RoomUser {
-  userId: string; displayName: string; slot: 1 | 2 | null; ready: boolean; presence: string; avatarUrl: string | null;
+  userId: string; displayName: string; slot: 1 | 2 | null; ready: boolean; presence: string; frameTier?: number; avatarUrl: string | null;
   role?: string; isGuest?: boolean; canSit?: boolean;
 }
 export interface RoomSettings {

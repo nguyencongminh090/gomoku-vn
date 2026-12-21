@@ -603,8 +603,8 @@ describe('every room:updated emit site', () => {
   // room presence recompute, +1 DisconnectHandler detach remaining-tab room presence recompute.
   // 33 → 31 (B575): RoomHandler.onPresence + SocketHandler disconnect + DisconnectHandler.handleDetach
   // consolidated into server/socket/room-presence.js (syncRoomPresence) — net -2.
-  test('all 31 sites are still accounted for, now via broadcastRoomUpdate (33 - 2 consolidated in B575)', () => {
-    expect(callSites).toHaveLength(31);
+  test('all 32 broadcastRoomUpdate sites are accounted for, including live frame changes (#663)', () => {
+    expect(callSites).toHaveLength(32);
   });
 
   test('passes { settings: true } at exactly the one settings-change site', () => {
@@ -613,7 +613,7 @@ describe('every room:updated emit site', () => {
     expect(withSettings).toHaveLength(1);
     expect(withSettings[0].file).toBe(path.join('handlers', 'RoomHandler.js'));
 
-    expect(callSites.length - withSettings.length).toBe(30);
+    expect(callSites.length - withSettings.length).toBe(31);
   });
 });
 

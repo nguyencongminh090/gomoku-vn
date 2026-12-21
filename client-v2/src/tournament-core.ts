@@ -155,6 +155,7 @@ export interface HomeMyMatch {
   pairingId: string;
   roundIndex?: number | null;
   opponent: string;
+  opponentFrameTier?: number;
   state: string;
   agreedTime?: string | null;
   deadline?: string | null;

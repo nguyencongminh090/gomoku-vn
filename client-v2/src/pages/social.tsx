@@ -22,7 +22,7 @@ const SEARCH_MIN = 2;
 type PresenceApi = { describe(st: unknown): { state: string; key: string; tone: string; glyph: string } };
 const PV = ((PresenceViewModule as unknown as PresenceApi | undefined)?.describe ? PresenceViewModule : (window as any).PresenceView) as PresenceApi;
 
-interface Person { username: string; displayName: string; avatarUrl: string | null; st?: { c?: string; a?: number; k?: string } }
+interface Person { username: string; displayName: string; frameTier?: number; avatarUrl: string | null; st?: { c?: string; a?: number; k?: string } }
 interface FriendsData { friends: Person[]; incoming: Person[]; outgoing: Person[] }
 interface SearchRow extends Person { status?: string; canRequest?: boolean }
 interface Challenge { id: string; from: Person; to: Person; rule?: string; time?: string; rated?: boolean; games?: number; stake?: string; settings?: { winningRule: string; boardSize: number; ranked: boolean } }
@@ -32,11 +32,11 @@ const RANK: Record<string, number> = { play: 0, tour: 0, online: 1, search: 1, w
 const presence = (p: Person) => PV.describe(p.st ?? null);
 
 /** v1 social.js av(): the picture, plus the presence badge of a friend who is not offline. */
-function Av({ url, name, d }: { url: string | null; name: string; d: ReturnType<typeof presence> | null }) {
+function Av({ url, name, d, frameTier }: { frameTier?: number; url: string | null; name: string; d: ReturnType<typeof presence> | null }) {
   const on = d && d.state !== 'offline' ? d : null;
   return (
     <span class="sc-av" data-st={on?.state}>
-      <Avatar url={url} name={name} />
+      <Avatar frameTier={frameTier} url={url} name={name} />
       {on && <span class={`pres-dot pres-dot--${on.tone} pres-dot--${on.glyph} sc-av__pd`} data-st={on.state} aria-hidden="true" />}
     </span>
   );
@@ -45,7 +45,7 @@ function Av({ url, name, d }: { url: string | null; name: string; d: ReturnType<
 function PersonRow({ p, friend, sub, cls, children }: { p: Person; friend?: Person; sub?: string; cls?: string; children?: preact.ComponentChildren }) {
   return (
     <div class={`sc-ci${cls ? ` ${cls}` : ''}`} data-user={p.username}>
-      <Av url={p.avatarUrl} name={p.displayName} d={friend ? presence(friend) : null} />
+      <Av frameTier={p.frameTier} url={p.avatarUrl} name={p.displayName} d={friend ? presence(friend) : null} />
       <div class="sc-nmbox">
         <Link to={profilePath(p.username)} class="sc-nm sc-ci__t" title={p.displayName}>{p.displayName}</Link>
         {sub && <span class="sc-nm sc-ci__m" title={sub}>{sub}</span>}
@@ -234,7 +234,7 @@ export function Social() {
               return (
                 <button key={f.username} type="button" class={`sc-story__i${d.state === 'offline' ? ' is-off' : ''}`} data-user={f.username}
                   title={`${f.displayName} — ${t(d.key)}`} onClick={() => openChat(f)}>
-                  <Av url={f.avatarUrl} name={f.displayName} d={d} /><span class="sc-nm">{f.displayName}</span>
+                  <Av frameTier={f.frameTier} url={f.avatarUrl} name={f.displayName} d={d} /><span class="sc-nm">{f.displayName}</span>
                 </button>
               );
             })}
@@ -269,7 +269,7 @@ export function Social() {
             <div class="sc-group" data-testid="sc-convs">
               {threads.map((th) => (
                 <button key={th.userId} type="button" class={`sc-ci sc-conv${th.unread ? ' sc-ci--u' : ''}`} data-user={th.username} onClick={() => void openDm(th.userId)}>
-                  <Av url={th.avatarUrl ?? null} name={th.displayName} d={friendOf.has(th.username ?? '') ? presence(friendOf.get(th.username ?? '')!) : null} />
+                  <Av frameTier={th.frameTier} url={th.avatarUrl ?? null} name={th.displayName} d={friendOf.has(th.username ?? '') ? presence(friendOf.get(th.username ?? '')!) : null} />
                   <div class="sc-nmbox"><span class="sc-ci__t">{th.displayName}</span><span class="sc-ci__m">{th.lastPreview}</span></div>
                   {th.unread > 0 && <div class="sc-ci__side"><span class="sc-badge">{th.unread}</span></div>}
                 </button>

@@ -72,7 +72,24 @@ function ratingsOf(userId) {
   return out;
 }
 
-/** Rebuild every dirty category now; tell listeners which members' rating or provisional flag changed. */
+// Only the tier travels with an avatar, including on surfaces that hide user IDs.
+const tiers = [1, 10, 100, 500];
+function tierOf(standing) {
+  if (!standing || standing[2] || !standing[1]) return undefined;
+  return tiers.find(limit => standing[1] <= limit);
+}
+
+function frameOf(userId) {
+  if (!userId) return undefined;
+  let best;
+  for (const category of CATEGORIES) {
+    const tier = tierOf(_get(category).byUser.get(userId));
+    if (tier && (!best || tier < best)) best = tier;
+  }
+  return best;
+}
+
+/** Rebuild every dirty category now; tell listeners which members' rating, placement or frame tier changed. */
 function refreshNow() {
   if (timer) { clearTimeout(timer); timer = null; }
   const changed = new Set();
@@ -82,7 +99,7 @@ function refreshNow() {
     if (!before) continue;
     for (const [userId, s] of after) {
       const old = before.byUser.get(userId);
-      if (!old || old[0] !== s[0] || old[2] !== s[2]) changed.add(userId);
+      if (!old || old[0] !== s[0] || old[2] !== s[2] || tierOf(old) !== tierOf(s)) changed.add(userId);
     }
     for (const userId of before.byUser.keys()) if (!after.has(userId)) changed.add(userId);
   }
@@ -118,4 +135,4 @@ function _reset() {
   if (timer) { clearTimeout(timer); timer = null; }
 }
 
-module.exports = { standingOf, ratingsOf, invalidate, onChange, refreshNow, REFRESH_MS, MAX_AGE_MS, _reset };
+module.exports = { frameOf, standingOf, ratingsOf, invalidate, onChange, refreshNow, REFRESH_MS, MAX_AGE_MS, _reset };

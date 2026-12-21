@@ -802,6 +802,7 @@ class RoomManager extends EventEmitter {
       if (u.slot === 1 || u.slot === 2) {
         players[u.slot - 1] = {
           displayName: u.displayName,
+          ...(!u.isGuest && this.frameLookup && { frameTier: this.frameLookup(u.userId) }),
           avatarUrl: u.isGuest || !this.avatarLookup ? null : this.avatarLookup(u.userId),
           isGuest: !!u.isGuest,          // #440: card v3 reads "Khách" instead of "Mới"
         };
@@ -876,6 +877,7 @@ class RoomManager extends EventEmitter {
         ready: u.ready,
         presence: u.presence || 'active',
         role: this.getUserRole(room, u.userId),
+        ...(!u.isGuest && this.frameLookup && { frameTier: this.frameLookup(u.userId) }),
         avatarUrl: u.isGuest || !this.avatarLookup ? null : this.avatarLookup(u.userId),
       });
       // #488: a dropped member's grace deadline (server ms) for a countdown; absent otherwise, so the

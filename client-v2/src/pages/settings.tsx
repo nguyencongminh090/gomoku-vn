@@ -27,7 +27,7 @@ const AUDIENCE: Record<string, string[]> = { whoCanDm: ['everyone', 'friends', '
 const ROOM_RETURN = /^\/room(\.html)?(\?[^#\\\s]*)?$/;
 
 interface Privacy { country?: string; city?: string; hideHistory?: boolean; hideBio?: boolean; hideOnline?: boolean; [k: string]: unknown }
-interface OwnProfile { username: string; displayName: string; avatarUrl: string | null; bio?: string | null; privacy?: Privacy }
+interface OwnProfile { username: string; displayName: string; frameTier?: number; avatarUrl: string | null; bio?: string | null; privacy?: Privacy }
 
 // ── Giao diện ───────────────────────────────────────────────────────────────
 
@@ -227,7 +227,7 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
     <form class="pform pbento" data-testid="st-form" onSubmit={save}>
       <div class="ptile ptile--avatar">
         <h2 class="ptile__h">{ic('camera')}<span>{t('settings.tile_avatar')}</span></h2>
-        <Avatar url={p.avatarUrl} name={p.displayName} cls="pav--xl" />
+        <Avatar frameTier={p.frameTier} url={p.avatarUrl} name={p.displayName} cls="pav--xl" />
         <div class="pbento__btns">
           <label class="pbtn pbtn--primary" for="st-file">{ic('camera')}<span>{t('profile.avatar_upload')}</span></label>
           <input type="file" id="st-file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void upload(e)} />

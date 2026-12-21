@@ -965,13 +965,14 @@ test('rules of the table and the rated badge', async () => {
 
 test('#659 spectator messages use the room photo and recover from a failed image', async () => {
   const avatarUrl = '/api/profile/avatar/zed.webp?v=7';
-  h.fire('room:updated', { users: { upserts: [{ ...user('zed', 1), slot: null, avatarUrl }] } });
+  h.fire('room:updated', { users: { upserts: [{ ...user('zed', 1), slot: null, frameTier: 100, avatarUrl }] } });
   h.fire('chat:message', { from: 'Zed', fromId: 'zed', text: 'hay' });
   await flush();
   const image = document.querySelector<HTMLImageElement>('.fly__av img')!;
   expect(image.getAttribute('src')).toBe(avatarUrl);
   image.dispatchEvent(new Event('error'));
   expect(image.src).toContain('player-default');
+  expect(image.closest('.rk-frame--100')).not.toBeNull();
 });
 
 test('chat on the stage: a player’s line by their seat, a spectator’s passes over the board', async () => {

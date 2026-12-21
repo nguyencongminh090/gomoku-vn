@@ -73,7 +73,7 @@ describe('with a change listener (the server)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  test('rebuild waits for the timer, then reports exactly the members whose Elo changed', () => {
+  test('rebuild waits for the timer, then reports members whose Elo or frame tier changed', () => {
     rankCache.standingOf('a', 'freestyle');
     const seen = [];
     rankCache.onChange((ids) => seen.push([...ids].sort()));
@@ -84,7 +84,7 @@ describe('with a change listener (the server)', () => {
     jest.advanceTimersByTime(rankCache.REFRESH_MS - 1);
     expect(seen).toEqual([]);
     jest.advanceTimersByTime(1);
-    expect(seen).toEqual([['c']]); // a's rank moved, its Elo did not
+    expect(seen).toEqual([['a', 'c']]); // a loses its Top 1 frame even though its Elo did not change
     expect(rankCache.standingOf('c', 'freestyle')).toEqual([2000, 1, false]);
     expect(rankCache.standingOf('a', 'freestyle')).toEqual([1800, 2, false]);
   });
@@ -96,4 +96,23 @@ describe('with a change listener (the server)', () => {
     jest.advanceTimersByTime(rankCache.REFRESH_MS);
     expect(fn).not.toHaveBeenCalled();
   });
+});
+
+test('avatar tier uses the best settled global rank and refreshes across categories', () => {
+  expect(rankCache.frameOf('a')).toBe(1);
+  expect(rankCache.frameOf('c')).toBe(10);
+  for (const id of ['b', 'z', 'unknown', null]) expect(rankCache.frameOf(id)).toBeUndefined();
+  setRating('c', 'caro', 1200);
+  rankCache.invalidate('caro');
+  expect(rankCache.frameOf('c')).toBe(1);
+  setRating('c', 'caro', 1200, PROVISIONAL_RD + 1);
+  rankCache.invalidate('caro');
+  expect(rankCache.frameOf('c')).toBe(10);
+});
+
+test('avatar tiers stop at the settled top 500', () => {
+  for (let i = 1; i <= 501; i++) setRating('p' + i, 'standard', 2000 - i);
+  for (const [rank, tier] of [[1, 1], [2, 10], [10, 10], [11, 100], [100, 100], [101, 500], [500, 500], [501, undefined]]) {
+    expect(rankCache.frameOf('p' + rank)).toBe(tier);
+  }
 });

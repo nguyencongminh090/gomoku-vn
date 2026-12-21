@@ -856,9 +856,11 @@ describe('per-rule channels and stats (#439)', () => {
     snap(io, 'caro');
     world.get('#S').players[0].rating = 1520; // what lobbyEntry reads from the rebuilt cache
     mockRoomManager.getRoomIdByUser.mockImplementation((id) => (id === 'an' ? '#S' : null));
+    mockRoomManager.serializeRoomUpdate.mockReturnValueOnce({ users: [{ userId: 'an', frameTier: 10 }] });
     onRatingsChanged(io, new Set(['an', 'not-seated']));
     jest.advanceTimersByTime(DEBOUNCE_MS);
     const [patch] = sentTo(io, 'lobby:caro');
+    expect(io.emitted.find(e => e.event === 'room:updated').data.users.upserts).toEqual([{ userId: 'an', frameTier: 10 }]);
     expect(patch.upserts.map((r) => [r.roomId, r.players[0].rating])).toEqual([['#S', 1520]]);
     mockRoomManager.getRoomIdByUser.mockReset();
   });

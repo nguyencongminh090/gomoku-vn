@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { openDm } from '../shell-store';
 import { me } from '../socket';
-import { PlayerPhoto } from '../player-avatar';
+import { frameClass, PlayerPhoto } from '../player-avatar';
 import { Modal } from '../ui';
 
 interface ProfileCard {
-  username: string; displayName: string; avatarUrl?: string | null; isSelf?: boolean;
+  username: string; displayName: string; frameTier?: number; avatarUrl?: string | null; isSelf?: boolean;
   friendship?: string; can?: { friend?: boolean; dm?: boolean };
   ratings?: Array<{ category: string; rating: number; provisional?: boolean; rank?: number | null }>;
   stats?: { games: number; wins: number };
@@ -67,7 +67,7 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
   return (
     <Modal id="modal-user-card" testid="modal-user-card" title={t('card.title')} closeLabel={t('card.close')} onClose={onClose} class="ucard" overlayClass="ucard-overlay" bodyClass="ucard__body">
           <div class="ucard__who">
-            <span class="online-users-list__avatar ucard__avatar">
+            <span class={'online-users-list__avatar ucard__avatar' + frameClass(card?.frameTier)}>
               <PlayerPhoto url={card?.avatarUrl} />
             </span>
             <div class="ucard__names">
@@ -95,7 +95,7 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
               ? (
                 <button type="button" class="ucard__btn ucard__btn--primary" data-testid="ucard-dm" onClick={() => {
                   onClose();
-                  void openDm(userId, { displayName: name, username: card?.username, avatarUrl: card?.avatarUrl ?? null, online: true });
+                  void openDm(userId, { displayName: name, username: card?.username, frameTier: card?.frameTier, avatarUrl: card?.avatarUrl ?? null, online: true });
                 }}>{t('dm.btn')}</button>
               )
               : <span class="ucard__note">{t('privacy.no_dm')}</span>}

@@ -1,6 +1,8 @@
 // @ts-check
 'use strict';
 
+const { frameOf } = require('../managers/rank-cache');
+
 /**
  * routes/home.js — GET /api/home: data for the lobby "Chơi" dashboard (B195, R2).
  *
@@ -116,6 +118,7 @@ function myMatchesOf(userId, tm) {
       tournamentName: t.name,
       pairingId: p.pairingId,
       roundIndex: p.roundIndex ?? null,
+      opponentFrameTier: frameOf((mine === a ? b : a).userId),
       opponent: (mine === a ? b : a).displayName,
       state: p.state,
       agreedTime: p.agreedTime || null,

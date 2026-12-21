@@ -334,7 +334,7 @@ function TournamentListView() {
                 {sub && <span class="tm4-sub">{sub}</span>}
               </div>
               <div class="tm4-now__vs">
-                <Avatar url={null} name={m.opponent || '—'} />
+                <Avatar frameTier={m.opponentFrameTier} url={null} name={m.opponent || '—'} />
                 <div class="tm4-now__who">
                   <b class="tm4-name">{t('tournaments.next_vs', { name: m.opponent })}</b>
                   <span class="tm4-sub tm4-name">{m.tournamentName}</span>
@@ -468,7 +468,7 @@ function TournamentListView() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface StaffClub { slug: string; name: string; tag?: string | null; color?: string | null; role: string }
-interface ClubMember { username: string; displayName: string; avatarUrl: string | null; rating: number | null }
+interface ClubMember { username: string; displayName: string; frameTier?: number; avatarUrl: string | null; rating: number | null }
 
 function TeamPanel({
   tour,
@@ -512,7 +512,7 @@ function TeamPanel({
       .then((d: { leaderboard?: ClubMember[] } | null) => {
         if (!alive || !d) return;
         const members = (d.leaderboard || []).map((m) => ({
-          username: m.username, displayName: m.displayName, avatarUrl: m.avatarUrl || null, rating: m.rating ?? null,
+          username: m.username, displayName: m.displayName, frameTier: m.frameTier, avatarUrl: m.avatarUrl || null, rating: m.rating ?? null,
         }));
         setMembersByKey((prev) => ({ ...prev, [rosterKey]: members }));
         const existing = (tour.teams || []).find((tm) => tm.clubSlug === selectedSlug);
@@ -671,7 +671,7 @@ function TeamPanel({
                 return (
                   <label key={m.username} class={`team-pick-item${checked ? ' is-checked' : ''}`}>
                     <input type="checkbox" checked={checked} onChange={() => togglePick(m.username)} />
-                    <Avatar url={m.avatarUrl} name={m.displayName} small />
+                    <Avatar frameTier={m.frameTier} url={m.avatarUrl} name={m.displayName} small />
                     <span class="team-pick-item__body">
                       <span class="team-pick-item__name">{m.displayName}</span>
                       <span class="team-pick-item__sub">

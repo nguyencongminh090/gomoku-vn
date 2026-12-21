@@ -35,6 +35,7 @@ const transportStats = createTransportStats();
 const TRANSPORT_LOG_MS = 10 * 60 * 1000;
 
 // Room payloads carry each member's avatar URL (null for guests / no avatar) — same shape as profile.js.
+roomManager.frameLookup = require('../managers/rank-cache').frameOf;
 roomManager.avatarLookup = require('../managers/avatar-lookup').avatarUrlFor;
 // #488: room members in grace carry their deadline (presence adapter reads the grace timers).
 roomManager.graceLookup = (userId) => require('../presence').graceUntil(userId);
