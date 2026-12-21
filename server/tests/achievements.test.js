@@ -20,7 +20,7 @@ describe('badges', () => {
   const ids = (s, showHistory = true) => A.badges(s, { showHistory });
 
   const wins = ['first_win', 'wins_10', 'wins_50', 'wins_100', 'wins_500', 'wins_1000'];
-  const ranks = ['top_500', 'top_100', 'top_10', 'top_1'];
+  const ranks = ['top_30', 'top_10', 'top_3', 'top_1'];
 
   test.each([1, 10, 50, 100, 500, 1000])('rated wins around %i', (threshold) => {
     const count = wins.indexOf(threshold === 1 ? 'first_win' : `wins_${threshold}`) + 1;
@@ -30,7 +30,7 @@ describe('badges', () => {
     expect(at(threshold + 1)).toEqual(wins.slice(0, count));
   });
 
-  test.each([500, 100, 10, 1])('best current rank around %i', (threshold) => {
+  test.each([30, 10, 3, 1])('best current rank around %i', (threshold) => {
     const count = ranks.indexOf(`top_${threshold}`) + 1;
     const at = (bestRank) => ids({ rankedWins: 0, bestRank });
     expect(at(threshold + 1)).toEqual(ranks.slice(0, count - 1));

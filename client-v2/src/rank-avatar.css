@@ -13,6 +13,6 @@ body.arena-room :is(.fly__av, .aud__av, .score-hero__av, .chat-msg__av):has(> .r
   pointer-events: none;
 }
 .rk-frame--1::after { background-image: url('../../features/player-achievements/frames/top_1.svg?no-inline'); }
+.rk-frame--3::after { background-image: url('../../features/player-achievements/frames/top_3.svg?no-inline'); }
 .rk-frame--10::after { background-image: url('../../features/player-achievements/frames/top_10.svg?no-inline'); }
-.rk-frame--100::after { background-image: url('../../features/player-achievements/frames/top_100.svg?no-inline'); }
-.rk-frame--500::after { background-image: url('../../features/player-achievements/frames/top_500.svg?no-inline'); }
+.rk-frame--30::after { background-image: url('../../features/player-achievements/frames/top_30.svg?no-inline'); }

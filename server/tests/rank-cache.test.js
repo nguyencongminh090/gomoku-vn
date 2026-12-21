@@ -100,19 +100,19 @@ describe('with a change listener (the server)', () => {
 
 test('avatar tier uses the best settled global rank and refreshes across categories', () => {
   expect(rankCache.frameOf('a')).toBe(1);
-  expect(rankCache.frameOf('c')).toBe(10);
+  expect(rankCache.frameOf('c')).toBe(3);
   for (const id of ['b', 'z', 'unknown', null]) expect(rankCache.frameOf(id)).toBeUndefined();
   setRating('c', 'caro', 1200);
   rankCache.invalidate('caro');
   expect(rankCache.frameOf('c')).toBe(1);
   setRating('c', 'caro', 1200, PROVISIONAL_RD + 1);
   rankCache.invalidate('caro');
-  expect(rankCache.frameOf('c')).toBe(10);
+  expect(rankCache.frameOf('c')).toBe(3);
 });
 
-test('avatar tiers stop at the settled top 500', () => {
-  for (let i = 1; i <= 501; i++) setRating('p' + i, 'standard', 2000 - i);
-  for (const [rank, tier] of [[1, 1], [2, 10], [10, 10], [11, 100], [100, 100], [101, 500], [500, 500], [501, undefined]]) {
+test('avatar tiers stop at the settled top 30', () => {
+  for (let i = 1; i <= 31; i++) setRating('p' + i, 'standard', 2000 - i);
+  for (const [rank, tier] of [[1, 1], [2, 3], [3, 3], [4, 10], [10, 10], [11, 30], [30, 30], [31, undefined]]) {
     expect(rankCache.frameOf('p' + rank)).toBe(tier);
   }
 });

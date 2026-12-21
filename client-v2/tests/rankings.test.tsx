@@ -82,7 +82,7 @@ test('Rankings table wrapper has id="rk-wrap" for platform mobile CSS', async ()
 
 test('Rankings uses one frame for the global tier regardless of displayed position in every list', async () => {
   me.value = { userId: 'u2', displayName: 'Bob', isGuest: false };
-  const tiers = [100, 1, 10, 10, 10, 100, 100, 500, 500, undefined];
+  const tiers = [10, 1, 3, 3, 3, 10, 10, 30, 30, undefined];
   const players = [1, 2, 3, 4, 10, 11, 100, 101, 500, 501].map((rank, i) => player(rank, { frameTier: tiers[i] }));
   players.push(player(502, { rank: null }), player(503, { rank: undefined }), player(504, { rank: 10, provisional: true, frameTier: 1 }));
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({
@@ -95,13 +95,13 @@ test('Rankings uses one frame for the global tier regardless of displayed positi
 
   const frames = (selector: string) => [...document.querySelectorAll(selector + ' .pav')].map(av =>
     [...av.classList].filter(c => c.startsWith('rk-frame--') || c.startsWith('rank-frame')));
-  expect(frames('#rk-pod')).toEqual([['rk-frame--100'], ['rk-frame--1'], ['rk-frame--10']]);
+  expect(frames('#rk-pod')).toEqual([['rk-frame--10'], ['rk-frame--1'], ['rk-frame--3']]);
   expect(frames('#rk-wrap')).toEqual([
-    ['rk-frame--10'], ['rk-frame--10'], ['rk-frame--100'], ['rk-frame--100'],
-    ['rk-frame--500'], ['rk-frame--500'], [], [], [], ['rk-frame--1'],
+    ['rk-frame--3'], ['rk-frame--3'], ['rk-frame--10'], ['rk-frame--10'],
+    ['rk-frame--30'], ['rk-frame--30'], [], [], [], ['rk-frame--1'],
   ]);
-  expect(frames('.rk-rivals')).toEqual([['rk-frame--100'], ['rk-frame--10']]);
-  expect(frames('.rk-week')).toEqual([['rk-frame--500'], ['rk-frame--100']]);
+  expect(frames('.rk-rivals')).toEqual([['rk-frame--10'], ['rk-frame--3']]);
+  expect(frames('.rk-week')).toEqual([['rk-frame--30'], ['rk-frame--10']]);
   expect(document.querySelector('#rk-pod img')?.getAttribute('src')).toBe('/api/profile/avatar/u1.webp?v=1');
 });
 

@@ -3,7 +3,7 @@ import fallback from './player-default.svg?no-inline';
 import './rank-avatar.css';
 
 export function frameClass(tier?: number) {
-  return tier === 1 || tier === 10 || tier === 100 || tier === 500 ? ` rk-frame rk-frame--${tier}` : '';
+  return tier === 1 || tier === 3 || tier === 10 || tier === 30 ? ` rk-frame rk-frame--${tier}` : '';
 }
 
 function source(url?: string | null) {
