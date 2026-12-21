@@ -10,14 +10,16 @@ const STREAK_WINDOW = 1000; // newest rated games considered for the streak
 
 /** Badge ids → how they're earned. Order = display order. */
 const BADGES = [
-  { id: 'first_win', test: (s) => s.rankedWins >= 1 },
-  { id: 'wins_100', test: (s) => s.rankedWins >= 100 },
-  { id: 'wins_1000', test: (s) => s.rankedWins >= 1000 },
-  { id: 'top_500', test: (s) => s.bestRank != null && s.bestRank <= 500 },
-  { id: 'top_10', test: (s) => s.bestRank != null && s.bestRank <= 10 },
+  ...[1, 10, 50, 100, 500, 1000].map((wins) => ({
+    id: wins === 1 ? 'first_win' : `wins_${wins}`,
+    requiresHistory: true,
+    test: (s) => s.rankedWins >= wins,
+  })),
+  ...[500, 100, 10, 1].map((rank) => ({
+    id: `top_${rank}`,
+    test: (s) => s.bestRank != null && s.bestRank <= rank,
+  })),
 ];
-/** Win-count badges come from game history, so they follow the owner's "hide history" switch. */
-const HISTORY_BADGES = new Set(['first_win', 'wins_100', 'wins_1000']);
 
 /** @param {string[]} results newest first @returns {{current:number, best:number}} */
 function streaks(results) {
@@ -38,7 +40,7 @@ function streaks(results) {
  * @returns {string[]} earned badge ids
  */
 function badges(stats, { showHistory }) {
-  return BADGES.filter((b) => (showHistory || !HISTORY_BADGES.has(b.id)) && b.test(stats)).map((b) => b.id);
+  return BADGES.filter((b) => (showHistory || !b.requiresHistory) && b.test(stats)).map((b) => b.id);
 }
 
 module.exports = { STREAK_WINDOW, BADGES, streaks, badges };

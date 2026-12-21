@@ -177,6 +177,41 @@ test.each([null, '/api/profile/avatar/u2.webp?v=7'])('#659 profile fallback for 
   expect(app().querySelector('h1')!.textContent).toBe('Bob');
 });
 
+test.each([
+  ['vi', 'Chiến thắng đầu tiên', '1.000 chiến thắng', 'Hạng nhất', 'Thắng tổng cộng ít nhất 1.000 trận xếp hạng.', 'Đang dẫn đầu'],
+  ['en', 'First victory', '1,000 wins', 'No. 1', 'Win at least 1,000 rated games in total.', 'Currently ranked first'],
+] as const)('#660 %s profile keeps first win and highest tiers with criteria', async (language, first, wins, leader, winHint, rankHint) => {
+  await setLang(language);
+  mockFetch(profileApi({ badges: ['top_10', 'wins_1000', 'wins_50', 'top_1', 'top_100', 'first_win', 'wins_500'] }));
+  navigate('/u/bob');
+  render(<Profile />, app());
+  await flush();
+  expect(Array.from(app().querySelectorAll('.pf-aw b'), el => el.textContent)).toEqual([first, wins, leader]);
+  const hints = app().querySelectorAll('.pf-aw small');
+  expect(hints[0]!.textContent).toContain(language === 'vi' ? 'trận xếp hạng' : 'rated game');
+  expect(hints[1]!.textContent).toBe(winHint);
+  expect(hints[2]!.textContent).toContain(rankHint);
+});
+
+test('#660 rank remains visible without history', async () => {
+  mockFetch(profileApi({ stats: null, badges: ['top_100', 'top_500'] }));
+  navigate('/u/bob');
+  render(<Profile />, app());
+  await flush();
+  expect(app().querySelectorAll('.pf-aw b')).toHaveLength(1);
+  expect(app().querySelector('.pf-aw b')!.textContent).toBe('Top 100');
+  expect(app().querySelector('.pf-aw small')!.textContent).toContain('top 100');
+});
+
+test('#660 no empty award section', async () => {
+  mockFetch(profileApi({ badges: [] }));
+  navigate('/u/bob');
+  render(<Profile />, app());
+  await flush();
+  expect(app().querySelector('.pf-aw')).toBeNull();
+  expect(app().textContent).not.toContain(viDict['profile.awards']);
+});
+
 test('Profile: CV sheet shows rating, stats, hidden lower badge tier, clubs and the same avatar URL as v1', async () => {
   mockFetch(profileApi());
   navigate('/u/bob');

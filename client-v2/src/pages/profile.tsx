@@ -19,8 +19,20 @@ import { SeedSummary } from '../seed';
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
 const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
 const PUZZLE_LEVELS = ['easy', 'medium', 'hard', 'expert'];
-const BADGE_ICONS: Record<string, string> = { first_win: 'flag-checkered', wins_100: 'medal', wins_1000: 'medal', top_500: 'trophy', top_10: 'trophy' };
-const BADGE_SUPERSEDED_BY: Record<string, string[]> = { top_500: ['top_10'], wins_100: ['wins_1000'] };
+// #342: the first win stands alone. The API returns all earned tiers.
+function profileBadges(ids: string[]) {
+  let wins = 0;
+  let rank = Infinity;
+  for (const id of ids) {
+    if (id.startsWith('wins_')) wins = Math.max(wins, Number(id.slice(5)));
+    if (id.startsWith('top_')) rank = Math.min(rank, Number(id.slice(4)));
+  }
+  const visible = [];
+  if (ids.includes('first_win')) visible.push({ id: 'first_win', icon: 'flag-checkered', criteria: t('badge.first_hint') });
+  if (wins) visible.push({ id: `wins_${wins}`, icon: 'medal', criteria: t('badge.wins_hint', { n: wins.toLocaleString(lang.value) }) });
+  if (rank < Infinity) visible.push({ id: `top_${rank}`, icon: 'trophy', criteria: t(rank === 1 ? 'badge.leader_hint' : 'badge.rank_hint', { n: rank }) });
+  return visible;
+}
 
 interface Rating { category: string; rating: number; games: number; rank: number | null; provisional: boolean; delta7?: number }
 interface Opponent { name: string; username?: string; wins: number; losses: number; draws: number }
@@ -282,7 +294,7 @@ export function ProfilePage() {
   const where = [p.city, countryText].filter(Boolean).join(', ');
   const joined = t('profile.joined', { date: new Date(p.createdAt).toLocaleDateString(undefined, { month: '2-digit', year: 'numeric' }) });
   const s = p.stats;
-  const badges = (p.badges ?? []).filter((id) => !(BADGE_SUPERSEDED_BY[id] ?? []).some((hi) => (p.badges ?? []).includes(hi)));
+  const badges = profileBadges(p.badges ?? []);
   const pz = p.puzzles && p.puzzles.solved > 0 ? p.puzzles : null;
   const clubs = p.clubs ?? [];
   const losses = s ? Math.max(0, s.games - s.wins - s.draws) : 0;
@@ -379,7 +391,12 @@ export function ProfilePage() {
             <section class="pf-sec">
               <h2 class="pf-h2">{t('profile.awards')}</h2>
               <div class="pf-aw">
-                {badges.map((id) => <div class="pbadge" key={id}>{ic(BADGE_ICONS[id] ?? 'medal')}<b>{t(`badge.${id}`)}</b></div>)}
+                {badges.map(({ id, icon, criteria }) => (
+                  <div class="pbadge" key={id}>
+                    {ic(icon)}
+                    <span><b>{t(`badge.${id}`)}</b><small>{criteria}</small></span>
+                  </div>
+                ))}
               </div>
             </section>
           )}

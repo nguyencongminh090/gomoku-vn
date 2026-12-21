@@ -91,9 +91,10 @@
 .pf-sec #pf-chart-note { margin-top: 8px; }
 
 .pf-aw { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-.pf-aw .pbadge { display: flex; gap: 12px; align-items: center; padding: 0; border: 0; background: none; color: var(--c-ink); white-space: normal; font-size: calc(16px * var(--fs-scale, 1)); }
-.pf-aw .pbadge .icon { width: 30px; height: 30px; color: var(--c-brand-text); }
+.pf-aw .pbadge { display: flex; justify-content: flex-start; gap: 12px; align-items: center; padding: 0; border: 0; background: none; color: var(--c-ink); white-space: normal; font-size: calc(16px * var(--fs-scale, 1)); }
+.pf-aw .pbadge .icon { flex: none; width: 30px; height: 30px; color: var(--c-brand-text); }
 .pf-aw b { font-weight: 900; }
+.pf-aw small { display: block; margin-top: 4px; color: var(--c-ink-2); font-weight: 500; line-height: 1.4; }
 
 .pf-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .pf-tbl th { padding: 6px 8px 6px 0; border-bottom: 2px solid var(--c-ink); text-align: left; font-size: calc(11px * var(--fs-scale, 1)); font-weight: 800;color: var(--c-ink-2); }
