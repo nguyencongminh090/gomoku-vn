@@ -150,3 +150,43 @@ test.each([[320, 1], [390, 3], [504, 2.625]])('Room Paper fills %i px at DPR %f 
     }
   }
 });
+
+test('changing coordinate margins refits a fixed desktop board', () => {
+  const { r, svg } = make(872, 1, 'paper', 'cell', true);
+  r.setPrefs({ ...r.prefs, coords: 'edge' });
+  expect(parseFloat(svg.style.width) * P / r.geo.VW).toBeCloseTo(r._q);
+});
+
+test('a fixed host follows successive resolution changes and stops on destroy', () => {
+  const queries = new Map<string, EventTarget>();
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const target = new EventTarget();
+    queries.set(query, target);
+    return target;
+  });
+  const { r, svg } = make(872, 1.25, 'paper', 'edge', true);
+  for (const dpr of [1, 0.8, 1.5]) {
+    const query = queries.get(`(resolution: ${r._dpr}dppx)`)!;
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    query.dispatchEvent(new Event('change'));
+    const line = svg.querySelector('g[shape-rendering] > rect:nth-child(3)')!;
+    expect(Number(line.getAttribute('width')) * parseFloat(svg.style.width) * dpr / r.geo.VW)
+      .toBeCloseTo(Math.max(1, Math.round(dpr)));
+  }
+  r.destroy();
+  const resize = vi.spyOn(r, 'resize');
+  Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+  queries.get('(resolution: 1.5dppx)')!.dispatchEvent(new Event('change'));
+  expect(resize).not.toHaveBeenCalled();
+});
+
+test('a state update recovers a missed resolution event without refitting every move', () => {
+  const { r } = make(872, 1, 'paper', 'edge', true);
+  const resize = vi.spyOn(r, 'resize');
+  Object.defineProperty(window, 'devicePixelRatio', { value: 0.8, configurable: true });
+  r.setState({});
+  expect(r._dpr).toBe(0.8);
+  r.setState({});
+  expect(resize).toHaveBeenCalledTimes(1);
+  r.destroy();
+});
