@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 250 250">
+  <defs>
+    <linearGradient id="metal" x2="0.35" y2="1">
+      <stop stop-color="#d4fbff"/>
+      <stop offset=".32" stop-color="#3ba3ce"/>
+      <stop offset=".64" stop-color="#174961"/>
+      <stop offset=".88" stop-color="#d4fbff"/>
+      <stop offset="1" stop-color="#3ba3ce"/>
+    </linearGradient>
+    <radialGradient id="stone" cx=".32" cy=".22" r=".78">
+      <stop stop-color="#8893a5"/>
+      <stop offset=".46" stop-color="#283145"/>
+      <stop offset="1" stop-color="#080d18"/>
+    </radialGradient>
+  </defs>
+  <circle r="106" fill="none" stroke="#174961" stroke-width="12"/>
+  <circle r="106" fill="none" stroke="url(#metal)" stroke-width="9"/>
+  <circle r="102" fill="none" stroke="#d4fbff" stroke-width="1.5"/>
+  <g transform="rotate(-5.5) translate(0 111)">
+    <circle r="10.5" fill="#d4fbff" stroke="#174961" stroke-width="1.5"/>
+    <circle r="8.5" fill="url(#stone)"/>
+  </g>
+  <g transform="rotate(5.5) translate(0 111)">
+    <circle r="10.5" fill="#d4fbff" stroke="#174961" stroke-width="1.5"/>
+    <circle r="8.5" fill="url(#stone)"/>
+  </g>
+  <path transform="scale(-1 1) rotate(50)" d="M0 -108L8 -119L16 -111L8 -104Z" fill="#3ba3ce" stroke="#174961" stroke-width="1.6"/>
+  <path transform="scale(-1 1) rotate(60)" d="M0 -108L8 -119L16 -111L8 -104Z" fill="#d4fbff" stroke="#174961" stroke-width="1.6"/>
+  <path transform="scale(1 1) rotate(50)" d="M0 -108L8 -119L16 -111L8 -104Z" fill="#3ba3ce" stroke="#174961" stroke-width="1.6"/>
+  <path transform="scale(1 1) rotate(60)" d="M0 -108L8 -119L16 -111L8 -104Z" fill="#d4fbff" stroke="#174961" stroke-width="1.6"/>
+  <path d="M0 -121L4 -114L12 -110L4 -107L0 -101L-4 -107L-12 -110L-4 -114Z" fill="#d4fbff" stroke="#174961" stroke-width="1.6"/>
+</svg>

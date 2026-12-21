@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Achievement frames • Gomoku VN</title>
+<style>
+  body { margin: 32px auto; padding: 0 24px; max-width: 1224px; background: #15191f; color: #faf6ef; font: 15px system-ui; }
+  h1 { margin: 0; letter-spacing: -.04em; }
+  p, a { color: #afbcca; }
+  article, header { display: grid; grid-template-columns: 140px repeat(2, 38px 42px 44px 54px 74px 100px 190px); align-items: center; justify-items: center; min-width: 1224px; }
+  article { border-top: 1px solid #39414a; padding: 6px 0; }
+  a, strong { justify-self: start; font: 15px monospace; }
+  header { padding: 10px 0; font-size: 12px; color: #adbcca; }
+  span { display: grid; place-items: center; width: calc(var(--size)*1.25); aspect-ratio: 1; }
+  img { grid-area: 1/1; width: var(--size); border-radius: 50%; }
+  img + img { width: 100%; border-radius: 0; }
+  main { overflow-x: auto; }
+  @media (prefers-color-scheme: light) {
+    body { background: #faf9f5; color: #222831; }
+    a, p, header { color: #475664; }
+    article { border-color: #dedbd4; }
+  }
+</style>
+<h1>Achievement frames</h1>
+<p>Board photo on the left, default player on the right. Sizes in CSS pixels at 100% zoom. Select a badge ID to open its SVG.</p>
+<main><header><strong>Badge</strong></header></main>
+<script>
+  const sizes = [24, 28, 30, 40, 56, 76, 148];
+  const avatars = ['../../../public/assets/photos/home-hero-720.webp', '../../../client-v2/src/player-default.svg'];
+  const ids = ['first_win', 'wins_10', 'wins_50', 'wins_100', 'wins_500', 'wins_1000', 'top_500', 'top_100', 'top_10', 'top_1'];
+  for (const size of sizes.concat(sizes)) {
+    document.querySelector('header').insertAdjacentHTML('beforeend', `<b>${size}</b>`);
+  }
+  for (const id of ids) {
+    const row = document.createElement('article');
+    row.id = id;
+    row.innerHTML = `<a href="${id}.svg">${id}</a>`;
+    for (const avatar of avatars) {
+      for (const size of sizes) {
+        row.insertAdjacentHTML('beforeend', `<span style="--size:${size}px"><img src="${avatar}" alt=""><img src="${id}.svg" alt="${id} at ${size}px"></span>`);
+      }
+    }
+    document.querySelector('main').append(row);
+  }
+</script>
+</html>

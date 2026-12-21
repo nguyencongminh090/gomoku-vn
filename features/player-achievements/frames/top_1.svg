@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 250 250">
+  <defs>
+    <linearGradient id="metal" x2="0.35" y2="1">
+      <stop stop-color="#ffffc9"/>
+      <stop offset=".32" stop-color="#ffb61a"/>
+      <stop offset=".64" stop-color="#87440e"/>
+      <stop offset=".88" stop-color="#ffffc9"/>
+      <stop offset="1" stop-color="#ffb61a"/>
+    </linearGradient>
+  </defs>
+  <circle r="106" fill="none" stroke="#87440e" stroke-width="12"/>
+  <circle r="106" fill="none" stroke="url(#metal)" stroke-width="9"/>
+  <circle r="102" fill="none" stroke="#ffffc9" stroke-width="1.5"/>
+  <g transform="scale(-1 1)" stroke="#87440e" stroke-width="1.6">
+    <path transform="rotate(156)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(144)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(132)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(120)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(108)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(96)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(84)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(72)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(60)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(48)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+  </g>
+  <g transform="scale(1 1)" stroke="#87440e" stroke-width="1.6">
+    <path transform="rotate(156)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(144)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(132)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(120)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(108)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(96)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(84)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(72)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+    <path transform="rotate(60)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffb61a"/>
+    <path transform="rotate(48)" d="M0 -106Q5 -121 -23 -121Q-17 -106 0 -106Z" fill="#ffffc9"/>
+  </g>
+  <path d="M-19 107L0 101L19 107L0 123Z" fill="url(#metal)" stroke="#87440e" stroke-width="2"/>
+  <path d="M-9 109L0 104L9 109L0 118Z" fill="#ffffc9"/>
+  <path d="M-27 -102L-34 -119L-15 -111L0 -124L15 -111L34 -119L27 -102Q0 -107 -27 -102Z" fill="url(#metal)" stroke="#87440e" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M0 -120L6 -113L0 -107L-6 -113Z" fill="#b02338"/>
+</svg>
