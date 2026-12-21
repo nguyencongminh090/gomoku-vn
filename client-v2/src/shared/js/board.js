@@ -441,21 +441,19 @@
       for (const [ev, fn] of Object.entries(this._handlers)) svg.addEventListener(ev, fn, ev === 'touchmove' ? { passive: false } : undefined);
 
       if (!this._pinnedPrefs) {
-        this._onPrefs = () => {
-          this.displayMode = this.prefs.theme;
-          // The phone margin depends on the theme, so refit the pitch as well as repainting.
-          if (this.tightPhoneEdges && compactScreen()) this.resize();
-          else this._draw();
-        };
+        this._onPrefs = () => this._refreshPrefs();
         root.addEventListener('boardprefschange', this._onPrefs);
       }
+      // Zoom can resize the viewport without resizing a fixed board host.
+      this._checkScale = () => { if (this._scaleChanged()) this.resize(); };
+      root.addEventListener('resize', this._checkScale);
       // Redraw on container size changes (rAF-gated, never per move — see #90).
       if (typeof ResizeObserver === 'function' && svg.parentElement) {
         let pending = false;
         this._ro = new ResizeObserver(() => {
           if (pending) return;
           pending = true;
-          requestAnimationFrame(() => { pending = false; this.resize(); });
+          requestAnimationFrame(() => { pending = false; if (this._handlers) this.resize(); });
         });
         this._ro.observe(svg.parentElement);
       }
@@ -464,7 +462,19 @@
     get prefs() { return this._pinnedPrefs || BoardPrefs.get(); }
 
     /** Settings preview: swap the pinned look and redraw. */
-    setPrefs(prefs) { this._pinnedPrefs = prefs; this.displayMode = prefs.theme; this._draw(); }
+    setPrefs(prefs) { this._pinnedPrefs = prefs; this._refreshPrefs(); }
+
+    _scaleChanged() {
+      return this.cssSize && (this._dpr !== (root.devicePixelRatio || 1) || this.geo.compact !== compactScreen());
+    }
+
+    _refreshPrefs() {
+      this.displayMode = this.prefs.theme;
+      // Coordinate margins change the viewBox even on desktop.
+      if (this.cssSize && (this.geo.edge !== (this.prefs.coords !== 'cell') ||
+          (this.tightPhoneEdges && compactScreen()))) this.resize();
+      else this._draw();
+    }
 
     setOptimisticStone(stone) { this.optimisticStone = stone; this._drawOverlay(); }
 
@@ -501,7 +511,8 @@
       // s.displayMode is ignored: the look comes from BoardPrefs (#216).
       // Room settings can arrive after the first resize. A new cell count changes
       // the SVG scale without changing the container, so ResizeObserver won't refit it.
-      if (sizeChanged && this.cssSize) return this.resize();
+      // Some browsers skip the resolution event. Recheck before reusing the grid for a move.
+      if ((sizeChanged && this.cssSize) || this._scaleChanged()) return this.resize();
       // #378: one new stone (a move) patches the SVG; anything else redraws it whole.
       if (!this._drawMove()) this._draw();
       if (forbiddenChanged || offersChanged) this._drawOverlay();
@@ -535,6 +546,13 @@
       // thicker than its neighbours.
       const dpr = root.devicePixelRatio || 1;
       this._q = 0;
+      // Zoom or a monitor change can leave the host at exactly the same CSS size.
+      // A resolution query only fires when leaving its value, so re-arm after each change.
+      if (this._dpr !== dpr && root.matchMedia) {
+        this._resolution?.removeEventListener('change', this._checkScale);
+        this._resolution = root.matchMedia(`(resolution: ${dpr}dppx)`);
+        this._resolution.addEventListener('change', this._checkScale);
+      }
       this._dpr = dpr;
       let g = this._computeGeometry();
       let q = Math.floor((size * dpr * P) / g.VW);
@@ -1159,7 +1177,9 @@
       this._handlers = null;
       if (this.svg.__gboard === this) this.svg.__gboard = null;
       if (this._onPrefs) root.removeEventListener('boardprefschange', this._onPrefs);
+      root.removeEventListener('resize', this._checkScale);
       if (this._ro) this._ro.disconnect();
+      this._resolution?.removeEventListener('change', this._checkScale);
       this._ptrs.clear();
       if (this._live) this._live.remove();
     }
