@@ -77,18 +77,18 @@ test('Flow uses the dark glass surface and the light house clears 3:1', async ({
   expect(contrast).toBeGreaterThanOrEqual(3);
 });
 
-test('sample replay pauses on the current move and resumes', async ({ page }) => {
+test('K1 keeps the paper inert and respects reduced motion in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const toggle = page.locator('.c2-cap button');
-  await toggle.click();
-  const move = page.locator('.c2-mv');
-  const held = await move.innerText();
-  await page.waitForTimeout(1300);
-  await expect(move).toHaveText(held);
-  await toggle.click();
-  await expect(move).not.toHaveText(held);
-  await expect(page.locator('.c2-cue .icon')).toHaveCSS('animation-iteration-count', '2');
+  const photo = page.locator('.k1 .photo[inert]');
+  await expect(photo).toBeVisible();
+  const image = () => photo.evaluate(el => getComputedStyle(el).backgroundImage);
+  const initial = await image();
+  expect(initial).toMatch(/summer-(light|dark)/);
+  await page.locator('.pnav__mode').click();
+  await expect.poll(image).not.toBe(initial);
+  await expect(page.getByTestId('home-play')).toHaveCSS('transition-duration', '0s');
 });
 
 test('tap centers a point in a scaled crop and dragging does not trigger a second move', async ({ page }) => {
