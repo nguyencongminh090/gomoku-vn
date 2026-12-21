@@ -100,7 +100,7 @@ export function HomeK1({ data, member, elsewhere, enter, busy, error }: Props) {
     </aside>}
     <section class="copy" aria-labelledby="invitation">
       <div class="online" data-testid="home-stats"><b>{online?.toLocaleString(lang.value) ?? '–'}</b> {t('k1.online')}</div>
-      <h1 id="invitation">{t('k1.invite')} <br /><span>Caro<svg class="swash" aria-hidden="true" viewBox="0 0 224 30" preserveAspectRatio="none">
+      <h1 id="invitation">{t('k1.invite')} <br /><span>{t('k1.game')}<svg class="swash" aria-hidden="true" viewBox="0 0 224 30" preserveAspectRatio="none">
         <path d="M4 23Q62 -4 219 8Q226 9 219 12Q144 15 98 26" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" />
       </svg></span>{t('k1.end')}</h1>
       <div class="entry">

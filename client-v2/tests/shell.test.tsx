@@ -144,7 +144,7 @@ test.each(['vi', 'en'] as const)('#665: desktop keeps the shell frame and replac
   expect(app.querySelectorAll('#public-landing')).toHaveLength(1);
   expect(app.querySelector('#screen-home')).toBeNull();
   expect([...app.querySelectorAll('h1')].map((h) => h.id)).toEqual(['invitation']);
-  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? 'Làm ván Caro nhé?' : 'Up for Caro?');
+  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? 'Làm ván Caro nhé?' : 'Up for Gomoku?');
   } finally { vi.unstubAllGlobals(); }
 });
 
