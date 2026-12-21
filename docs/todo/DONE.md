@@ -1,3 +1,4 @@
+- ✅ **#664.** Standing tiers 1/3/10/30 for avatar frames and badges `[Model: Sonnet]` — [detail](F664-top30-tiers.md)
 - ✅ **#663.** Use the best settled global rank for all player avatar frames `[Model: Opus]` — [detail](F663-player-avatar-frames.md)
 - ✅ **#662.** Apply approved avatar frames to Rankings `[Model: Sonnet]` — [detail](F662-rankings-avatar-frames.md)
 - ✅ **#661.** Create avatar frame images for earned badges `[Model: Sonnet]` — [detail](F661-achievement-avatar-frames.md)

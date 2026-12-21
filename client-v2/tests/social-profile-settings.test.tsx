@@ -182,7 +182,7 @@ test.each([
   ['en', 'First victory', '1,000 wins', 'No. 1', 'Win at least 1,000 rated games in total.', 'Currently ranked first'],
 ] as const)('#660 %s profile keeps first win and highest tiers with criteria', async (language, first, wins, leader, winHint, rankHint) => {
   await setLang(language);
-  mockFetch(profileApi({ badges: ['top_10', 'wins_1000', 'wins_50', 'top_1', 'top_100', 'first_win', 'wins_500'] }));
+  mockFetch(profileApi({ badges: ['top_3', 'wins_1000', 'wins_50', 'top_1', 'top_10', 'first_win', 'wins_500'] }));
   navigate('/u/bob');
   render(<Profile />, app());
   await flush();
@@ -194,13 +194,13 @@ test.each([
 });
 
 test('#660 rank remains visible without history', async () => {
-  mockFetch(profileApi({ stats: null, badges: ['top_100', 'top_500'] }));
+  mockFetch(profileApi({ stats: null, badges: ['top_10', 'top_30'] }));
   navigate('/u/bob');
   render(<Profile />, app());
   await flush();
   expect(app().querySelectorAll('.pf-aw b')).toHaveLength(1);
-  expect(app().querySelector('.pf-aw b')!.textContent).toBe('Top 100');
-  expect(app().querySelector('.pf-aw small')!.textContent).toContain('top 100');
+  expect(app().querySelector('.pf-aw b')!.textContent).toBe('Top 10');
+  expect(app().querySelector('.pf-aw small')!.textContent).toContain('top 10');
 });
 
 test('#660 no empty award section', async () => {

@@ -15,7 +15,7 @@ const BADGES = [
     requiresHistory: true,
     test: (s) => s.rankedWins >= wins,
   })),
-  ...[500, 100, 10, 1].map((rank) => ({
+  ...[30, 10, 3, 1].map((rank) => ({
     id: `top_${rank}`,
     test: (s) => s.bestRank != null && s.bestRank <= rank,
   })),

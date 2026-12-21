@@ -11,9 +11,9 @@ the gradient IDs stay local. Fine details are decorative at replay sizes.
 
 | Wins | Standings |
 | --- | --- |
-| [First win](first_win.svg) | [Top 500](top_500.svg) |
-| [10 wins](wins_10.svg) | [Top 100](top_100.svg) |
-| [50 wins](wins_50.svg) | [Top 10](top_10.svg) |
+| [First win](first_win.svg) | [Top 30](top_30.svg) |
+| [10 wins](wins_10.svg) | [Top 10](top_10.svg) |
+| [50 wins](wins_50.svg) | [Top 3](top_3.svg) |
 | [100 wins](wins_100.svg) | [No. 1](top_1.svg) |
 | [500 wins](wins_500.svg) | |
 | [1,000 wins](wins_1000.svg) | |

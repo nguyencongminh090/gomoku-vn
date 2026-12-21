@@ -73,7 +73,7 @@ function ratingsOf(userId) {
 }
 
 // Only the tier travels with an avatar, including on surfaces that hide user IDs.
-const tiers = [1, 10, 100, 500];
+const tiers = [1, 3, 10, 30];
 function tierOf(standing) {
   if (!standing || standing[2] || !standing[1]) return undefined;
   return tiers.find(limit => standing[1] <= limit);
