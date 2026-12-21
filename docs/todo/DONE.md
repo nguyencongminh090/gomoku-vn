@@ -1,3 +1,4 @@
+- ✅ **#660.** Expand player badges and achievements `[Model: Opus]` — [detail](F660-player-achievements.md)
 - ✅ **#659.** Replace player initials with a consistent avatar fallback `[Model: Sonnet]` — [detail](U659-avatar-fallback.md)
 - ✅ **#656.** Redesign the mobile Rooms lobby with visible online avatars and compact tables (option B) `[Model: Sonnet]` — [detail](U656-mobile-rooms-lobby.md)
 - ✅ **#653.** Slow network performance for page loads, APIs and game recovery `[Model: Opus]` — [detail](F653-slow-network.md)

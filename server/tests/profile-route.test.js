@@ -344,6 +344,7 @@ describe('streak + badges from rated games (#199)', () => {
     for (const [id, name] of [[CAROL, 'carol'], [DAVE, 'dave']]) {
       database.db.prepare("INSERT INTO users (id, username, password_hash, display_name, created_at) VALUES (?, ?, 'x', ?, ?)").run(id, name, name, NOW);
     }
+    database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'renju', 1820, 190, 0.06, 3, ?)").run(CAROL, NOW);
     // oldest → newest: W W L W W W, plus noise that must not count: an unranked win, an unfinished ranked game, a ranked draw is below
     game('BLACK'); game('BLACK'); game('WHITE'); game('BLACK'); game('BLACK'); game('BLACK');
     game('BLACK', { ranked: 0 });              // unranked win (even newer) is ignored
@@ -351,7 +352,6 @@ describe('streak + badges from rated games (#199)', () => {
   });
 
   it('keeps placement visible without awarding a top-tier badge in a small pool', async () => {
-    database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'renju', 1820, 190, 0.06, 3, ?)").run(CAROL, NOW);
     const p = await profile();
     expect(p.ratings).toContainEqual(expect.objectContaining({ rank: 1, provisional: true }));
     expect(p.badges).toEqual(['first_win']);
@@ -368,13 +368,21 @@ describe('streak + badges from rated games (#199)', () => {
     expect((await profile()).streak).toEqual({ current: 0, best: 3 });
   });
 
-  it('hide_history withholds streak + win badges from others, not from the owner', async () => {
+  it('keeps settled ranks public and counts past wins only for permitted viewers', async () => {
+    for (let i = 0; i < 5; i++) game('BLACK');
+    database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'caro', 1600, 80, 0.06, 25, ?)").run(DAVE, NOW);
+    database.db.prepare("INSERT INTO ratings (user_id, category, rating, rd, volatility, games, updated_at) VALUES (?, 'caro', 1200, 80, 0.06, 25, ?)").run(CAROL, NOW);
+    // Behind the settled Caro leader. Provisional Renju #1 must not give top_1.
+    const ranks = ['top_500', 'top_100', 'top_10'];
+    const all = ['first_win', 'wins_10', ...ranks];
+    expect((await profile()).badges).toEqual(all);
     database.db.prepare('UPDATE users SET hide_history = 1 WHERE id = ?').run(CAROL);
     const other = await profile(DAVE);
     expect(other.streak).toBeNull();
-    expect(other.badges).toEqual([]);
-    expect((await profile(CAROL)).streak).toMatchObject({ best: 3 });
-    expect((await profile(CAROL)).badges).toEqual(['first_win']);
+    expect(other.badges).toEqual(ranks);
+    const owner = await profile(CAROL);
+    expect(owner.streak.best).toBeGreaterThanOrEqual(5);
+    expect(owner.badges).toEqual(all);
   });
 });
 

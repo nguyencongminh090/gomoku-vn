@@ -19,22 +19,29 @@ describe('streaks (newest first; loss and draw end a run)', () => {
 describe('badges', () => {
   const ids = (s, showHistory = true) => A.badges(s, { showHistory });
 
-  test.each([
-    [{ rankedWins: 0, bestRank: null }, []],
-    [{ rankedWins: 1, bestRank: null }, ['first_win']],
-    [{ rankedWins: 99, bestRank: null }, ['first_win']],
-    [{ rankedWins: 100, bestRank: null }, ['first_win', 'wins_100']],
-    [{ rankedWins: 1000, bestRank: null }, ['first_win', 'wins_100', 'wins_1000']],
-    [{ rankedWins: 0, bestRank: 501 }, []],
-    [{ rankedWins: 0, bestRank: 500 }, ['top_500']],
-    [{ rankedWins: 0, bestRank: 11 }, ['top_500']],
-    [{ rankedWins: 0, bestRank: 10 }, ['top_500', 'top_10']],
-    [{ rankedWins: 0, bestRank: 1 }, ['top_500', 'top_10']],
-  ])('%j → %j', (stats, expected) => {
-    expect(ids(stats)).toEqual(expected);
+  const wins = ['first_win', 'wins_10', 'wins_50', 'wins_100', 'wins_500', 'wins_1000'];
+  const ranks = ['top_500', 'top_100', 'top_10', 'top_1'];
+
+  test.each([1, 10, 50, 100, 500, 1000])('rated wins around %i', (threshold) => {
+    const count = wins.indexOf(threshold === 1 ? 'first_win' : `wins_${threshold}`) + 1;
+    const at = (rankedWins) => ids({ rankedWins, bestRank: null });
+    expect(at(threshold - 1)).toEqual(wins.slice(0, count - 1));
+    expect(at(threshold)).toEqual(wins.slice(0, count));
+    expect(at(threshold + 1)).toEqual(wins.slice(0, count));
   });
 
-  test('hidden history withholds win-count badges but keeps public rank badges', () => {
-    expect(ids({ rankedWins: 1000, bestRank: 7 }, false)).toEqual(['top_500', 'top_10']);
+  test.each([500, 100, 10, 1])('best current rank around %i', (threshold) => {
+    const count = ranks.indexOf(`top_${threshold}`) + 1;
+    const at = (bestRank) => ids({ rankedWins: 0, bestRank });
+    expect(at(threshold + 1)).toEqual(ranks.slice(0, count - 1));
+    expect(at(threshold)).toEqual(ranks.slice(0, count));
+    if (threshold > 1) expect(at(threshold - 1)).toEqual(ranks.slice(0, count));
+  });
+
+  test('repeat reads respect viewer privacy without changing earned IDs', () => {
+    const stats = { rankedWins: 1000, bestRank: 1 };
+    expect(ids(stats)).toEqual([...wins, ...ranks]);
+    expect(ids(stats, false)).toEqual(ranks);
+    expect(ids(stats)).toEqual([...wins, ...ranks]);
   });
 });
