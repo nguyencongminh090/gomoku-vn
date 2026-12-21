@@ -305,6 +305,10 @@ describe('F598 admin tools parity', () => {
     expect(locked).toBe(true);
     expect(document.getElementById('us-reason')).toBeNull(); // hidden once locked
 
+    const photo = document.querySelector<HTMLImageElement>('#us-avatar-img')!;
+    photo.dispatchEvent(new Event('error'));
+    expect(photo.src).toContain('player-default');
+
     // Remove avatar
     (document.getElementById('us-avatar-remove') as HTMLButtonElement).click();
     await answerConfirm(flush);

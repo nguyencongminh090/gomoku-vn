@@ -14,7 +14,7 @@ import { lang, t } from '../i18n';
 import { confirmDialog } from '../confirm-dialog';
 import { clubPath, navigate, profilePath, route, tournamentPath } from '../router';
 import { me } from '../socket';
-import { Button, Link } from '../ui';
+import { Avatar, Button, Link } from '../ui';
 
 const CATEGORIES = ['freestyle', 'standard', 'caro', 'renju'];
 const CHANNELS = ['chat', 'events', 'tournaments', 'board', 'members'];
@@ -43,7 +43,7 @@ function UserRow({ u, meta, children }: { u: Person; meta?: string; children?: p
 }
 
 function PersonAv({ m, cls }: { m: { displayName: string; avatarUrl?: string | null }; cls: string }) {
-  return <span class={`pav ${cls}`} aria-hidden="true" style={m.avatarUrl ? { backgroundImage: `url("${m.avatarUrl}")` } : undefined}>{m.avatarUrl ? '' : m.displayName.trim().slice(0, 2).toUpperCase()}</span>;
+  return <Avatar cls={cls} url={m.avatarUrl ?? null} name={m.displayName} />;
 }
 
 export function Club() {

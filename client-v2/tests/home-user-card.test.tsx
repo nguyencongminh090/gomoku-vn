@@ -14,12 +14,13 @@ beforeEach(() => {
 });
 afterEach(() => { render(null, document.getElementById('app')!); vi.unstubAllGlobals(); });
 
-test('a failed request gives the name-only card: initials, guest tag, message button; Escape closes', async () => {
+test('a failed request gives the name-only card: default avatar, guest tag, message button; Escape closes', async () => {
   vi.stubGlobal('fetch', answer(null));
   const onClose = vi.fn();
   show(onClose);
   await vi.waitFor(() => expect(text()).toContain('Bob Lee'));
-  expect(document.querySelector('.ucard__avatar')!.textContent).toBe('BL');
+  expect(document.querySelector('.ucard__avatar')!.textContent?.trim()).toBe('');
+  expect(document.querySelector('.ucard__avatar img')?.getAttribute('src')).toContain('player-default');
   expect(document.querySelector('.ucard__friend')).toBeNull();
   expect(document.querySelector('.ucard__hint')).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-testid=ucard-dm]')));

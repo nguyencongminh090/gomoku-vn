@@ -569,7 +569,7 @@ describe('#623 desktop C2 slides', () => {
 // ── #656: phone lobby (mockup B). Phones hide the rail in CSS, which jsdom has not loaded: hide it by hand. ──
 describe('#656 phone rooms lobby', () => {
   const people = (n: number, tag = 'p') => Array.from({ length: n }, (_, i) => ({ userId: `${tag}${i}`, displayName: `${tag}${i}`, avatarUrl: `/api/profile/avatar/${tag}${i}.webp?v=1`, isGuest: false, ratings: {} }));
-  const faces = () => [...document.querySelectorAll<HTMLElement>('#rooms-faces .pav')].map((e) => /avatar\/(\w+)\.webp/.exec(e.getAttribute('style') ?? '')?.[1]);
+  const faces = () => [...document.querySelectorAll<HTMLElement>('#rooms-faces .pav')].map((e) => /avatar\/(\w+)\.webp/.exec(e.querySelector('img')?.getAttribute('src') ?? '')?.[1]);
   const asks = () => h.client.acks.filter((a) => a.ev === 'lobby:online_query');
   const snapshot = (rooms: unknown[] = []) => h.fire('lobby:update', { rooms, stats: { rooms: rooms.length, playing: 0, byRule: { freestyle: { total: rooms.length } } } });
   const open = async () => {
@@ -586,6 +586,27 @@ describe('#656 phone rooms lobby', () => {
   const answer = (users: unknown[], total = users.length) => asks().at(-1)!.cb(null, { users, total, matched: total });
   const presence = () => h.fire('lobby:online_patch', { joined: [], left: ['p0'] });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  test('#659 roster, preview and room seats share a fallback and keep valid photos', async () => {
+    await open();
+    const users = people(3).map((p, i) => ({ ...p, avatarUrl: i ? p.avatarUrl : null }));
+    snapshot(users.map((p, i) => sampleRoom('#A' + i, { players: [p, null] })));
+    answer(users);
+    document.querySelector<HTMLElement>('#rooms-people')!.click();
+    answer(users);
+    for (const scope of ['#rooms-sheet-list', '#rooms-faces', '.h-seat']) {
+      const images = [...document.querySelectorAll<HTMLImageElement>(scope + ' .pav img')];
+      expect(images).toHaveLength(3);
+      const missing = images.find(img => img.src.includes('player-default'))!;
+      expect(missing.parentElement!.textContent).toBe('');
+      const broken = images.find(img => img.src.includes('p1.webp'))!;
+      broken.dispatchEvent(new Event('error'));
+      expect(broken.src).toBe(missing.src);
+      expect(images.some(img => img.getAttribute('src') === users[2]!.avatarUrl)).toBe(true);
+    }
+    expect(document.querySelector('#rooms-sheet-list')!.textContent).toContain('p1');
+    expect(document.querySelector('.h-seat__n')!.textContent).toMatch(/^p[012]$/);
+  });
 
   test('sheet closed: the snapshot and presence changes refresh up to five faces', async () => {
     await open();

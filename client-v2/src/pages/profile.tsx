@@ -419,7 +419,7 @@ export function ProfilePage() {
                 <div class="pf-clubs">
                   {clubs.map((c) => (
                     <a key={c.slug} class="pf-club" href={`/c/${encodeURIComponent(c.slug)}`}>
-                      <Avatar url={c.avatarUrl} name={c.name} cls="pav--sq pf-club__av" />
+                      <Avatar club url={c.avatarUrl} name={c.name} cls="pav--sq pf-club__av" />
                       <span class="pf-club__b"><span class="pf-ell pf-club__n">{c.name}</span><small>{t(`clubs.role_${c.role}`)}</small></span>
                       <span class="pf-club__cnt num" title={t('clubs.members', { n: c.members })}>{c.members}</span>
                     </a>

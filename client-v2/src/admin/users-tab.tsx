@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { confirmDialog } from '../confirm-dialog';
 import { adminApiError, adminFetch, AdminPager, type Pagination } from './shared';
+import { PlayerPhoto } from '../player-avatar';
 import { Button } from '../ui';
 
 const ROLES = ['member', 'moderator', 'admin'] as const;
@@ -211,7 +212,7 @@ export function UsersTab() {
             {ipParts.length > 0 && <p id="us-ip" class="muted small">{t('admin.u_last_ip', { value: ipParts.join(' · ') })}</p>}
             {u.avatarUrl && (
               <div id="us-avatar" class="us-avatar">
-                <img id="us-avatar-img" src={u.avatarUrl} width={64} height={64} alt="" />
+                <PlayerPhoto id="us-avatar-img" url={u.avatarUrl} size={64} />
                 <Button
                   id="us-avatar-remove"
                   variant="ghost" small
