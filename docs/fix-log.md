@@ -575,3 +575,4 @@
 | 2026-12-21 11:03 | Refit the board grid when pixel density or coordinate margins change | [detail](fix-log/2026-12-21-room-grid-resolution.md) |
 | 2026-12-21 11:08 | Keep thin grid lines visible on fractionally centred boards | [detail](fix-log/2026-12-21-board-grid-offset.md) |
 | 2026-12-21 11:40 | #659 Use the same silhouette for missing and failed player photos across views | [detail](fix-log/2026-12-21-player-avatar-fallback.md) |
+| 2026-12-22 02:24 | #665 Use Gomoku in the English desktop Home invitation | [detail](fix-log/2026-12-22-home-english-gomoku.md) |

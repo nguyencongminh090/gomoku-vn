@@ -33,6 +33,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.page_load_failed': 'Không tải được trang này', 'v2.reload': 'Tải lại trang',
     // #623 desktop home (C2 slides). h1/lead copy picked by Codex (features/home-redesign-v2/planning.md § Round 2).
     'k1.invite': 'Làm ván',
+    'k1.game': 'Caro',
     'k1.end': ' nhé?',
     'k1.online': 'người đang online',
     'k1.rooms': 'Đến danh sách phòng',
@@ -90,6 +91,7 @@ export const OWN: Record<Lang, Record<string, string>> = {
     'v2.puzzle_unsaved_leave': 'You have unsaved changes. Leave this page and discard them?',
     'v2.page_load_failed': 'This page could not be loaded', 'v2.reload': 'Reload the page',
     'k1.invite': 'Up for',
+    'k1.game': 'Gomoku',
     'k1.end': '?',
     'k1.online': 'online',
     'k1.rooms': 'Browse rooms',
