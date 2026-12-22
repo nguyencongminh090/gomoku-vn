@@ -9,10 +9,10 @@ import { avatarHtml as avatar, onAvatarError } from '../player-avatar';
 import { t } from '../i18n';
 import { navigate, roomPath } from '../router';
 import { me } from '../socket';
+import { SPRITE } from '../sprite';
 import type { SocketClientApi } from '../types';
 
 const w = window as any;
-const SPRITE = '/assets/icons/phosphor-sprite.svg';
 const icon = (name: string, cls = 'icon') => `<svg class="${cls}" width="18" height="18" aria-hidden="true"><use href="${SPRITE}#${name}"></use></svg>`;
 const search = (id: string) => `<span class="sr-only" data-i18n="rooms.search"></span><input id="${id}" type="search" data-i18n-placeholder="rooms.search" autocomplete="off" />`;
 
