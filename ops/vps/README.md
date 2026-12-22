@@ -32,10 +32,14 @@ The key gives a `deploy` shell on the VPS: keep it in the environment, not in re
 1. New box: `scp ops/vps/provision.sh root@NEW: && ssh root@NEW 'ENABLE_DIRECT=1 ZONE=… ORIGIN_HOST=… bash provision.sh'`.
 2. User: copy `.env` (chmod 600) to `~deploy/gomoku-vn/.env`, `/etc/caddy/cf-token.env`, `passwd deploy`; rerun provision to start Caddy (cert via DNS-01, no traffic needed).
 3. Same code on both (`git -C ~/gomoku-vn rev-parse HEAD`), then `ops/vps/migrate.sh deploy@OLD deploy@NEW`:
-   preflight (same code/node, `.env` key hashes equal: JWT_SECRET, GOOGLE_*, DIRECT_EDGE_SECRET, origins) → stop OLD app →
+   preflight (same code/node, `.env` key hashes equal: JWT_SECRET, GOOGLE_*, DIRECT_EDGE_SECRET, origins; OLD's live
+   `client-v2/dist` copied to NEW and its `BUILD_COMMIT` checked on both, #647: no build or push needed) → stop OLD app →
    final `.backup` + integrity + whole `server/data` tgz → copy via PC + sha256 → `verify-backup.js` → restore (old `-wal/-shm` moved aside)
    → start NEW, restart it from `pm2-deploy.service` (#647, why: "Restore without OLD" step 7; needs root SSH to NEW,
    checked in preflight), GET / 200 → stop+disable OLD cloudflared/caddy → user types the tunnel token on NEW → `pm2 delete` on OLD.
+   "code differs" with NEW ahead (the branch moved after OLD's last deploy, and provision pulls the tip): on NEW
+   `cd ~/gomoku-vn && git reset --hard <OLD sha> && npm ci --omit=dev`, or deploy OLD to the tip first.
+   `migrate.sh` does not copy the engine build (`server/engine-files`, not in git): do step 5 of "Restore without OLD" too.
 4. By hand: repoint the grey-cloud origin DNS record to NEW; verify per `vps-deploy` §3; set `VPS_HOST` in `~/.config/gomoku-vps.env`.
 5. OLD stays stopped, data untouched, for rollback (printed at the end).
 
@@ -46,8 +50,7 @@ dashboard), otherwise step 9 gives two boxes, two databases, split traffic.
 **Data loss:** everything after the newest backup the PC pulled (VPS 03:30/15:30, PC pull 04:30/16:30: up to ~13 h,
 more if a pull was missed). `NEW` = the new box's address. Secrets and tokens: the user types them.
 
-1. Provision, **without** `ENABLE_DIRECT` (the #415 route is step 11; with `provision.sh` copied alone, its step 10
-   runs before the repo is cloned):
+1. Provision, **without** `ENABLE_DIRECT` (the #415 route is step 11, after the box is live):
    ```bash
    ssh-copy-id root@NEW
    scp ops/vps/provision.sh root@NEW: && ssh root@NEW 'bash provision.sh'
@@ -109,14 +112,14 @@ more if a pull was missed). `NEW` = the new box's address. Secrets and tokens: t
    ```
 10. Verify on the public URL (skill `vps-deploy` §3). Set `VPS_HOST=deploy@NEW` in `~/.config/gomoku-vps.env`
     (backup pull and uptime timers read it). Then `ssh deploy@NEW 'rm -rf ~/restore'` (it holds password hashes).
-11. #415 direct route, on the now-live box. Do **not** rerun the whole `provision.sh`: its step 11 runs `git pull` +
-    `npm ci` under the running app. Run the step-10 block alone, as root, with a **new** random origin name:
+11. #415 direct route, on the now-live box. Do **not** rerun the whole `provision.sh`: its step 10 runs `git pull` +
+    `npm ci` under the running app. Run its step-11 block alone, as root, with a **new** random origin name:
     ```bash
     { echo 'set -euo pipefail; CONTAINER=0; APP=/home/deploy/gomoku-vn; ENABLE_DIRECT=1'
       echo 'export DEBIAN_FRONTEND=noninteractive; step() { echo "== $*"; }'
       sed -n '/^if \[ "\$ENABLE_DIRECT" = 1 \]; then$/,/^fi$/p' /home/deploy/gomoku-vn/ops/vps/provision.sh
-    } > /root/step10.sh
-    ZONE=<zone> ORIGIN_HOST=o-<random>.<zone> bash /root/step10.sh
+    } > /root/direct.sh
+    ZONE=<zone> ORIGIN_HOST=o-<random>.<zone> bash /root/direct.sh
     ```
     Then: `/etc/caddy/cf-token.env` (`CF_API_TOKEN=…`, `chmod 600`, user) → `systemctl enable --now caddy`; grey-cloud
     DNS record `o-<random>` → NEW's IP; CloudFront origin domain → that name; `.env`: `DIRECT_SOCKET_URL` (the
@@ -127,4 +130,6 @@ more if a pull was missed). `NEW` = the new box's address. Secrets and tokens: t
 ## Dry-run 2026-12-03 (containers, synthetic 5-user DB)
 provision both in parallel 104 s, rerun 5 s (idempotent); migrate `--no-switch` 7 s total, **app downtime 3 s** (OLD stop → NEW 200).
 Prod DB is 4.9 MB + 0.5 MB `server/data`, so copy adds seconds; the real cutover adds the tunnel switch (token typing, ~1-2 min)
-and origin DNS. Not exercised in containers: ufw, swap, systemd units (pm2 startup, cloudflared, caddy), Caddy DNS-01, step 6.
+and origin DNS.
+Rerun 2026-12-22 (#647, with the v2 build copy): migrate `--no-switch` passed, app downtime 6 s; `provision.sh` copied
+alone with `CONTAINER=1 ENABLE_DIRECT=1` passed. Not exercised in containers: ufw, swap, systemd units (pm2 startup, cloudflared, caddy), Caddy DNS-01, step 6.
