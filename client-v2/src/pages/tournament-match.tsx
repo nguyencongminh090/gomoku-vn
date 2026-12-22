@@ -20,6 +20,7 @@ import { Countdown, mmss } from '../countdown';
 import { lockBack, navigate, route, tournamentMatchPath, tournamentPath } from '../router';
 import { dismissToast, pushToast } from '../shell-store';
 import { me } from '../socket';
+import { SPRITE } from '../sprite';
 import { decodeChatText, RenjuOpeningUI } from '../tmatch-kit';
 import * as store from '../tmatch-store';
 import type { TMatchPlayer } from '../tmatch-store';
@@ -283,7 +284,7 @@ function TopBar({ tournamentId }: { tournamentId: string }) {
         {/* v1's ⚙ (settings-panel.js mountTrigger): the global panel opens over the match, as in v1 (#604). */}
         <button type="button" id="btn-settings" class="topnav__btn topnav__btn--icon" aria-label={t('gset.title')} title={t('gset.title')}
           data-testid="tmatch-settings" onClick={() => { void openGlobalSettings(); }}>
-          <svg class="icon" style={{ fontSize: '20px' }} aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#ph-regular-gear-six" /></svg>
+          <svg class="icon" style={{ fontSize: '20px' }} aria-hidden="true"><use href={`${SPRITE}#ph-regular-gear-six`} /></svg>
         </button>
       </div>
     </nav>

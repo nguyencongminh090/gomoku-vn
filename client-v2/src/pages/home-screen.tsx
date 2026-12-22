@@ -5,6 +5,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { navigate, roomPath, tournamentMatchPath, tournamentPath } from '../router';
+import { SPRITE } from '../sprite';
 import { Link } from '../ui';
 
 export interface HomeThumb { cols: number; rows: number; cells: string; last: number }
@@ -26,7 +27,6 @@ export interface HomePayload {
 
 const SAFE_LINK = /^\/(?![/\\])[^\s\\]*$/;
 
-const SPRITE = '/assets/icons/phosphor-sprite.svg';
 const Ic = ({ name }: { name: string }) => <svg class="icon" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;
 
 export function MiniBoard({ th, i }: { th?: HomeThumb | null; i: number }) {

@@ -2,8 +2,7 @@
 import { frameClass, PlayerPhoto } from './player-avatar';
 import type { ComponentChildren } from 'preact';
 import { href, navigate } from './router';
-
-const SPRITE = '/assets/icons/phosphor-sprite.svg';
+import { SPRITE } from './sprite';
 
 export function Icon({ name, class: cls }: { name: string; class?: string }) {
   return <svg class={cls ? `icon ${cls}` : 'icon'} width="18" height="18" aria-hidden="true"><use href={`${SPRITE}#${name}`} /></svg>;

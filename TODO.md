@@ -18,6 +18,5 @@ in the detail file / fix-log).
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
-- **#671.** css-syntax test parses empty strings, can never fail `[Model: Sonnet]` — [detail](docs/todo/B671-css-syntax-vacuous.md)
 - **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
-- **#673.** Sprite URL in v2 has no ?v= while assets are cached for a year `[Model: Sonnet]` — [detail](docs/todo/B673-sprite-url-unversioned.md)
+- **#675.** SEO guide pages name the sprite without ?v= `[Model: Sonnet]` — [detail](docs/todo/B675-guides-sprite-url.md)

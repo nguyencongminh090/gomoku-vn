@@ -587,3 +587,5 @@
 | 2026-12-22 17:04 | #670 restore CSS guard tests (contrast, uppercase, text floor, cascade) lost with v1 | [detail](fix-log/2026-12-22-670-css-guards.md) |
 | 2026-12-22 17:07 | #669 Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms | [detail](fix-log/2026-12-22-669-tmatch-watchdog.md) |
 | 2026-12-22 17:21 | #674 PWA install banner back on the v2 home screen (lost in the move from v1) | [detail](fix-log/2026-12-22-674-pwa-install-banner.md) |
+| 2026-12-22 17:34 | #671 css-syntax test parsed empty strings and could never fail | [detail](fix-log/2026-12-22-671-css-syntax-vacuous.md) |
+| 2026-12-22 17:34 | #673 v2 sprite URL now carries ?v= (assets are cached for a year) | [detail](fix-log/2026-12-22-673-sprite-url-version.md) |

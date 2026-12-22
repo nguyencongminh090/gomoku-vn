@@ -1,5 +1,5 @@
 # B673 — Sprite URL in .tsx files has no ?v= while /assets is immutable
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-22 — `client-v2/src/sprite.ts`; also `server/v2/shell.js`. SEO guides → #675.
 **Area:** client-v2/src (ui-base, pages/home-screen, pages/home-rooms, pages/tournament-match), scripts/cache-bust.js
 **From:** found during #670, 2026-12-22   **Depends:** —
 

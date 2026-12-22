@@ -60,7 +60,7 @@ const routeFor = (p) => ROUTES[p]
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const icon = (n) => `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${n}"></use></svg>`;
+const icon = (n) => `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg?v=1d6d0a18#${n}"></use></svg>`;
 
 /** The language the client will pick: URL prefix (#548), then the cookie v2's setLang writes (localStorage is not sent). */
 function shellLang(req) {
@@ -101,7 +101,7 @@ function landingHtml(t, pre, alt, langPre = '') {
     ['/guides/wall-portal', 'landing.guides_wp'],
   ].map(([to, k]) => `<a href="${langPre}${to}">${t(k)}</a>`).join('');
   // Desktop slide 1, the same elements as home-c2.tsx; the board face stays empty until the client mounts BoardRenderer.
-  const arrow = (n) => `<svg class="icon" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${n}"></use></svg>`;
+  const arrow = (n) => `<svg class="icon" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg?v=1d6d0a18#${n}"></use></svg>`;
   const slide1 = '<div class="c2-ssr c2-root"><section class="c2-s c2-s1" aria-labelledby="c2-h1"><div class="c2-copy">'
     + `<p class="hr-eyebrow"><span>${t('landing.eyebrow')}</span></p>`
     + `<div><h1 class="hr-h1 c2-h1" id="c2-h1">${t('landing.title')}</h1>`
