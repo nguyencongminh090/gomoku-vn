@@ -579,3 +579,5 @@
 | 2026-12-22 08:37 | #667 Puzzle answers may finish an open four at either end | [detail](fix-log/2026-12-22-puzzle-open-four-other-end.md) |
 | 2026-12-22 08:55 | Page CSS left mid-download is applied on return (media instead of link.disabled) | [detail](fix-log/2026-12-22-route-css-inflight.md) |
 | 2026-12-22 09:15 | #668 A page opened while another one loads is shown at once (Suspense keyed by page) | [detail](fix-log/2026-12-22-blank-page-quick-return.md) |
+| 2026-12-22 10:41 | #655: confirm dialog showed raw keys in the build (`confirm.` missing from Vite i18n prefixes) | [detail](fix-log/2026-12-22-confirm-dialog-keys.md) |
+| 2026-12-22 10:43 | Club page tab title showed raw `seo.title_club` (key missing from Vite i18n list) | [detail](fix-log/2026-12-22-club-tab-title.md) |

@@ -1,5 +1,5 @@
 # U655 — Replace native confirm()/alert() with the site's modal
-**Status:** DONE (code + jsdom) 2026-12-19, uncommitted on dev; real-browser pass desktop+mobile still open
+**Status:** ✅ DONE 2026-12-22 (real-browser desktop+mobile: editor leave, room leave; fixed dropped confirm.* texts)
 **Area:** client-v2/src/pages/{room,club,replay,puzzles_editor}.tsx, client-v2/src/admin/{moderation-tabs,users-tab,puzzles-tab}.tsx
 **From:** connection-banner restyle audit, 2026-12-19   **Depends:** —
 
