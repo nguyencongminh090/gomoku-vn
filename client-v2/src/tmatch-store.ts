@@ -16,6 +16,7 @@
 import { unpack, type Snapshot } from './snapshot';
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { RoomClock } from './clock';
+import { turnWatchdog } from './turn-watchdog';
 import { movesView, type MovesView } from './room-dom';
 import { stopForGame } from './engine';
 import { serverMessage, t } from './i18n';
@@ -314,6 +315,7 @@ function applied(): void {
   clock.live = gs?.status === 'ongoing';
   drawBoard();
   clock.paint();
+  watchdog.arm();
 }
 
 export function mountBoard(host: HTMLElement): () => void {
@@ -363,11 +365,23 @@ const newMoveId = () => {
 function clearOptimistic(): void {
   board?.setOptimisticStone(null);
   clock.predict(null);
+  watchdog.confirmed();
 }
 
 function resubscribe(): void {
   if (!current) return;
   getClient()?.emit('tmatch:subscribe', { tournamentId: current.tournamentId, pairingId: current.pairingId });
+}
+
+// #669: a viewer has no turn of its own, so only a seated player is watched.
+const watchdog = turnWatchdog({
+  clock,
+  waiting: () => (!gs || gs.status !== 'ongoing' || !mine() || gs.currentTurn === myId() ? null : `${gs.moveCount}|${gs.currentTurn}`),
+  resync: resubscribe,
+});
+
+function onReturn(): void {
+  watchdog.returned(gs?.status === 'ongoing');
 }
 
 function cellClick(x: number, y: number): void {
@@ -422,6 +436,8 @@ export function play(x: number, y: number): void {
       } else if (res?.ok && typeof res.moveCount === 'number' && res.moveCount > gs.moveCount) {
         // Same ordering as casual rooms. The ack arrived without its preceding broadcast.
         resubscribe();
+      } else {
+        watchdog.expectConfirm(() => gs?.status === 'ongoing' && !!board?.optimisticStone);
       }
     });
   };
@@ -474,6 +490,7 @@ export function sendChat(raw: string): boolean {
 // ── Route enter / detach (F572) ─────────────────────────────────────────────
 
 function reset(): void {
+  watchdog.stop();
   gs = null;
   nextColor = null;
   lastStone = null;
@@ -543,9 +560,14 @@ function syncAwayState(): void {
 
 function onInit(data: TMatchGameState & { series?: SeriesInfo | null; disconnected?: Array<{ playerId: string; playerName: string; secondsLeft: number }> }): void {
   if (!current || data.pairingId !== current.pairingId) return;
+  // A watchdog or return-to-tab resync reloads a position already on screen. The draw offer and the opening
+  // preview are not in the snapshot, and the server drops an offer only when a move lands.
+  const prev = gs && gs.gameId === data.gameId && gs.status !== 'finished' ? gs : null;
+  const samePosition = !!prev && prev.moveCount === data.moveCount;
+  const sameOpening = samePosition && prev!.swap2?.openingPhase === data.swap2?.openingPhase;
+  if (!samePosition || prev!.currentTurn !== data.currentTurn) watchdog.settled();
   gs = { ...data, moveHistory: [...(data.moveHistory || [])], walls: data.walls || [], portals: data.portals || [], firstMoveZones: data.firstMoveZones || [] };
-  nextColor = null;
-  lastStone = null;
+  if (!sameOpening) { nextColor = null; lastStone = null; }
   clearOptimistic();
   stopForGame();
 
@@ -559,7 +581,7 @@ function onInit(data: TMatchGameState & { series?: SeriesInfo | null; disconnect
   batch(() => {
     waiting.value = null;
     series.value = data.series ?? null;
-    drawOffer.value = null;
+    if (!samePosition) drawOffer.value = null;
     finalOutcome.value = null;
     seriesTransition.value = null;
     awayNotices.value = Array.from(awayPlayers.values());
@@ -581,6 +603,8 @@ function onMoved(arr: unknown[]): void {
   if (data.moveCount !== gs.moveCount + 1) { resubscribe(); return; }
 
   clearOptimistic();
+  watchdog.settled();
+  if (drawOffer.value) drawOffer.value = null; // the server drops an offer when a move lands
   const row = gs.board[data.y];
   if (row) row[data.x] = data.color === 'BLACK' ? 1 : 2;
   gs.currentTurn = data.nextTurn;
@@ -614,6 +638,7 @@ function onSwap2State(data: Partial<TMatchGameState> & { pairingId: string; open
   lastStone = data.lastStone ?? null;
   nextColor = data.nextColor ?? null;
   clearOptimistic();
+  watchdog.settled();
   publishMeta();
   applied();
   syncMoves();
@@ -756,6 +781,7 @@ onClient((c) => {
   c.on('tmatch:timer_sync', (d: TimerSync & { pairingId: string }) => {
     if (!current || d.pairingId !== current.pairingId) return;
     clock.sync(d);
+    watchdog.arm();
   });
   c.on('tmatch:draw_offered', (d: { pairingId: string; from: string; fromName?: string }) => {
     if (!current || d.pairingId !== current.pairingId) return;
@@ -783,6 +809,8 @@ onClient((c) => {
   });
   c.on('tmatch:error', (d: Coded) => {
     if (!current) return;
+    // #669: a resync sent just before the game ended is answered after it; the result stays on screen.
+    if (d?.code === 'NO_ACTIVE_MATCH' && (finalOutcome.value || seriesTransition.value)) return;
     pushToast({ kind: 'info', text: serverMessage(d) });
     // F642: a refused check-in (e.g. LIVE_GAME_CONFLICT) also leaves an empty page behind.
     if (d?.code === 'NO_ACTIVE_MATCH' || (!gs && !waiting.value)) {
@@ -821,6 +849,8 @@ clock.onTick = () => {
 
 export function startTMatchStore(): void {
   started = true;
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('focus', onReturn);
   restorePending();
   installAssignmentHandler();
   effect(() => {

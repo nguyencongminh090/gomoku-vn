@@ -1,3 +1,4 @@
+- ✅ **#669.** Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms (#154) `[Model: Sonnet]` — [detail](B669-tmatch-watchdog-resync.md)
 - ✅ **#658.** Desktop Room — Mock B right dock and Focus Mode `[Model: Sonnet]` — [detail](U658-room-right-dock.md)
 - ✅ **#655.** Replace native confirm()/alert() with the site modal `[Model: Sonnet]` — [detail](U655-native-dialogs.md)
 - ✅ **#654.** Remove the dead `gvn:conn` event `[Model: Haiku]` — [detail](U654-gvn-conn-dead-event.md)

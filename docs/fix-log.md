@@ -584,3 +584,4 @@
 | 2026-12-22 11:02 | e2e chat XSS test counted the avatar `<img>` added by #659 (CI red) | [detail](fix-log/2026-12-22-e2e-chat-avatar-img.md) |
 | 2026-12-22 11:40 | #647 Box move: migrate.sh carries the v2 build before stopping OLD; provision.sh clones before the direct route | [detail](fix-log/2026-12-22-647-move-kit.md) |
 | 2026-12-22 12:00 | #647 provision.sh: root no longer reads kit files from the deploy-owned clone | [detail](fix-log/2026-12-22-647-provision-root-reads.md) |
+| 2026-12-22 17:07 | #669 Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms | [detail](fix-log/2026-12-22-669-tmatch-watchdog.md) |
