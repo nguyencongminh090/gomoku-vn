@@ -62,7 +62,7 @@ function sourceFiles(root) {
     })(dir);
   }
   // The v2 shell and hydrated login use the same immutable icons.
-  if (root === ROOT) out.push("../client-v2/index.html", "../client-v2/src/pages/login.tsx", "../server/v2/shell.js");
+  if (root === ROOT) out.push("../client-v2/index.html", "../client-v2/src/pages/login.tsx", "../client-v2/src/pwa-banner.tsx", "../server/v2/shell.js");
   // v2's shared modules that carry ?v= refs.
   if (root === ROOT) out.push("../client-v2/src/shared/css/home-hero.css", "../client-v2/src/shared/js/audio-manager.js",
     "../client-v2/src/shared/js/engine/engine-host.js", "../client-v2/src/shared/js/settings-panel.js");

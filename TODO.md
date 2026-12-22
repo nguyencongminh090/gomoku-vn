@@ -21,4 +21,3 @@ in the detail file / fix-log).
 - **#671.** css-syntax test parses empty strings, can never fail `[Model: Sonnet]` — [detail](docs/todo/B671-css-syntax-vacuous.md)
 - **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
 - **#673.** Sprite URL in v2 has no ?v= while assets are cached for a year `[Model: Sonnet]` — [detail](docs/todo/B673-sprite-url-unversioned.md)
-- **#674.** PWA install banner lost in the move to v2 `[Model: Sonnet]` — [detail](docs/todo/B674-pwa-install-banner-lost.md)

@@ -1,5 +1,5 @@
 # B674 — PWA install banner lost in the move to v2
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-22 (branch fix/pwa-banner-674; real Android Chrome and iOS Safari unverified)
 **Area:** client-v2/src (pwa.ts, home), client-v2 CSS
 **From:** #670 inventory; owner 2026-12-22: "banner install PWA đã mất khi chuyển qua v2 (tôi không bỏ)"   **Depends:** —
 
