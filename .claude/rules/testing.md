@@ -9,6 +9,8 @@ paths:
 
 ## Fix discipline
 - **Scope = what was reported.** Speculative extra scenarios → a `TODO.md` item, not part of the fix.
+- **Known trap first.** Match the area in `docs/knowledge/INDEX.md` (one `rg` on the keyword) and open that one note before
+  editing: the same causes return under new symptoms. Cite it in the fix-log; a cause seen 3 times with no note gets one.
 - **Root cause before patch.** `docs/fix-log` repeatedly shows fixes at the *visible* layer (UI,
   timing knob, config flag) that recur from the layer below (proxy/infra, wire payload shape, build
   artifact, module resolution). Precedents: chat XSS (3 rounds → escape on the wire, decode at
@@ -34,7 +36,8 @@ paths:
 - **`waitFor` must wait for a value only the final state has.** One that matches the initial or a transient value passes on a fast PC and fails
   on 2 CPUs (#645 admin counts, #649, where the race was also a real bug). Passes alone, fails under load = suspect this first.
 - jsdom has no layout, no paint, no real stylesheet load and no Vite output: for those use e2e, and check the build (`v2-spa-lifecycle` note).
-- **Every fix keeps its test** — never write-run-delete. Iterate with `npx jest <file>` / `npx vitest run <file>`; run the
+- **Every fix keeps its test** — never write-run-delete. Deleting a layer deletes its guards: list the tests that go with it and port the
+  ones whose rule still holds (#638 dropped ~156 jsdom files, among them the contrast, uppercase and text-floor guards; the shared CSS lived on). Iterate with `npx jest <file>` / `npx vitest run <file>`; run the
   gate above once before committing.
 - Case space first: decision table for interacting conditions; valid *and* invalid transitions for
   state code; equivalence classes + boundaries (edge, ±1); basic group + edge group (null, empty,
@@ -43,8 +46,8 @@ paths:
 
 ## Feature is "done" only when
 1. Backend tests (per above) **and** client: jsdom suite for the module logic **and** a real-browser
-   pass from the entry point a user would use (`run` skill, or `playwright-e2e-safety`-compliant
-   Playwright). jsdom stubs socket/canvas/layout, so it can't see a script that never loaded, a
+   pass from the entry point a user would use (Playwright per the `playwright-e2e-safety`
+   skill). jsdom stubs socket/canvas/layout, so it can't see a script that never loaded, a
    production-build wrapper, a CSP refusal or an offscreen control. (B50 shipped 806 green backend
    tests and spawned four client bugs.)
 2. Every control the design calls for exists in the DOM; settings configured elsewhere carry through.

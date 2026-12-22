@@ -27,13 +27,16 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 | [auth-session-oauth](auth-session-oauth.md) | sessions/cookies, `Cache-Control` on auth, OAuth state/callback, false "logged in elsewhere" kick |
 | [server-client-clock-sync](server-client-clock-sync.md) | room/tournament clocks, `clockOffsetMs`, `serverNow()`, ready deadline (+ `diagnostic-page-sync` rule) |
 | [realtime-reliability-resync](realtime-reliability-resync.md) | reconnect/grace, connect timeout, `game:move2` ack/retry, socket tickets, watchdog resync, ghost viewers |
+| [tournament-match-lifecycle](tournament-match-lifecycle.md) | tournament pairings: check-in, no-show, walkover, reschedule, auto-queue, series, match clock slots, Swap2/Renju openings in a match, restart |
+| [multi-tab-sessions](multi-tab-sessions.md) | one user with several tabs: who controls the board, sound/redirect target, tab cap, any `Map` keyed by user, session or socket |
 | [presence-and-abandonment](presence-and-abandonment.md) | player status axes/vocabulary, disconnect grace, abandoned-game result, repeat leavers, fair-play away/disconnect logging |
 | [broadcast-fanout-perf](broadcast-fanout-perf.md) | lobby/room/tournament broadcast cost, delta vs snapshot, debounce, capacity/backlog |
-| [mobile-layout-zen-ui](mobile-layout-zen-ui.md) | phone/responsive layout: half-width fixed boxes, dead sticky, grid tracks, dvh, iOS keyboard, touch handling, stacked pills |
+| [mobile-layout-zen-ui](mobile-layout-zen-ui.md) | phone/responsive layout: half-width fixed boxes, dead sticky, grid tracks, dvh, iOS keyboard, touch handling, stacked pills, layout shift (CLS) |
 | [i18n-and-server-message-codes](i18n-and-server-message-codes.md) | any new text key (**the build ships only listed keys**), server message codes, system chat lines, aria-labels |
 | [renju-rif-rules](renju-rif-rules.md) | RIF forbidden moves + opening procedures (Long Pro and 26 coordinates missing) |
 | [seo-public-pages](seo-public-pages.md) | keyword titles (#548), page `<head>` meta, OG/link-preview images, robots/noindex, sitemap, JSON-LD (#545/#546) |
-| [ui-ux/INDEX](ui-ux/INDEX.md) | ANY UI/UX or front-end design work (37 notes: UX/IA/forms, a11y, CSS/state/media, perf, i18n, visual foundations, 10 style directions) — open the sub-index, then one note |
+| [ui-ux/theme-contrast-cascade](ui-ux/theme-contrast-cascade.md) | text unreadable in one skin or mode, colour on a tint/photo/pill, `<a>` styled as a button, moving CSS between sheets |
+| [ui-ux/INDEX](ui-ux/INDEX.md) | ANY UI/UX or front-end design work (42 notes: UX/IA/forms, a11y, CSS/state/media, perf, i18n, visual foundations, 10 style directions) — open the sub-index, then one note |
 | [be-data-modeling-migrations](be-data-modeling-migrations.md) | database design for the platform: constraints, indexes from query patterns, versioned migrations (`server/db/`) |
 | [data-schema-evolution](data-schema-evolution.md) | expand/migrate/contract when changing persisted data with old and new code live |
 | [data-storage-selection](data-storage-selection.md) | when SQLite stops being enough (concurrency, scale-out, search, analytics) — see platform direction |
@@ -45,6 +48,18 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 | [vps-production-topology](vps-production-topology.md) | production deploy/restart/rollback on the VPS, Cloudflare tunnel hostnames, CORS_ORIGIN, 502 / 'bad origin' on play3cr domains — skill `vps-deploy` |
 | [observability-slo](observability-slo.md) | /healthz /readyz, loopback metrics (:9464), move p99 SLO, uptime alert via ntfy — #526 |
 | [vps-ddos-self-defense](vps-ddos-self-defense.md) | hardening the VPS against DDoS/floods, per-IP connection limits, attack runbook |
+
+## Engine and Accuracy Check (knowledge lives in `features/rapfi-engine/`, ~35 files: open only the matched one)
+| File | Use when |
+|---|---|
+| `accuracy-requests.md` | who may request, run or see a check; GPL limits on the WASM build (**current rule**, supersedes P5 access) |
+| `backend-design.md` | leases, jobs, purposes, server ↔ client engine protocol |
+| `engine-integration.md` | Rapfi build, flags, WASM traps |
+| `p5-protocol.md` | budgets, stop reasons, which readings may be scored or plotted |
+| `accuracy-check.md` § Accuracy v1 | the scoring formula |
+| `p3-report.md` | why libgomo was a no-go, what would reopen it |
+
+Recurring cause in #645: a missing value was read as a good one (null rule → Freestyle, dropped colours, a stop past the cap → "reached"). Refuse or show a gap; never default.
 
 ## Reference (SKILLS_TREE, not copied)
 | Path under `K/` | Use when |
@@ -83,6 +98,7 @@ Skills worth considering later (not copied): `skills/architecture-backend/items/
 ## Gaps
 - Fix-log root causes 2026-11-21 → 2026-12-22 were swept into these notes on 2026-12-22. To re-check: `node scripts/track.js log 60`, group by root cause; a cause seen 3+ times with no
   note here = write one and register it in the same edit.
-- Not covered yet: the accuracy/engine area (its knowledge lives in `features/rapfi-engine/`), tournament scheduling states (code + fix-log only).
+- Not covered yet: puzzles. Two rules so far: judge an answer by rule, not by its stored line (`PuzzleVerifier.js`, #331, #667); wipe solves only when the
+  position or answers change (`updatePuzzle`, #332, #338).
 - Notes marked `confidence: medium` (auth-session-oauth, realtime-reliability-resync, broadcast-fanout-perf)
   contain claims taken from fix-log text only; re-verify against code before relying on a number.

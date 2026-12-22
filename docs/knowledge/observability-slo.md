@@ -20,7 +20,7 @@ confidence: medium
 **Traps**
 - Behind cloudflared / Caddy every request comes from loopback → an IP check cannot make a route "localhost-only".
   Metrics therefore live on their own port the tunnel never routes to; read via `ssh … curl localhost:9464/metrics`.
-- The SPA catch-all answers unknown paths with login.html + **200**, Cloudflare errors are HTML too:
+- Unknown paths get the SPA shell as HTML (404 since v2, `server/v2/serve.js`; 200 under v1), Cloudflare errors are HTML too:
   a probe must match the JSON body `"status":"ok"`, never the status code alone.
 
 ## Metrics (no PII: counters only)

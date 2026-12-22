@@ -28,6 +28,13 @@ identically on every page and match the database + file store. Never a per-page 
 the same behaviour separately. A fix or feature on one side: check the other in the same task and say which way it went. One-sided
 fixes that had to be redone for matches: #609 → #610 (Back lock), #620 (click mode), #472 (resubscribe after restart), #473 (avatars).
 
+## Read / unread state (bell, DM badge, notification list)
+- The server owns it. Whatever marks something read (opening a thread, a list on screen, a row click) POSTs, then every surface showing that
+  count is refreshed; zeroing the local number only makes the badge come back on the next poll (#371, 2026-11-13, 2026-12-20).
+- "Already loaded" is not "already read": the read POST runs even when no fetch is needed. A read POST before a navigation needs `keepalive`.
+- A push that arrives during a fetch is merged into the response, not dropped (#653). One place decides: `client-v2/src/shell-store.ts`
+  (`markSeenIfViewing`, `readActiveDm`, `applyBell`).
+
 ## Data sync (DB ↔ files)
 - Upload / replace / remove / staff-removal / account delete: DB column (`avatar_v`, `banner_v`) and the
   file (`avatar-store.js`, `club-image-store.js`) change in the same operation. No orphan file, no

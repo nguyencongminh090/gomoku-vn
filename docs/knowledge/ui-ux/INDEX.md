@@ -40,6 +40,7 @@ Generic notes: `CLAUDE.md`, `.claude/rules/*` and the `design-workflow` skill wi
 ## Visual foundations (apply to any style)
 | Note | What it decides |
 |---|---|
+| [theme-contrast-cascade](theme-contrast-cascade.md) | **Project lessons:** token pairs per fill, 6 themes, tints, mode-independent surfaces, `.pl a` outranking button variants |
 | [vbase-color](vbase-color.md) | Building a website color palette - harmony schemes, palette size, semantic roles, contrast targets… |
 | [vbase-depth-motion](vbase-depth-motion.md) | How depth (shadow, elevation, borders, layers) and small motion (transitions, micro-interactions)… |
 | [primary-buttons](primary-buttons.md) | **Project decision (#641)** — brand rim, glow and interaction states for primary kit actions |

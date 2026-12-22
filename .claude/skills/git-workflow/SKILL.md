@@ -37,6 +37,12 @@ Precedents: `fix/tournament-match-board-size` (code-only-on-dev), `fix/auth-cach
 - No `ui/*` branch merges into `dev` on its own; wait for the user to pick a winner, then merge only
   that branch and delete every candidate from that round (winner included).
 
+## Commit, merge and push only when the owner says so
+
+Work stays uncommitted on its branch until the owner asks ("commit", "commit and merge to dev"); report what is unverified and wait. A merge
+go-ahead is not a push go-ahead, and neither is a deploy go-ahead (`vps-deploy`). Keep waiting work in the repo checkout or a
+sibling worktree.
+
 ## One commit per fix/feature-merge, regular merge commits only
 
 Implement the change + its kept unit test(s) + its `docs/fix-log.md` row (fixes only) together, one

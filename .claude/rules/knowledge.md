@@ -19,7 +19,7 @@ Ground the decision in a documented note instead of habit — in this order, sto
   (path + one-line "use when") to the index. Never copy whole domains; never edit the SKILLS_TREE original.
 - **Staleness:** a note is a claim about the code on its `last_reviewed` date. If it names a file or symbol that no longer exists, trust the code and
   fix the note in the same task. Deleting or moving a layer (as #638 did with v1 `client/`) includes `rg`-ing its paths in `docs/knowledge/`,
-  `.claude/rules/`, `.claude/skills/` and `.audit/`.
+  `.claude/rules/`, `.claude/skills/`, `.audit/` and `DESIGN.md`.
 - **Precedence:** this CLAUDE.md, `.claude/rules/*`, and user instructions > knowledge notes (generic).
   Cite the note path in the fix-log / todo `Reasoning` when it drove the conclusion.
 - Skills: SKILLS_TREE skills are copied into `.claude/skills/` only on request (`find --copy <dest> --pick …`).

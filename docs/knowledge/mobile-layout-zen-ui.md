@@ -38,6 +38,9 @@ the "centred box is half as wide as it should be" bug shipped three times in thr
 10. A collapsed panel is only visually hidden: set `inert` with the class, from one writer (#138).
 11. After a markup change, grep the CSS for selectors on the old tag or class (`i` → `.icon`, #135).
 12. Never recompute layout or scroll per move (#90).
+13. Content that mounts after first paint needs its space reserved in CSS, at **every** breakpoint whose size formula differs: the puzzle board
+    was fixed ≤ 768 px (#617) and still jumped at 769–860 px (#618). Reserve the wrapped height, not one row (#271), and prefer an empty
+    fixed-size host over un-hiding a block (#261). Measure CLS with the API delayed ~2.5 s; a fast local server hides it.
 
 ## Verify before calling it fixed
 - Widths 320, 390, 768/769, 860/861, 1366×650, 1440. Long names, both languages, light and dark, 0 and many rows.

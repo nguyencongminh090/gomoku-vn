@@ -57,7 +57,7 @@ conversation):
    wood-grain board textures, ink/brush stroke accents) — whatever the user has in mind, even
    loosely.
 4. **How many style directions** to explore in parallel (default 2, per the `ui/style_a`/`ui/style_b`
-   convention (`.claude/rules/testing.md`) — confirm if the user wants more).
+   convention (`git-workflow` skill, § Branch families) — confirm if the user wants more).
 5. **Any hard constraints beyond the standing locks** (e.g. must keep a specific layout region,
    must support a specific screen size first)?
 
@@ -89,7 +89,7 @@ Once mockups are approved (or skipped by user preference), implement each direct
 
 - One `ui/<short-kebab-slug>` branch per direction, branched off `dev`, per the `git-workflow` skill.
 - Respect the backend and board/stones locks (see above) on every branch.
-- Commit incrementally within each branch (`commit → commit → ... → final`) rather than one giant
+- Once the owner has asked for commits (`git-workflow`), commit incrementally (`commit → commit → ... → final`) rather than one giant
   commit — this keeps each direction's history reviewable on its own.
 - Run `node scripts/cache-bust.js --write` per `.claude/rules/cache-busting.md` whenever `public/`, `standalone/` or
   `client-v2/src/shared/` changes, independently on each branch.
@@ -114,11 +114,12 @@ made it monochrome, not the new design. Fixed by rebuilding the DOM to match, sa
 
 ## Stage 5 — Live review
 
-For each `ui/<style>` branch, verify it live before presenting it to the user — per the "Feature
-completion checklist" in `.claude/rules/testing.md`, a mockup or code review is not sufficient:
+For each `ui/<style>` branch, verify it live before presenting it to the user — per `.claude/rules/testing.md`
+§ Feature is "done" only when, a mockup or code review is not sufficient:
 
-- Run the branch via the `run` skill (or manually start the dev server) and actually view the
-  screen in a browser.
+- Start an isolated server (recipe: `playwright-e2e-safety` skill, own port and DB) and actually view the
+  screen in a browser. Build `client-v2` first: the server serves `dist`.
+- All 6 skin × mode pairs for new colours: measure text contrast (`docs/knowledge/ui-ux/theme-contrast-cascade.md`).
 - Check desktop and mobile widths including 320 and 390 px, light **and** dark, vi **and** en, long names, and an empty state.
 - Where useful, use the `ux-audit` skill for a fuller walkthrough, especially if the direction
   changes interaction flow, not just visuals.
@@ -143,6 +144,8 @@ Once the user picks a winner, follow the `git-workflow` skill's `ui/<style>` mer
    one for reference.
 4. If the change touches a tracked `TODO.md` item, update it per the index/detail
    sync rule.
+5. Update the screen's section in `DESIGN.md` in the same merge: replace the old direction, never stack the new one under it.
+   (It still described the retired lamp Home, mini-board Phòng and v1 file paths until 2026-12-22, and the `ui-*` skills read it as the baseline.)
 
 ## What this skill does not do
 

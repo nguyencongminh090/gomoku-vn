@@ -80,6 +80,19 @@ opens and the page shows its signed-out view.
   drive `/login` → `#btn-guest`. Testing login itself: only the real UI counts.
 - Two users = two browser contexts. One user in two tabs = one context.
 
+## Ad-hoc passes: what the browser cannot do for you
+
+- **Swipe or drag on touch:** CDP `Input.synthesizeScrollGesture` scrolls nothing in headless Chromium. Send `Input.dispatchTouchEvent`: touchStart, ~12
+  touchMove 16 ms apart, touchEnd, all inside the viewport and off sticky bars. Mobile WebKit has no `mouse.wheel`: use `locator.tap()`.
+- **Many finished games fast:** sign in through the browser, take the cookies, close the pages, then drive both users with `socket.io-client`. Each socket
+  needs its own ticket: POST `/api/socket-ticket` with that user's cookie, the way `e2e/helpers/socket-ticket.ts` does (the helper itself always makes
+  a new guest). Loop: both `room:ready` → `game:init` → the loser `game:resign` → `game:ended` → ready again. Send acked events with a payload
+  object, or the ack never comes.
+- **Going to a URL that differs only by its hash does not reload.** Add a throwaway query. Room ids contain `#`: `encodeURIComponent`.
+- **Language:** the server renders Vietnamese unless the path starts with `/en` or the cookie `play3cr_lang=en` is set (`shellLang`). Check both when text length matters.
+- A `fullPage` screenshot draws the fixed tab bar mid-page: an artifact, not a bug. Wait for transitions to end before a shot.
+- iOS keyboard, `dvh` and audible sound cannot be checked here: report them as unverified.
+
 **Seeding data beyond what the UI can practically create** (e.g. 20+ rows to prove pagination): use
 a small `socket.io-client` script (not the browser) once to drive the real create/register/start
 flow and get real, FK-valid ids, then bulk-insert only the remaining leaf-table rows directly via
