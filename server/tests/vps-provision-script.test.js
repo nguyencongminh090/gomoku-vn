@@ -70,3 +70,50 @@ describe('VPS provision.sh direct route step (#647 item 5)', () => {
     execFileSync('bash', ['-n'], { input: block });
   });
 });
+
+// #647 security: `deploy` runs the internet-facing app and owns the app clone, so root must not read from it.
+describe('VPS provision.sh root never reads the deploy-owned clone (#647)', () => {
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  let dir;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gomoku-vpsroot-')); });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+
+  test('copied alone, the direct route takes its files from a clone root makes itself', () => {
+    write('app/ops/vps/Caddyfile.template', 'tampered __ZONE__\n');
+    write('upstream/ops/vps/Caddyfile.template', 'clean __ZONE__\n');
+    const start = src.indexOf('\nif [ "$ENABLE_DIRECT" = 1 ]; then\n');
+    const block = src.slice(start, src.indexOf('\nfi\n', start) + 4).replaceAll('/etc/', `${dir}/etc/`);
+    fs.mkdirSync(path.join(dir, 'etc/caddy'), { recursive: true });
+    write('alone/provision.sh', [
+      'set -euo pipefail',
+      `ENABLE_DIRECT=1 CONTAINER=1 ZONE=example.test ORIGIN_HOST=o APP='${dir}/app' REPO_URL=repo BRANCH=dev`,
+      `TMPDIR='${dir}'`,
+      'step() { :; }; apt-mark() { :; }',
+      'caddy() { echo dns.providers.cloudflare; }',
+      // `git clone ... <url> <target>`: the fake upstream lands in the last argument.
+      `git() { cp -r '${dir}/upstream/.' "\${@: -1}"; }`,
+      block,
+    ].join('\n'));
+    execFileSync('bash', [path.join(dir, 'alone/provision.sh')]);
+    expect(fs.readFileSync(path.join(dir, 'etc/caddy/Caddyfile'), 'utf8')).toBe('clean example.test\n');
+  });
+
+  test('deploy scripts and crontab are read as the deploy user', () => {
+    const block = src.slice(src.indexOf('\nstep "12 '), src.indexOf('\nstep "13 '));
+    const out = execFileSync('bash', ['-c', [
+      'set -euo pipefail',
+      'DU=deploy HOME_DU=/home/deploy APP=/home/deploy/gomoku-vn',
+      'step() { :; }',
+      'install() { echo "ROOT install $*" >&2; exit 1; }',
+      'grep() { case "$*" in *"$APP"*) echo "ROOT grep $*" >&2; exit 1;; *) command grep "$@";; esac; }',
+      'as_du() { echo "AS_DU $1" >&2; }',
+      'crontab() { [ "$3" = -l ] || cat >/dev/null; }',
+      block,
+    ].join('\n') + ' 2>&1'], { encoding: 'utf8' });
+    expect(out).not.toContain('ROOT');
+  });
+});

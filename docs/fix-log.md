@@ -583,3 +583,4 @@
 | 2026-12-22 10:43 | Club page tab title showed raw `seo.title_club` (key missing from Vite i18n list) | [detail](fix-log/2026-12-22-club-tab-title.md) |
 | 2026-12-22 11:02 | e2e chat XSS test counted the avatar `<img>` added by #659 (CI red) | [detail](fix-log/2026-12-22-e2e-chat-avatar-img.md) |
 | 2026-12-22 11:40 | #647 Box move: migrate.sh carries the v2 build before stopping OLD; provision.sh clones before the direct route | [detail](fix-log/2026-12-22-647-move-kit.md) |
+| 2026-12-22 12:00 | #647 provision.sh: root no longer reads kit files from the deploy-owned clone | [detail](fix-log/2026-12-22-647-provision-root-reads.md) |
