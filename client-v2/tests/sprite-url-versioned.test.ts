@@ -12,6 +12,7 @@ const hash: string = createHash('sha256').update(fs.readFileSync('../public/asse
 const files = [
   ...(fs.readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(tsx?|js)$/.test(f)).map((f) => `src/${f}`),
   '../server/v2/shell.js',
+  '../server/seo/guides.js',
 ];
 const urls = files.flatMap((f) => [...(fs.readFileSync(f, 'utf8') as string).matchAll(/phosphor-sprite\.svg(\?v=[0-9a-f]+)?/g)]
   .map((m) => ({ f, v: m[1] })));

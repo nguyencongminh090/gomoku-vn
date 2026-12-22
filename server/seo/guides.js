@@ -94,7 +94,7 @@ function exampleHtml(ex) {
     + `<figcaption>${mark ? `<b class="rg-ex__mark" aria-hidden="true">${mark}</b>` : ''}${escapeHtml(ex.caption)}</figcaption></figure>`;
 }
 
-const icon = (n) => `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg#${n}"></use></svg>`;
+const icon = (n) => `<svg class="icon" width="18" height="18" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg?v=1d6d0a18#${n}"></use></svg>`;
 
 function breadcrumbsFor(guide, lang) {
   const ui = UI[lang];
