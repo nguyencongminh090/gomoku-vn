@@ -18,7 +18,7 @@ const I18N_PREFIXES = [
   'settings.', 'gset.', 'profile.', 'social.', 'badge.', 'clubs.', 'puzzles.', 'board.', 'avatar.', 'replay.', 'history.',
   'tournaments.', 'guide.', 'tdetail.', 'rules.', 'tmatch.', 'sched.', 'confirm.',
 ];
-const I18N_KEYS = new Set(['nav.logout', 'tabs.tournaments', 'seo.title_profile', 'seo.title_puzzle', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
+const I18N_KEYS = new Set(['nav.logout', 'tabs.tournaments', 'seo.title_profile', 'seo.title_puzzle', 'seo.title_club', 'common.max_280', 'nav.settings', 'nav.social', 'nav.leave', 'nav.guest_badge', 'common.close_x', 'social.none_friends',
   // Admin auth-gate only (4 strings). Full admin.* / puzzles.* review dictionary loads in virtual:i18n-admin/* inside the lazy admin chunk.
   'admin.h1', 'admin.login', 'admin.forbidden', 'admin.error',
   // Room settings tab (F591): only these of v1's settings.* group.
