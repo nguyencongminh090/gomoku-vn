@@ -159,6 +159,9 @@ function AdminGate() {
 /** The routes that show Login: it is v1's page of its own, without the nav. server/v2/shell.js does the same. */
 const showsLogin = (name: RouteName): boolean => name === 'login' || ((name === 'room' || name === 'tournament-match') && !me.value);
 
+/** The page shown for the current route. */
+const pageName = (): RouteName => (showsLogin(route.value.name) ? 'login' : route.value.name);
+
 function Page() {
   const r = route.value;
   if (showsLogin(r.name)) return <Login />;
@@ -191,11 +194,10 @@ const TITLES: Partial<Record<RouteName, string>> = {
 
 /**
  * #614: client-side navigation keeps the previous page's title otherwise. The page the document opened on keeps the
- * server's (already in the right language). Inside Suspense, after the old page's own title cleanup.
+ * server's (already in the right language). Inside Suspense, after the old page's own title cleanup; `opened` is App's
+ * because the boundary is remounted per page.
  */
-function TitleSync() {
-  const name = showsLogin(route.value.name) ? 'login' : route.value.name;
-  const opened = useRef<RouteName | null>(name);
+function TitleSync({ name, opened }: { name: RouteName; opened: { current: RouteName | null } }) {
   useEffect(() => {
     if (opened.current === name) return;
     opened.current = null;
@@ -209,8 +211,7 @@ function TitleSync() {
  * Mounted next to Page inside Suspense: its layout effect runs only once the page's chunk (and so its CSS) is in,
  * then the sheets of other routes go off (route-css.ts). Login brings its own inline sheet: no route sheet is on.
  */
-function CssScope() {
-  const name = showsLogin(route.value.name) ? 'login' : route.value.name;
+function CssScope({ name }: { name: RouteName }) {
   useLayoutEffect(() => { scopeRouteCss(name); }, [name]);
   return null;
 }
@@ -222,6 +223,8 @@ function trimShell(end: HTMLTemplateElement | null) {
 }
 
 export function App() {
+  const name = pageName();
+  const opened = useRef<RouteName | null>(name);
   return (
     <>
       <div class="v2-pills">
@@ -251,7 +254,9 @@ export function App() {
         {notice.value && <p class="status-banner visible v2-notice" role="status">{notice.value}</p>}
       </div>
       {!showsLogin(route.value.name) && route.value.name !== 'room' && route.value.name !== 'tournament-match' && <Nav />}
-      <Suspense fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope /><TitleSync /></Suspense>
+      {/* key (#668): Page reads `route` itself, so while suspended it would render the next page into Suspense's detached
+          parking div, which never returns to #app. A new boundary per page drops the parked one. */}
+      <Suspense key={name} fallback={<main class="papp" aria-busy="true" />}><Page /><CssScope name={name} /><TitleSync name={name} opened={opened} /></Suspense>
       <DmDrawer />
       <ToastStack />
       <ConfirmHost />
