@@ -39,8 +39,9 @@ Ten contrast bugs (as low as 1.00:1) shared four causes. All looked right in the
 ## Verify before calling it fixed
 - Computed `color` against the real composited background in all 6 themes, at rest **and** hover: text ≥ 4.5:1, icons and control edges ≥ 3:1.
 - Check both `<button>` and `<a>` forms of a variant. `/lab` shows the kit.
-- **No automated guard:** the token-pair test (`skin-contrast`) and the cascade tests were deleted with v1 in #638 (restore: #670). `e2e/ui-accessibility.spec.ts` covers
-  only the Flow bar's light house icon. A colour fix must bring its own test (compute the ratio from `tokens.css` in vitest).
+- **Guarded in vitest (#670):** token pairs in all 6 themes (`css-skin-contrast`), the `.pl a.<variant>` and zero-specificity reset rules
+  (`css-widget-regressions`). Composited tints, hover colours and page-sheet overrides still need the browser check above; a new pair or
+  variant adds its case there. Read sheets with `tests/css-sheets.ts`: CSS imports are empty under Vitest.
 
 ## Do not use when
 Choosing a palette from scratch (`vbase-color.md`) or general CSS organisation (`fe-css-architecture.md`).
