@@ -862,3 +862,16 @@ describe('#669 a lost tmatch:moved2 while the socket stays up', () => {
     expect((setState.mock.calls.at(-1)![0] as any).myColor).toBe(colour);
   });
 });
+
+// #434: a match in play must not have its socket dropped to leave long-polling (B672).
+test.each([
+  ['ongoing', 'u1', false], ['interrupted', 'u1', false], ['finished', 'u1', true], ['ongoing', 'spectator', true],
+])('quiet reconnect: %s match seen by %s → %s', async (status, viewer, want) => {
+  h.setUser({ userId: viewer, displayName: viewer, isGuest: false });
+  me.value = h.user;
+  navigate(tournamentMatchPath('T1', 'P1'));
+  h.fire('tmatch:init', makeInit({ status }));
+  await flush();
+  expect((h.client as any).quietReconnectOk()).toBe(want);
+});
+

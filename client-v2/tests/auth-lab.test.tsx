@@ -52,6 +52,7 @@ const { App, preloadPage } = await import('../src/app');
 const { navigate, route } = await import('../src/router');
 const { engine, LAB, runEngine } = await import('../src/engine');
 const { Login } = await import('../src/pages/login');
+const { t } = await import('../src/i18n');
 const { default: Lab } = await import('../src/pages/lab');
 
 const flush = () => new Promise((r) => setTimeout(r, 20));
@@ -85,6 +86,22 @@ test('Login renders safely when sessionStorage throws SecurityError', async () =
 
   getSpy.mockRestore();
   remSpy.mockRestore();
+});
+
+// The mark is left by SocketClient on session:kicked (socket-client.test.ts).
+test.each([['1', 'login.session_kicked'], ['locked', 'login.err_account_locked']])('kicked notice %s: says %s, read once', async (mark, key) => {
+  sessionStorage.setItem('gvn_kicked_notice', mark);
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  expect(document.body.textContent).toContain(t(key));
+  expect(sessionStorage.getItem('gvn_kicked_notice')).toBeNull();
+});
+
+test('no kick: no kicked notice', async () => {
+  render(<Login />, document.getElementById('app')!);
+  await flush();
+  expect(document.body.textContent).not.toContain(t('login.session_kicked'));
+  expect(document.body.textContent).not.toContain(t('login.err_account_locked'));
 });
 
 test('session:me falls back to server payload when GvnSession.getUser() returns null (blocked localStorage)', () => {
