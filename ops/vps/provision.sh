@@ -101,7 +101,12 @@ if [ "$ENABLE_DIRECT" = 1 ]; then
   step "11 #415 direct route: ufw-cloudfront-sync + Caddy"
   : "${ZONE:?ENABLE_DIRECT=1 needs ZONE}" "${ORIGIN_HOST:?ENABLE_DIRECT=1 needs ORIGIN_HOST}"
   SRC=$(cd "$(dirname "$0")" && pwd)
-  [ -f "$SRC/Caddyfile.template" ] || SRC=$APP/ops/vps   # provision.sh copied alone: use the clone
+  if [ ! -f "$SRC/Caddyfile.template" ]; then
+    # provision.sh copied alone. Not from $APP: it is $DU's, and $DU runs the public app; root installs and runs these.
+    KIT=$(mktemp -d)
+    git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$KIT"
+    SRC=$KIT/ops/vps
+  fi
   if [ "$CONTAINER" != 1 ]; then
     install -m 755 "$SRC/ufw-cloudfront-sync" /usr/local/sbin/ufw-cloudfront-sync
     install -m 644 "$SRC/cron.d-ufw-cloudfront-sync" /etc/cron.d/ufw-cloudfront-sync
@@ -126,9 +131,9 @@ if [ "$ENABLE_DIRECT" = 1 ]; then
 fi
 
 step "12 deploy scripts + backup cron"
-install -m 700 -o "$DU" -g "$DU" "$APP/ops/vps/update-gomoku.sh" "$HOME_DU/update-gomoku.sh"
-install -m 700 -o "$DU" -g "$DU" "$APP/ops/vps/backup-gomoku.sh" "$HOME_DU/backup-gomoku.sh"
-{ crontab -u "$DU" -l 2>/dev/null | grep -v 'backup-gomoku.sh' || true; grep -v '^#' "$APP/ops/vps/crontab.deploy"; } | crontab -u "$DU" -
+# As $DU, not root: a symlink planted in the clone would otherwise hand $DU a copy of any file on the box.
+as_du "install -m 700 '$APP/ops/vps/update-gomoku.sh' '$APP/ops/vps/backup-gomoku.sh' '$HOME_DU/'"
+{ crontab -u "$DU" -l 2>/dev/null | grep -v 'backup-gomoku.sh' || true; as_du "grep -v '^#' '$APP/ops/vps/crontab.deploy'"; } | crontab -u "$DU" -
 
 step "13 pm2 startup unit (app itself is started by migrate.sh after the DB restore)"
 if [ "$CONTAINER" = 1 ]; then echo "skipped (container)"

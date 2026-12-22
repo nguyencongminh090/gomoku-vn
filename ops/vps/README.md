@@ -113,13 +113,16 @@ more if a pull was missed). `NEW` = the new box's address. Secrets and tokens: t
 10. Verify on the public URL (skill `vps-deploy` §3). Set `VPS_HOST=deploy@NEW` in `~/.config/gomoku-vps.env`
     (backup pull and uptime timers read it). Then `ssh deploy@NEW 'rm -rf ~/restore'` (it holds password hashes).
 11. #415 direct route, on the now-live box. Do **not** rerun the whole `provision.sh`: its step 10 runs `git pull` +
-    `npm ci` under the running app. Run its step-11 block alone, as root, with a **new** random origin name:
+    `npm ci` under the running app. Run its step-11 block alone, as root, with a **new** random origin name. Copy the kit from the PC (a clean checkout):
+    never run or read it as root from `~deploy/gomoku-vn`, which the app's own user can change.
     ```bash
-    { echo 'set -euo pipefail; CONTAINER=0; APP=/home/deploy/gomoku-vn; ENABLE_DIRECT=1'
+    scp -r ops/vps root@NEW:kit && ssh -t root@NEW
+    # then, on NEW:
+    { echo 'set -euo pipefail; CONTAINER=0; ENABLE_DIRECT=1'
       echo 'export DEBIAN_FRONTEND=noninteractive; step() { echo "== $*"; }'
-      sed -n '/^if \[ "\$ENABLE_DIRECT" = 1 \]; then$/,/^fi$/p' /home/deploy/gomoku-vn/ops/vps/provision.sh
-    } > /root/direct.sh
-    ZONE=<zone> ORIGIN_HOST=o-<random>.<zone> bash /root/direct.sh
+      sed -n '/^if \[ "\$ENABLE_DIRECT" = 1 \]; then$/,/^fi$/p' /root/kit/provision.sh
+    } > /root/kit/direct.sh
+    ZONE=<zone> ORIGIN_HOST=o-<random>.<zone> bash /root/kit/direct.sh
     ```
     Then: `/etc/caddy/cf-token.env` (`CF_API_TOKEN=…`, `chmod 600`, user) → `systemctl enable --now caddy`; grey-cloud
     DNS record `o-<random>` → NEW's IP; CloudFront origin domain → that name; `.env`: `DIRECT_SOCKET_URL` (the
