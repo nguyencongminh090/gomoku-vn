@@ -107,6 +107,21 @@
 .pz-rv-row { width: 100%; text-align: left; cursor: pointer; border: 0; background: none; color: var(--c-ink); font: inherit; flex-wrap: wrap; }
 .pz-rv-row.is-active { background: var(--c-fill); }
 .pz-dup { color: var(--c-error); }
+/* #666 reports: admin filter + list, report dialog */
+.pz-rv-filter { margin: 12px 0; }
+.pz-reports { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.pz-report { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; border-radius: 12px; background: var(--c-fill); }
+.pz-report__note { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.pz-report small { display: flex; flex-wrap: wrap; gap: 2px 12px; flex-basis: 100%; }
+.pz-radios { display: flex; flex-direction: column; margin: 0 0 12px; padding: 0; border: 0; }
+.pz-radios legend { margin-bottom: 6px; padding: 0; font-weight: 700; }
+.pz-radio { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 12px; cursor: pointer; }
+.pz-radio:hover { background: var(--c-hover); }
+.pz-radio input { width: 20px; height: 20px; margin: 0; accent-color: var(--c-brand); }
+.pz-report-note { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.pz-report-note textarea { width: 100%; padding: 10px 12px; border: var(--ctl-bw) solid var(--c-border-strong); border-radius: var(--ctl-r); background: var(--c-field); color: var(--c-ink); font: inherit; font-weight: 400; }
+#pz-report-error { margin: 12px 0; }
+@media (max-width: 860px) { .pz-report-note textarea { font-size: 16px; } }   /* iOS Safari zooms on focus below 16px */
 .pz-verdict--verified { color: var(--c-brand-text); }
 .pz-verdict--breaks { color: var(--c-error); }
 @media (max-width: 800px) {

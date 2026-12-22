@@ -567,6 +567,58 @@ test('#649 puzzle tab count stays the open total after the page loads, and drops
   expect(count()).toBe(' (22)');
 });
 
+test('#666 reported filter: reasons, edited mark, resolve and delete; the tab counts pending + open reports', async () => {
+  mountConfirmHost();
+  navigate('/admin#puzzles', { replace: true });
+  const puzzle = (id: string, over: object = {}) => ({
+    id, title: id, number: 1, prompt: '', rule: 'freestyle', mode: 'win', level: 'easy', boardSize: 15, toMove: 'BLACK', status: 'approved',
+    stones: [], tags: [], author: { displayName: 'Maker' }, duplicates: 0, answers: [], verification: [], openReports: 0, ...over,
+  });
+  const rep = (id: number, over: object = {}) => ({ id, reason: 'wrong_answer', note: '', createdAt: '2026-12-22T00:00:00Z', editedAt: null, by: { displayName: 'Rita' }, ...over });
+  let resolved: any = null;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const s = String(url);
+    if (s === '/api/admin/me') return jsonRes({ role: 'moderator', permissions: ['admin.access', 'puzzle.review'] });
+    if (s === '/api/puzzles/review') return jsonRes({ puzzles: [], pagination: { page: 1, total: 0, totalPages: 0 }, openReports: 3 });
+    if (s === '/api/puzzles/reports') return jsonRes({
+      puzzles: [
+        puzzle('p1', { openReports: 2, reports: [rep(11), rep(12, { reason: 'other', note: '<b>x</b>', editedAt: '2026-12-22T01:00:00Z', by: null })] }),
+        puzzle('p2', { openReports: 1, reports: [rep(13, { reason: 'duplicate' })] }),
+      ], pagination: { page: 1, total: 2, totalPages: 1 }, openReports: 3 });
+    if (s === '/api/puzzles/p1/reports/resolve') { resolved = JSON.parse(String(init!.body)); return jsonRes({ resolved: 2, openReports: 1 }); }
+    if (s === '/api/puzzles/p2' && init?.method === 'DELETE') return jsonRes({ deleted: true });
+    return jsonRes({});
+  });
+  render(<App />, document.getElementById('app')!);
+  const count = () => document.querySelector('#adm-tab-puzzles .ptab__n')?.textContent;
+  const filter = await waitFor(() => document.querySelector<HTMLElement>('#rv-filter [data-value=reported]'));
+  await flush();
+  expect(count()).toBe(' (3)');
+  expect(filter.textContent).toContain('(3)');
+  filter.click();
+  await waitFor(() => document.getElementById('rp-list'));
+  await flush();
+  const items = [...document.querySelectorAll('#rp-list li')];
+  expect(items).toHaveLength(2);
+  expect(items[0]!.textContent).toContain('Rita');
+  expect(items[0]!.querySelector('.pbadge')).toBeNull();
+  expect(items[1]!.querySelector('.pbadge')).not.toBeNull();
+  expect(items[1]!.querySelector('.pz-report__note')!.textContent).toBe('<b>x</b>');
+  expect(document.getElementById('rv-approve')).toBeNull();
+
+  document.getElementById('rp-resolve')!.click();
+  await flush();
+  expect(resolved).toEqual({ ids: [11, 12] });
+  expect(document.getElementById('rv-title')?.textContent).toContain('p2');
+  expect(count()).toBe(' (1)');
+
+  document.getElementById('rp-delete')!.click();
+  await answerConfirm(flush);
+  await flush();
+  expect(count()).toBe(' (0)');
+  expect(document.getElementById('rv-msg')).not.toBeNull();
+});
+
 describe('#645 accuracy queue', () => {
   const item = { id: 7, gameId: 't/1', source: 'tournament', createdAt: '2026-12-15T00:00:00Z', black: 'An', white: 'Binh', moves: 31, requesters: ['Chi', 'Dung'] };
   const setup = (perms: string[], queue: { items: object[] }) => vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {

@@ -1,4 +1,4 @@
-/** puzzles-tab.tsx — "Duyệt puzzle" tab (perm puzzle.review), parity with client/js/puzzles-review.js. */
+/** puzzles-tab.tsx — "Duyệt puzzle" tab (perm puzzle.review): pending queue, or puzzles with open reports (#666). */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import PuzzleBoardModule from '@shared/js/puzzle-board.js';
 import CoordsModule from '@shared/js/coords.js';
@@ -7,7 +7,7 @@ import { confirmDialog } from '../confirm-dialog';
 import { BoardRenderer } from '../v1';
 import type { BoardApi, Cell } from '../types';
 import { adminApiError, adminFetch } from './shared';
-import { Button } from '../ui';
+import { Button, Seg } from '../ui';
 
 const PuzzleBoard = PuzzleBoardModule as unknown as {
   state(size: number, stones: unknown[], toMove: string, extra: Cell[], opts?: object): object;
@@ -20,8 +20,21 @@ const Coords = CoordsModule as unknown as {
 const LEVELS = ['easy', 'medium', 'hard', 'expert'] as const;
 
 interface Verdict { status: 'verified' | 'breaks' | 'unchecked'; step?: number; reason?: string }
+interface PuzzleReportItem {
+  id: number;
+  reason: string;
+  note: string;
+  createdAt: string;
+  editedAt: string | null;
+  by: { displayName: string } | null;
+}
+type View = 'pending' | 'reported';
+interface QueueResponse { puzzles?: ReviewPuzzle[]; pagination?: { total: number }; openReports?: number; code?: string; error?: string }
 interface ReviewPuzzle {
   id: string;
+  status?: string;
+  openReports?: number;
+  reports?: PuzzleReportItem[];
   title: string;
   number?: number | null;
   prompt?: string;
@@ -56,6 +69,8 @@ function verdictText(v: Verdict | undefined): string | null {
 const isFlagged = (p: ReviewPuzzle) => (p.verification || []).some((v) => v.status === 'breaks');
 
 export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
+  const [view, setView] = useState<View>('pending');
+  const [reload, setReload] = useState(0);
   const [queue, setQueue] = useState<ReviewPuzzle[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [errMsg, setErrMsg] = useState('');
@@ -70,15 +85,29 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
 
   const boardHostRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<BoardApi | null>(null);
-  // Open puzzles on every page (#649); `queue` holds only the loaded page.
-  const totalRef = useRef(0);
+  // Open items on every page (#649); `queue` holds only the loaded page. The tab count is the sum (#666).
+  const totalsRef = useRef({ pending: 0, reports: 0 });
+  const [openReports, setOpenReports] = useState(0);
+  function setTotals(next: Partial<{ pending: number; reports: number }>) {
+    const v = { ...totalsRef.current, ...next };
+    totalsRef.current = { pending: Math.max(0, v.pending), reports: Math.max(0, v.reports) };
+    setOpenReports(totalsRef.current.reports);
+    onCount?.(totalsRef.current.pending + totalsRef.current.reports);
+  }
   const current = queue.find((p) => p.id === currentId) ?? null;
 
   useEffect(() => {
     let alive = true;
+    setLoaded(false);
+    setErrMsg('');
+    setQueue([]);
+    setCurrentId(null);
+    setPreviewLine([]);
+    setNote('');
+    setResult(null);
     (async () => {
       try {
-        const res = await adminFetch<{ puzzles?: ReviewPuzzle[]; pagination?: { total: number }; code?: string; error?: string }>('GET', '/api/puzzles/review');
+        const res = await adminFetch<QueueResponse>('GET', view === 'pending' ? '/api/puzzles/review' : '/api/puzzles/reports');
         if (!alive) return;
         if (!res.ok) {
           setErrMsg(res.status === 401 ? t('puzzles.login_to_submit') : adminApiError(res.data, 'puzzles.error'));
@@ -86,8 +115,8 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
         }
         const list = res.data.puzzles ?? [];
         setQueue(list);
-        totalRef.current = res.data.pagination?.total ?? list.length;
-        onCount?.(totalRef.current);
+        const reports = res.data.openReports ?? 0;
+        setTotals(view === 'pending' ? { pending: res.data.pagination?.total ?? list.length, reports } : { reports });
         if (list.length) {
           setCurrentId(list[0]!.id);
           setLevel(list[0]!.level);
@@ -95,8 +124,14 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
         setLoaded(true);
       } catch {
         if (alive) setErrMsg(t('puzzles.error'));
-        return;
       }
+    })();
+    return () => { alive = false; };
+  }, [view, reload]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
       try {
         const r = await adminFetch<{ renames?: RenameItem[]; pagination?: { total: number } }>('GET', '/api/puzzles/renames');
         if (!alive || !r.ok) return;
@@ -148,19 +183,13 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
     setResult(null);
   }
 
+  /** Drop a handled puzzle from the list; the caller has already updated the totals. */
   function advanceAfterRemove(removedId: string) {
-    totalRef.current = Math.max(0, totalRef.current - 1);
-    onCount?.(totalRef.current);
-    setQueue((prev) => {
-      const next = prev.filter((p) => p.id !== removedId);
-      if (next.length) {
-        setCurrentId(next[0]!.id);
-        setLevel(next[0]!.level);
-      } else {
-        setCurrentId(null);
-      }
-      return next;
-    });
+    const next = queue.filter((p) => p.id !== removedId);
+    setQueue(next);
+    setCurrentId(next[0]?.id ?? null);
+    if (next[0]) setLevel(next[0].level);
+    else if (view === 'reported' && totalsRef.current.reports > 0) setReload((n) => n + 1); // next page of reports
     setPreviewLine([]);
     setNote('');
     setResult(null);
@@ -179,6 +208,25 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
         decision, level, note: trimmed,
       });
       if (!res.ok) { setResult({ msg: adminApiError(res.data, 'puzzles.error'), good: false }); return; }
+      setTotals({ pending: totalsRef.current.pending - 1 });
+      advanceAfterRemove(current.id);
+    } catch {
+      setResult({ msg: t('puzzles.error'), good: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Close the reports shown here; the server keeps any that arrived since. */
+  async function resolveReports() {
+    if (!current || busy) return;
+    setBusy(true);
+    try {
+      const res = await adminFetch<{ openReports?: number; code?: string; error?: string }>('POST', `/api/puzzles/${encodeURIComponent(current.id)}/reports/resolve`, {
+        ids: (current.reports ?? []).map((r) => r.id),
+      });
+      if (!res.ok) { setResult({ msg: adminApiError(res.data, 'puzzles.error'), good: false }); return; }
+      setTotals({ reports: res.data.openReports ?? 0 });
       advanceAfterRemove(current.id);
     } catch {
       setResult({ msg: t('puzzles.error'), good: false });
@@ -197,6 +245,12 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
         setResult({ msg: adminApiError(res.data, 'puzzles.delete_error'), good: false });
         return;
       }
+      // A pending puzzle can carry reports from when it was public, and a reported one can be pending again.
+      const was = totalsRef.current;
+      setTotals({
+        pending: was.pending - (view === 'pending' || current.status === 'pending' ? 1 : 0),
+        reports: was.reports - (current.openReports ?? 0),
+      });
       advanceAfterRemove(current.id);
     } catch {
       setResult({ msg: t('puzzles.delete_error'), good: false });
@@ -207,9 +261,17 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
 
   return (
     <section id="adm-puzzles" role="tabpanel" data-testid="adm-puzzles">
-      {loaded && <p id="rv-total" class="muted small">{t('puzzles.rv_pending', { n: queue.length })}</p>}
+      <div id="rv-filter" class="pz-rv-filter">
+        <Seg
+          label={t('puzzles.rp_filter')}
+          options={[['pending', t('puzzles.rp_f_pending')], ['reported', `${t('puzzles.rp_f_reported')} (${openReports})`]]}
+          active={view}
+          onPick={(v) => { if (!busy) setView(v as View); }}
+        />
+      </div>
+      {loaded && <p id="rv-total" class="muted small">{view === 'pending' ? t('puzzles.rv_pending', { n: queue.length }) : t('puzzles.rp_open', { n: openReports })}</p>}
       {errMsg && <p id="rv-msg" class="pnote" role="alert">{errMsg}</p>}
-      {loaded && !errMsg && !queue.length && <p id="rv-msg" class="pnote">{t('puzzles.rv_empty')}</p>}
+      {loaded && !errMsg && !queue.length && <p id="rv-msg" class="pnote">{t(view === 'pending' ? 'puzzles.rv_empty' : 'puzzles.rp_empty')}</p>}
       {loaded && !errMsg && (
         <div id="rv-view" class="pz-review">
           <div id="rv-list" class="prows prows--tickets">
@@ -223,6 +285,7 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
                 <b>{PuzzleBoard.name(p)}</b>
                 <span class="pbadge">{t(`puzzles.level_${p.level}`)}</span>
                 {!!p.duplicates && <span class="pbadge pz-dup">{t('puzzles.rv_dup_badge', { n: p.duplicates })}</span>}
+                {!!p.openReports && <span class="pbadge pz-dup">{t('puzzles.rp_badge', { n: p.openReports })}</span>}
                 {isFlagged(p) && <span class="pbadge pz-dup">{t('puzzles.rv_v_flag_badge')}</span>}
               </button>
             ))}
@@ -253,7 +316,28 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
                   })}
                 </div>
                 {isFlagged(current) && <p id="rv-verify" class="pnote pz-dup">{t('puzzles.rv_v_flag')}</p>}
-                <form id="rv-form" class="pform" onSubmit={(e) => e.preventDefault()}>
+                {view === 'reported' && (
+                  <div id="rp-detail">
+                    <h3 class="pz-rn__h">{t('puzzles.rp_list_h')}</h3>
+                    <ul id="rp-list" class="pz-reports">
+                      {(current.reports ?? []).map((r) => (
+                        <li key={r.id} class="pz-report">
+                          <b>{t(`puzzles.rp_${r.reason}`)}</b>
+                          {r.editedAt && <span class="pbadge">{t('puzzles.rp_edited')}</span>}
+                          {r.note && <p class="pz-report__note">{r.note}</p>}
+                          <small class="muted">{r.by && <span>{r.by.displayName}</span>}<span>{new Date(r.createdAt).toLocaleString()}</span></small>
+                        </li>
+                      ))}
+                    </ul>
+                    {result && <p id="rp-result" class={`pz-result ${result.good ? 'is-right' : 'is-wrong'}`} role="status">{result.msg}</p>}
+                    <div class="pactions">
+                      <Button id="rp-resolve" variant="primary" disabled={busy} onClick={() => void resolveReports()}>{t('puzzles.rp_resolve')}</Button>
+                      <Button id="rp-open" variant="ghost" to={`/puzzle/${encodeURIComponent(current.id)}`}>{t('puzzles.view')}</Button>
+                      <Button id="rp-delete" variant="ghost" disabled={busy} onClick={() => void removePuzzle()}>{t('puzzles.delete')}</Button>
+                    </div>
+                  </div>
+                )}
+                {view === 'pending' && <form id="rv-form" class="pform" onSubmit={(e) => e.preventDefault()}>
                   <label for="rv-level">{t('puzzles.f_level')}</label>
                   <select id="rv-level" value={level} onChange={(e) => setLevel(e.currentTarget.value)}>
                     {LEVELS.map((l) => <option key={l} value={l}>{t(`puzzles.level_${l}`)}</option>)}
@@ -266,7 +350,7 @@ export function PuzzlesTab({ onCount }: { onCount?: (n: number) => void }) {
                     <Button id="rv-reject" variant="ghost" disabled={busy} onClick={() => void decide('reject')}>{t('puzzles.reject')}</Button>
                     <Button id="rv-delete" variant="ghost" disabled={busy} onClick={() => void removePuzzle()}>{t('puzzles.delete')}</Button>
                   </div>
-                </form>
+                </form>}
               </div>
             </div>
           )}
