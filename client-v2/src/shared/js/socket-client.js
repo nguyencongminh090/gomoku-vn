@@ -36,8 +36,6 @@ class SocketClient {
     this._tabLimitDeferred = false;
     this._everAdmitted = false;
 
-    // Initial data arrives over the socket: keep the lag overlay up until 'connect'.
-    window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connecting' }));
     this._connect();
   }
 
@@ -322,7 +320,6 @@ class SocketClient {
         else if (typeof window.showToast === 'function') window.showToast(text, 'error');
       }
       if (firstNotice) {
-        window.dispatchEvent(new CustomEvent('gvn:conn', { detail: 'connected' }));
         window.dispatchEvent(new CustomEvent('gvn:tab_limit', { detail: { limit } }));
       }
       this._scheduleTabLimitRetry();
@@ -906,8 +903,6 @@ class SocketClient {
   }
 
   _setStatus(status, detail) {
-    // Drives the full-screen lag overlay (session.js), banner or not.
-    window.dispatchEvent(new CustomEvent('gvn:conn', { detail: status }));
     if (status === 'connected') this._restarting = false;
     if (!this._statusEl) return;
     this._lastStatus = status;
