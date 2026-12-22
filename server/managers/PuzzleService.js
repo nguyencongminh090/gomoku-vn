@@ -22,7 +22,7 @@ const database = require('../db/database');
 const roles = require('../utils/roles');
 const dmText = require('./DmText');
 const coords = require('../../client-v2/src/shared/js/coords');
-const { verifyAnswers } = require('./PuzzleVerifier');
+const { verifyAnswers, isForcedWin } = require('./PuzzleVerifier');
 
 const RULES = require('./rules').PUZZLE_RULES;
 const LEVELS = ['easy', 'medium', 'hard', 'expert'];
@@ -323,10 +323,15 @@ function shape(row, tags, { answers = false, solved } = {}) {
   return out;
 }
 
-/** PuzzleVerifier verdicts for `answers` (default: the stored lines) on a stored puzzle row. */
-function verificationOf(row, answers = JSON.parse(row.answers)) {
+/** A stored puzzle row as PuzzleVerifier input. */
+function verifierInput(row) {
   const { walls, portals } = layoutOf(row);
-  return verifyAnswers({ size: row.board_size, rule: row.rule, toMove: row.to_move, stones: JSON.parse(row.stones), walls, portals }, answers);
+  return { size: row.board_size, rule: row.rule, toMove: row.to_move, stones: JSON.parse(row.stones), walls, portals };
+}
+
+/** PuzzleVerifier verdicts for the stored lines of a puzzle row. */
+function verificationOf(row) {
+  return verifyAnswers(verifierInput(row), JSON.parse(row.answers));
 }
 
 const AUTHOR_JOIN = 'SELECT p.*, u.username AS author_username, u.display_name AS author_name FROM puzzles p JOIN users u ON u.id = p.author_id';
@@ -429,11 +434,11 @@ function solve(userId, id, rawMoves) {
   const moves = Array.isArray(rawMoves) && rawMoves.length <= size * size ? rawMoves.map((c) => toCell(c, size)) : null;
   if (!moves || !moves.length || moves.some((c) => !c)) throw bad('PUZZLE_MOVES_INVALID', 'Tọa độ không hợp lệ.');
   const same = (a, b) => a.length === b.length && a.every((c, k) => c.x === b[k].x && c.y === b[k].y);
-  // Not a stored line: still solved when it is a forced win ending on its winning move (#331).
+  // Not a stored line: still solved when it is a forced win ending on its winning move (#331),
+  // or on the five that finishes an open four (#667).
   const forcedWin = () => {
     if (row.mode === 'final_move' && moves.length !== 1) return false;
-    const v = verificationOf(row, [moves])[0];
-    return v.status === 'verified' && v.step === moves.length;
+    return isForcedWin(verifierInput(row), moves);
   };
   const prog = db().prepare('SELECT attempts, solved_at FROM puzzle_progress WHERE user_id = ? AND puzzle_id = ?').get(userId, row.id);
   if (!(prog && prog.solved_at) && prog && prog.attempts >= MAX_ATTEMPTS) {

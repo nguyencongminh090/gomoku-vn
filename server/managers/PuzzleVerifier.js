@@ -114,4 +114,19 @@ function verifyAnswers(p, answers) {
   return answers.map((line) => replay(engine, base, line, p.toMove, budget));
 }
 
-module.exports = { verifyAnswers, MAX_STEPS };
+/**
+ * Is `line` a forced win that ends on its winning move? An open four already wins, so the line may stop there
+ * or add the one move that completes five, at any of its ends (#667).
+ */
+function isForcedWin(p, line) {
+  const { engine, base } = engineFor(p);
+  const v = replay(engine, base, line, p.toMove, { left: MAX_STEPS });
+  if (v.status !== 'verified') return false;
+  if (v.step === line.length) return true;
+  if (v.reason !== 'open_four' || v.step !== line.length - 1) return false;
+  // replay() leaves the board as it stands after the open four.
+  const last = line[line.length - 1];
+  return completions(engine, COLOR[p.toMove]).some((c) => c.x === last.x && c.y === last.y);
+}
+
+module.exports = { verifyAnswers, isForcedWin, MAX_STEPS };
