@@ -226,6 +226,8 @@ test('view-only tab cannot move', () => {
   h.fire('room:control', { roomId: ID, controlling: false });
   board().onCellClick(7, 7);
   expect(h.client.acks).toHaveLength(0);
+  store.takeControl();
+  expect(h.client.emit).toHaveBeenCalledWith('room:take_control', { roomId: ID });
   h.fire('room:control', { roomId: ID, controlling: true });
 });
 
@@ -1277,3 +1279,19 @@ test('#658 the gutters follow the board background, also when the look changes',
   expect(bg()).not.toBe(old);
   prefs.set({ theme: was });
 });
+
+// #434 (ported by B672 from v1's seatIsQuiet table): the socket may be dropped to leave long-polling only when quiet.
+const seated = [user('me', 1), user('opp', 2)];
+test.each([
+  ['viewer of an ongoing game', [user('a', 1), user('b', 2)], { players: [{ userId: 'a', displayName: 'a', color: 'BLACK' }, { userId: 'b', displayName: 'b', color: 'WHITE' }] }, true],
+  ['seated, no game', seated, null, true],
+  ['seated, game finished', seated, { status: 'finished' }, true],
+  ['seated, game ongoing', seated, { status: 'ongoing' }, false],
+  ['seated, opponent dropped', seated, { status: 'interrupted' }, false],
+  ['seated and ready, no game', [{ ...user('me', 1), ready: true }, user('opp', 2)], null, false],
+] as Array<[string, object[], Partial<GameState> | null, boolean]>)('quiet reconnect: %s', async (_l, users, game, want) => {
+  h.fire('room:joined', joined({ users, gameState: game && gameState(game), timerSync: sync('black') }));
+  await flush();
+  expect((h.client as any).quietReconnectOk()).toBe(want);
+});
+
