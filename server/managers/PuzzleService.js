@@ -36,6 +36,9 @@ const TITLE_MAX = 60;
 const PROMPT_MAX = 280;
 const NOTE_MAX = 200;
 const PAGE = 20;
+const REPORT_REASONS = ['wrong_answer', 'wrong_prompt', 'duplicate', 'offensive_title', 'other'];
+/** Reports a member may send in a rolling 24 hours (#666). */
+const MAX_REPORTS_PER_DAY = 10;
 /** Rename log rows kept per puzzle (#337). */
 const RENAME_KEEP = 50;
 /** Wrong-or-right tries a member gets per puzzle, never reset (#335); a solved puzzle is exempt. */
@@ -241,6 +244,8 @@ function updatePuzzle(userId, id, input) {
     if (changed) {
       db().prepare('DELETE FROM puzzle_progress WHERE puzzle_id = ?').run(row.id);
       db().prepare('DELETE FROM puzzle_attempts WHERE puzzle_id = ?').run(row.id);
+      // Staff still decide: an edit only marks open reports, it never resolves them (#666).
+      db().prepare('UPDATE puzzle_reports SET edited_at = ? WHERE puzzle_id = ? AND resolved_at IS NULL').run(new Date().toISOString(), row.id);
     }
     return { id: row.id, status: 'pending' };
   })();
@@ -411,6 +416,8 @@ function getPuzzle(viewerId, id) {
   const out = shape(row, tagsOf([row.id]).get(row.id), { answers: privileged, solved: viewerId ? !!(prog && prog.solved_at) : undefined });
   if (viewerId && row.status === 'approved') Object.assign(out, attemptInfo(viewerId, row.id));
   if (row.status === 'approved') out.position = positionOf(viewerId, row);
+  // Present only when the viewer may report it (#666): a member who is not the author.
+  if (viewerId && row.status === 'approved' && row.author_id !== viewerId) out.reported = hasReported(viewerId, row.id);
   return out;
 }
 
@@ -512,11 +519,79 @@ function reviewQueue(adminId, { page } = {}) {
   const total = db().prepare("SELECT COUNT(*) AS n FROM puzzles WHERE status = 'pending'").get().n;
   const rows = db().prepare(`${AUTHOR_JOIN} WHERE p.status = 'pending' ORDER BY p.created_at, p.id LIMIT ? OFFSET ?`).all(PAGE, (pg - 1) * PAGE);
   const tags = tagsOf(rows.map((r) => r.id));
-  const dup = db().prepare('SELECT COUNT(*) AS n FROM puzzles WHERE position_hash = ? AND id != ?');
   return {
-    puzzles: rows.map((r) => ({ ...shape(r, tags.get(r.id), { answers: true }), duplicates: dup.get(r.position_hash, r.id).n, verification: verificationOf(r) })),
+    puzzles: rows.map((r) => ({ ...staffShape(r, tags.get(r.id)), openReports: openReportsOf(r.id).length })),
     pagination: { page: pg, limit: PAGE, total, totalPages: Math.ceil(total / PAGE) },
+    openReports: countOpenReports(),
   };
+}
+
+/** A puzzle as reviewers see it: answers, their verdicts, and how many OTHER puzzles share the position. */
+function staffShape(row, tags) {
+  const duplicates = db().prepare('SELECT COUNT(*) AS n FROM puzzles WHERE position_hash = ? AND id != ?').get(row.position_hash, row.id).n;
+  return { ...shape(row, tags, { answers: true }), duplicates, verification: verificationOf(row) };
+}
+
+const hasReported = (userId, puzzleId) =>
+  !!db().prepare('SELECT 1 FROM puzzle_reports WHERE puzzle_id = ? AND reporter_id = ?').get(puzzleId, userId);
+const countOpenReports = () => db().prepare('SELECT COUNT(*) AS n FROM puzzle_reports WHERE resolved_at IS NULL').get().n;
+const openReportsOf = (puzzleId) => db().prepare(`SELECT r.id, r.reason, r.note, r.created_at, r.edited_at, u.username, u.display_name
+  FROM puzzle_reports r JOIN users u ON u.id = r.reporter_id WHERE r.puzzle_id = ? AND r.resolved_at IS NULL ORDER BY r.id`).all(puzzleId);
+
+/** A member reports a public puzzle, once (#666). The reply is a bare acknowledgement: it never hints at the answers. */
+function report(userId, id, { reason, note } = {}) {
+  const text = typeof note === 'string' ? note.trim() : '';
+  if (!REPORT_REASONS.includes(reason) || text.length > NOTE_MAX || (reason === 'other' && !text)) {
+    throw bad('PUZZLE_REPORT_INVALID', `Chọn lý do; lý do khác cần ghi chú (tối đa ${NOTE_MAX} ký tự).`);
+  }
+  return db().transaction(() => {
+    const row = findRow(id);
+    if (!row || row.status !== 'approved') throw new PuzzleError('PUZZLE_NOT_FOUND', 404, 'Không tìm thấy puzzle.');
+    if (row.author_id === userId) throw new PuzzleError('PUZZLE_REPORT_OWN', 403, 'Không thể báo cáo puzzle của chính bạn.');
+    if (hasReported(userId, row.id)) throw new PuzzleError('PUZZLE_REPORTED', 409, 'Bạn đã báo cáo puzzle này.');
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    if (db().prepare('SELECT COUNT(*) AS n FROM puzzle_reports WHERE reporter_id = ? AND created_at > ?').get(userId, since).n >= MAX_REPORTS_PER_DAY) {
+      throw new PuzzleError('PUZZLE_REPORT_LIMIT', 429, `Tối đa ${MAX_REPORTS_PER_DAY} báo cáo mỗi ngày.`);
+    }
+    db().prepare('INSERT INTO puzzle_reports (puzzle_id, reporter_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(row.id, userId, reason, text, new Date().toISOString());
+    return { reported: true };
+  })();
+}
+
+/** Puzzles with open reports, whatever their status, longest-waiting first (#666). */
+function reportQueue(adminId, { page } = {}) {
+  requireAdmin(adminId);
+  const pg = Math.max(1, parseInt(page, 10) || 1);
+  const total = db().prepare('SELECT COUNT(DISTINCT puzzle_id) AS n FROM puzzle_reports WHERE resolved_at IS NULL').get().n;
+  const rows = db().prepare(`${AUTHOR_JOIN} JOIN (SELECT puzzle_id, MIN(id) AS first_id FROM puzzle_reports WHERE resolved_at IS NULL GROUP BY puzzle_id) o
+    ON o.puzzle_id = p.id ORDER BY o.first_id LIMIT ? OFFSET ?`).all(PAGE, (pg - 1) * PAGE);
+  const tags = tagsOf(rows.map((r) => r.id));
+  return {
+    puzzles: rows.map((r) => {
+      const reports = openReportsOf(r.id).map((x) => ({
+        id: x.id, reason: x.reason, note: x.note, createdAt: x.created_at, editedAt: x.edited_at,
+        // A reviewer can be the author too: an author never learns who reported them.
+        by: r.author_id === adminId ? null : { username: x.username, displayName: x.display_name },
+      }));
+      return { ...staffShape(r, tags.get(r.id)), openReports: reports.length, reports };
+    }),
+    pagination: { page: pg, limit: PAGE, total, totalPages: Math.ceil(total / PAGE) },
+    openReports: countOpenReports(),
+  };
+}
+
+/** Close the reports the reviewer has read (`ids`); one that arrived since stays open (#666). */
+function resolveReports(adminId, id, ids) {
+  requireAdmin(adminId);
+  if (!Array.isArray(ids) || !ids.length || !ids.every(Number.isSafeInteger)) throw bad('PUZZLE_DECISION_INVALID', 'Quyết định không hợp lệ.');
+  return db().transaction(() => {
+    const row = findRow(id);
+    if (!row) throw new PuzzleError('PUZZLE_NOT_FOUND', 404, 'Không tìm thấy puzzle.');
+    const close = db().prepare('UPDATE puzzle_reports SET resolved_at = ?, resolved_by = ? WHERE id = ? AND puzzle_id = ? AND resolved_at IS NULL');
+    const now = new Date().toISOString();
+    return { resolved: ids.reduce((n, x) => n + close.run(now, adminId, x, row.id).changes, 0), openReports: countOpenReports() };
+  })();
 }
 
 function review(adminId, id, { decision, level, note } = {}) {
@@ -566,4 +641,5 @@ module.exports = {
   statsFor, learnSummary, LEVEL_THRESHOLD,
   PuzzleError, RULES, LEVELS, TAGS, MODES, BOARD_SIZES, MAX_PENDING_PER_USER, isAdmin,
   MAX_ATTEMPTS, createPuzzle, updatePuzzle, deletePuzzle, renameLog, renamePuzzle, listApproved, progress, getPuzzle, solve, myAttempts, solvers, mine, reviewQueue, review,
+  REPORT_REASONS, MAX_REPORTS_PER_DAY, report, reportQueue, resolveReports,
 };

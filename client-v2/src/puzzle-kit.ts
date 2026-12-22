@@ -74,6 +74,8 @@ export interface PuzzleDetail extends PuzzleSummary {
   attemptsLeft?: number | null;
   maxAttempts?: number;
   position?: PuzzlePosition;
+  /** Set only when the viewer may report the puzzle (#666): true once they have. */
+  reported?: boolean;
 }
 
 export interface PuzzlePagination {

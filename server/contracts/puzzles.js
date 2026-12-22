@@ -18,9 +18,15 @@ const puzzleTitleBodySchema = lenientBodyObject({ title: rawField() });
 /** `POST /:id/solve {moves}` — array shape/length is checked by the service. */
 const puzzleSolveBodySchema = lenientBodyObject({ moves: rawField() });
 
+/** `POST /:id/report {reason, note?}` (#666) */
+const puzzleReportBodySchema = lenientBodyObject({ reason: rawField(), note: rawField() });
+
+/** `POST /:id/reports/resolve {ids}` (#666) */
+const puzzleResolveBodySchema = lenientBodyObject({ ids: rawField() });
+
 /**
  * @typedef {z.infer<typeof puzzleTitleBodySchema>} PuzzleTitleBody
  * @typedef {z.infer<typeof puzzleSolveBodySchema>} PuzzleSolveBody
  */
 
-module.exports = { puzzleObjectBodySchema, puzzleTitleBodySchema, puzzleSolveBodySchema };
+module.exports = { puzzleObjectBodySchema, puzzleTitleBodySchema, puzzleSolveBodySchema, puzzleReportBodySchema, puzzleResolveBodySchema };

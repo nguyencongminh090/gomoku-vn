@@ -19,6 +19,9 @@
  * GET    /api/puzzles/:id/solvers               who solved it and in how many tries (public)
  * (:id is the UUID or the puzzle's #number)
  * POST   /api/puzzles/:id/review                {decision: approve|reject, level?, note?} (admin)
+ * POST   /api/puzzles/:id/report                {reason, note?} member reports a public puzzle once (#666)
+ * GET    /api/puzzles/reports?page=             puzzles with open reports (reviewer)
+ * POST   /api/puzzles/:id/reports/resolve       {ids} close the reports the reviewer has read
  */
 
 const express = require('express');
@@ -30,7 +33,7 @@ const { verifyToken } = require('../middleware/auth');
 const { rejectGuests } = require('../middleware/guest-guard');
 const svc = require('../managers/PuzzleService');
 const { validateBody } = require('../contracts/http');
-const { puzzleObjectBodySchema, puzzleTitleBodySchema, puzzleSolveBodySchema } = require('../contracts/puzzles');
+const { puzzleObjectBodySchema, puzzleTitleBodySchema, puzzleSolveBodySchema, puzzleReportBodySchema, puzzleResolveBodySchema } = require('../contracts/puzzles');
 
 const router = express.Router();
 const keyGenerator = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
@@ -85,6 +88,11 @@ router.get('/renames', ...member, h((req, res) => {
   res.json(svc.renameLog(req.user.userId, req.query));
 }));
 
+router.get('/reports', ...member, h((req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(svc.reportQueue(req.user.userId, req.query));
+}));
+
 router.post('/', ...write, validateBody(puzzleObjectBodySchema), h((req, res) => {
   res.status(201).json(svc.createPuzzle(req.user.userId, req.body));
 }));
@@ -122,6 +130,14 @@ router.post('/:id/solve', ...write, validateBody(puzzleSolveBodySchema), h((req,
 
 router.post('/:id/review', ...write, validateBody(puzzleObjectBodySchema), h((req, res) => {
   res.json(svc.review(req.user.userId, req.params.id, req.body));
+}));
+
+router.post('/:id/report', ...write, validateBody(puzzleReportBodySchema), h((req, res) => {
+  res.status(201).json(svc.report(req.user.userId, req.params.id, req.validatedBody));
+}));
+
+router.post('/:id/reports/resolve', ...write, validateBody(puzzleResolveBodySchema), h((req, res) => {
+  res.json(svc.resolveReports(req.user.userId, req.params.id, req.validatedBody.ids));
 }));
 
 module.exports = router;

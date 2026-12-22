@@ -479,6 +479,74 @@ describe('v2 PuzzlesPlay (F595)', () => {
     expect(urls).toEqual(['/api/puzzles/pz-1', '/api/puzzles/pz-1/solvers']);
     render(null, root);
   });
+
+  describe('#666 report', () => {
+    const setup = (reply: () => Response, over: object = { reported: false }) => {
+      h.setUser(MEMBER);
+      me.value = MEMBER;
+      navigate('/puzzle/pz-1', { replace: true, force: true });
+      const sent: any[] = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+        const u = String(url);
+        if (u === '/api/puzzles/pz-1') return jsonRes({ puzzle: { ...samplePuzzle, ...over } });
+        if (u === '/api/puzzles/pz-2') return jsonRes({ puzzle: { ...samplePuzzle, id: 'pz-2', reported: false } });
+        if (u === '/api/puzzles/pz-1/report' && init?.method === 'POST') { sent.push(JSON.parse(String(init.body))); return reply(); }
+        return jsonRes({}, 404);
+      });
+      return sent;
+    };
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const submit = async () => { $('#pz-report-dialog form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush(); };
+
+    test('"other" needs a note; then it sends once, closes, and resets on the next puzzle', async () => {
+      const sent = setup(() => jsonRes({ reported: true }, 201));
+      render(<PuzzlesPlay />, root);
+      await flush();
+      $('#pz-report-btn').click();
+      await flush();
+      expect(root.querySelectorAll('#pz-report-dialog input[type=radio]')).toHaveLength(5);
+      $('input[value=other]').click();
+      await flush();
+      await submit();
+      expect(sent).toEqual([]);
+      expect($('#pz-report-error').hidden).toBe(false);
+      $<HTMLTextAreaElement>('#pz-report-note').value = ' sai luật ';
+      $('#pz-report-note').dispatchEvent(new Event('input', { bubbles: true }));
+      await flush();
+      await submit();
+      expect(sent).toEqual([{ reason: 'other', note: 'sai luật' }]);
+      expect($('#pz-report-dialog')).toBeNull();
+      expect($('#pz-report-done')).not.toBeNull();
+      expect($('#pz-report-btn')).toBeNull();
+
+      navigate('/puzzle/pz-2', { replace: true, force: true });
+      await flush();
+      expect($('#pz-report-btn')).not.toBeNull();
+      render(null, root);
+    });
+
+    test('a refusal stays in the dialog with its translated text', async () => {
+      setup(() => jsonRes({ code: 'PUZZLE_REPORT_LIMIT' }, 429));
+      render(<PuzzlesPlay />, root);
+      await flush();
+      $('#pz-report-btn').click();
+      await flush();
+      await submit();
+      expect($('#pz-report-error').textContent).toMatch(/10/);
+      expect($('#pz-report-error').textContent).not.toContain('err.');
+      render(null, root);
+    });
+
+    test.each([['already reported', { reported: true }, true], ['own puzzle or guest: no flag', {}, false]])('%s: no button', async (_n, over, done) => {
+      setup(() => jsonRes({}), over);
+      render(<PuzzlesPlay />, root);
+      await flush();
+      expect($('#pz-title')).not.toBeNull();
+      expect($('#pz-report-btn')).toBeNull();
+      expect(!!$('#pz-report-done')).toBe(done);
+      render(null, root);
+    });
+  });
 });
 
 describe('v2 PuzzlesEditor (F595)', () => {

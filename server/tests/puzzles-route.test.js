@@ -605,3 +605,135 @@ describe('#331 engine verdicts: review queue hint + alternative forced wins solv
     expect(await solve([{ x: 8, y: 12 }, { x: 9, y: 12 }])).toBe(false);  // moves past the win
   });
 });
+
+describe('#666 puzzle reports', () => {
+  let id, number;
+  const report = (as, pid, body = { reason: 'wrong_answer' }) => call('POST', `/api/puzzles/${pid}/report`, as, body);
+  const queue = async (as = 'boss') => (await call('GET', '/api/puzzles/reports', as)).body;
+  const inQueue = async (pid, as) => (await queue(as)).puzzles.find((p) => p.id === pid);
+  const publish = async (as, over) => {
+    const pid = (await submit(as, good(over))).body.id;
+    expect((await call('POST', `/api/puzzles/${pid}/review`, 'boss', { decision: 'approve' })).status).toBe(200);
+    return pid;
+  };
+  beforeAll(async () => {
+    ['repAuthor', 'rep1', 'rep2', 'rep3', 'repSpam'].forEach((n) => addUser(n));
+    addUser('repMod', 'moderator');
+    id = await publish('repAuthor', { title: 'Báo cáo tôi' });
+    number = db.prepare('SELECT number FROM puzzles WHERE id = ?').get(id).number;
+  });
+
+  it('logged out 401, guest 403, author 403, unknown and unpublished 404', async () => {
+    expect((await report(undefined, id)).status).toBe(401);
+    expect((await report('guest', id)).status).toBe(403);
+    const own = await report('repAuthor', id);
+    expect([own.status, code(own)]).toEqual([403, 'PUZZLE_REPORT_OWN']);
+    expect((await report('rep1', 'nope')).status).toBe(404);
+    const pending = (await submit('repAuthor', good({ title: 'Chờ' }))).body.id;
+    expect((await report('rep1', pending)).status).toBe(404);
+  });
+
+  it.each([
+    ['no reason', {}], ['unknown reason', { reason: 'spam' }], ['other without a note', { reason: 'other' }],
+    ['other with a blank note', { reason: 'other', note: '   ' }], ['note of 201', { reason: 'duplicate', note: 'x'.repeat(201) }],
+  ])('%s → 400', async (_n, body) => {
+    const r = await report('rep1', id, body);
+    expect([r.status, code(r)]).toEqual([400, 'PUZZLE_REPORT_INVALID']);
+  });
+
+  it('the reply is a bare acknowledgement; a second report by the same member is refused', async () => {
+    expect((await call('GET', `/api/puzzles/${id}`, 'rep1')).body.puzzle.reported).toBe(false);
+    const r = await report('rep1', number);
+    expect([r.status, r.body]).toEqual([201, { reported: true }]);
+    const again = await report('rep1', id, { reason: 'duplicate' });
+    expect([again.status, code(again)]).toEqual([409, 'PUZZLE_REPORTED']);
+    expect((await report('rep2', id, { reason: 'other', note: ` ${'y'.repeat(200)} ` })).status).toBe(201);
+    const seen = (await call('GET', `/api/puzzles/${id}`, 'rep1')).body.puzzle;
+    expect(seen.reported).toBe(true);
+    expect(seen).not.toHaveProperty('answers');
+  });
+
+  it('the author and guests get no `reported` flag, and nothing about reports', async () => {
+    for (const as of ['repAuthor', 'guest', undefined]) {
+      expect(JSON.stringify((await call('GET', `/api/puzzles/${id}`, as)).body)).not.toMatch(/report/i);
+    }
+    expect(JSON.stringify((await call('GET', '/api/puzzles/mine', 'repAuthor')).body)).not.toMatch(/report/i);
+  });
+
+  it('only reviewers list and resolve', async () => {
+    for (const as of ['rep1', 'repAuthor', 'guest']) {
+      expect((await call('GET', '/api/puzzles/reports', as)).status).toBe(403);
+      expect((await call('POST', `/api/puzzles/${id}/reports/resolve`, as, { ids: [1] })).status).toBe(403);
+    }
+    const p = await inQueue(id, 'repMod');
+    expect(p.reports.map((r) => [r.reason, r.note.length, r.editedAt, r.by.username])).toEqual([['wrong_answer', 0, null, 'rep1'], ['other', 200, null, 'rep2']]);
+    expect(p.answers).toHaveLength(2);
+    expect(p.verification).toHaveLength(2);
+    expect((await call('GET', '/api/puzzles/review', 'repMod')).body.openReports).toBe(2);
+  });
+
+  it('a title edit leaves reports alone; an answer edit marks them edited and keeps them open while pending', async () => {
+    await call('PUT', `/api/puzzles/${id}`, 'repAuthor', good({ title: 'Tên khác' }));
+    expect((await inQueue(id)).reports.every((r) => r.editedAt === null)).toBe(true);
+    await call('PUT', `/api/puzzles/${id}`, 'repAuthor', good({ answers: [['K8']] }));
+    const p = await inQueue(id);
+    expect(p.status).toBe('pending');
+    expect(p.reports).toHaveLength(2);
+    expect(p.reports.every((r) => r.editedAt)).toBe(true);
+    const row = (await call('GET', '/api/puzzles/review', 'boss')).body.puzzles.find((q) => q.id === id);
+    if (row) expect(row.openReports).toBe(2);
+    await call('POST', `/api/puzzles/${id}/review`, 'boss', { decision: 'approve' });
+  });
+
+  it('resolve closes only the reports the reviewer saw; a resolved report still blocks a second one', async () => {
+    const ids = (await inQueue(id)).reports.map((r) => r.id);
+    expect((await report('rep3', id)).status).toBe(201); // arrives after the reviewer loaded the list
+    for (const bad of [{}, { ids: [] }, { ids: ['1'] }]) {
+      expect((await call('POST', `/api/puzzles/${id}/reports/resolve`, 'boss', bad)).status).toBe(400);
+    }
+    const r = await call('POST', `/api/puzzles/${id}/reports/resolve`, 'repMod', { ids });
+    expect(r.body).toEqual({ resolved: 2, openReports: 1 });
+    expect((await inQueue(id)).reports.map((x) => x.by.username)).toEqual(['rep3']);
+    expect(db.prepare('SELECT DISTINCT resolved_by AS b FROM puzzle_reports WHERE resolved_at IS NOT NULL').all()).toEqual([{ b: U.repMod }]);
+    expect((await call('POST', `/api/puzzles/${id}/reports/resolve`, 'repMod', { ids })).body.resolved).toBe(0);
+    expect((await report('rep1', id)).status).toBe(409);
+  });
+
+  it('ids of another puzzle are not resolved', async () => {
+    const other = await publish('repAuthor', { title: 'Khác' });
+    const rid = (await inQueue(id)).reports[0].id;
+    expect((await call('POST', `/api/puzzles/${other}/reports/resolve`, 'boss', { ids: [rid] })).body.resolved).toBe(0);
+  });
+
+  it('a reviewer who is the author does not see who reported', async () => {
+    const mine = await publish('repMod', { title: 'Của mod' });
+    await report('rep1', mine);
+    expect((await inQueue(mine, 'repMod')).reports[0].by).toBeNull();
+    expect((await inQueue(mine, 'boss')).reports[0].by.username).toBe('rep1');
+  });
+
+  it('10 per rolling 24 hours: the 11th is refused, and allowed once the window has passed', async () => {
+    const pids = [];
+    for (let i = 0; i < 11; i++) pids.push(await publish('repAuthor', { title: `Lô ${i}` }));
+    for (let i = 0; i < 10; i++) expect((await report('repSpam', pids[i])).status).toBe(201);
+    const r = await report('repSpam', pids[10]);
+    expect([r.status, code(r)]).toEqual([429, 'PUZZLE_REPORT_LIMIT']);
+    db.prepare('UPDATE puzzle_reports SET created_at = ? WHERE reporter_id = ? AND puzzle_id = ?')
+      .run(new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000).toISOString(), U.repSpam, pids[0]);
+    expect((await report('repSpam', pids[10])).status).toBe(201);
+  });
+
+  it('deleting the puzzle removes its reports; many reports never hide a puzzle', async () => {
+    expect((await call('GET', `/api/puzzles/${id}`)).status).toBe(200);
+    await call('DELETE', `/api/puzzles/${id}`, 'boss');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM puzzle_reports WHERE puzzle_id = ?').get(id).n).toBe(0);
+    expect(await inQueue(id)).toBeUndefined();
+  });
+
+  it('every report code has a vi and an en text', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../client-v2/src/shared/js/i18n.js'), 'utf8');
+    for (const c of ['report_invalid', 'report_own', 'reported', 'report_limit']) {
+      expect(src.split(`'err.puzzle_${c}':`)).toHaveLength(3);
+    }
+  });
+});

@@ -1,3 +1,4 @@
+- ✅ **#666.** Report button on puzzles `[Model: Sonnet]` — [detail](F666-puzzle-report.md)
 - ✅ **#665.** Desktop Home V5 — K1 Mùa phượng `[Model: Sonnet]` — [detail](U665-home-desktop-k1.md)
 - ✅ **#664.** Standing tiers 1/3/10/30 for avatar frames and badges `[Model: Sonnet]` — [detail](F664-top30-tiers.md)
 - ✅ **#663.** Use the best settled global rank for all player avatar frames `[Model: Opus]` — [detail](F663-player-avatar-frames.md)

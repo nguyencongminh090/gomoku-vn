@@ -24,6 +24,7 @@ import { profilePath, puzzlePath, route } from '../router';
 import { me } from '../socket';
 import type { BoardApi, Cell, Color } from '../types';
 import { Avatar, Button, Icon, Link } from '../ui';
+import { PuzzleReport } from '../puzzle-report';
 import { SeedSummary } from '../seed';
 import { BoardRenderer } from '../v1';
 
@@ -479,6 +480,8 @@ export default function PuzzlesPlay() {
                   <span>{t('puzzles.stat_solvers')}</span>
                 </div>
               </div>
+
+              {puzzle.reported !== undefined && <PuzzleReport key={puzzle.id} puzzleId={puzzle.id} reported={puzzle.reported} />}
 
               <section id="pz-history" hidden={!history.length}>
                 <h2 class="small">{t('puzzles.my_attempts')}</h2>

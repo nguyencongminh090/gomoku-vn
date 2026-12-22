@@ -98,7 +98,8 @@ export default function AdminPage({ role, permissions }: AdminPageProps) {
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!alive || !d?.pagination || typeof d.pagination.total !== 'number') return;
-          setCounts((prev) => ({ ...prev, [tab.id]: d.pagination.total }));
+          const open = d.pagination.total + (d.openReports ?? 0); // puzzles tab: pending + open reports (#666)
+          setCounts((prev) => ({ ...prev, [tab.id]: open }));
         })
         .catch(() => { /* label stays plain */ });
     }
