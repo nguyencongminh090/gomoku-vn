@@ -10,7 +10,7 @@ import '@shared/js/ui-mode.js';
 import { App, preloadPage } from './app';
 import './engine';
 import { initialLang, setLang } from './i18n';
-import { registerServiceWorker } from './pwa';
+import { captureInstallPrompt, registerServiceWorker } from './pwa';
 import { route, startRouter } from './router';
 import { captureSeed } from './seed';
 import { startRoomStore } from './room-store';
@@ -21,6 +21,7 @@ import { bindTabSwipe } from './tab-swipe';
 
 captureSeed(); // before anything renders over the shell
 registerServiceWorker();
+captureInstallPrompt(); // #674: the event can fire before the home chunk is here
 startRouter();
 connect();        // before any text or component: the handshake overlaps the rest of the load
 startRoomStore(); // a deep link to a room joins now

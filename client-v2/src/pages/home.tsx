@@ -11,6 +11,7 @@ import { UserCardModal } from './home-user-card';
 import { HomeScreen, type HomeLiveGame, type HomePayload } from './home-screen';
 import { lang, t } from '../i18n';
 import { createRoom, elsewhere } from '../room-store';
+import { InstallBanner } from '../pwa-banner';
 import { navigate, route } from '../router';
 import { connect, me, onClient, refreshDirectRoute } from '../socket';
 import type { RoomSettings, User } from '../types';
@@ -394,6 +395,7 @@ export function Home() {
       {createModalRule !== false && (
         <CreateRoomModal isGuest={!isMember} initialRule={createModalRule} onClose={() => setCreateModalRule(false)} />
       )}
+      <InstallBanner />
       {selectedUser && (
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />
       )}
