@@ -4,11 +4,16 @@
  */
 const fs = await import(/* @vite-ignore */ `${'node:fs'}`);
 
-/** A file relative to client-v2, comments stripped. */
-export function source(path: string): string {
+/** A file relative to client-v2, as written. */
+export function raw(path: string): string {
   const text: string = fs.readFileSync(path, 'utf8');
   if (!text) throw new Error(`${path} is empty`);
-  return text.replace(/\/\*[\s\S]*?\*\//g, '');
+  return text;
+}
+
+/** A file relative to client-v2, comments stripped. */
+export function source(path: string): string {
+  return raw(path).replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
 /** A sheet of src/shared/css. */

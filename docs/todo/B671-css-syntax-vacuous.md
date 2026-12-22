@@ -1,5 +1,5 @@
 # B671 — css-syntax.test.ts parses empty strings and can never fail
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-22 — reads every sheet with fs; stray `}` seen red.
 **Area:** client-v2/tests/css-syntax.test.ts
 **From:** found during #670, 2026-12-22   **Depends:** #670
 

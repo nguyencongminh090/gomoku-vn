@@ -1,3 +1,4 @@
+- ✅ **#671.** css-syntax test parses empty strings, can never fail `[Model: Sonnet]` — [detail](docs/todo/B671-css-syntax-vacuous.md)
 - ✅ **#674.** PWA install banner lost in the move to v2 `[Model: Sonnet]` — [detail](docs/todo/B674-pwa-install-banner-lost.md)
 - ✅ **#669.** Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms (#154) `[Model: Sonnet]` — [detail](B669-tmatch-watchdog-resync.md)
 - ✅ **#670.** Restore the CSS guard tests deleted with v1 (contrast, uppercase, text floor, cascade) `[Model: Sonnet]` — [detail](docs/todo/B670-restore-css-guards.md)
