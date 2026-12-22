@@ -7,6 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SCRIPT = path.join(__dirname, '../../ops/vps/migrate.sh');
+const SHA = '0123456789abcdef';
 
 const FAKE_SSH = `#!/bin/bash
 target=\${@: -2:1}; cmd=\${@: -1}
@@ -18,6 +19,9 @@ case "$cmd" in
   *'node -v'*) echo v22 ;;
   *'rev-parse HEAD'*) echo 0123456789abcdef ;;
   *'| sha256sum |'*) echo same ;;
+  *'dist -cf -'*) [ "$COPY_OK" = 1 ] && echo tarball ;;
+  *'-xf -'*) cat >/dev/null ;;
+  *'dist/BUILD_COMMIT'*) if [ "$target" = deploy@old ]; then echo "$OLD_STAMP"; else echo "$NEW_STAMP"; fi ;;
   *"grep -q 'status.*online'"*) exit 1 ;;
   */cgroup*) [ "$IN_UNIT" = 1 ] ;;
   *http://localhost:3000/*) echo 200 ;;
@@ -35,7 +39,8 @@ describe('VPS migrate.sh leaves pm2 under its systemd unit (#647)', () => {
 
   function migrate(env = {}) {
     const r = spawnSync('bash', [SCRIPT, '--yes', '--no-switch', 'deploy@old', 'deploy@new'], {
-      env: { PATH: `${dir}:${process.env.PATH}`, LOG: path.join(dir, 'ssh.log'), SYSTEMD: '1', UNIT_OK: '1', IN_UNIT: '1', ...env },
+      env: { PATH: `${dir}:${process.env.PATH}`, LOG: path.join(dir, 'ssh.log'), SYSTEMD: '1', UNIT_OK: '1', IN_UNIT: '1', COPY_OK: '1',
+        OLD_STAMP: SHA, NEW_STAMP: SHA, ...env },
       encoding: 'utf8',
     });
     const calls = fs.readFileSync(path.join(dir, 'ssh.log'), 'utf8').trim().split('\n').map((l) => l.split('\t'));
@@ -81,5 +86,28 @@ describe('VPS migrate.sh leaves pm2 under its systemd unit (#647)', () => {
     expect(calls.some(([t]) => t === 'root@new')).toBe(false);
     expect(at('deploy@new', /^pm2 kill/)).toBe(-1);
     expect(out).toContain('UNVERIFIED');
+  });
+
+  // #647 item 6: NEW answers 503 without client-v2/dist, which used to surface only after OLD was stopped.
+  test('copies the live v2 build from OLD to NEW before OLD is stopped', () => {
+    const { status, at } = migrate();
+    expect(status).toBe(0);
+    const stop = at('deploy@old', /pm2 stop/);
+    for (const i of [at('deploy@old', /client-v2\/dist -cf -/), at('deploy@new', /-xf -.*mv dist\.migrate dist/),
+      at('deploy@new', /dist\/BUILD_COMMIT/)]) {
+      expect(i).toBeGreaterThan(-1);
+      expect(i).toBeLessThan(stop);
+    }
+  });
+
+  test.each([
+    ['OLD has no build stamped with its code', { OLD_STAMP: '' }],
+    ['the copy fails', { COPY_OK: '0' }],
+    ['NEW does not end up with that build', { NEW_STAMP: 'ffff' }],
+  ])('aborts before OLD is stopped when %s', (_name, env) => {
+    const { status, out, at } = migrate(env);
+    expect(status).not.toBe(0);
+    expect(out).toContain('nothing was stopped');
+    expect(at('deploy@old', /pm2 stop/)).toBe(-1);
   });
 });

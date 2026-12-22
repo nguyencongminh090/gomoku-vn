@@ -582,3 +582,4 @@
 | 2026-12-22 10:41 | #655: confirm dialog showed raw keys in the build (`confirm.` missing from Vite i18n prefixes) | [detail](fix-log/2026-12-22-confirm-dialog-keys.md) |
 | 2026-12-22 10:43 | Club page tab title showed raw `seo.title_club` (key missing from Vite i18n list) | [detail](fix-log/2026-12-22-club-tab-title.md) |
 | 2026-12-22 11:02 | e2e chat XSS test counted the avatar `<img>` added by #659 (CI red) | [detail](fix-log/2026-12-22-e2e-chat-avatar-img.md) |
+| 2026-12-22 11:40 | #647 Box move: migrate.sh carries the v2 build before stopping OLD; provision.sh clones before the direct route | [detail](fix-log/2026-12-22-647-move-kit.md) |

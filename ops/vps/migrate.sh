@@ -8,7 +8,7 @@
 #   Env: SSH_OPTS (extra ssh/scp options, e.g. "-F cfg"), OLD_ROOT / NEW_ROOT (root ssh targets for the
 #        cloudflared/caddy switch, NEW_ROOT also for its pm2 unit; default root@<host of OLD/NEW>), APP_DIR (default gomoku-vn, relative to ~deploy).
 #
-# Order (two writers never): preflight -> stop OLD app -> final backup on OLD -> copy -> verify + restore on NEW
+# Order (two writers never): preflight (incl. copying OLD's v2 build to NEW) -> stop OLD app -> final backup on OLD -> copy -> verify + restore on NEW
 # -> start NEW under its pm2 systemd unit, 200 -> stop+disable OLD cloudflared/caddy -> start NEW cloudflared/caddy -> user moves origin DNS.
 # OLD is stopped, never wiped: rollback = reverse the switch and `pm2 start` on OLD (only clean if nothing was written on NEW).
 set -euo pipefail
@@ -32,7 +32,10 @@ for h in "$OLD" "$NEW"; do ron "$h" true || die "ssh $h"; done
 ron "$OLD" "cd $APP && pm2 describe gomoku >/dev/null" || die "OLD has no pm2 app gomoku"
 [ "$(ron "$OLD" "node -v | cut -d. -f1")" = "$(ron "$NEW" "node -v | cut -d. -f1")" ] || die "node major differs"
 o=$(ron "$OLD" "git -C $APP rev-parse HEAD"); n=$(ron "$NEW" "git -C $APP rev-parse HEAD")
-[ "$o" = "$n" ] || die "code differs: OLD $o NEW $n (git pull on NEW first)"
+[ "$o" = "$n" ] || die "code differs: OLD $o NEW $n (put NEW on OLD's commit first)"
+# #647: NEW answers 503 without client-v2/dist (git-ignored, never built on a VPS). OLD's live build matches this code.
+stamp() { ron "$1" "cat $APP/client-v2/dist/BUILD_COMMIT 2>/dev/null || true" | tr -d '[:space:]'; }
+[ "$(stamp "$OLD")" = "$o" ] || die "OLD: client-v2/dist is not the build of ${o:0:8}; nothing was stopped"
 ron "$NEW" "test -f $APP/.env && [ \$(stat -c %a $APP/.env) = 600 ]" || die "NEW $APP/.env missing or not chmod 600 (user copies it)"
 # Secret parity without printing: compare hashes of each line. A mismatch = users re-log / direct sockets fail.
 for k in JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET DIRECT_EDGE_SECRET CORS_ORIGIN CANONICAL_ORIGIN DIRECT_SOCKET_URL LISTEN_HOST; do
@@ -50,7 +53,11 @@ if [ "$sd" = yes ]; then
 elif [ "$sd" != no ]; then
   die "NEW: unexpected systemd probe answer '$sd'; nothing was stopped"
 fi
-echo "OK: same code ${o:0:8}, same secrets, NEW idle"
+ron "$OLD" "tar -C $APP/client-v2/dist -cf - ." | ron "$NEW" "set -e; cd $APP/client-v2; rm -rf dist.migrate; mkdir dist.migrate
+  tar -C dist.migrate -xf -; test -f dist.migrate/index.html; rm -rf dist; mv dist.migrate dist" \
+  || die "copying client-v2/dist OLD -> NEW failed; nothing was stopped"
+[ "$(stamp "$NEW")" = "$o" ] || die "NEW: client-v2/dist is not the build of ${o:0:8} after the copy; nothing was stopped"
+echo "OK: same code ${o:0:8} and v2 build, same secrets, NEW idle"
 
 say "1/6 freeze OLD"
 confirm "Stops the app on OLD: every room/game in progress is lost and players are disconnected."

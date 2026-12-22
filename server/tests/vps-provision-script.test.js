@@ -51,3 +51,22 @@ describe('VPS provision.sh cloudflared step (#647)', () => {
     expect(systemctlLog()).toBe('');
   });
 });
+
+describe('VPS provision.sh direct route step (#647 item 5)', () => {
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+
+  // Copied alone to a fresh box, the step's only source for its ops/vps files is the clone.
+  test('runs after the app is cloned', () => {
+    const direct = src.indexOf('\nif [ "$ENABLE_DIRECT" = 1 ]; then\n');
+    expect(direct).toBeGreaterThan(-1);
+    expect(src.indexOf('git clone ')).toBeGreaterThan(-1);
+    expect(src.indexOf('git clone ')).toBeLessThan(direct);
+  });
+
+  test('the README can still cut the block out on its own', () => {
+    const block = execFileSync('sed', ['-n', '/^if \\[ "\\$ENABLE_DIRECT" = 1 \\]; then$/,/^fi$/p', SCRIPT], { encoding: 'utf8' });
+    expect(block).toContain('Caddyfile.template');
+    expect(block.trimEnd().endsWith('\nfi')).toBe(true);
+    execFileSync('bash', ['-n'], { input: block });
+  });
+});

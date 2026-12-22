@@ -92,11 +92,16 @@ else
   ufw allow OpenSSH >/dev/null; ufw --force enable >/dev/null; ufw status | head -5
 fi
 
+step "10 app clone ($BRANCH) + npm ci"
+[ -d "$APP/.git" ] || as_du "git clone -q --branch '$BRANCH' '$REPO_URL' '$APP'"
+as_du "cd '$APP' && git fetch -q origin && git checkout -q '$BRANCH' && git pull -q --ff-only && npm ci --omit=dev --no-audit --no-fund --loglevel=error"
+as_du "mkdir -p '$APP/server/data'"
+
 if [ "$ENABLE_DIRECT" = 1 ]; then
-  step "10 #415 direct route: ufw-cloudfront-sync + Caddy"
+  step "11 #415 direct route: ufw-cloudfront-sync + Caddy"
   : "${ZONE:?ENABLE_DIRECT=1 needs ZONE}" "${ORIGIN_HOST:?ENABLE_DIRECT=1 needs ORIGIN_HOST}"
   SRC=$(cd "$(dirname "$0")" && pwd)
-  [ -f "$SRC/Caddyfile.template" ] || SRC=$APP/ops/vps   # provision.sh copied alone: use the clone (step 11 first)
+  [ -f "$SRC/Caddyfile.template" ] || SRC=$APP/ops/vps   # provision.sh copied alone: use the clone
   if [ "$CONTAINER" != 1 ]; then
     install -m 755 "$SRC/ufw-cloudfront-sync" /usr/local/sbin/ufw-cloudfront-sync
     install -m 644 "$SRC/cron.d-ufw-cloudfront-sync" /etc/cron.d/ufw-cloudfront-sync
@@ -119,11 +124,6 @@ if [ "$ENABLE_DIRECT" = 1 ]; then
     else systemctl stop caddy || true; echo "!! /etc/caddy/cf-token.env missing: user creates it (CF_API_TOKEN=..., chmod 600), then: systemctl enable --now caddy"; fi
   fi
 fi
-
-step "11 app clone ($BRANCH) + npm ci"
-[ -d "$APP/.git" ] || as_du "git clone -q --branch '$BRANCH' '$REPO_URL' '$APP'"
-as_du "cd '$APP' && git fetch -q origin && git checkout -q '$BRANCH' && git pull -q --ff-only && npm ci --omit=dev --no-audit --no-fund --loglevel=error"
-as_du "mkdir -p '$APP/server/data'"
 
 step "12 deploy scripts + backup cron"
 install -m 700 -o "$DU" -g "$DU" "$APP/ops/vps/update-gomoku.sh" "$HOME_DU/update-gomoku.sh"

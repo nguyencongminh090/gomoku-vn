@@ -49,7 +49,10 @@ log "fake .env on both (same dummy secrets), synthetic data on OLD"
 ENV="NODE_ENV=production\nPORT=3000\nJWT_SECRET=dryrun-not-a-secret-$(date +%s)\nCORS_ORIGIN=http://localhost:3000\nLISTEN_HOST=127.0.0.1\n"
 for c in f530-old f530-new; do docker exec -u deploy "$c" bash -c "printf '$ENV' > ~/gomoku-vn/.env && chmod 600 ~/gomoku-vn/.env"; done
 docker exec -u deploy f530-old bash -lc '
-  cd ~/gomoku-vn && pm2 start ops/vps/ecosystem.config.cjs >/dev/null && pm2 save --force >/dev/null
+  cd ~/gomoku-vn
+  # A stand-in for the v2 build, on OLD only: migrate.sh has to carry it to NEW (#647).
+  mkdir -p client-v2/dist && echo "<!doctype html><div id=app></div>" > client-v2/dist/index.html && git rev-parse HEAD > client-v2/dist/BUILD_COMMIT
+  pm2 start ops/vps/ecosystem.config.cjs >/dev/null && pm2 save --force >/dev/null
   for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
   for i in $(seq 1 5); do curl -s -o /dev/null -w "register %{http_code}\n" -H "Origin: http://localhost:3000" -H "Content-Type: application/json" \
     -d "{\"username\":\"dry$i\",\"password\":\"Dryrun-pass-$i\",\"displayName\":\"Dry $i\"}" http://localhost:3000/api/auth/register; done
