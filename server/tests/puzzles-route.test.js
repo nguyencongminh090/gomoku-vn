@@ -265,7 +265,7 @@ describe('solving', () => {
     expect((await solve('solver', [{ x: 6, y: 7 }])).body.correct).toBe(true);
     expect((await solve('solver', ['K8'])).body.correct).toBe(true);        // second accepted answer
     expect((await solve('solver', ['122'])).body.correct).toBe(false);
-    expect((await solve('solver', [{ x: 6, y: 7 }, { x: 10, y: 7 }])).body.correct).toBe(false);
+    expect((await solve('solver', [{ x: 6, y: 7 }, { x: 0, y: 0 }])).body.correct).toBe(false);
   });
 
   it('bad input and missing puzzles are refused; guests cannot solve', async () => {
@@ -595,14 +595,46 @@ describe('#331 engine verdicts: review queue hint + alternative forced wins solv
     ]);
   });
 
-  it('after approval, a forced win that is not stored solves; a non-win or a line past its win does not', async () => {
+  it('after approval, a forced win that is not stored solves; a non-win does not', async () => {
     expect((await call('POST', `/api/puzzles/${id}/review`, 'boss', { decision: 'approve' })).status).toBe(200);
     const solve = (moves) => call('POST', `/api/puzzles/${id}/solve`, 'solver', { moves }).then((r) => r.body.correct);
     expect(await solve([{ x: 4, y: 12 }])).toBe(true);                    // other end of the open three
     expect(await solve([{ x: 6, y: 7 }, { x: 8, y: 12 }])).toBe(true);    // four, forced block, open four
     expect(await solve([{ x: 9, y: 12 }])).toBe(false);                   // quiet move
     expect(await solve([{ x: 6, y: 7 }, { x: 7, y: 7 }])).toBe(false);    // lands on the forced block
-    expect(await solve([{ x: 8, y: 12 }, { x: 9, y: 12 }])).toBe(false);  // moves past the win
+    expect(await solve([{ x: 8, y: 12 }, { x: 9, y: 12 }])).toBe(true);   // open four played out to five (#667)
+    expect(await solve([{ x: 8, y: 12 }, { x: 13, y: 13 }])).toBe(false); // quiet move after the win
+  });
+});
+
+describe('#667 an open four may be finished at either end', () => {
+  // Black D-F8 + H9 H10 to move, White C8. (7,7) forces (8,7); (7,10) then makes an open four on column 8.
+  const stones = [
+    stone(4, 7, 'BLACK'), stone(5, 7, 'BLACK'), stone(6, 7, 'BLACK'), stone(7, 8, 'BLACK'), stone(7, 9, 'BLACK'),
+    stone(3, 7, 'WHITE'), stone(0, 0, 'WHITE'), stone(2, 0, 'WHITE'), stone(4, 0, 'WHITE'), stone(6, 0, 'WHITE'),
+  ];
+  const at = (x, y) => ({ x, y });
+  const win = [at(7, 7), at(7, 10)];
+  let id;
+  beforeAll(async () => {
+    addUser('openfour');
+    id = (await submit('openfour', good({ title: 'Open four', stones, answers: [[...win, at(7, 6)]] }))).body.id;
+    await call('POST', `/api/puzzles/${id}/review`, 'boss', { decision: 'approve' });
+  });
+
+  it.each([
+    ['the stored end', [...win, at(7, 6)], true],
+    ['the other end', [...win, at(7, 11)], true],
+    ['stopping at the open four', win, true],
+    ['a quiet extra move', [...win, at(12, 12)], false],
+    ['the cell White\'s forced block took', [...win, at(8, 7)], false],
+    ['a move after the five', [...win, at(7, 11), at(7, 6)], false],
+  ])('%s', async (name, moves, correct) => {
+    const user = `of-${moves.map((m) => `${m.x}_${m.y}`).join('-')}`; // fresh tries per case
+    addUser(user);
+    const r = await call('POST', `/api/puzzles/${id}/solve`, user, { moves });
+    expect(r.status).toBe(200);
+    expect(r.body.correct).toBe(correct);
   });
 });
 

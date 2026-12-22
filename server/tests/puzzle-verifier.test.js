@@ -4,7 +4,7 @@
  * PuzzleVerifier (#331): forcing-line replay of solver-only answers under each rule, walls and portals.
  */
 
-const { verifyAnswers, MAX_STEPS } = require('../managers/PuzzleVerifier');
+const { verifyAnswers, isForcedWin, MAX_STEPS } = require('../managers/PuzzleVerifier');
 
 const B = (x, y) => ({ x, y, color: 'BLACK' });
 const W = (x, y) => ({ x, y, color: 'WHITE' });
@@ -90,6 +90,23 @@ describe('PuzzleVerifier', () => {
       expect(verify([B(3, 7), B(4, 7), B(5, 7), B(6, 7)], [at(7, 7)], { rule: 'renju' })).toEqual({ status: 'verified', step: 1, reason: 'five' });
       expect(verify([B(2, 7), B(3, 7), B(4, 7), B(6, 7), B(7, 7)], [at(5, 7)], { rule: 'renju' }).reason).toBe('forbidden');
     });
+  });
+
+  it.each(['freestyle', 'standard', 'caro', 'renju'])('%s: isForcedWin accepts either end of an open four, nothing else after it (#667)', (rule) => {
+    const wins = (line) => isForcedWin({ size: 15, rule, toMove: 'BLACK', stones: openThree }, line);
+    expect(wins([at(8, 12)])).toBe(true);
+    expect(wins([at(8, 12), at(4, 12)])).toBe(true);
+    expect(wins([at(8, 12), at(9, 12)])).toBe(true);
+    expect(wins([at(8, 12), at(8, 12)])).toBe(false); // occupied
+    expect(wins([at(8, 12), at(1, 1)])).toBe(false);
+    expect(wins([at(8, 12), at(4, 12), at(9, 12)])).toBe(false);
+  });
+
+  it('isForcedWin refuses any move after a five', () => {
+    const four = [B(3, 7), B(4, 7), B(5, 7), B(6, 7)];
+    const p = { size: 15, rule: 'freestyle', toMove: 'BLACK', stones: four };
+    expect(isForcedWin(p, [at(7, 7)])).toBe(true);
+    expect(isForcedWin(p, [at(7, 7), at(2, 7)])).toBe(false);
   });
 
   it('stops at the step budget across all lines of a puzzle', () => {
