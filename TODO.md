@@ -20,3 +20,4 @@ in the detail file / fix-log).
 - **#654.** Remove the dead `gvn:conn` event dispatched by SocketClient (no listener in v2) `[Model: Haiku]` — [detail](docs/todo/U654-gvn-conn-dead-event.md)
 - **#655.** Replace native confirm()/alert() with the site modal (room, club, replay, puzzle editor, admin) `[Model: Sonnet]` — [detail](docs/todo/U655-native-dialogs.md)
 - **#658.** Desktop Room — Mock B right dock and Focus Mode `[Model: Sonnet]` — [detail](docs/todo/U658-room-right-dock.md)
+- **#668.** Page stays blank after a quick return while another page loads `[Model: Opus]` — [detail](docs/todo/B668-blank-page-quick-return.md)
