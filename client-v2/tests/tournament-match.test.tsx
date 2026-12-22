@@ -83,7 +83,7 @@ vi.mock('../src/v1', async (orig) => {
 const { setLang } = await import('../src/i18n');
 const { navigate, parse, route, tournamentMatchPath, tournamentPath } = await import('../src/router');
 const { connect, disconnect, me, pageForRoute } = await import('../src/socket');
-const { MovedCodec } = await import('../src/v1');
+const { BoardRenderer, MovedCodec } = await import('../src/v1');
 const store = await import('../src/tmatch-store');
 const roomStoreMod = await import('../src/room-store');
 const { default: TournamentMatchPage } = await import('../src/pages/tournament-match');
@@ -742,5 +742,123 @@ describe('#620 phone click-mode switch', () => {
       isPhone.value = false;
       localStorage.removeItem('gomoku_click_mode');
     }
+  });
+});
+
+describe('#669 a lost tmatch:moved2 while the socket stays up', () => {
+  const subscribes = () => h.client.emit.mock.calls.filter((c) => c[0] === 'tmatch:subscribe').length;
+  const opponentTurn = () => makeInit({
+    currentTurn: 'u2',
+    timerSync: { black: 300, white: 300, activeColor: 'white', deadline: Date.now() + 300_000, serverTime: Date.now(), running: true },
+  });
+  const enter = (init: Record<string, unknown>) => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    h.fire('tmatch:init', init);
+    h.client.emit.mockClear();
+  };
+
+  test('the turn watchdog asks for the state again', async () => {
+    enter(opponentTurn());
+    await vi.advanceTimersByTimeAsync(84_000);
+    expect(subscribes()).toBe(1);
+  });
+
+  test('coming back to the tab asks for the state again', () => {
+    enter(opponentTurn());
+    window.dispatchEvent(new Event('focus'));
+    expect(subscribes()).toBe(1);
+  });
+
+  test('the recovered snapshot keeps a pending draw offer', () => {
+    enter(opponentTurn());
+    h.fire('tmatch:draw_offered', { pairingId: 'P1', from: 'u2', fromName: 'Bob' });
+    h.fire('tmatch:init', opponentTurn());
+    expect(store.drawOffer.value).toMatchObject({ from: 'u2' });
+  });
+
+  test('repeats with backoff while nothing changes', async () => {
+    enter(opponentTurn());
+    await vi.advanceTimersByTimeAsync(84_000);
+    await vi.advanceTimersByTimeAsync(82_000);
+    expect(subscribes()).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(subscribes()).toBe(2);
+  });
+
+  test.each([
+    ['my turn', () => makeInit()],
+    ['paused for an absent player', () => ({ ...opponentTurn(), disconnected: [{ playerId: 'u2', playerName: 'Bob', secondsLeft: 60 }] })],
+    ['a viewer', () => ({ ...opponentTurn(), players: [{ userId: 'u3', displayName: 'C', color: 'BLACK' }, { userId: 'u2', displayName: 'Bob', color: 'WHITE' }] })],
+  ] as Array<[string, () => Record<string, unknown>]>)('stays quiet: %s', async (_, init) => {
+    enter(init());
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(subscribes()).toBe(0);
+  });
+
+  test('an ack without a moveCount and no broadcast asks again', async () => {
+    enter(makeInit());
+    render(<TournamentMatchPage />, host);
+    await flush();
+    store.play(7, 7);
+    h.client.acks[0]!.cb(null, { ok: true });
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(subscribes()).toBe(1);
+  });
+
+  test.each([
+    ['the match is over', null],
+    ['the series goes on', { scores: [], seriesComplete: false }],
+  ])('a resync answered after the game ended keeps the result: %s', (_, series) => {
+    enter(opponentTurn());
+    window.dispatchEvent(new Event('focus'));
+    h.fire('tmatch:ended', { pairingId: 'P1', result: { winner: 'u1', reason: 'resign' }, series });
+    h.fire('tmatch:error', { message: 'x', code: 'NO_ACTIVE_MATCH' });
+    expect(route.value.name).toBe('tournament-match');
+    expect(series ? store.seriesTransition.value : store.finalOutcome.value).not.toBeNull();
+  });
+
+  test('a new position drops the old draw offer', () => {
+    enter(opponentTurn());
+    h.fire('tmatch:draw_offered', { pairingId: 'P1', from: 'u2', fromName: 'Bob' });
+    h.fire('tmatch:init', { ...opponentTurn(), moveCount: 1 });
+    expect(store.drawOffer.value).toBeNull();
+  });
+
+  test('in an opening, the watchdog waits on the other player only', async () => {
+    const swap2 = { enabled: true, rule: 'swap2', openingPhase: 'place3', firstPlayerId: 'u2', secondPlayerId: 'u1', colorsAssigned: false };
+    enter({ ...opponentTurn(), swap2 });
+    await vi.advanceTimersByTimeAsync(84_000);
+    expect(subscribes()).toBe(1);
+    h.fire('tmatch:swap2_state', { pairingId: 'P1', currentTurn: 'u1', openingPhase: 'choose' });
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(subscribes()).toBe(1);
+  });
+
+  test('a move drops the draw offer, and a later resync does not bring it back', () => {
+    enter(opponentTurn());
+    h.fire('tmatch:draw_offered', { pairingId: 'P1', from: 'u2', fromName: 'Bob' });
+    h.fire('tmatch:moved2', encode({
+      x: 7, y: 7, color: 'WHITE', nextTurn: 'u1', moveCount: 1, gameOver: false, result: null,
+      timer: { black: 300, white: 299 },
+      timerSync: { black: 300, white: 299, activeColor: 'black', deadline: Date.now() + 300_000, serverTime: Date.now(), running: true },
+    }));
+    expect(store.drawOffer.value).toBeNull();
+    h.fire('tmatch:init', { ...opponentTurn(), currentTurn: 'u1', moveCount: 1 });
+    expect(store.drawOffer.value).toBeNull();
+  });
+
+  test.each([
+    ['place3', 'WHITE'],
+    ['choose', null],
+  ])('a resync into opening phase %s leaves the preview colour %s', async (openingPhase, colour) => {
+    const swap2 = { enabled: true, rule: 'swap2', openingPhase: 'place3', firstPlayerId: 'u1', secondPlayerId: 'u2', colorsAssigned: false };
+    const setState = vi.spyOn(BoardRenderer.prototype as any, 'setState');
+    enter(makeInit({ swap2 }));
+    render(<TournamentMatchPage />, host);
+    await flush();
+    h.fire('tmatch:swap2_state', { pairingId: 'P1', currentTurn: 'u1', openingPhase: 'place3', nextColor: 'WHITE' });
+    window.dispatchEvent(new Event('focus'));
+    h.fire('tmatch:init', makeInit({ swap2: { ...swap2, openingPhase } }));
+    expect((setState.mock.calls.at(-1)![0] as any).myColor).toBe(colour);
   });
 });

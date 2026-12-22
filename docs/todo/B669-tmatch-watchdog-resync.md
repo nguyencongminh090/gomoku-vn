@@ -1,5 +1,5 @@
 # B669 — Tournament match has no turn/confirm watchdog and no return-to-tab resync
-**Status:** OPEN
+**Status:** ✅ FIXED
 **Area:** `client-v2/src/tmatch-store.ts`, `client-v2/tests/tournament-match.test.tsx`, `e2e/`
 **From:** docs/skills refresh 2026-12-22 (code reading, **not reproduced**)   **Depends:** —
 
