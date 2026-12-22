@@ -1,5 +1,5 @@
 # U654 — Remove the dead `gvn:conn` event
-**Status:** ✅ DONE 2026-12-22 (3 dispatches removed; client vitest + npm test pass), uncommitted
+**Status:** ✅ DONE 2026-12-22 (3 dispatches removed; client vitest + npm test pass)
 **Area:** client-v2/src/shared/js/socket-client.js (lines ~40, 325, 910), client-v2/src/shared/js/session.js
 **From:** connection-banner restyle audit, 2026-12-19   **Depends:** —
 

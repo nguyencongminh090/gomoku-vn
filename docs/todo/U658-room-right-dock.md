@@ -1,5 +1,5 @@
 # U658 — Desktop Room right dock and Focus Mode
-**Status:** OPEN. Built on `ui/room-right-dock` 2026-12-21, waiting for the user's live review before merge.
+**Status:** ✅ CLOSED 2026-12-22 (merged to dev; closed by owner)
 **Area:** client-v2/src/pages/room.tsx, desktop Room CSS, room-extras.tsx, room-keyboard.ts, client-v2/tests, e2e
 **From:** [Approved Mock B](../../room-desktop-mockup.html), [plan](../../features/room-right-dock/planning.md), 2026-12-21   **Depends:** —
 
