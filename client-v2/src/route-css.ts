@@ -3,6 +3,8 @@
  * visited page loaded stays in the document, so after home → profile, home's rules restyle profile (#604 Trap).
  * server/v2/shell.js writes the route → CSS files map (dist/shell.json) into #v2-route-css; on each route this turns
  * off every route sheet the current route does not use. main.tsx's own sheets are in no route list: always on.
+ * Off = media="not all", never link.disabled: a sheet disabled while it downloads fires `load` but stays unapplied after
+ * disabled = false (Chromium, WebKit), so leaving a page before its CSS arrived left that page unstyled on return.
  * Dev server (no map, <style> tags) and jsdom: no-op.
  */
 type CssMap = Record<string, string[]>;
@@ -28,8 +30,8 @@ function apply(): void {
   for (const l of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
     const f = fileOf(l.getAttribute('href') || '');
     if (!all.has(f)) continue;
-    const off = !own.has(f);
-    if (l.disabled !== off) l.disabled = off;
+    const media = own.has(f) ? '' : 'not all';
+    if (l.media !== media) l.media = media;
   }
 }
 

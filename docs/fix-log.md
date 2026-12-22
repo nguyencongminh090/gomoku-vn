@@ -577,3 +577,4 @@
 | 2026-12-21 11:40 | #659 Use the same silhouette for missing and failed player photos across views | [detail](fix-log/2026-12-21-player-avatar-fallback.md) |
 | 2026-12-22 02:24 | #665 Use Gomoku in the English desktop Home invitation | [detail](fix-log/2026-12-22-home-english-gomoku.md) |
 | 2026-12-22 08:37 | #667 Puzzle answers may finish an open four at either end | [detail](fix-log/2026-12-22-puzzle-open-four-other-end.md) |
+| 2026-12-22 08:55 | Page CSS left mid-download is applied on return (media instead of link.disabled) | [detail](fix-log/2026-12-22-route-css-inflight.md) |
