@@ -30,16 +30,17 @@ Precedents: `fix/tournament-match-board-size` (code-only-on-dev), `fix/auth-cach
   Only genuinely competing candidates for the *same* screen (`ui/style_a` vs `ui/style_b`) get
   separate branches. (Precedent 2026-08-12: `ui/zen-minimal` + `ui/room-zen-drawer` were the same
   direction split by screen — neither branch alone was a coherent product until merged together.)
-- Backend (`server/`) and the board/stones design (`client/js/board.js`, board-specific rules in
-  `client/css/game.css`) are locked on every `ui/*` branch — see `design-workflow` skill for the
-  full staged process these branches are produced by.
+- Backend (`server/`) and the board/stones design (`client-v2/src/shared/js/board.js`, the board rules in
+  `client-v2/src/shared/css/game.css` and `room-arena.css`) are locked on every `ui/*` branch, except the static
+  nav/heading/landing markup in `server/v2/shell.js`, which must match `client-v2` — see
+  `design-workflow` skill for the full staged process these branches are produced by.
 - No `ui/*` branch merges into `dev` on its own; wait for the user to pick a winner, then merge only
   that branch and delete every candidate from that round (winner included).
 
 ## One commit per fix/feature-merge, regular merge commits only
 
 Implement the change + its kept unit test(s) + its `docs/fix-log.md` row (fixes only) together, one
-commit, after `npm test` passes. Merge with a regular merge commit — never squash or rebase — so the
+commit, after the full gate passes (`.claude/rules/testing.md` § Tests: jest **and** the client-v2 build + vitest). Merge with a regular merge commit — never squash or rebase — so the
 branch stays traceable. Delete the branch after merging unless told to keep it.
 
 ## `main` is branch-protected
@@ -56,7 +57,7 @@ files) can go straight to `main` — they don't need branch isolation.
 
 `dev` and `main` silently diverge if a fix lands on only one. Immediately after merging a `fix/*`
 into `main`, also merge it into `dev` (`git checkout dev && git merge fix/<slug>`). This includes
-re-running `node scripts/cache-bust.js --write` if the fix touched `client/` (hashes are recomputed from
+re-running `node scripts/cache-bust.js --write` if the fix touched `public/`, `standalone/` or `client-v2/src/shared/` (hashes are recomputed from
 `dev`'s content; commit any rewritten refs in the merge).
 
 If divergence is only caught later at a checkpoint merge, it's mechanical to resolve, not risky:
@@ -67,7 +68,7 @@ If divergence is only caught later at a checkpoint merge, it's mechanical to res
   the losing side's unique rows in chronological order by timestamp.
 - Test-file conflicts: keep whichever side added new cases — usually both did; keep both, never let
   conflict resolution silently drop a kept test.
-- Always re-run `npm test` after resolving, before committing the merge.
+- Always re-run the full gate after resolving, before committing the merge.
 
 This applies regardless of merge direction — including the reverse order (merge into `dev` first,
 open the `main` PR after), which the user may explicitly ask for instead of the default.
@@ -95,7 +96,19 @@ step of a revert → test → re-revert cycle — reverted bytes get their old h
 against the live server before concluding it's a caching issue at all — that isolates server/file
 layer from browser layer in one command. If a revert/re-revert is underway, say so plainly.
 
+## Public repo: what may never enter a commit
+
+GitHub serves this repo to anyone. No VPS/home IP, origin hostname, CloudFront ID, key, `.db`/`.bak` or password CSV in code, docs,
+**tests or fixtures** (use documentation ranges like `203.0.113.x`). `scripts/secret-scan.js` runs in the pre-commit hook; when it blocks, fix
+the content; `--no-verify` only for a proven false positive, with the reason in the commit message. On a branch off `main` the script may be missing: borrow it from `dev` for the commit.
+After a redaction, scan **every** public address in the tree, not the one you expect (2026-12-17: a second address was missed that way).
+A pushed secret is burnt: rotate it; rewriting history is the owner's call.
+Never push a local branch or tag created before 2026-12-17; ask the owner first.
+
 ## Concurrent sessions: check `git stash list` before assuming lost work
+
+Prevent it: in the shared checkout stage files by name (never `git add -A`: it has swept another session's edits into a merge), check
+`git status` for files that are not yours, and never keep uncommitted work in a worktree under `/tmp` (one was wiped).
 
 Another Claude Code session may be running against this repo in its own `git worktree`; setting one
 up briefly touches this checkout's `HEAD` and can stash (not destroy) a session's uncommitted edits

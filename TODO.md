@@ -17,3 +17,4 @@ in the detail file / fix-log).
 - **#646.** Clean up the Accuracy Check panel: no " · " joins, less text, no Run button in the result view `[Model: Opus]` — [detail](docs/todo/U646-accuracy-panel-ui.md)
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
+- **#669.** Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms (#154) `[Model: Sonnet]` — [detail](docs/todo/B669-tmatch-watchdog-resync.md)

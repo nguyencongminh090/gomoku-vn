@@ -14,7 +14,7 @@ date: 2026-10-12
 
 1. **No joined meta strings.** Never build `a · b · c` (or `a - b`, `a | b`) in JS. Pass segments as an
    array; render each as its own `<span>` and space them with CSS `gap` (flex, wrap). Reference:
-   `row()` + `.hrow__meta` in `client/js/lobby-home.js` / `client/css/shell.css`.
+   `.hrow__meta` in `client-v2/src/pages/home-screen.tsx` / `client-v2/src/shared/css/shell.css`.
 2. **Never padding 0 / edge-flush content.** Rows get real padding on the 4px scale (ticket: `12px 16px`),
    a raised surface + radius, and 8px between tickets instead of hairlines. Empty-state blocks share the
    same horizontal padding so they align with tickets.

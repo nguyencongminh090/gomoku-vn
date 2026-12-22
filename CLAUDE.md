@@ -1,12 +1,12 @@
 # gomoku-vn — agent rules
 
-Node/Express + socket.io + SQLite server (`server/`), client (`client-v2/` React SPA, Vite build → `client-v2/dist`; `public/` static assets). Loaded by Claude Code and by Codex/Antigravity through `AGENTS.md`, so this file holds **hard rules
+Node/Express + socket.io + SQLite server (`server/`), client (`client-v2/` Preact SPA, Vite build → `client-v2/dist`; `public/` static assets). Loaded by Claude Code and by Codex/Antigravity through `AGENTS.md`, so this file holds **hard rules
 and pointers only**. Claude Code loads path-scoped rules from `.claude/rules/`. In Codex and Antigravity, check
 the rule files' `paths` frontmatter and read the matching rules before editing. Load skills on demand.
 
 ## Commands
-`npm test` (server+client jsdom, ~11 s) · `npx jest <file>` while iterating · `npm run test:e2e`
-(read `playwright-e2e-safety` first) · `node scripts/cache-bust.js [--write]` · `node scripts/track.js …`
+`npm test` = root jest only (server + `standalone/`), **not** client-v2 · `npm --prefix client-v2 test` (vitest) + `npm --prefix client-v2 run build`
+(tsc + Vite) · `npx jest <file>` while iterating · full gate → `.claude/rules/testing.md` · `npm run test:e2e` (read `playwright-e2e-safety` first) · `node scripts/cache-bust.js [--write]` · `node scripts/track.js …`
 UI audit: skill `ux-audit`, site settings (URL, auth, pages, allowlist) in `.audit/README.md`.
 Environments: **production = `play3cr.win` on the VPS** (real DB). `dev.play3cr.win` = the app on the PC, stale DB, **test only** — never serves real users. → skill `vps-deploy`.
 
@@ -27,7 +27,7 @@ Environments: **production = `play3cr.win` on the VPS** (real DB). `dev.play3cr.
    on `dev` the same session. → `git-workflow` skill
 7. **Feature "done"** needs backend tests + jsdom + a real-browser pass; **UI redesign** goes through
    `design-workflow`; **e2e/Playwright** through `playwright-e2e-safety`. Clock work (`TimerManager`,
-   `room-socket`, `game-ui`, `timer-sync-core`, `standalone/js/diag/**`) → `.claude/rules/diagnostic-page-sync.md`.
+   `client-v2/src/clock.ts`, the move ack in `room-store`/`tmatch-store`, `timer-sync-core`, `standalone/js/diag/**`) → `.claude/rules/diagnostic-page-sync.md`.
 8. **Ambiguous prompt** (no item id / file / behaviour to act on): ask one question with concrete
    options before acting. Use `prompt-architect` for explicit requests to improve a prompt.
    Already-clear short prompts ("run tests", "yes", "continue", "Do #B170") just execute.
@@ -46,7 +46,7 @@ Precedence: this file, `.claude/rules/*` and user instructions > knowledge notes
 - **Never Read** `TODO.md`/`instruction.md`/`DONE.md`/`docs/fix-log.md`/`docs/archive/*` whole — use
   `scripts/track.js`. Never Read `package-lock.json`, `dist/`, `node_modules/`, `test-results/`, `docs/*.json`.
 - **Don't re-derive:** facts already in this conversation, or settled in a detail file, are not re-checked.
-- **Run narrow, summarize loud failures only:** `npx jest <file>` while iterating, full `npm test` once
+- **Run narrow, summarize loud failures only:** `npx jest <file>` / `npx vitest run <file>` (in `client-v2/`) while iterating, the full gate once
   before commit; pipe long output through `| tail -30`. Don't start servers/browsers unless the task
   needs a real-browser pass.
 - **Subagents cost a cold start** (re-reading context). Use `Explore` only for sweeps that would take

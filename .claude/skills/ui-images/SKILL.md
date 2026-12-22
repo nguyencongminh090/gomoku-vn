@@ -54,4 +54,4 @@ Copy this checklist into your reply and tick it off:
 
 ## gomoku-vn overrides
 
-Project rules in `CLAUDE.md` win. Save images under `client/` (not `public/`), never hotlink, and after any `client/` edit run `node scripts/cache-bust.js --write`. Avatars/images must display the same on every page (`.claude/rules/consistency.md`). Needs `PEXELS_API_KEY`/`PIXABAY_API_KEY`; only run when the user asks for photos.
+Project rules in `CLAUDE.md` win. Save images under `public/assets/photos/` (or `client-v2/src/shared/assets/photos/` when only v2 CSS uses them), never hotlink, then run `node scripts/cache-bust.js --write`. Avatars/images must display the same on every page (`.claude/rules/consistency.md`). Needs `PEXELS_API_KEY`/`PIXABAY_API_KEY`; only run when the user asks for photos.

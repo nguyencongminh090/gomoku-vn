@@ -13,14 +13,14 @@ Secrets (JWT, Google keys, tokens, passphrases): **the user enters them; never p
 
 ## Rules
 - Prod is outward-facing: **get the user's explicit go before the restart.** Restart drops every in-memory room/game and
-  disconnects live players. Say so in the ask. "-y" only after that go.
+  disconnects live players. Say so in the ask. "-y" only after that go. Starting the Actions workflow (§2) **is** the restart: same go needed.
 - VPS pulls from GitHub → code must be on `origin/dev` first. Never edit files on the VPS tree (the script refuses a dirty tree).
 - PC and VPS must never both serve real users (two DBs). Only `dev.play3cr.win` points at the PC.
 - Never `pkill -f` a pattern that appears in your own command.
 
 ## 1. Preflight (local)
-1. `git status -sb` on `dev`, nothing the deploy depends on uncommitted; `npm test` green; `node scripts/cache-bust.js` prints OK if `client/` changed.
-2. Pushed? `git push origin dev` (ask if not already authorised).
+1. `git status -sb` on `dev`, nothing the deploy depends on uncommitted; the full gate green (`.claude/rules/testing.md` § Tests).
+2. Pushed? `git push origin dev` (ask if not already authorised). CI on that exact commit green: `gh run list --workflow ci.yml --branch dev --limit 3`.
 3. Schema change in the diff (`server/db/migrations/`)? Migrations run forward at startup and a code rollback does NOT undo them →
    the change must work with old and new code (note `data-schema-evolution`); a pre-deploy backup is taken by the script.
 4. New/changed env var? Edit the VPS `.env` (step 4) **before** the restart so one restart applies both.
@@ -28,10 +28,16 @@ Secrets (JWT, Google keys, tokens, passphrases): **the user enters them; never p
 6. `npm audit --omit=dev` (#529): a new high/critical in a runtime dep with a non-breaking fix → `npm audit fix` on a `fix/*` branch first, or note why it can wait. Record only actionable items.
 
 ## 2. Deploy
-v2 SPA changed or not (v2 is always served at `/`, #638): first `ops/vps/push-v2-dist.sh` on the PC (clean tree at the VPS upstream tip); `update-gomoku.sh` refuses a missing/mismatched build before touching anything.
+**A. GitHub Actions (default, #648):** deploys the `origin/dev` tip with the same two scripts, then runs `ws-check`. It refuses without a green CI run
+on that commit. After the owner says deploy: `gh workflow run deploy.yml --ref main -f confirm=deploy`, then `gh run watch <id>`. No Approve step follows.
+`deploy.yml` runs from `main`: a change to it needs a PR there. Its logs are public: never add raw remote output. Rollback stays by hand (§5).
+Setup and secrets: `ops/vps/README.md` § Deploy from GitHub Actions.
+
+**B. From the PC (Actions unavailable, or a step needs the box):** v2 SPA changed or not (v2 is always served at `/`, #638): first `ops/vps/push-v2-dist.sh` on the PC (clean tree at the VPS upstream tip); `update-gomoku.sh` refuses a missing/mismatched build before touching anything.
 `ssh deploy@$VPS '~/update-gomoku.sh'` (prompts) or `… -y` after the user's go. It: lock → refuse dirty tree → `~/backup-gomoku.sh`
 → `git pull --ff-only` → `npm ci --omit=dev` only if package*.json changed → `pm2 restart gomoku --update-env` → GET `/` = 200 (retries) + log tail.
 No new commits = exits after the backup with no restart. On any failure it stops and prints the rollback command.
+Batch ssh calls into one session (`ControlMaster`): the box rate-limits new ssh connections.
 
 ## 3. Verify (prod, public URL — not just localhost)
 - `curl -s -o /dev/null -w '%{http_code}' https://play3cr.win/` = 200; `POST /api/auth/guest` = 200.
@@ -50,7 +56,10 @@ Back up first (`cp -p .env .env.bak-<why>`), edit only the needed lines, keep ch
 Secrets: have the user run the one-liner (`grep … | ssh … 'cat >> .env'`) or paste themselves; confirm with `grep -c`, never `cat`.
 
 ## 5. Rollback
-Code: the failed script printed it: `cd ~/gomoku-vn && git reset --hard <OLD> && npm ci --omit=dev && pm2 restart gomoku`; re-verify (§3).
+Code: run the exact command `update-gomoku.sh` printed. Server and client go back **together**: `cd ~/gomoku-vn && git reset --hard <OLD> &&
+npm ci --omit=dev && rm -rf client-v2/dist && mv client-v2/dist.prev client-v2/dist && pm2 restart gomoku`. The two `dist` steps apply only when
+that deploy swapped a build in: check that the stamp of `dist.prev` is `<OLD>` first. Only one previous build is kept, and the scripts
+accept only the upstream tip: to go further back, `git revert` on `dev` and deploy normally (§2). Then re-verify (§3), including that the `X-V2-Build` header is `<OLD>`.
 DB only if a migration/data change broke it: `pm2 stop gomoku`, restore the newest good `~/backups/gomoku-*.db.gz`
 (`gunzip -c … > server/db/gomoku.db`, remove `-wal`/`-shm`), `integrity_check`, start. Restoring loses everything written since that backup — ask first.
 Domain move rollback = flip the CNAME back to the previous tunnel target (§7).
@@ -74,3 +83,11 @@ add the origin to `CORS_ORIGIN` + restart if it serves the app → 20× curl loo
 `rsync -a server/engine-files/<hex12> deploy@$VPS:~/gomoku-vn/server/engine-files/` → VPS `.env` (§4): `ENGINE_FILES_DIR=/home/deploy/gomoku-vn/server/engine-files`,
 `ENGINE_LEASES_ENABLED=true`, optional `ENGINE_BUILD_ID=<hex12>` → restart (user's go). A new build = new hash dir; rsync it, switch `ENGINE_BUILD_ID`, restart; delete the old dir later.
 The build is private GPL code: `ENGINE_OWNER_IDS=<user id,…>` must list only the owner's own accounts (empty = nobody gets it, whatever their role). Anyone else who receives the WASM is owed its source. See `features/rapfi-engine/accuracy-requests.md`.
+
+## 9. Editing the box scripts (`ops/vps/*.sh`)
+- `set -o pipefail` + `cmd | head` = SIGPIPE 141 ends the script half way (#599: code pulled, no restart). Limit inside the command (`git log -20`).
+- Every check that can fail runs **before** the step that stops the old app or box (#647: `migrate.sh` stopped OLD, then aborted).
+- pm2 must run under its systemd unit (`pm2-deploy.service`), not an ssh login scope, or a reboot kills the app before the drain (#647).
+- Root never reads or runs a file from the `deploy`-owned clone (#647): copy the kit to `/root` or clone into a root-owned temp dir.
+- A new data directory must be added to `backup-gomoku.sh` and the PC pull's retention list (#531: club images were never backed up).
+- Tests: `npx jest server/tests/vps-`; `ops/vps/dryrun/run.sh` runs the move in containers. State what only a real box can prove.

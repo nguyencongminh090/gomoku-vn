@@ -5,7 +5,7 @@ paths:
 ---
 # Reasoning with knowledge (three steps, stop at first hit)
 Hard / size-L decisions: use skill `deep-reasoning` (this file is its lookup step).
-documented note instead of habit — in this order, stop at the first hit:
+Ground the decision in a documented note instead of habit — in this order, stop at the first hit:
 1. **Inline** — `docs/knowledge/INDEX.md` (one line per note; read the index, then ONLY the matched note).
    Holds what we use most: project-specific lessons + copied generic notes (each carries its `source:` path).
 2. **Reference** — same index lists rare/related SKILLS_TREE notes as **path only** (not copied). Read in place.
@@ -17,6 +17,9 @@ documented note instead of habit — in this order, stop at the first hit:
 - **Promote or reference:** a note used a 2nd time, or central to this codebase → copy into `docs/knowledge/`
   (keep frontmatter, add `source:` + date) and register it. Rare/one-off → add only a reference row
   (path + one-line "use when") to the index. Never copy whole domains; never edit the SKILLS_TREE original.
+- **Staleness:** a note is a claim about the code on its `last_reviewed` date. If it names a file or symbol that no longer exists, trust the code and
+  fix the note in the same task. Deleting or moving a layer (as #638 did with v1 `client/`) includes `rg`-ing its paths in `docs/knowledge/`,
+  `.claude/rules/`, `.claude/skills/` and `.audit/`.
 - **Precedence:** this CLAUDE.md, `.claude/rules/*`, and user instructions > knowledge notes (generic).
   Cite the note path in the fix-log / todo `Reasoning` when it drove the conclusion.
 - Skills: SKILLS_TREE skills are copied into `.claude/skills/` only on request (`find --copy <dest> --pick …`).

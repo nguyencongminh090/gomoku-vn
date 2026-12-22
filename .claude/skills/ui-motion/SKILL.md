@@ -62,4 +62,4 @@ Copy this checklist into your reply and tick it off:
 
 ## gomoku-vn overrides
 
-Project rules in `CLAUDE.md` win. Never animate the board/stones (use `design-workflow` rules) and do not touch clock code (`TimerManager`, `room-socket`, `game-ui`, `client/js/diag/**`) without `.claude/rules/diagnostic-page-sync.md`. After any `client/` edit run `node scripts/cache-bust.js --write`. A whole-screen redesign request goes to `design-workflow` first.
+Project rules in `CLAUDE.md` win. Never animate the board/stones (use `design-workflow` rules) and do not touch clock code (`TimerManager`, `client-v2/src/clock.ts`, `standalone/js/diag/**`) without `.claude/rules/diagnostic-page-sync.md`. After any `public/`, `standalone/` or `client-v2/src/shared/` edit run `node scripts/cache-bust.js --write`. A whole-screen redesign request goes to `design-workflow` first.

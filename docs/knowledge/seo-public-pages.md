@@ -6,14 +6,14 @@ Adding or changing `<title>`/`og:*`/canonical/robots/JSON-LD, sitemap entries, o
 
 ## Rules (decided for this app)
 - Preview bots don't run JS → meta must be in the first HTML. Inject server-side into a marked
-  `<head>` block of `client/*.html`; no SSR framework, no headless Chromium (VPS RAM).
+  `<head>` block of `server/seo/templates/*.html`; no SSR framework, no headless Chromium (VPS RAM).
 - Server meta follows the **same visibility rule as the logged-out API** for that entity; never
   reveal more than a logged-out visitor can see. Missing/hidden → generic meta + `noindex`.
 - OG requires `og:title`, `og:type`, `og:image` (absolute https), `og:url` (= canonical).
 - JSON-LD only for content visible on the page, built from the same row as the meta.
 - Per-entity OG PNG: `sharp` SVG→PNG, disk cache, URL carries a content hash `v` (FB/Zalo cache per URL).
-- One canonical form per page (#614, `server/seo/urls.js`): clean paths only (#638 retired the `V2_ROOT` switch; `.html` 301s to them); link
-  new canonicals through `pagePath()`. Redirects tied to a flag are `no-store`.
+- One canonical form per page (#614, `server/seo/urls.js`): clean paths only; `.html` names 301 to them through
+  `HTML_TO_CLEAN`, so a new page needs its entry there. Redirects tied to a flag are `no-store`.
 - A missing or logged-out-hidden entity answers 404; a DB error does not.
 - Escape every injected value; test with `"><script>` names.
 - Two replay sources (`games`, tournament games via `?source=tournament`) — key everything by (source, id).
@@ -25,7 +25,7 @@ Adding or changing `<title>`/`og:*`/canonical/robots/JSON-LD, sitemap entries, o
 ## Keywords and title pattern (#548, 2026-12-05 — provisional)
 Pattern: `<keyword phrase> — Play3CR` (entity: `<name> — <kind keyword> — Play3CR`), title ≤ 60,
 description ≤ 160 and contains "cờ caro". Templates: `server/seo/page-meta.js` (`TITLE_SUFFIX`),
-static `client/*.html`, i18n keys `*.title` / `seo.title_*`. The served title wins in its own language
+static `server/seo/templates/*.html`, i18n keys `*.title` / `seo.title_*`. The served title wins in its own language
 (`keepsServerTitle()` in i18n.js); the client only retitles when the reader switched language.
 
 | Page | vi primary (secondary) | en primary (secondary) |

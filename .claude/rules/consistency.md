@@ -13,13 +13,20 @@ The same entity (user avatar, club avatar/banner, display name, rating, badge…
 identically on every page and match the database + file store. Never a per-page variant.
 
 ## Display sync (avatar & co.)
-- Render avatars ONLY via `window.PlatformShell.avatar(url, name, cls, opts)`. No hand-built `<img>`
-  / initials / colour fallback in a page file.
+- Render avatars ONLY via `<Avatar>` (`client-v2/src/ui-base.tsx`; `club` for club tiles) or `<RankAvatar>`; HTML-string renderers use
+  `avatarHtml()` from `player-avatar.tsx`. Players fall back to one silhouette (#659), clubs to initials. No hand-built `<img>` in a page file.
+- One look = one class: a notice, pill, dialog or button copies the shared component, never its CSS. After restyling one, `rg` its siblings
+  (the status pill look reached the other notices only after two more reports, 2026-12-19 → 21).
 - A new page or widget showing a user/club must reuse the same fields (`avatarUrl`, `displayName`) — add it
   to the shared payload builder, not a page-local query.
 - Avatar URL = `/api/profile/avatar/<id>.webp?v=<avatar_v>`; club = `<clubId>-<kind>.webp` + `avatar_v`/`banner_v`.
   The `?v=` is the cache-buster: any change MUST bump it so every page refetches.
 - Live pages (lobby, room, chat, friends) must update on avatar change, not only after reload.
+
+## Room ↔ tournament match are twins
+`room-store.ts` / `pages/room.tsx` and `tmatch-store.ts` / `pages/tournament-match.tsx` (server: `GameHandler` and `TournamentMatchHandler`) implement
+the same behaviour separately. A fix or feature on one side: check the other in the same task and say which way it went. One-sided
+fixes that had to be redone for matches: #609 → #610 (Back lock), #620 (click mode), #472 (resubscribe after restart), #473 (avatars).
 
 ## Data sync (DB ↔ files)
 - Upload / replace / remove / staff-removal / account delete: DB column (`avatar_v`, `banner_v`) and the

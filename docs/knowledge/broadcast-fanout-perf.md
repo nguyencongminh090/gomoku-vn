@@ -16,16 +16,16 @@ Per-event cost grows with rooms x viewers x event rate. Each broadcast was first
 ## Facts and rules
 1. Diff at flush time from live state, not at call sites. `broadcastLobbyUpdate` (`server/socket/state.js`) diffs the room list against a per-io baseline and emits `lobby:patch { upserts, removed }`; `sendLobbySnapshot` seeds a subscriber (`lobby:subscribe`). Call sites never describe changes.
 2. Client applies removals before upserts; both operations are idempotent so a snapshot overlapping a patch is safe.
-3. `lobby:patch` is applied in place by `applyLobbyPatch()` in `client/js/lobby.js` (matches `data-room-id`, only falls back to full render when the list crosses empty/non-empty). Full `renderRoomList()` stays for `lobby:update`, `langchange`, `uimodechange` (#117).
-4. `room:updated` uses `RoomManager.serializeRoomUpdate(room)` (no `settings`); only the `room:settings` handler sends full settings. The client MERGES (`Object.assign({}, st.roomData, data)`), because `room-ui.js`/`game-ui.js` read `roomData.settings` without optional chaining. A test sweeps `server/socket/` and pins the emit-site count; update it when adding emits.
+3. `lobby:patch` is applied in place by `onPatch()` in `client-v2/src/shared/js/rooms-h.js` (matches `data-room-id`; full render only when the list crosses empty/non-empty). Full render stays for `lobby:update` (#117).
+4. `room:updated` uses `RoomManager.serializeRoomUpdate(room)` (no `settings`); only the `room:settings` handler sends full settings. The client MERGES it into `room.value` (`room-store.ts`): replacing would drop `settings`. A test sweeps `server/socket/` and pins the emit-site count; update it when adding emits.
 5. `broadcastRoomUpdate()` is debounced per room: `ROOM_UPDATE_DEBOUNCE_MS = 80`, flush re-reads the live room via `roomManager.getRoom`, and `settings` is OR-ed across a burst (#22). Kept universal rather than per call site.
-6. Timer traffic: `timer:sync` is emitted only at discontinuities (start, Swap2 resolution, bonus time, pause, resume, rejoin payloads). A turn switch rides inside `game:moved` as `timerSync`. Server `onTick` in `GameHandler` is a no-op; clients tick locally from `deadline` (see `server-client-clock-sync.md`). Do not reintroduce a per-second room broadcast.
+6. Timer traffic: `timer:sync` is emitted only at discontinuities (start, Swap2 resolution, bonus time, pause, resume, rejoin payloads). A turn switch rides inside `game:moved2` as `timerSync`. Server `onTick` in `GameHandler` is a no-op; clients tick locally from `deadline` (see `server-client-clock-sync.md`). Do not reintroduce a per-second room broadcast.
 7. `lobby:online_users`: `ONLINE_USERS_DEBOUNCE_MS = 1_500` (raised from 300; still a full list, delta form was deliberately not done). `LOBBY_UPDATE_DEBOUNCE_MS = 300`. Tests reference the exported constant, never hard-coded ms.
 8. Tournament: `tournament:updated` sends `entries` as `{ upserts, removed }` via `_diffTournamentEntries` (snapshots keyed per tournament); register/unregister go through `_queueTournamentDetailUpdate` (`setImmediate` coalescing). Start/complete/cancel still broadcast directly (rare events).
 9. Do not re-fetch after an action whose broadcast already carries the data (#82 removed a redundant `tournament:get` after register/unregister).
 10. `broadcastLiveMatchesUpdate` coalesces (`_liveMatchesUpdateTimer`) and skips when the JSON equals `_lastLiveMatchesBroadcast`; it stays a full list because it is capped (`MAX_LIVE_MATCHES`, 20 rows).
 11. Tournament game history is paginated: `getTournamentGames(id, limit, offset)` + `getTournamentGameCount`, route caps `limit` at 50 (#84).
-12. Capacity: the apparent ~3000-4000 player ceiling was the Node `server.listen` backlog (default 511, `ListenOverflows`); fixed with `LISTEN_BACKLOG` (default 4096, `server/config.js`) -> 4000 connecting players 100% clean on default transport. Websocket-first transport was measured as a second fix; not applied in that entry, but `client/js/socket-client.js` now sets `transports: ['websocket', 'polling']` (verified 2026-10-09).
+12. Capacity: the apparent ~3000-4000 player ceiling was the Node `server.listen` backlog (default 511, `ListenOverflows`); fixed with `LISTEN_BACKLOG` (default 4096, `server/config.js`) -> 4000 connecting players 100% clean on default transport. Websocket-first transport was measured as a second fix; not applied in that entry, but `socket-client.js` now sets `transports: ['websocket', 'polling']`.
 13. Profiling with `node --cpu-prof` itself dropped a 6000-player run from ~100% to 97.6%. Never use one run as both the official success-rate measurement and the profiler capture. The ~8000 boundary was left unexplained (no non-perturbing profiler available).
 
 14. Lobby flush is O(changed rooms) (#380): `broadcastLobbyUpdate(io, roomId)` names the room (the #364 board throttle is gone with `moves`, #439), the diff still reads live state at flush. No id → full pass; a full pass also runs ≤ every `LOBBY_FULL_RECONCILE_MS` (30 s). Always pass the room id at a new call site.
@@ -36,7 +36,7 @@ Per-event cost grows with rooms x viewers x event rate. Each broadcast was first
 | Symptom | Real cause | Fix |
 |---|---|---|
 | Connection failures at ~4000 players | listen backlog 511 | `LISTEN_BACKLOG` |
-| Lobby list re-animates / slow with many rooms | patch handler re-rendered whole list | in-place `applyLobbyPatch` |
+| Lobby list re-animates / slow with many rooms | patch handler re-rendered whole list | in-place `onPatch()` (rule 3) |
 | Join bursts flood `room:updated` | many call sites firing per join | 80 ms per-room debounce |
 | Capacity numbers 73-86% | profiler overhead in the measured run | separate measurement and profile runs |
 

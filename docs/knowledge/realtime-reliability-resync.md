@@ -1,11 +1,11 @@
 ---
 name: realtime-reliability-resync
-description: Rules for socket connect/reconnect, grace periods, game:move ack+retry, watchdog resync, optimistic render, viewer presence and why connectionStateRecovery was rejected.
+description: Rules for socket connect/reconnect, tickets, grace periods, move ack+retry, watchdog resync, optimistic render, viewer presence and why connectionStateRecovery was rejected.
 domain: gomoku-vn
 tags: socket-io,reconnect,grace-period,ack-retry,watchdog,resync,presence
-apply_when: "Before changing socket-client.js, DisconnectHandler.js, game:move handling, room:joined/game:resync payloads, viewer/presence code, or considering socket.io connectionStateRecovery"
-sources: "2026-08-02-todo-14-socket-client-js-bound-reconnect-attempt, 2026-08-04-todo-md-39-bao-cao-nguoi-dung-reconnect, 2026-08-14-todo-115-viewer-reconnect-unlimited, 2026-08-19-todo-131-socket-io-connect-timeout, 2026-08-19-todo-131-retune-timeout-12s, 2026-08-22-todo-145-socket-mo-som-trong-head, 2026-08-22-todo-146-touchsession-do-dong, 2026-08-22-todo-147-connectionstaterecovery-dieu-tra-dong, 2026-08-23-todo-149-dong-tripwire, 2026-08-24-todo-152-game-move-ack-retry-resync, 2026-08-24-todo-153-optimistic-render, 2026-08-26-todo-154-turn-watchdog-resync, 2026-08-27-todo-157-viewer-list-presence-dot, 2026-08-27-todo-158-lobby-usercount-ghost-viewers; TODO #14/#39/#115/#131/#145/#147/#149/#152/#153/#154/#157/#158"
-last_reviewed: 2026-10-09
+apply_when: "Before changing socket-client.js, room-store.ts / tmatch-store.ts, DisconnectHandler.js, game:move2 handling, room:joined/game:resync payloads, viewer/presence code, or considering socket.io connectionStateRecovery"
+sources: "2026-08-02-todo-14-socket-client-js-bound-reconnect-attempt, 2026-08-04-todo-md-39-bao-cao-nguoi-dung-reconnect, 2026-08-14-todo-115-viewer-reconnect-unlimited, 2026-08-19-todo-131-socket-io-connect-timeout, 2026-08-19-todo-131-retune-timeout-12s, 2026-08-22-todo-145-socket-mo-som-trong-head, 2026-08-22-todo-146-touchsession-do-dong, 2026-08-22-todo-147-connectionstaterecovery-dieu-tra-dong, 2026-08-23-todo-149-dong-tripwire, 2026-08-24-todo-152-game-move-ack-retry-resync, 2026-08-24-todo-153-optimistic-render, 2026-08-26-todo-154-turn-watchdog-resync, 2026-08-27-todo-157-viewer-list-presence-dot, 2026-08-27-todo-158-lobby-usercount-ghost-viewers; 2026-11-22-434-sticky-long-polling, 2026-11-22-435-dead-socket-liveness, 2026-12-12-631-socket-ticket, 2026-12-19-653-review-ack-bell; TODO #14/#39/#115/#131/#145/#147/#149/#152/#153/#154/#157/#158"
+last_reviewed: 2026-12-22
 confidence: medium
 ---
 # Realtime reliability and resync
@@ -14,26 +14,26 @@ confidence: medium
 Flaky links (lossy ISP, China/VPN) produced silent stuck states: lost moves, stale turns, ghost viewers. Each fix was a layer on a full-state `room:joined` rebuild; picking a heavier mechanism (`connectionStateRecovery`) was investigated and rejected after reading `node_modules`.
 
 ## Facts and rules
-1. Reconnect listeners belong on the Manager: `this.socket.io.on('reconnect_attempt', ...)`, not on the Socket (#14: socket-level listeners never fired, banner stuck).
-2. Connect `timeout` in `socket-client.js` is `12000` (was default 20000, then 8000). It was set from a measured distribution (WS handshakes 1.9-7.9 s on a 16.7%-loss path); retune only from measurements and keep it above `reconnectionDelayMax` and under 20000.
-3. Do not touch transport order (`websocket` first, `tryAllTransports`), `reconnection*` options or `withCredentials` when tuning timeouts; tests in `socket-client-connect-options.test.js` pin them.
-4. `index.html` opens the socket early via `js/socket-early.js` in `<head>` (#145): module scripts defer, so `io()` otherwise ran ~220 ms after HTML arrived. Scope was `index.html` only; WHATWG `preconnect` for `wss://` was closed not-planned.
+1. **`SocketClient` owns the reconnect loop** (`client-v2/src/shared/js/socket-client.js` `_retry`): the Manager runs with `reconnection: false`, because every attempt first needs a fresh single-use ticket from `POST /api/socket-ticket` (#631). Manager events such as `reconnect_attempt` never fire; `io.reconnection(false)` in a test stops nothing (#639). Hook `connect` / `disconnect` / `connect_error`.
+2. Connect `timeout` is `12000` (was 20000, then 8000), set from a measured distribution (WS handshakes 1.9-7.9 s on a 16.7%-loss path; the direct route has its own shorter one). Retune only from measurements.
+3. Do not touch transport order (`websocket` first, `tryAllTransports`) or `withCredentials` when tuning timeouts (`e2e/websocket-first-transport.spec.ts`). After a failed websocket handshake engine.io stays on polling; `_scheduleReupgrade` recovers it (#434).
+4. One socket per document: v2 code uses `connect()` / `getClient()` from `client-v2/src/socket.ts` (over `SocketClient.shared()`), never `new SocketClient()`. `main.tsx` connects before the first render so the handshake overlaps the load. A silently dead TCP path still reads `connected` for ~40 s: anything the user must not lose is an acked emit (#435), always with a payload object (`wrappedOn` turns a bare callback into `{}`).
 5. Grace periods (`server/config.js`): `DISCONNECT_GRACE_MS` 60 s (player in an ongoing game), `EMPTY_ROOM_GRACE_MS` 20 s (sole occupant), `SPECTATOR_GRACE_MS` 30 s (seated player when game not ongoing). Maps are separate on purpose (`spectatorGraceTimers` in `state.js`).
 6. Real viewers (`slot === null`) get no timeout: disconnect sets `presence = 'disconnected'` and broadcasts; `RoomManager.joinRoom()` treats "still in `room.users`" as a valid reconnect (#115, settled decision; do not reopen as cleanup).
-7. Show viewer disconnect via `renderStatusDot(g)` in `renderUsersList()`; no dot means normal (#157). Lobby `userCount` in `RoomManager.listRooms()` excludes only `slot === null && presence === 'disconnected'`; seated players in grace still count (#158).
-8. `game:move` is an ack call: client `sendMove` uses `emitAck` (5000 ms timeout), same `moveId` on one retry, then `game:resync` plus a message. Ack `{error}` is final, no retry. Server dedupes via `room._moveAcks` (cleared in `handleGameEnd`), re-sends `game:moved` only to the retrying socket, broadcast is emitted BEFORE the ack.
+7. Player status wording and dots: `presence-and-abandonment.md`. Lobby `userCount` in `RoomManager.listRooms()` excludes only `slot === null && presence === 'disconnected'`; seated players in grace still count (#158).
+8. `game:move2` (positional array, `MovedCodec`; the object form `game:move` was removed in #634) is an ack call: `emitAck` with 5000 ms timeout, same `moveId` on one retry, then `game:resync` plus a message. Ack `{error}` is final, no retry, and is handled **even when a newer state has arrived** (#653). Server dedupes via `room._moveAcks` (cleared in `handleGameEnd`), re-sends the move only to the retrying socket; the broadcast `game:moved2` is emitted BEFORE the ack, so an ack ahead of the local board means a lost broadcast: resync at once.
 9. `game:resync` replies with `buildRoomStatePayload(room)` (`state.js`), the same builder as `room:joined`. One state builder only.
-10. Gap check in `game:moved`: `moveCount === prev+1` apply; `<= prev` ignore; `> prev+1` `requestResync()` without applying. Full-state events reset the baseline (prevents infinite resync).
+10. Gap check in `game:moved2`: `moveCount === prev+1` apply; `<= prev` ignore; `> prev+1` `resync()` without applying. Full-state events reset the baseline (prevents infinite resync).
 11. Optimistic render is a visual overlay `boardRenderer.setOptimisticStone()`, never written to `gameState.board`; ack error clears it.
-12. Turn watchdog (`armTurnWatchdog`, armed in `applyTimerSync`) fires at a FRACTION (0.75) of the tracked clock, capped by `WAIT_CEILING_MS`, floor `WATCHDOG_FLOOR_MS` with doubling backoff. Arm only when it is not my turn. Fire past the deadline loses the race to your own timeout. Silent to the user. Move-confirm watchdog `MOVE_CONFIRM_TIMEOUT_MS` covers a lost `game:moved` after an ok ack.
+12. Turn watchdog (`armTurnWatchdog`, armed in `applyTimerSync`) fires at a FRACTION (0.75) of the tracked clock, capped by `WAIT_CEILING_MS`, floor `WATCHDOG_FLOOR_MS` with doubling backoff. Arm only when it is not my turn. Fire past the deadline loses the race to your own timeout. Silent to the user. Move-confirm watchdog `MOVE_CONFIRM_TIMEOUT_MS` covers a lost broadcast after an ok ack. **Casual rooms only**: `tmatch-store.ts` recovers by re-subscribing (`resubscribe()`) after an ack gap, a failed retry or a reconnect, and has neither watchdog nor the return-to-tab resync (#669, open).
 13. `connectionStateRecovery`: closed, not built (#147). With default `skipMiddlewares: true` a recovered socket skips `io.use()`, so `socket.user` is undefined and revoked sessions revive. Benefit ~0 because the `existingRoom` path already resends full state. Chat gap tracked separately (#150, not done).
-14. Tripwire (#149): `touchSession` blocks ~5 s then `SQLITE_BUSY` if a second DB connection ever holds a write lock. Only one `new Database(` exists in `server/db/database.js`; reread before adding worker threads.
+14. Tripwire (#149): `touchSession` blocks ~5 s then `SQLITE_BUSY` if a second DB connection ever holds a write lock. The game process writes through one connection (`server/db/connection.js`); the allowed extras are the hourly PASSIVE checkpoint worker (`server/db/checkpoint.js`, #607) and the read-only integrity worker. Reread before adding another.
 
 ## Symptom -> real cause -> fix
 | Symptom | Real cause | Fix |
 |---|---|---|
-| Banner stuck on "lost connection" | listeners on wrong object | Manager listener (#14) |
-| Game stuck, opponent moved | lost `game:moved` / stale state | gap check, watchdogs, `game:resync` |
+| Reconnect code never runs | hooked on a Manager event | rule 1 |
+| Game stuck, opponent moved | lost broadcast / stale state | gap check, watchdogs, `game:resync` |
 | Watchdog fixed constant fires in 75% of games | median think time ~5 s, p99 ~50 s | fraction of tracked clock |
 | Room card count too high | ghost viewers in `room.users.size` | filter in `listRooms()` |
 

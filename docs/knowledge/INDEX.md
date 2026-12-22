@@ -21,14 +21,17 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 | [club-community](club-community.md) | Club moderation, composer shortcuts, mentions and team competition |
 | [engineering-method-lessons](engineering-method-lessons.md) | ANY non-trivial fix: measure-don't-guess, instruction premise may be a no-op, fix the producing layer, merge drift, honest log corrections |
 | [proxy-client-ip-rate-limit](proxy-client-ip-rate-limit.md) | anything keyed per IP: `getClientIp()`, limiters (`keyGenerator`), `MAX_ROOMS_PER_IP`, trust proxy |
-| [static-assets-caching-csp-build](static-assets-caching-csp-build.md) | `express.static`/Cache-Control, compression, CSP/Helmet, Cloudflare beacon/ETag, stale `dist/`, `?v=` trap |
+| [v2-spa-lifecycle](v2-spa-lifecycle.md) | editing `client-v2` app/router/route CSS/lazy pages/nav or `server/v2/shell.js`; blank, unstyled or half-updated page; "works in tests, broken in the build" |
+| [board-svg-pixel-grid](board-svg-pixel-grid.md) | missing/thick/blurry board lines, `board.js` sizing, zoom/DPR, taps landing on the wrong cell |
+| [static-assets-caching-csp-build](static-assets-caching-csp-build.md) | who serves which path, Cache-Control, compression, CSP/Helmet, stale asset after a deploy, 503 "v2 is not built" |
 | [auth-session-oauth](auth-session-oauth.md) | sessions/cookies, `Cache-Control` on auth, OAuth state/callback, false "logged in elsewhere" kick |
 | [server-client-clock-sync](server-client-clock-sync.md) | room/tournament clocks, `clockOffsetMs`, `serverNow()`, ready deadline (+ `diagnostic-page-sync` rule) |
-| [realtime-reliability-resync](realtime-reliability-resync.md) | reconnect/grace, connect timeout, `game:move` ack/retry, watchdog resync, ghost viewers |
+| [realtime-reliability-resync](realtime-reliability-resync.md) | reconnect/grace, connect timeout, `game:move2` ack/retry, socket tickets, watchdog resync, ghost viewers |
 | [presence-and-abandonment](presence-and-abandonment.md) | player status axes/vocabulary, disconnect grace, abandoned-game result, repeat leavers, fair-play away/disconnect logging |
 | [broadcast-fanout-perf](broadcast-fanout-perf.md) | lobby/room/tournament broadcast cost, delta vs snapshot, debounce, capacity/backlog |
-| [mobile-layout-zen-ui](mobile-layout-zen-ui.md) | zen/mobile layout: z-index vs sheet, overlays vs drawer, grid tracks, dvh, touch handling |
-| [i18n-and-server-message-codes](i18n-and-server-message-codes.md) | any server message shown to users, new error codes, aria-labels, language switcher |
+| [mobile-layout-zen-ui](mobile-layout-zen-ui.md) | phone/responsive layout: half-width fixed boxes, dead sticky, grid tracks, dvh, iOS keyboard, touch handling, stacked pills |
+| [i18n-and-server-message-codes](i18n-and-server-message-codes.md) | any new text key (**the build ships only listed keys**), server message codes, system chat lines, aria-labels |
+| [renju-rif-rules](renju-rif-rules.md) | RIF forbidden moves + opening procedures (Long Pro and 26 coordinates missing) |
 | [seo-public-pages](seo-public-pages.md) | keyword titles (#548), page `<head>` meta, OG/link-preview images, robots/noindex, sitemap, JSON-LD (#545/#546) |
 | [ui-ux/INDEX](ui-ux/INDEX.md) | ANY UI/UX or front-end design work (37 notes: UX/IA/forms, a11y, CSS/state/media, perf, i18n, visual foundations, 10 style directions) — open the sub-index, then one note |
 | [be-data-modeling-migrations](be-data-modeling-migrations.md) | database design for the platform: constraints, indexes from query patterns, versioned migrations (`server/db/`) |
@@ -78,8 +81,8 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 Skills worth considering later (not copied): `skills/architecture-backend/items/prisma-database-setup` (only if moving off raw better-sqlite3), `skills/agent-orchestration/items/as-db` (Vietnamese, multi-agent data-layer role).
 
 ## Gaps
-- None of the known recurring lessons are uncovered. Add a new project note when a fix needed 3+ rounds
-  (see `engineering-method-lessons.md`), and register it here in the same edit.
+- Fix-log root causes 2026-11-21 → 2026-12-22 were swept into these notes on 2026-12-22. To re-check: `node scripts/track.js log 60`, group by root cause; a cause seen 3+ times with no
+  note here = write one and register it in the same edit.
+- Not covered yet: the accuracy/engine area (its knowledge lives in `features/rapfi-engine/`), tournament scheduling states (code + fix-log only).
 - Notes marked `confidence: medium` (auth-session-oauth, realtime-reliability-resync, broadcast-fanout-perf)
   contain claims taken from fix-log text only; re-verify against code before relying on a number.
-- [Renju rules](renju-rif-rules.md) — RIF forbidden moves + opening procedures; Long Pro and 26 coordinates missing

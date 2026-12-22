@@ -20,12 +20,17 @@ work that leads up to using them.
 
 ## Locked boundaries (apply at every stage, no exceptions)
 
-- **Backend is out of scope.** No `server/` changes at any stage of this workflow. If a candidate
-  design seems to need one, stop and flag it — see rule 1 in `CLAUDE.md`.
-- **Board/stones are out of scope.** `client/js/board.js` and the board-specific rules in
-  `client/css/game.css` (grid, cell sizing, stone rendering/animation, touch/click handlers) are
+- **Backend is out of scope.** No `server/` changes at any stage of this workflow, with one exception (below). If a
+  candidate design seems to need another, stop and flag it — see rule 1 in `CLAUDE.md`.
+- **Board/stones are out of scope.** `client-v2/src/shared/js/board.js` and the board-specific rules in
+  `client-v2/src/shared/css/game.css` + `room-arena.css` (grid, cell sizing, stone rendering/animation, touch/click handlers) are
   never touched by this workflow. Every stage below compares layout/chrome *around* the board, not
   the board itself.
+
+**Exception (owner, 2026-12-22): the static markup in `server/v2/shell.js`** (nav, headings, landing, and the `SHELL_KEYS` its texts need).
+It is the server's copy of the first render, so a `ui/*` branch that changes that markup in `client-v2` must change it here too
+(`docs/knowledge/v2-spa-lifecycle.md`; `client-v2/tests/shell.test.tsx` must pass). Markup only: routing, data, caching, CSP, SEO tags and
+the rest of `server/` stay locked.
 
 If a stage's output would violate either lock, stop and surface it to the user explicitly rather
 than proceeding — don't silently route around the lock.
@@ -43,7 +48,7 @@ Before any visual work, ask the user the following, using `AskUserQuestion` wher
 genuinely open decisions (don't ask questions you can already answer from the codebase or prior
 conversation):
 
-1. **Which screen/flow** is this for? (exact file(s) — e.g. `client/index.html` (lobby), `client/room.html`)
+1. **Which screen/flow** is this for? (exact file(s) in `client-v2/src/pages/` — e.g. `home.tsx` + `home-rooms.ts` (Phòng), `room.tsx` + `room-dock.css`; `/lab` shows the kit components)
 2. **What's wrong with the current one?** Get the concrete complaint (e.g. "doesn't fit a Gomoku
    site") turned into specifics: too generic/SaaS-like? wrong mood? wrong information density?
    colors/typography clash with a board-game feel?
@@ -74,7 +79,7 @@ discussion folder per `.claude/rules/design-intake.md` instead of continuing thi
 ## Stage 3 — Mockup candidates
 
 For each confirmed style direction, build a static visual candidate before touching real app code —
-either as a standalone mockup HTML file (following this repo's existing `*-mockup.html` convention)
+either as a standalone HTML file in `features/<slug>/mockups/` (or git-ignored `design/` when it is throwaway; never in `public/`)
 or directly as the first commit on that direction's future branch, whichever the user prefers. This
 is the fastest/cheapest point to compare directions, before wiring them into the real screen.
 
@@ -86,8 +91,9 @@ Once mockups are approved (or skipped by user preference), implement each direct
 - Respect the backend and board/stones locks (see above) on every branch.
 - Commit incrementally within each branch (`commit → commit → ... → final`) rather than one giant
   commit — this keeps each direction's history reviewable on its own.
-- Run `node scripts/cache-bust.js --write` per `.claude/rules/cache-busting.md` whenever `client/` changes,
-  independently on each branch.
+- Run `node scripts/cache-bust.js --write` per `.claude/rules/cache-busting.md` whenever `public/`, `standalone/` or
+  `client-v2/src/shared/` changes, independently on each branch.
+- Build with the kit (`client-v2/src/kit.tsx`, `ui.tsx`, tokens in `shared/css/tokens.css`) and `DESIGN.md`; no page-local copy of a kit control.
 
 **Restructure the layout to match the mockup — don't just re-skin the existing structure.** A
 token-override stylesheet (redefining CSS variables, flattening shadows/icons on top of the *current*
@@ -95,11 +101,11 @@ DOM) can pass tests and render without errors while still not matching the mocku
 a different DOM shape (column count, container nesting, control affordance — button vs. text link,
 badge vs. plain text). Before treating an implementation as matching its mockup:
 - Compare DOM shape, not just palette — open both side by side and check column count, nesting, and
-  control affordance actually match. A "restyle" that never touches the `.html` file is a signal to
+  control affordance actually match. A "restyle" that never touches the `.tsx` file is a signal to
   double-check, not a shortcut worth taking.
 - Re-derive the underlying data flow for anything the mockup collapses or relocates (a sidebar
   becoming a line of prose, a count-pill becoming a sentence) — check what real data drives that
-  element in `client/js/` today, then map it onto the mockup's shape, rather than copying the
+  element in its store (`client-v2/src/*-store.ts`) today, then map it onto the mockup's shape, rather than copying the
   mockup's placeholder text verbatim (ask the user before adopting a mockup's exact wording if it
   reads as informal for the live product's tone).
 (Precedent 2026-08-12, `ui/zen-minimal`: a token-override-only pass on the lobby kept the old
@@ -113,7 +119,7 @@ completion checklist" in `.claude/rules/testing.md`, a mockup or code review is 
 
 - Run the branch via the `run` skill (or manually start the dev server) and actually view the
   screen in a browser.
-- Check both desktop and mobile viewport widths.
+- Check desktop and mobile widths including 320 and 390 px, light **and** dark, vi **and** en, long names, and an empty state.
 - Where useful, use the `ux-audit` skill for a fuller walkthrough, especially if the direction
   changes interaction flow, not just visuals.
 - Capture screenshots for each candidate — these are what the user compares in Stage 6, so make
@@ -141,5 +147,5 @@ Once the user picks a winner, follow the `git-workflow` skill's `ui/<style>` mer
 ## What this skill does not do
 
 It does not replace `features/<slug>/` discussion folders for genuinely new feature scope, does not
-grant any exception to the backend or board/stones locks, and does not authorize skipping the live
+grant any exception to the backend or board/stones locks beyond the `shell.js` markup one above, and does not authorize skipping the live
 review stage even when a candidate "looks done" in code.

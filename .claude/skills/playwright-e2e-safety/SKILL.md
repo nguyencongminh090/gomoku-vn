@@ -8,24 +8,13 @@ compatibility: claude-code-only
 
 ## Never run against the real user database
 
-`server/db/connection.js`'s `DB_PATH` defaults to `server/db/gomoku.db`; `GOMOKU_DB_PATH=<file>` overrides it (B259, safest for e2e: point it at a temp file). Without it, simply
-running `node server/index.js` for Playwright's `baseURL` reads/writes the same db a real deployment
-or the user's own dev session uses. Guest games completing (resign, draw, timeout, five-in-a-row)
-persist rows via `database.saveGame()`.
+`server/db/connection.js`'s `DB_PATH` defaults to `server/db/gomoku.db`, the user's own data. A plain `node server/index.js` reads and writes
+it, and finished guest games add rows (`database.saveGame()`). `npm test` never touches it (`server/tests/setup/isolate-db.js`).
 
-Whenever you start `server/index.js` yourself for a Playwright run (not `npm test`/Jest, which never
-touches this file, and not a server the user is already running — never restart or interfere with
-that):
-
-1. Before starting the server, move the real db aside: `mv server/db/gomoku.db
-   server/db/gomoku.db.pre-e2e` (and its `-wal`/`-shm` sidecars, if present). Starting the server
-   after that creates a fresh, empty db from `schema.sql` at the same path — that's what the test
-   run actually writes to.
-2. Run the tests against that fresh db.
-3. After the run (pass or fail): stop the server, delete the throwaway db (+ sidecars), move the
-   real db back. Never leave the throwaway in place or merge/copy test rows into the restored db.
-4. Verify the restore worked (row counts or a checksum diff) — don't just assume the `mv` succeeded.
-5. Kill every server process you started for this, including leftovers from earlier failed attempts.
+**Always set `GOMOKU_DB_PATH=<scratchpad>/x.db`** when you start the server yourself. A fresh file gets the full schema at boot.
+1. Never restart, stop or reuse a server the user is running: spare `PORT`, own DB.
+2. After the run (pass or fail) stop your server **by PID**, confirm the port is closed, delete the temp DB + `-wal`/`-shm`.
+3. Never move, copy over or merge rows into `gomoku.db`. If a run did hit it, stop and tell the user which rows were written.
 
 ## Never run `npx playwright install` speculatively
 
@@ -65,23 +54,31 @@ full Chromium:
 
 ## Starting the server for a browser pass (also in worktrees, which have no `.env`)
 
-Prefer `GOMOKU_DB_PATH=<scratchpad>/x.db` over moving the real db (nothing real is touched; delete the file + `-wal`/`-shm`
-afterwards). Export a throwaway `JWT_SECRET` (config refuses to start without one), use a spare `PORT`, add
-`V2_ENABLED=true` for `/v2/` (build `client-v2` first: `cd client-v2 && npm run build`), and run it with `run_in_background`.
-For a **WebKit** run also set `PLAIN_HTTP_TEST=1` (WebKit upgrades http://localhost to https otherwise). Stop it by PID, then confirm the port is closed. Full recipe and CORS/limiter overrides: `e2e/README.md`.
+**The recipe is `e2e/README.md` § Recipe: copy the command from there** (temp DB, throwaway `JWT_SECRET`, `CORS_ORIGIN`, `AUTH_LIMITER_MAX`,
+`PLAIN_HTTP_TEST=1`, `--require ./e2e/helpers/turnstile.cjs`), and run it with `run_in_background`. What goes wrong without each part:
 
-## Authenticated pages need the real login UI flow, not just an API cookie
+| Symptom | Missing |
+|---|---|
+| Every page answers 503 "v2 is not built" | `npm --prefix client-v2 run build` (dist is git-ignored, so never in a fresh worktree) |
+| You test old code | the build again after the edit: the server serves `client-v2/dist`, not `src` |
+| `bad origin`, sockets never connect | `CORS_ORIGIN` = the exact origin (scheme, host, port) you open |
+| Login never completes in WebKit | `PLAIN_HTTP_TEST=1` |
+| Helpers or specs expect v1 markup and URLs | `E2E_UI=v2` on the Playwright side (unset still means v1, which no longer exists) |
+| `POST /api/socket-ticket` 403 / challenge never ends | Turnstile fixture + `E2E_TURNSTILE=1` on the Playwright side |
+| `playwright test` hits the user's server on :3000 | `PLAYWRIGHT_BASE_URL=http://localhost:<port>` |
 
-`client/js/session.js`'s `requireAuth()` doesn't trust the cookie alone (it's HttpOnly, unreadable
-client-side) — it checks a `gvn_user` flag in `localStorage`, set only by `client/js/login.js`'s
-`onAuthSuccess()` after a real login/guest click. A raw `context.request.post('/api/auth/guest')`
-call gets a valid cookie but leaves `localStorage.gvn_user` unset, so every `requireAuth()`-gated
-page redirects straight to `login.html` even though the cookie is valid.
+Pages are at `/` (`/room?id=…`, `/#rooms`); `/v2/…` only redirects, and there is no `V2_ENABLED` flag.
 
-Drive the actual UI instead: `page.goto('/login.html')` → `page.click('#btn-guest')` (or fill+submit
-the real form) → wait for redirect away from login → then navigate to the page under test. Same
-amount of code as the raw-API shortcut once you factor in the `localStorage` gap, and it's the more
-faithful test regardless.
+## Authenticated pages need the cookie **and** `localStorage.gvn_user`
+
+The session cookie is HttpOnly, so the client decides "signed in" from the `gvn_user` profile cache
+(`GvnSession.hasBelievedSession()`, `client-v2/src/shared/js/session.js`). A raw `POST /api/auth/guest` alone leaves it unset: no socket
+opens and the page shows its signed-out view.
+
+- Specs: `authAsGuest` / `authAsMember` from `e2e/helpers/auth.ts` **before** the first `goto`; they set both.
+- Ad-hoc scripts: do what the helper does (POST through `page.request`, then `addInitScript` that stores `body.user` as `gvn_user`), or
+  drive `/login` → `#btn-guest`. Testing login itself: only the real UI counts.
+- Two users = two browser contexts. One user in two tabs = one context.
 
 **Seeding data beyond what the UI can practically create** (e.g. 20+ rows to prove pagination): use
 a small `socket.io-client` script (not the browser) once to drive the real create/register/start

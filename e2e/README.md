@@ -14,7 +14,7 @@ Read the `playwright-e2e-safety` skill first. Use a fresh temporary database.
      spec times out in `createRoom`). Chromium/Firefox exempt loopback. Never set it on a real deployment.
    - Default `AUTH_LIMITER_MAX` is 20 per window; the suite mints far more guests.
    - Do **not** raise `MAX_ROOMS_PER_IP` — `leave-then-create-room.spec.ts` asserts the quota.
-4. `E2E_TURNSTILE=1 npx playwright test --project=chromium` (one worker is the config default; rooms/guests all come from one IP).
+4. `E2E_UI=v2 E2E_TURNSTILE=1 npx playwright test --project=chromium` (add `PLAYWRIGHT_BASE_URL=http://localhost:<port>` when the port is not 3000; one worker is the config default; rooms/guests all come from one IP).
    Playwright 1.65.2 wants Chromium rev 1255, which is installed. After an upgrade, if the installed revision ≠ the wanted one, do **not** `playwright install`;
    point at the existing binary: `PW_CHROMIUM_PATH=/run/media/ngmint/Data/Application/playwright/ms-playwright/chromium-<rev>/chrome-linux64/chrome`.
    The flag mocks the Turnstile script for browser tests using `helpers/fixtures.ts`.

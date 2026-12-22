@@ -17,7 +17,7 @@ date: 2026-10-10 (#214)
 ## Rules
 Exception for the mobile shell (#641): [Solar navigation](flow-tabs.md#mobile-navigation) uses a local two-weight sprite. Other platform controls retain Phosphor.
 
-1. **One set, one weight:** Phosphor **Regular**, from `client/assets/icons/phosphor-sprite.svg` (paths from `@phosphor-icons/core` v2).
+1. **One set, one weight:** Phosphor **Regular**, from `public/assets/icons/phosphor-sprite.svg` (paths from `@phosphor-icons/core` v2).
    Whole site since #214 Scope 2 (2026-10-10): Phosphor kept over switching (Lucide/Tabler give no gain for a 1-set sprite; switching = churn).
    Kept as text on purpose: ⚠ in chat system lines, 💬 in document.title, ✕/○ replay names (X/O pieces), room ▶ turn marker (9px column).
    No emoji or text glyphs (⌕ ⏳ ✓) as icons. Bold/Fill only where an existing screen already uses them (room) — not on platform pages.

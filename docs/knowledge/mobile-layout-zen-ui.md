@@ -1,56 +1,53 @@
 ---
 name: mobile-layout-zen-ui
-description: Recurring mobile and zen-skin layout traps in gomoku-vn (z-index vs bottom sheet, overlay anchoring, grid tracks, dvh, touch order, orphaned selectors, inert drawer) with the fix that worked
+description: Recurring mobile and responsive layout traps in gomoku-vn (fixed centring, sticky vs overflow, grid tracks, dvh, iOS keyboard, touch order, hidden panels, fixed bars) with the fix that worked
 domain: gomoku-vn
-tags: css,mobile,zen,layout,touch,ios-safari,accessibility
-apply_when: "before editing client/css/room-zen.css, room.css, game.css, board.js resize(), or touch/focus handlers on the room page"
-sources: "2026-08-21-todo-139-mobile-start-modal-behind-sheet, 2026-08-22-todo-137-start-modal-overlay-respects-drawer, 2026-08-22-todo-142-grid-track-day-rail-ra-khoi-drawer, 2026-08-14-todo-118-mobile-board-resize-dvh, 2026-08-21-todo-133-mobile-grid-line-board-size, 2026-08-21-todo-133-vong-2-truc-ngang-tran-vien, 2026-08-11-todo-104-mobile-touch-scroll-chatbox, 2026-08-09-todo-90-tournament-match-resize-scroll-jump, 2026-08-23-todo-151-quick-chat-blur, 2026-08-21-todo-135-svg-icon-orphaned-selectors, 2026-08-22-todo-138-drawer-inert-when-collapsed; TODO #90 #104 #118 #133 #135 #137 #138 #139 #142 #151"
-last_reviewed: 2026-10-09
+tags: css,mobile,layout,sticky,fixed,touch,ios-safari,accessibility
+apply_when: "before editing layout CSS in client-v2/src (room-arena.css, room-dock.css, app.css, shared/css, pages/*.css), fixed or sticky elements, or touch/focus handlers"
+sources: "2026-08-21-todo-139-mobile-start-modal-behind-sheet, 2026-08-22-todo-137-start-modal-overlay-respects-drawer, 2026-08-22-todo-142-grid-track-day-rail-ra-khoi-drawer, 2026-08-14-todo-118-mobile-board-resize-dvh, 2026-08-21-todo-133-mobile-grid-line-board-size, 2026-08-21-todo-133-vong-2-truc-ngang-tran-vien, 2026-08-11-todo-104-mobile-touch-scroll-chatbox, 2026-08-09-todo-90-tournament-match-resize-scroll-jump, 2026-08-23-todo-151-quick-chat-blur, 2026-08-21-todo-135-svg-icon-orphaned-selectors, 2026-08-22-todo-138-drawer-inert-when-collapsed, 2026-11-26-485-ios-keyboard-chat-bar, 2026-12-06-557-tournament-undo-toast-overflow, 2026-12-10-f604-v2-swipe-up-and-club-keyboard, 2026-12-11-b624-sticky-nav, 2026-12-12-633-turnstile-mobile-width, 2026-12-19-create-room-no-autofocus, 2026-12-20-656-review-header-roster-queries, 2026-12-21-room-dock-review, 2026-12-21-return-pills; TODO #90 #104 #118 #133 #135 #137 #138 #139 #142 #151"
+last_reviewed: 2026-12-22
 confidence: high
 ---
-# Mobile layout and zen UI traps
+# Mobile and responsive layout traps
 
-> **2026-10-10 (#216):** the room no longer uses the zen drawer/sheet — `room-zen.css`, the quick-chat bar and
-> `RoomDrawer` are gone; the room is `body.arena-room` + `client/css/room-arena.css` and the board is SVG
-> (`client/js/board.js`). Rules 1–7, 12 and 14 below are history. Still live: dvh fallback (8), rAF-gated resize
-> (9), `preventDefault` first in `_onTouchEnd` + `touch-action:none` (10), `pointerdown` (11), grep after markup
-> migrations (13), `minmax(0,1fr)` for fixed-width grids.
+(File name kept for links. The zen drawer, sheet and quick-chat bar it was written for are gone since #216; their rules were removed 2026-12-22.)
 
 ## Why this note exists
-The room page stacks a drawer/sheet, overlays, a canvas board and chat. Most bugs came from two individually correct rules colliding, or from a CSS/JS assumption that only fails on a phone. #133 took four rounds, #142 five.
+Most layout bugs came from two individually correct rules colliding, or from an assumption that only fails on a phone. #133 took four rounds, #142 five;
+the "centred box is half as wide as it should be" bug shipped three times in three different components.
 
 ## Facts and rules
-1. Mobile breakpoint is `max-width: 768px` in `client/css/room-zen.css`. There the sheet `.panel-right-shell` has `z-index: 700` (above `.btn-focus` 600 and `.float-messages` 550).
-2. `.start-modal` must sit above the sheet: `z-index: 750` inside the `<=768px` block (#139). `#start-modal-btn` is the only way to press Start.
-3. Keep the overlay `pointer-events: none` (only the card catches clicks) so it never blocks the drawer on desktop (§B36); a test pins this.
-4. Anchor the mobile overlay to the strip between topnav and sheet: `position: fixed`, `height: max(180px, calc(100dvh - var(--zen-topnav-h) - var(--zen-sheet-h)))` (variant with `--zen-bar-h` when collapsed).
-5. Do not make the modal toggle `zen-drawer-collapsed`: it creates another source of truth for that class (#139).
-6. In zen, `.room` is `display:block`, so the shell is not a grid column. `inset:0` resolves against the padding box and spans the drawer strip (#137). Do not reparent the modal under `#board-area`: `GameUI.initBoard()` overwrites its `innerHTML`.
-7. Fixed-width grids need `minmax(0, 1fr)`, not `1fr`: `.panel-right` uses `grid-template-columns: minmax(0, 1fr) var(--zen-rail-w)` (#142). `min-width:0` on children does not lower the grid track's min-content.
-8. Use `100dvh` after a `100vh` fallback line (`room.css`, `room-zen.css`); iOS Safari pins `vh` to the tall viewport (#118).
-9. The `resize` handler in `game-ui.js` is rAF-gated via `window._boardResizePending`; never call `BoardRenderer.resize()` per move (#90 scroll jump through scroll anchoring).
-10. `board.js` `_onTouchEnd` calls `e.preventDefault()` first, before any guard (#104). The canvas rule in `game.css` needs `touch-action: none`.
-11. Use `pointerdown`, not `click` (≈300 ms late on mobile). `#quick-chat-input` is blurred from a `pointerdown` on `#board-area-shell`, a stable container (#151).
-12. Drawer collapse is visual only. `syncDrawerInert()` / `setDrawerCollapsed()` in `room.js` are the single writer of `inert`; route all class changes through them (#138).
-13. After any markup migration, grep CSS for selectors on the old tag (`i` to `.icon`, #135).
-14. Zen mobile board budget uses zen overheads, not the non-zen `-14 -16 -12 -8` (#133).
-
-## Symptom -> real cause -> fix
-| Symptom | Cause | Fix |
-|---|---|---|
-| Start button unreachable on phone | z-index 50 vs sheet 700 | 750 plus anchoring (#139) |
-| Rail pushed off, double line | `1fr` min-content from long names | `minmax(0,1fr)` (#142) |
-| Keyboard pops when tapping board | `preventDefault` after guard; no `touch-action` | move first (#104) |
-| Page jumps on move | per-move canvas resize | remove call (#90) |
-| Hidden inputs reachable by Tab | collapse is visual | `inert` (#138) |
+1. Room and tournament match share `body.arena-room` (`shared/css/room-arena.css`; desktop dock in `pages/room-dock.css`). Breakpoints: 768 px room,
+   860 px shell/home. Check both sides of each, not only 390 and 1440.
+2. **`position: fixed; left: 50%` halves the box.** Shrink-to-fit only gets the space right of its left edge. Use `width: max-content` +
+   `max-width: calc(100vw - 32px)`, or a full-width flex overlay (`pointer-events: none`, content `auto`). (#557, #633, status pill)
+3. **`overflow-x: hidden` on `html`/`body` kills every `position: sticky`.** Use `overflow-x: clip` (#624). Sticky also never leaves its
+   parent: a bar inside a wrapper of its own height does not stick.
+4. Fixed-width grids need `minmax(0, 1fr)`, not `1fr` (= `minmax(auto, 1fr)`): a long name pushes the next column out (#142). A button
+   that must keep its width gets an `auto` track; the text beside it gets the shrinkable one (#656).
+5. Use `100dvh` after a `100vh` fallback line (#118). `dvh` does **not** follow the iOS keyboard: only `visualViewport` shrinks. The chat field is
+   handled in `room-keyboard.ts` (#485); reuse it for a new bottom input.
+6. A dialog that opens on a phone must not focus a text field by itself: `Modal noAutoFocus` (2026-12-19). Text
+   fields are ≥ 16 px on phones, or iOS Safari zooms the page on focus.
+7. Everything fixed at the bottom or top shares space: status pills live in one stack (`.v2-pills`), the tab bar needs `scroll-padding` and the safe
+   inset, a new floating element joins the stack instead of getting its own offset. Test two at once, plus the DM drawer.
+8. A side panel must keep its content clear of what grows: reserve a scrollable row, never anchor requests to the bottom over the clocks (#658).
+   Test short windows (1366×650) with several requests open.
+9. Touch: an element with its own gesture needs a `touch-action`, or the browser takes the pan and sends `pointercancel` (#604 swipe-up).
+   Prefer `pointerdown` over `click` for dismissals; swipe opt-out is `data-no-swipe`.
+10. A collapsed panel is only visually hidden: set `inert` with the class, from one writer (#138).
+11. After a markup change, grep the CSS for selectors on the old tag or class (`i` → `.icon`, #135).
+12. Never recompute layout or scroll per move (#90).
 
 ## Verify before calling it fixed
-- Playwright with `devices['Pixel 5']`, real `page.click()`, isolated server and DB (see `playwright-e2e-safety`).
-- Use long display names, both collapsed and open drawer, and a short viewport (360x560).
-- #118 cannot be reproduced in Chromium emulation; mark it unverified on iOS.
+- Widths 320, 390, 768/769, 860/861, 1366×650, 1440. Long names, both languages, light and dark, 0 and many rows.
+- Playwright `devices['Pixel 5']` with real `page.click()` / `tap()` (it hit-tests; `el.click()` gives false passes).
+- Assert geometry (`getBoundingClientRect` overlap, width ≥ N), not only screenshots; existing examples: `e2e/room-right-dock.spec.ts`,
+  `e2e/rooms-mobile-header.spec.ts`, `e2e/slot-card-stand-inline-touch-target.spec.ts` (≥ 100 px name; broke CI on 2026-12-21).
+- iOS keyboard and `dvh` cannot be reproduced in emulation: report them as unverified on device.
 
 ## Do not use when
-Lobby, login or non-zen desktop-only styling.
+Board lines, board size or taps on cells (`board-svg-pixel-grid.md`).
 
 ## Related
-`engineering-method-lessons.md`; TODO #134 #136 #137 #139; `docs/instruction/B137-*`, `B139-*`.
+`board-svg-pixel-grid.md`, `v2-spa-lifecycle.md`, `ui-ux/ux-responsive-mobile-first.md`, `engineering-method-lessons.md`; TODO #90 #118 #135 #138 #142 #485 #557 #624 #633 #656 #658.

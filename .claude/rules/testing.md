@@ -19,15 +19,23 @@ paths:
 - Security reports: **verify each finding against current code first**; check whether a prior
   `docs/todo/*` "Ngoài phạm vi" section already ruled it out; a documented tradeoff is closed, not filed.
 
-## Tests (both suites run under `npm test`; whole run ≈ 11 s)
+## Tests
+**Gate before a commit = what CI runs** (`.github/workflows/ci.yml`); `npm test` alone never touches client-v2:
+`node scripts/cache-bust.js` · `npm run typecheck` · `npm test` (jest) · `npm --prefix client-v2 run build` (tsc over src **and** tests) ·
+`npm --prefix client-v2 test` (vitest) · the e2e specs of the flow you changed. A server-only change may skip the client-v2 steps unless it touches
+`server/contracts/` or `server/v2/`. Root `npm run build` is dead (v1's Vite config is gone).
 - `server/tests/**` — node Jest; also pure DOM-free `client-v2/src/shared/js` modules (UMD-wrapped: `escape-utils`,
   `profanity-filter`, `timer-sync-core`). `client-v2/tests/**` (vitest) and `standalone/tests/**` (jsdom Jest) load real module source
 - "Client code can't be unit-tested" is **false** here. Check `client-v2/tests/` for a suite that already
   loads your module and extend it. Only canvas pixels, real network timing and CSS layout resist both —
   say so explicitly instead of skipping silently.
-- A module newly `eval`'d by a suite must be added to that suite's load order (same order as `*.html`).
-- **Every fix keeps its test** — never write-run-delete. Iterate with `npx jest <file>`; run full
-  `npm test` once before committing.
+- **UI markup, wire event or route changed → `rg` the old selector / event name in `e2e/` and `scripts/` too.** Stale specs broke CI or measured
+  nothing in #441, #532, #534, #535, #639 and the chat avatar `<img>` (2026-12-22).
+- **`waitFor` must wait for a value only the final state has.** One that matches the initial or a transient value passes on a fast PC and fails
+  on 2 CPUs (#645 admin counts, #649, where the race was also a real bug). Passes alone, fails under load = suspect this first.
+- jsdom has no layout, no paint, no real stylesheet load and no Vite output: for those use e2e, and check the build (`v2-spa-lifecycle` note).
+- **Every fix keeps its test** — never write-run-delete. Iterate with `npx jest <file>` / `npx vitest run <file>`; run the
+  gate above once before committing.
 - Case space first: decision table for interacting conditions; valid *and* invalid transitions for
   state code; equivalence classes + boundaries (edge, ±1); basic group + edge group (null, empty,
   max-length, off-by-one, racing/near-simultaneous, disconnect mid-flow); parameterize near-twins;

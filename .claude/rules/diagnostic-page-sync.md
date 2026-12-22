@@ -16,18 +16,18 @@ The unlisted `/diag` page (TODO.md #168) exists to report the exact quantities t
 diagnostic path and the room path stay in step. Three couplings drift silently — no test fails, the
 page still renders, and every submitted diagnostic quietly starts describing a clock nobody runs.
 
-**When you change how the room's clock works** — `TimerManager` mode/tick/sync semantics,
-`room-socket.js`'s `tickLocal`/`applyTimerSync`, or `game-ui.js`'s `recordMoveRtt` — re-verify all
-three before calling the change done:
+**When you change how the room's clock works** — `TimerManager` mode/tick/sync semantics, `RoomClock`
+(`client-v2/src/clock.ts`: `sync`, `refresh`/`tick`, `rtt`), or where the move ack feeds `clock.rtt()`
+(`room-store.ts`, `tmatch-store.ts`) — re-verify all three before calling the change done:
 
 ## (a) `timer-sync-core.js` still matches the room
 
 `client-v2/src/shared/js/timer-sync-core.js` is a **verbatim extraction** of the room's clock maths (half-RTT EMA,
-transit-delay display shave, clock offset) — `room-socket.js` and `game-ui.js` call into it rather
-than keeping their own copy. If your change alters any of those expressions, the core must move with
+transit-delay display shave, clock offset) — `clock.ts` calls into it (via `v1.ts`) rather
+than keeping its own copy. If your change alters any of those expressions, the core must move with
 it, or the room and the diagnostic page will compute different half-RTTs from the same packets.
 
-`server/tests/timer-sync-conformance.test.js` guards the *structure* (both room files call the core;
+`server/tests/timer-sync-conformance.test.js` guards the *structure* (`clock.ts` calls the core;
 no re-inlined copy of the 8s clamp / 30s ceiling / 50/50 blend). It does **not** guard that the
 core's formula is still the one the room wants — that judgement is yours. `timer-sync-core.test.js`'s
 "room-parity" block re-runs the pre-#168 expressions; update those expressions there too if you
@@ -40,10 +40,10 @@ from two facts about the room (documented in that file's header):
 
 - the room clock ticks every **1000 ms** and renders whole seconds — the `HALF_RTT_RED_MS` = 500
   boundary is half that tick;
-- the affected players measured at **~500 ms round trip** (`game-ui.js`'s `MOVE_ACK_TIMEOUT_MS`
-  comment, #152/#165) — the `HALF_RTT_YELLOW_MS` = 250 boundary.
+- the affected players measured at **~500 ms round trip** (`MOVE_ACK_TIMEOUT_MS`,
+  #152/#165) — the `HALF_RTT_YELLOW_MS` = 250 boundary.
 
-If your change alters the tick interval, the rendered granularity, or what `game:move` acks measure,
+If your change alters the tick interval, the rendered granularity, or what the `game:move2` / `tmatch:move2` acks measure,
 those derivations no longer hold. Re-derive the thresholds from the new facts and update both the
 constants and the header explaining them. Same for `diag-board.js`'s three timed quantities
 (`inputPaintMs` / `moveConfirmMs` / `timerHandoffMs`) — they assume the optimistic-stone-then-emit
@@ -63,12 +63,8 @@ update the header comment to say *why* it now diverges rather than leaving it lo
 
 ## Not covered here
 
-- `tournament-match.js`'s own clock copy. After the step-1 extraction it is the only remaining
-  hand-written copy of this maths (`room-socket.js`/`game-ui.js` now call the core), and its
-  `applyTimerSync()` still does the two-`Date.now()` read the core fixed. Left alone deliberately —
-  the user's standing decision (2026-08-28: "do not touch tournament for now"). No task tracks it;
-  if you touch the tournament clock for another reason, that is the moment to also route it through
-  `timer-sync-core.js`.
+- v1's separate tournament clock copy is gone with v1 (#638): `tmatch-store.ts` uses the same `RoomClock`, so a clock
+  change now reaches tournament matches too. Test both.
 - The `/diag` namespace's isolation guarantees (no auth middleware, own limiter, no room registry) —
   those are asserted in `server/tests/diag-namespace.test.js`, not something a room-timer change
   touches.
