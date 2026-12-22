@@ -2,7 +2,7 @@
 
 Authored in this tree on 2026-11-12 (not copied from another project). Redirect only the notes root: note paths use `${SKILLS_TREE:-/run/media/ngmint/Data/Programming/Programming/SKILLS/SKILLS_TREE}`, so set `SKILLS_TREE` when the tree lives elsewhere.
 
-Searches Pexels and Pixabay through their APIs, downloads the chosen photos into the target project and records credits in `<out-dir>/stock-credits.json`. Reads, in place: `fe-stock-images` and `fe-media-assets` (`knowledge/web-development/items/`).
+Searches Pexels and Pixabay through their APIs, downloads the chosen photos into the target project and records credits in `<out-dir>/stock-credits.json`. Reads, in place: `fe-stock-images`, `fe-media-assets`, `fe-css-theme-cascade` and `fe-css-layout-traps` (`knowledge/web-development/items/`).
 
 Needs in the target project or shell:
 - `python3` 3.9+ (standard library only).

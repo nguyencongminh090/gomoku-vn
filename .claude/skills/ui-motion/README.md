@@ -2,7 +2,7 @@
 
 Authored in this tree on 2026-11-12 (not copied from another project). Redirect only the notes root: note paths use `${SKILLS_TREE:-/run/media/ngmint/Data/Programming/Programming/SKILLS/SKILLS_TREE}`, so set `SKILLS_TREE` when the tree lives elsewhere.
 
-Plans and builds transitions, animation, page transitions, scroll effects and 3D for an existing web UI. Reads, in place: `fe-web-animation`, `fe-web-3d` (`knowledge/web-development/items/`), `vbase-depth-motion` and `vstyle-motion-immersive` (`knowledge/visual-design/items/`). Code recipes are in `references/`.
+Plans and builds transitions, animation, page transitions, scroll effects and 3D for an existing web UI. Reads, in place: `fe-web-animation`, `fe-web-3d`, `fe-css-layout-traps`, `fe-spa-lifecycle` (`knowledge/web-development/items/`), `vbase-depth-motion` and `vstyle-motion-immersive` (`knowledge/visual-design/items/`). Code recipes are in `references/`.
 
 Uses the `- Motion:` line of `DESIGN.md` (level none, subtle, expressive or immersive, plus durations, easing and reduced-motion behavior) written by `ui-brief`; works without it at level `subtle`.
 

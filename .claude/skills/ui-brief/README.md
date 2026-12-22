@@ -4,6 +4,6 @@ Authored in this tree on 2026-10-20 (not copied from another project), so there 
 
 Produces `DESIGN.md` in the target project, the shared baseline for `ui-audit`, `ui-fix` and the hooks. It writes no code; code generation is handed to `frontend-design` or `ui-ux-pro-max` if installed.
 
-Reads, in place (never copied): the four `vpick-*` notes, the six `vbase-*` notes and the candidate `vstyle-*` notes in `knowledge/visual-design/items/`. The file layout is in `references/design-md-template.md`.
+Reads, in place (never copied): the `vpick-*` and `vbase-*` notes and the candidate `vstyle-*` notes in `knowledge/visual-design/items/`, plus the `fe-*` and `ux-*` notes listed under `knowledge` in `skill.meta.yaml`. The file layout is in `references/design-md-template.md`.
 
 Needs in the target project: nothing required. Existing brand material or a current site helps fill the facts.

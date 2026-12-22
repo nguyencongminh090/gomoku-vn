@@ -6,7 +6,7 @@ apply_when: "a website or prototype needs photos (hero, backgrounds, cards) and 
 scope: global
 project: ""
 language: en
-knowledge: fe-stock-images,fe-media-assets,vbase-color,vpick-brand-attributes
+knowledge: fe-stock-images,fe-media-assets,vbase-color,vpick-brand-attributes,fe-css-theme-cascade,fe-css-layout-traps
 conflicts: ""
 source: "authored in tree 2026-11-12"
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-22

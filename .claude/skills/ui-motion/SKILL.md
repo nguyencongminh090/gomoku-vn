@@ -10,6 +10,7 @@ Plan and build motion for an existing web UI. Each effect gets a purpose, the ch
 - `knowledge/web-development/items/fe-web-animation.md` - tool tiers, timing and easing, View Transitions, scroll-driven animations, libraries
 - `knowledge/web-development/items/fe-web-3d.md` - CSS 3D versus three.js or R3F, performance budget, fallbacks
 - `knowledge/visual-design/items/vbase-depth-motion.md` and `vstyle-motion-immersive.md` - purpose, accessibility, when immersive motion fits
+- `fe-css-layout-traps.md` and `fe-spa-lifecycle.md` in `knowledge/web-development/items/` - closed panels, touch gestures, cleanup when a page is left
 
 Note paths are under `${SKILLS_TREE:-/run/media/ngmint/Data/Programming/Programming/SKILLS/SKILLS_TREE}/` (set `SKILLS_TREE` when the tree lives elsewhere). Code recipes: `references/motion-recipes.md` (2D, page, scroll) and `references/3d-recipes.md`.
 
@@ -37,12 +38,17 @@ Copy this checklist into your reply and tick it off:
    An effect that hits `## Forbidden` is not built; tell the user.
 3. **Choose the tool** per moment, lightest first (`fe-web-animation` "Choose the lightest tool"): CSS transition, `@starting-style`, keyframes, Web Animations API, then a library. For 3D pick the level in `fe-web-3d` "Pick the level". Reuse a library already in the project; add one only when a moment needs springs, layout or exit animation in React, or timelines and scroll scenes, and say which and why. Never add both Motion and GSAP.
 4. **Tokens.** Put durations and easing in the project's token file or `:root` (`--dur-fast`, `--dur-base`, `--dur-slow`, `--ease-out`, `--ease-in-out`), taking values from `DESIGN.md` Motion. Effects reference tokens, not literals.
-5. **Build.** Adapt the matching recipe from the references to the project's framework. Rules that always hold: animate `transform` and `opacity` (plus `clip-path`, `filter` sparingly); no `transition: all`; interruptible transitions for user-triggered state; content is visible and usable before and without any animation; no animation delays the LCP element.
+5. **Build.** Adapt the matching recipe from the references to the project's framework. Rules that always hold: animate `transform` and `opacity` (plus `clip-path`, `filter` sparingly); no `transition: all`; interruptible transitions for user-triggered state; content is visible and usable before and without any animation; no animation delays the LCP element. Three more that break outside the demo:
+   - **Closing panels.** While a drawer or menu animates out, and as long as it stays in the DOM, it has `inert` (`fe-css-layout-traps` "A closed panel still reacts").
+   - **Leaving the page.** In a single-page app, whatever an effect creates (observer, listener, timer, animation frame loop, GSAP context) is removed on unmount (`fe-spa-lifecycle` "Effects need a mirror").
+   - **Dragging.** An element that follows the finger sets `touch-action` to the directions it leaves to the browser (`pan-y` for a horizontal swipe); otherwise the browser takes the gesture over and sends `pointercancel` (`fe-css-layout-traps` "A drag stops halfway").
 6. **Fallbacks.** For each effect state what happens under `prefers-reduced-motion: reduce` (movement removed, fades kept, end state shown), without support (`@supports` for scroll-driven and View Transitions), without WebGL (poster image), and for motion over five seconds (pause control). Gate hover-only effects with `@media (hover: hover) and (pointer: fine)`.
 7. **Verify.** Run these checks and fix before reporting:
    - grep changed files for `transition: all` and for `transition` or `@keyframes` on `width`, `height`, `top`, `left`, `margin`: none expected.
    - every new `animation`, `transition`, `animate(`, library call or 3D loop has a reduced-motion path.
    - with a browser tool: load the page with reduced motion emulated (Playwright `page.emulateMedia({ reducedMotion: 'reduce' })` or DevTools Rendering panel) and confirm content is visible and nothing moves; keyboard-tab through animated controls; for 3D, block WebGL or test the fallback branch and confirm the poster shows.
+   - in a single-page app: leave the page during the animation, come back, and confirm that nothing runs twice or stays behind (classes on `body`, scroll lock, hidden content).
+   - tab through the page with each animated panel closed: focus must not enter it.
    - without a browser tool: say the visual checks were not run.
 8. **Report** a motion table in the reply (and in the PR description if one is made):
 

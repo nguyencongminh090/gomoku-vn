@@ -6,4 +6,4 @@ Applies findings from a `ui-audit` report as small, token-first edits and writes
 
 Consumes: `ui-audit-YYYY-MM-DD.md` (columns `id | severity | location | evidence | rule | note | suggested fix`; `rule` may be `TOKEN` or `FORBIDDEN` for findings from `DESIGN.md`), `DESIGN.md` `## Tokens` and `## Forbidden`, `ui-audit/references/rules.md` (read-only, for re-checks).
 
-Reads, in place (never copied): the six `vbase-*` notes and `vpick-choosing-style` in `knowledge/visual-design/items/`.
+Reads, in place (never copied): the note section each finding cites, mainly the `vbase-*` notes and `vpick-choosing-style` in `knowledge/visual-design/items/`.

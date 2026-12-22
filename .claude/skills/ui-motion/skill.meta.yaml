@@ -6,7 +6,7 @@ apply_when: "adding or reworking animation, micro-interactions, page transitions
 scope: global
 project: ""
 language: en
-knowledge: fe-web-animation,fe-web-3d,vbase-depth-motion,vstyle-motion-immersive,fe-browser-support-baseline,perf-core-web-vitals
+knowledge: fe-web-animation,fe-web-3d,vbase-depth-motion,vstyle-motion-immersive,fe-browser-support-baseline,perf-core-web-vitals,fe-css-layout-traps,fe-spa-lifecycle
 conflicts: ""
 source: "authored in tree 2026-11-12"
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-22

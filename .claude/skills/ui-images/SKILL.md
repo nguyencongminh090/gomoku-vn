@@ -10,6 +10,7 @@ Fill a web UI with free stock photos that match `DESIGN.md`, within the license 
 Notes are read in place, never copied, under `${SKILLS_TREE:-/run/media/ngmint/Data/Programming/Programming/SKILLS/SKILLS_TREE}/knowledge/web-development/items/`:
 - `fe-stock-images.md` - what the licenses allow, API rules (attribution, hotlinking, caching), picking images that fit
 - `fe-media-assets.md` - formats, `srcset`, dimensions, lazy loading and the LCP image
+- `fe-css-theme-cascade.md` and `fe-css-layout-traps.md` - text on photos in several themes, reserved space
 
 ## Steps
 
@@ -43,13 +44,14 @@ Copy this checklist into your reply and tick it off:
    ```
 
    Pick `--out-dir` and `--url-prefix` from the framework (`public/` for Vite and Next.js, `static/` for SvelteKit and Hugo, `src/assets/` when the bundler should process images). The script refuses non-image responses, files over 25 MB and hosts other than Pexels and Pixabay (exit 5). It appends to `<out-dir>/stock-credits.json` (photographer, page URL, license URL, date) and prints an `<img>` snippet and a credit line. Never hotlink: Pixabay forbids it and its preview URLs expire.
-6. **Markup.** Use the snippet and adapt it with `fe-media-assets` "Images": keep `width` and `height`; set `sizes` to the real slot width; the hero or LCP image gets `fetchpriority="high"` and no `loading="lazy"`, images below the fold get `loading="lazy"`. Pixabay gives one size (1280 px); add a framework image component or a build step if more widths are needed. Write real `alt` text from what the image shows in context; `alt_draft` (Pexels alt or Pixabay tags) is only a starting point; decorative backgrounds get `alt=""` or CSS. Text over a photo needs a scrim or overlay and a contrast check on the actual image (`vbase-color`).
+6. **Markup.** Use the snippet and adapt it with `fe-media-assets` "Images": keep `width` and `height`; set `sizes` to the real slot width; the hero or LCP image gets `fetchpriority="high"` and no `loading="lazy"`, images below the fold get `loading="lazy"`. Pixabay gives one size (1280 px); add a framework image component or a build step if more widths are needed. Write real `alt` text from what the image shows in context; `alt_draft` (Pexels alt or Pixabay tags) is only a starting point; decorative backgrounds get `alt=""` or CSS. Text over a photo needs a scrim or overlay and a contrast check on the actual image (`vbase-color`). A photo does not change with the theme, so text, links and buttons on it use fixed colors or their own tokens, not the page's text token (`fe-css-theme-cascade` "Tokens come in pairs"); check them in every theme. Photos set as CSS backgrounds have no `width` and `height`: reserve their space with `aspect-ratio` or `min-height` at every breakpoint (`fe-css-layout-traps` "The page jumps when data arrives").
 7. **License check** before handing over, per `fe-stock-images` "What the licenses allow": no implied endorsement by recognisable people or brands, no logo or trademark use, no resale of unaltered copies. Add a visible credit line (footer or about page) such as "Photos from Pexels and Pixabay" with links; it is optional under the licenses but good practice. Report the files, `stock-credits.json` and any risk you flagged.
 
 ## Not in scope
 
 - Choosing the visual style or writing `DESIGN.md`: `ui-brief`. Animating images: `ui-motion`.
-- AI-generated images, illustrations and icons.
+- AI-generated images and illustrations.
+- Icons: `vbase-iconography` (`knowledge/visual-design/items/`) and the `- Icons:` line of `DESIGN.md`.
 - Video: both APIs have video endpoints (see `fe-stock-images`), not covered by the script; download manually and follow the same credit and markup rules.
 
 ## gomoku-vn overrides

@@ -4,6 +4,6 @@ Authored in this tree on 2026-10-20 (not copied from another project), so there 
 
 Read-only visual-design audit. It writes `ui-audit-YYYY-MM-DD.md` and edits nothing else. The report table is the input contract for `ui-fix`.
 
-Reads, in place (never copied): `references/rules.md` (41 rules, each pointing at a note section); the six `vbase-*` notes, `vpick-choosing-style`, `a11y-wcag-essentials`, `fe-media-assets` and `fe-css-viewport-and-stacking` in `knowledge/visual-design/items/` and `knowledge/web-development/items/`; and the `vstyle-*` note named in the project's `DESIGN.md`.
+Reads, in place (never copied): `references/rules.md` (76 rules, each pointing at a note section); the notes those rules cite (listed under `knowledge` in `skill.meta.yaml`) in `knowledge/visual-design/items/` and `knowledge/web-development/items/`; and the `vstyle-*` note named in the project's `DESIGN.md`.
 
 Needs in the target project: optional `DESIGN.md` (`Style:`, `## Tokens`, `## Forbidden`). Without it the audit uses `vbase-only` and says so.
