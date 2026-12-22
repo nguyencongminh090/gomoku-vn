@@ -1,5 +1,5 @@
 # B675 — SEO guide pages name the sprite without ?v=
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-22 — `?v=` in guides.js, hashed by cache-bust.js
 **Area:** server/seo/guides.js, scripts/cache-bust.js, client-v2/tests/sprite-url-versioned.test.ts
 **From:** found during #673, 2026-12-22   **Depends:** #673
 
