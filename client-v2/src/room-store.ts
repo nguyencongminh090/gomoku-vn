@@ -13,6 +13,7 @@ import { unpack, type Snapshot } from './snapshot';
 import { batch, effect, signal, untracked } from '@preact/signals';
 import { getClickMode } from './click-mode';
 import { RoomClock } from './clock';
+import { turnWatchdog } from './turn-watchdog';
 import { engine, stopForGame } from './engine';
 import { serverMessage, t, setLang } from './i18n';
 import { markReady, moveAckMs, movePaintMs } from './metrics';
@@ -27,12 +28,6 @@ import type {
 
 // = game-ui.js / room-socket.js; the reasoning behind each number is there.
 const MOVE_ACK_TIMEOUT_MS = 5000;
-const MOVE_CONFIRM_TIMEOUT_MS = 2500;
-const WAIT_FRACTION = 0.75;
-const WAIT_CEILING_MS = 83500;
-const WATCHDOG_MIN_MS = 3000;
-const WATCHDOG_FLOOR_MS = 15000;
-const WATCHDOG_MAX_BACKOFF = 5;
 /** v1 modules that ride in the room chunk (room-kit.ts). Absent until the room page loads: no board, no sound yet. */
 export interface RoomKit {
   Renju: RenjuApi; RenjuOpeningUI: RenjuOpeningUIApi; audio: AudioApi | null;
@@ -233,7 +228,7 @@ function applied(): void {
   drawBoard();
   drawMoves();
   clock.paint();
-  armTurnWatchdog();
+  watchdog.arm();
 }
 
 /** Publish what components show of the game. Not called for an ordinary move. */
@@ -253,7 +248,7 @@ const newMoveId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (v
 function clearPending(): void {
   board?.setOptimisticStone(null);
   clock.predict(null);
-  clearTimeout(confirmTimer);
+  watchdog.confirmed();
 }
 
 /** Board click: an opening step goes to game:swap2_place (the server checks it), anything else is a move. */
@@ -320,8 +315,7 @@ function sendMove(x: number, y: number, moveId: string, isRetry: boolean): void 
       return;
     }
     // Compatibility with an ack that has no count.
-    clearTimeout(confirmTimer);
-    if (board?.optimisticStone) confirmTimer = setTimeout(() => { if (gs?.status === 'ongoing' && board?.optimisticStone) resync(); }, MOVE_CONFIRM_TIMEOUT_MS);
+    watchdog.expectConfirm(() => gs?.status === 'ongoing' && !!board?.optimisticStone);
   });
 }
 
@@ -329,7 +323,7 @@ function onMoved(d: Moved): void {
   if (!gs) return;
   if (d.moveCount <= gs.moveCount) return;               // a replay for a retried moveId
   if (d.moveCount > gs.moveCount + 1) { resync(); return; } // a broadcast was lost
-  fires = 0;
+  watchdog.settled();
   const row = gs.board[d.y];
   if (row) row[d.x] = d.color === 'BLACK' ? 1 : 2;
   gs.currentTurn = d.nextTurn;
@@ -339,7 +333,7 @@ function onMoved(d: Moved): void {
   const own = !!s && s.x === d.x && s.y === d.y;
   const opponent = mine()?.color !== d.color;
   if (opponent || !own) sound((a) => a.playMoveSound(opponent)); // own predicted move already sounded
-  if (own) { board!.setOptimisticStone(null); clearTimeout(confirmTimer); }
+  if (own) { board!.setOptimisticStone(null); watchdog.confirmed(); }
   clock.predict(null);
   clock.set(d.timer);
   clock.sync(d.timerSync);
@@ -353,35 +347,19 @@ function onMoved(d: Moved): void {
 
 // ── Watchdogs (#154) ────────────────────────────────────────────────────────
 
-let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-let turnTimer: ReturnType<typeof setTimeout> | undefined;
-let fires = 0;
-let lastFire = '';
-
 const resync = () => emit('game:resync');
 
-function armTurnWatchdog(): void {
-  clearTimeout(turnTimer);
-  if (!gs || gs.status !== 'ongoing' || clock.deadline === null || gs.currentTurn === myId()) return;
-  const wait = Math.min((clock.deadline - clock.serverNow()) * WAIT_FRACTION, WAIT_CEILING_MS);
-  const floor = fires ? WATCHDOG_FLOOR_MS * 2 ** Math.min(fires - 1, WATCHDOG_MAX_BACKOFF) : WATCHDOG_MIN_MS;
-  turnTimer = setTimeout(() => {
-    if (!gs || gs.status !== 'ongoing') return;
-    const sig = `${gs.moveCount}|${gs.currentTurn}|${clock.deadline}`;
-    fires = sig === lastFire ? fires + 1 : 1;
-    lastFire = sig;
-    resync();
-    armTurnWatchdog();
-  }, Math.max(floor, wait));
-}
+const watchdog = turnWatchdog({
+  clock,
+  waiting: () => (!gs || gs.status !== 'ongoing' || gs.currentTurn === myId() ? null : `${gs.moveCount}|${gs.currentTurn}`),
+  resync,
+});
 
 // ── Enter / leave ───────────────────────────────────────────────────────────
 
 function reset(): void {
-  clearTimeout(turnTimer);
-  clearTimeout(confirmTimer);
+  watchdog.stop();
   gs = null;
-  fires = 0;
   nextColor = null;
   lastStone = null;
   clock.reset();
@@ -548,12 +526,9 @@ function reportPresence(force = false): void {
   emit('room:presence', { presence: away ? 'away' : 'active' });
 }
 
-let lastReturn = 0;
 function onReturn(): void {
   reportPresence();
-  if (document.hidden || gs?.status !== 'ongoing' || Date.now() - lastReturn < 1000) return;
-  lastReturn = Date.now();
-  resync(); // a hidden tab's timers are throttled
+  watchdog.returned(gs?.status === 'ongoing');
 }
 
 // ── Socket events ───────────────────────────────────────────────────────────
@@ -626,7 +601,7 @@ function onUpdated(p: RoomPatch): void {
 function onInit(g: GameState): void {
   if (!current) return;
   gs = g;
-  fires = 0;
+  watchdog.settled();
   nextColor = null;
   lastStone = null;
   clearPending();
@@ -711,12 +686,11 @@ onClient((c) => {
     if (d.lastStone) lastStone = d.lastStone;
     if (d.undoCancelled) closeOffer('undo')();
     clearPending();
-    fires = 0; // a full-state load without a timerSync: re-point the watchdog at this turn (#154)
-    lastFire = '';
+    watchdog.settled(); // a full-state load without a timerSync: re-point the watchdog at this turn (#154)
     publish();
     applied();
   });
-  c.on('timer:sync', (s: TimerSync) => { if (!gs) return; clock.sync(s); armTurnWatchdog(); });
+  c.on('timer:sync', (s: TimerSync) => { if (!gs) return; clock.sync(s); watchdog.arm(); });
   c.on('game:ended', (d: { result?: GameResult; scoreTable?: RoomData['scoreTable']; scoreHistory?: ScorePair[] }) => {
     if (!gs) return;
     clearPending();
@@ -742,7 +716,7 @@ onClient((c) => {
     gs.currentTurn = d.currentTurn;
     gs.moveCount = d.moveCount;
     gs.moveHistory = gs.moveHistory.slice(0, d.moveCount);
-    fires = 0;
+    watchdog.settled();
     clearPending();
     closeOffer('undo')();
     applied();

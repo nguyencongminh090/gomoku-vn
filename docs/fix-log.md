@@ -585,3 +585,4 @@
 | 2026-12-22 11:40 | #647 Box move: migrate.sh carries the v2 build before stopping OLD; provision.sh clones before the direct route | [detail](fix-log/2026-12-22-647-move-kit.md) |
 | 2026-12-22 12:00 | #647 provision.sh: root no longer reads kit files from the deploy-owned clone | [detail](fix-log/2026-12-22-647-provision-root-reads.md) |
 | 2026-12-22 17:04 | #670 restore CSS guard tests (contrast, uppercase, text floor, cascade) lost with v1 | [detail](fix-log/2026-12-22-670-css-guards.md) |
+| 2026-12-22 17:07 | #669 Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms | [detail](fix-log/2026-12-22-669-tmatch-watchdog.md) |
