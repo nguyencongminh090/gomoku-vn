@@ -1,3 +1,4 @@
+- ✅ **#668.** Page stays blank after a quick return while another page loads `[Model: Opus]` — [detail](B668-blank-page-quick-return.md)
 - ✅ **#667.** Correct puzzle answer graded wrong when it finishes the other end of an open four `[Model: Sonnet]` — [detail](B667-puzzle-open-four-other-end.md)
 - ✅ **#666.** Report button on puzzles `[Model: Sonnet]` — [detail](F666-puzzle-report.md)
 - ✅ **#665.** Desktop Home V5 — K1 Mùa phượng `[Model: Sonnet]` — [detail](U665-home-desktop-k1.md)

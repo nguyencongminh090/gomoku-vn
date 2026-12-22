@@ -1,5 +1,5 @@
 # B668 — Page stays blank after a quick return while another page loads
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-22 — [fix-log](../fix-log/2026-12-22-blank-page-quick-return.md)
 **Area:** `client-v2/src/app.tsx` (`lazyPage`, the `Suspense` in `App`)
 **From:** found while testing the route-css fix, 2026-12-22   **Depends:** —
 
