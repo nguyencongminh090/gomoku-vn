@@ -1,5 +1,5 @@
 # B670 — Restore the CSS guard tests deleted with v1
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-22 (branch fix/css-guards-670; 4 files + tests/css-sheets.ts; each guard seen red; deleted-test verdicts: B670-deleted-tests.md; follow-ups #671, #672)
 **Area:** client-v2/tests (new files only)
 **From:** harness review 2026-12-22, owner said ok   **Depends:** —
 

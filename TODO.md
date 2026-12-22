@@ -19,4 +19,7 @@ in the detail file / fix-log).
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#669.** Tournament match: turn/confirm watchdog and return-to-tab resync, like rooms (#154) `[Model: Sonnet]` — [detail](docs/todo/B669-tmatch-watchdog-resync.md)
-- **#670.** Restore the CSS guard tests deleted with v1 (contrast, uppercase, text floor, cascade) `[Model: Sonnet]` — [detail](docs/todo/B670-restore-css-guards.md)
+- **#671.** css-syntax test parses empty strings, can never fail `[Model: Sonnet]` — [detail](docs/todo/B671-css-syntax-vacuous.md)
+- **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
+- **#673.** Sprite URL in v2 has no ?v= while assets are cached for a year `[Model: Sonnet]` — [detail](docs/todo/B673-sprite-url-unversioned.md)
+- **#674.** PWA install banner lost in the move to v2 `[Model: Sonnet]` — [detail](docs/todo/B674-pwa-install-banner-lost.md)
