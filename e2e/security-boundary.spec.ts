@@ -106,7 +106,8 @@ test.describe('Security boundary', () => {
     // The literal text must be visible (round-tripped through the escape
     // pipeline), and critically the script must never have executed — no
     // live <img> element in the DOM, and the onerror handler never fired.
-    const liveImgCount = await B.page.locator('#chat-messages img').count();
+    // Player photos (#659: PlayerPhoto, also the silhouette fallback) are the only images allowed here.
+    const liveImgCount = await B.page.locator('#chat-messages img:not([data-player-photo])').count();
     expect(liveImgCount, 'chat markup must render as text, never as a live element').toBe(0);
     const xssFired = await B.page.evaluate(() => (window as any).__xss_fired === true);
     expect(xssFired, 'onerror handler must never execute').toBe(false);
