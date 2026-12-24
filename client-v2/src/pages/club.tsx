@@ -451,7 +451,7 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
         <Button type="submit">{t('clubs.invite_btn')}</Button>
       </form>
       <p id="cb-invite-msg" class="pnote" role="status">{err}</p>
-      {sugg.length > 0 && <div id="cb-invite-sugg" class="prows cb-sugg">{sugg.slice(0, 5).map((p) => <button key={p.username} type="button" class="prow" onClick={() => { setName(p.username); setSugg([]); }}><PersonAv m={p} cls="pav--sm" /><div class="prow__body"><div class="prow__t">{p.displayName}</div></div></button>)}</div>}
+      {sugg.length > 0 && <div id="cb-invite-sugg" class="prows cb-sugg">{sugg.slice(0, 5).map((p) => <button key={p.username} type="button" class="prow" onClick={() => { setName(p.username); setSugg([]); }}><PersonAv m={p} cls="pav--sm" /><div class="prow__body"><div class="prow__t">{p.displayName} (@{p.username})</div></div></button>)}</div>}
       <div id="cb-invites" class="prows prows--tickets">
         {(club.invites ?? []).map((p) => <UserRow key={p.username} u={p}><Button small onClick={() => act('DELETE', `/invites/${enc(p.username)}`)}>{t('clubs.revoke')}</Button></UserRow>)}
       </div>

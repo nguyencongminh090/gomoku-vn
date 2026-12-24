@@ -352,10 +352,16 @@ describe('club page', () => {
     expect($('#cb-invite-msg').textContent).toBe('Không tìm thấy người chơi.');
   });
 
-  test.fails('#706: an invite suggestion shows @username beside the display name', async () => {
-    await open(clubAs('owner'), { hash: '#ch=requests', reply: (c) => (c.url.startsWith('/api/friends/search') ? json({ results: [{ username: 'nguyen_a', displayName: 'Nguyễn A' }] }) : undefined) });
+  test('#706: invite suggestions show Name (@username), tell same names apart, keep HTML as text and invite the picked one', async () => {
+    const results = [{ username: 'nguyen_a', displayName: 'Nguyễn A' }, { username: 'nguyen_b', displayName: 'Nguyễn A' }, { username: 'bold', displayName: '<b>Ngu</b>' }];
+    await open(clubAs('owner'), { hash: '#ch=requests', reply: (c) => (c.url.startsWith('/api/friends/search') ? json({ results }) : undefined) });
     await fill('#cb-invite-name', 'Ngu');
-    expect($('#cb-invite-sugg button').textContent).toContain('@nguyen_a');
+    expect(texts('#cb-invite-sugg .prow__t')).toEqual(['Nguyễn A (@nguyen_a)', 'Nguyễn A (@nguyen_b)', '<b>Ngu</b> (@bold)']);
+    expect($$('#cb-invite-sugg b')).toHaveLength(0);
+    await click($$('#cb-invite-sugg button')[1]!);
+    expect($<HTMLInputElement>('#cb-invite-name').value).toBe('nguyen_b');
+    await submit('#cb-invite-form');
+    expect(writes().at(-1)).toMatchObject({ method: 'POST', url: '/api/clubs/caro/invites/nguyen_b' });
   });
 
   test('images: a change button per image, remove only for an existing one; a cancelled crop uploads nothing', async () => {

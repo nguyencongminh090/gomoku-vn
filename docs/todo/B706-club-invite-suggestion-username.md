@@ -1,5 +1,5 @@
 # B706 — Club invite suggestions show no @username
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — suggestions show `Name (@username)` (client-v2/tests/club-guards.test.tsx).
 **Area:** client-v2/src/pages/club.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
