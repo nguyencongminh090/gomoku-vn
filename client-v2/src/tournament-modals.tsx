@@ -52,10 +52,12 @@ export function CreateTournamentModal({
   const [boardCount, setBoardCount] = useState('3');
   const [teamRounds, setTeamRounds] = useState('2');
   const [err, setErr] = useState('');
+  const [badField, setBadField] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setErr('');
+    setBadField('');
   }, [open]);
 
   if (!open) return null;
@@ -71,22 +73,39 @@ export function CreateTournamentModal({
     if (next === 'renju') setBoardSize(15);
   };
 
+  // Focus here, not in an effect on `err`: the same error twice in a row must focus again.
+  const fail = (fieldId: string, message: string) => {
+    setErr(message);
+    setBadField(fieldId);
+    document.getElementById(fieldId)?.focus();
+  };
+  const invalid = (fieldId: string) => (badField === fieldId ? 'true' : undefined);
+  const edit = (fieldId: string, set: (v: string) => void) => (v: string) => {
+    set(v);
+    setBadField((bad) => (bad === fieldId ? '' : bad));
+  };
+
   const submit = (e: Event) => {
     e.preventDefault();
     setErr('');
+    setBadField('');
     let startsAt: string | null = null;
-    if (startsTime && !startsDate) { setErr(t('tournaments.start_date_required')); return; }
+    if (startsTime && !startsDate) { fail('t-starts-at', t('tournaments.start_date_required')); return; }
     if (startsDate && startsTime) {
       const d = new Date(`${startsDate}T${startsTime}`);
-      if (Number.isNaN(d.getTime()) || d.getTime() <= Date.now()) { setErr(t('tournaments.start_time_past')); return; }
+      if (Number.isNaN(d.getTime()) || d.getTime() <= Date.now()) {
+        // A day already gone fails at any time, so the date must change; today, only the time.
+        fail(startsDate < toDateTimeParts(new Date()).date ? 't-starts-at' : 't-starts-at-time', t('tournaments.start_time_past'));
+        return;
+      }
       startsAt = d.toISOString();
     } else if (startsDate) {
       startsAt = startsDate;
     }
 
     const effEndsAt = isAuto ? null : (endsAt || null);
-    if (startsDate && effEndsAt && effEndsAt < startsDate) { setErr(t('tournaments.period_validation')); return; }
-    if (format === 'round_robin' && !isAuto && !effEndsAt) { setErr(t('tournaments.rr_end_required')); return; }
+    if (startsDate && effEndsAt && effEndsAt < startsDate) { fail('t-ends-at', t('tournaments.period_validation')); return; }
+    if (format === 'round_robin' && !isAuto && !effEndsAt) { fail('t-ends-at', t('tournaments.rr_end_required')); return; }
 
     const tSec = parseInt(timerSeconds, 10) || 60;
     const tInc = timerMode === 'blitz' ? (parseInt(timerIncrement, 10) || 0) : 0;
@@ -100,8 +119,8 @@ export function CreateTournamentModal({
     if (isTeam) {
       const bc = parseInt(boardCount, 10);
       const tr = parseInt(teamRounds, 10);
-      if (!(Number.isInteger(bc) && bc >= 1 && bc <= 30)) { setErr(t('tournaments.team_validation_boards')); return; }
-      if (!(Number.isInteger(tr) && tr >= 1 && tr <= 10)) { setErr(t('tournaments.team_validation_rounds')); return; }
+      if (!(Number.isInteger(bc) && bc >= 1 && bc <= 30)) { fail('t-board-count', t('tournaments.team_validation_boards')); return; }
+      if (!(Number.isInteger(tr) && tr >= 1 && tr <= 10)) { fail('t-team-rounds', t('tournaments.team_validation_rounds')); return; }
       ruleSet = {
         boardSize, winningRule: winRule, ruleWall: wall, rulePortal: portal, ruleSwap2, openingRule,
         timerMode, timerSeconds: tSec, timerIncrementSeconds: tInc,
@@ -112,15 +131,15 @@ export function CreateTournamentModal({
       };
     } else {
       const mp = parseInt(maxPlayers, 10) || null;
-      if (mp !== null && !(mp >= 2 && mp <= 512)) { setErr(t('tournaments.max_players_validation')); return; }
+      if (mp !== null && !(mp >= 2 && mp <= 512)) { fail('t-max-players', t('tournaments.max_players_validation')); return; }
       const sCount = seriesMode === 'fixedCount' ? parseInt(seriesGameCount, 10) : null;
       const sTarget = seriesMode === 'raceToMargin' ? parseInt(seriesTarget, 10) : null;
       const sMargin = seriesMode === 'raceToMargin' ? parseInt(seriesMargin, 10) : null;
       if (seriesMode === 'fixedCount' && !(Number.isInteger(sCount) && (sCount ?? 0) >= 2)) {
-        setErr(t('tournaments.series_validation_count')); return;
+        fail('t-series-game-count', t('tournaments.series_validation_count')); return;
       }
       if (seriesMode === 'raceToMargin' && !((sTarget ?? 0) > 0 && (sMargin ?? 0) > 0)) {
-        setErr(t('tournaments.series_validation_race')); return;
+        fail((sTarget ?? 0) > 0 ? 't-series-margin' : 't-series-target', t('tournaments.series_validation_race')); return;
       }
       ruleSet = {
         boardSize, winningRule: winRule, ruleWall: wall, rulePortal: portal, ruleSwap2, openingRule,
@@ -181,23 +200,23 @@ export function CreateTournamentModal({
 
           {isTeam && (
             <div id="t-team-options">
-              <TextField skin="setting" label={t('tournaments.board_count_label')} controlId="t-board-count" type="number" min={1} max={30} value={boardCount} onValue={setBoardCount} />
-              <TextField skin="setting" label={t('tournaments.team_rounds_label')} controlId="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onValue={setTeamRounds} />
+              <TextField skin="setting" label={t('tournaments.board_count_label')} controlId="t-board-count" type="number" min={1} max={30} value={boardCount} onValue={edit('t-board-count', setBoardCount)} aria-invalid={invalid('t-board-count')} />
+              <TextField skin="setting" label={t('tournaments.team_rounds_label')} controlId="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onValue={edit('t-team-rounds', setTeamRounds)} aria-invalid={invalid('t-team-rounds')} />
             </div>
           )}
 
           {!isTeam && (
             <>
-              <TextField skin="setting" label={t('tournaments.max_players_label')} controlId="t-max-players" type="number" min={2} max={512} value={maxPlayers} placeholder="—" onValue={setMaxPlayers} />
+              <TextField skin="setting" label={t('tournaments.max_players_label')} controlId="t-max-players" type="number" min={2} max={512} value={maxPlayers} placeholder="—" onValue={edit('t-max-players', setMaxPlayers)} aria-invalid={invalid('t-max-players')} />
               <SelectField skin="setting" label={t('tournaments.series_mode_label')} controlId="t-series-mode" name="tSeriesMode" value={seriesMode} onValue={(v) => setSeriesMode(v as any)}
             options={[['single', t('tournaments.series_single')], ['fixedCount', t('tournaments.series_fixed')], ['raceToMargin', t('tournaments.series_race')]]} />
               {seriesMode === 'fixedCount' && (
-                <TextField skin="setting" label={t('tournaments.series_game_count_label')} controlId="t-series-game-count" rowId="t-series-count-row" type="number" min={2} max={21} value={seriesGameCount} onValue={setSeriesGameCount} />
+                <TextField skin="setting" label={t('tournaments.series_game_count_label')} controlId="t-series-game-count" rowId="t-series-count-row" type="number" min={2} max={21} value={seriesGameCount} onValue={edit('t-series-game-count', setSeriesGameCount)} aria-invalid={invalid('t-series-game-count')} />
               )}
               {seriesMode === 'raceToMargin' && (
                 <>
-                  <TextField skin="setting" label={t('tournaments.series_target_label')} controlId="t-series-target" rowId="t-series-race-row" type="number" min={1} max={20} value={seriesTarget} onValue={setSeriesTarget} />
-                  <TextField skin="setting" label={t('tournaments.series_margin_label')} controlId="t-series-margin" rowId="t-series-margin-row" type="number" min={1} max={10} value={seriesMargin} onValue={setSeriesMargin} />
+                  <TextField skin="setting" label={t('tournaments.series_target_label')} controlId="t-series-target" rowId="t-series-race-row" type="number" min={1} max={20} value={seriesTarget} onValue={edit('t-series-target', setSeriesTarget)} aria-invalid={invalid('t-series-target')} />
+                  <TextField skin="setting" label={t('tournaments.series_margin_label')} controlId="t-series-margin" rowId="t-series-margin-row" type="number" min={1} max={10} value={seriesMargin} onValue={edit('t-series-margin', setSeriesMargin)} aria-invalid={invalid('t-series-margin')} />
                 </>
               )}
             </>
@@ -206,13 +225,13 @@ export function CreateTournamentModal({
           <div class="setting-row">
             <label class="setting-label" for="t-starts-at">{t('tournaments.starts_at_label')}</label>
             <div class="setting-row--pair">
-              <div class="timer-input timer-input--block"><input id="t-starts-at" type="date" value={startsDate} onInput={(e) => setStartsDate((e.target as HTMLInputElement).value)} /></div>
-              <div class="timer-input timer-input--block"><input id="t-starts-at-time" type="time" value={startsTime} onInput={(e) => setStartsTime((e.target as HTMLInputElement).value)} /></div>
+              <div class="timer-input timer-input--block"><input id="t-starts-at" type="date" value={startsDate} aria-invalid={invalid('t-starts-at')} onInput={(e) => edit('t-starts-at', setStartsDate)((e.target as HTMLInputElement).value)} /></div>
+              <div class="timer-input timer-input--block"><input id="t-starts-at-time" type="time" value={startsTime} aria-invalid={invalid('t-starts-at-time')} onInput={(e) => edit('t-starts-at-time', setStartsTime)((e.target as HTMLInputElement).value)} /></div>
             </div>
           </div>
 
           {!isAuto && (
-            <TextField skin="setting" label={t('tournaments.ends_at_label')} controlId="t-ends-at" rowId="t-ends-at-wrap" type="date" value={endsAt} onValue={setEndsAt} />
+            <TextField skin="setting" label={t('tournaments.ends_at_label')} controlId="t-ends-at" rowId="t-ends-at-wrap" type="date" value={endsAt} onValue={edit('t-ends-at', setEndsAt)} aria-invalid={invalid('t-ends-at')} />
           )}
 
           <TextField skin="setting" label={t('tournaments.reg_closes_label')} controlId="t-reg-closes-at" type="date" value={regClosesAt} onValue={setRegClosesAt} />

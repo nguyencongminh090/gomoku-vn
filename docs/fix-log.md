@@ -626,3 +626,4 @@
 | 2026-12-24 16:43 | #714 the "schedule conflict is told" test loads its own dictionary, so it passes alone too | [detail](fix-log/2026-12-24-714-schedule-conflict-test-order.md) |
 | 2026-12-24 16:42 | #709 picking a club invite suggestion no longer searches again and reopens the list | [detail](fix-log/2026-12-24-709-club-invite-suggest-reopens.md) |
 | 2026-12-24 16:46 | #707 a live tournament update no longer clears the date and time typed in the time dialog | [detail](fix-log/2026-12-24-707-time-dialog-reset.md) |
+| 2026-12-24 16:51 | #712 a create-tournament error focuses the field it is about and marks it aria-invalid | [detail](fix-log/2026-12-24-712-create-tournament-error-focus.md) |

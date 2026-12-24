@@ -1,3 +1,4 @@
+- ✅ **#712.** Create-tournament dialog errors do not move focus to the field `[Model: Sonnet]` — [detail](docs/todo/B712-create-tournament-error-focus.md)
 - ✅ **#707.** Tournament time dialog loses the typed time on a live update `[Model: Sonnet]` — [detail](docs/todo/B707-time-dialog-reset.md)
 - ✅ **#709.** Club invite: the suggestion list reopens after a pick `[Model: Sonnet]` — [detail](docs/todo/B709-club-invite-suggest-reopens.md)
 - ✅ **#714.** Test "a schedule conflict is told…" fails when run alone `[Model: Sonnet]` — [detail](docs/todo/B714-schedule-conflict-test-order.md)

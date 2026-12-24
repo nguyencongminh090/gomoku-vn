@@ -903,6 +903,105 @@ describe('time picker', () => {
   });
 });
 
+// #712: a validation error focuses the field it is about and marks only that one.
+describe('create form errors (#712)', () => {
+  const field = <K extends HTMLElement = HTMLInputElement,>(id: string) => document.getElementById(id) as unknown as K;
+  const set = async (id: string, v: string) => {
+    const input = field(id);
+    input.value = v;
+    input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    await flush();
+  };
+  const openForm = async () => {
+    // 00:30 local: "today" must be the local day, not the UTC one.
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 0, 30), toFake: ['Date'] });
+    h.setUser({ userId: 'u1', displayName: 'u1', isGuest: false });
+    me.value = h.user;
+    h.resetClient();
+    navigate('/tournaments', { replace: true });
+    connect();
+    render(<TournamentPage />, host);
+    await flush();
+    h.fire('tournament:list', { tournaments: [] });
+    await flush();
+    await click('#btn-create-tournament');
+  };
+  // A submit event, not a button click: min/max on number inputs would block the click before our checks run.
+  const create = async () => {
+    field('modal-create-tournament').querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+  };
+  const marked = () => [...document.querySelectorAll('#modal-create-tournament [aria-invalid="true"]')].map((e) => e.id);
+  const alert = () => document.querySelector('#modal-create-tournament [role=alert]')?.textContent;
+
+  const TEAM: Array<[string, string]> = [['t-format-select', 'team']];
+  const FIXED: Array<[string, string]> = [['t-series-mode', 'fixedCount']];
+  const RACE: Array<[string, string]> = [['t-series-mode', 'raceToMargin']];
+
+  test.each<[string, string, Array<[string, string]>, string]>([
+    ['start time without a date', 'start_date_required', [['t-starts-at-time', '19:30']], 't-starts-at'],
+    ['start date in the past', 'start_time_past', [['t-starts-at', '2026-12-23'], ['t-starts-at-time', '19:30']], 't-starts-at'],
+    ['start time earlier today', 'start_time_past', [['t-starts-at', '2026-12-24'], ['t-starts-at-time', '00:10']], 't-starts-at-time'],
+    ['end before start', 'period_validation', [['t-starts-at', '2030-08-15'], ['t-ends-at', '2030-08-10']], 't-ends-at'],
+    ['round robin without an end date', 'rr_end_required', [['t-format-select', 'round_robin']], 't-ends-at'],
+    ['board count', 'team_validation_boards', [...TEAM, ['t-board-count', '0']], 't-board-count'],
+    ['team rounds', 'team_validation_rounds', [...TEAM, ['t-team-rounds', '11']], 't-team-rounds'],
+    ['max players', 'max_players_validation', [['t-max-players', '1']], 't-max-players'],
+    ['series game count', 'series_validation_count', [...FIXED, ['t-series-game-count', '1']], 't-series-game-count'],
+    ['race target', 'series_validation_race', [...RACE, ['t-series-target', '0']], 't-series-target'],
+    ['race margin only', 'series_validation_race', [...RACE, ['t-series-margin', '0']], 't-series-margin'],
+    ['race target and margin', 'series_validation_race', [...RACE, ['t-series-target', ''], ['t-series-margin', '']], 't-series-target'],
+  ])('%s: %s focuses and marks its field', async (_name, key, steps, id) => {
+    await openForm();
+    expect(marked()).toEqual([]);
+    for (const [control, value] of steps) await set(control, value);
+    await create();
+    expect(alert()).toBe(`tournaments.${key}`);
+    expect(document.activeElement!.id).toBe(id);
+    expect(marked()).toEqual([id]);
+    expect(emitted('tournament:create')).toEqual([]);
+  });
+
+  test('editing the marked field clears the mark, editing another one does not', async () => {
+    await openForm();
+    await set('t-starts-at-time', '19:30');
+    await create();
+    await set('tournament-name', 'Cup');
+    await set('t-starts-at-time', '20:00');
+    expect(marked()).toEqual(['t-starts-at']);
+    await set('t-starts-at', '2030-08-15');
+    expect(marked()).toEqual([]);
+    expect(alert()).toBe('tournaments.start_date_required');
+  });
+
+  test('a resubmit focuses again, moves the mark to the new error, then creates', async () => {
+    await openForm();
+    await set('t-format-select', 'round_robin');
+    await create();
+    field('modal-tournament-confirm').focus();
+    await create();
+    expect(document.activeElement!.id).toBe('t-ends-at');
+    await set('t-max-players', '1');
+    await set('t-format-select', 'swiss');
+    await create();
+    expect(document.activeElement!.id).toBe('t-max-players');
+    expect(marked()).toEqual(['t-max-players']);
+    await set('t-max-players', '8');
+    await create();
+    expect(emitted('tournament:create')).toHaveLength(1);
+    expect(field('modal-create-tournament')).toBeNull();
+  });
+
+  test('reopening the dialog has no mark', async () => {
+    await openForm();
+    await set('t-starts-at-time', '19:30');
+    await create();
+    await click('#modal-tournament-cancel');
+    await click('#btn-create-tournament');
+    expect(marked()).toEqual([]);
+  });
+});
+
 // #471, was client/tests/tournament-history-reason. Last: setLang keeps its dictionary loaded.
 test.each([
   ['vi', ['5 liên tiếp', 'Đồng ý hoà', 'Hết giờ', 'Bàn cờ đầy', '5 liên tiếp', 'Đồng ý hoà']],
