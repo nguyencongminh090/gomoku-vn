@@ -1,5 +1,5 @@
 # B708 — Club chat: an edit to a message past the first 200 loaded can be lost
-**Status:** OPEN, parked 2026-12-24: not reproducible, owner to decide (close, or add a guard)
+**Status:** ✅ CLOSED 2026-12-24 — not a bug (owner agreed); see Finding below, no code changed
 **Area:** client-v2/src/club-chat.tsx (`fetchChat`)
 **From:** agent note on #702, 2026-12-24   **Depends:** —
 
