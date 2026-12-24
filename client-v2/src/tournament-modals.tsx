@@ -2,7 +2,7 @@
  * tournament-modals.tsx — Create Tournament modal, Schedule Time Picker modal
  * (report / reschedule / organizer resolve), Dispute, Adjust Pairing, and Cancel Tournament modals.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n';
 import {
   describePickedTime, partsToDate, quickTimes, toDateTimeParts,
@@ -51,14 +51,18 @@ export function CreateTournamentModal({
   const [seriesMargin, setSeriesMargin] = useState('2');
   const [boardCount, setBoardCount] = useState('3');
   const [teamRounds, setTeamRounds] = useState('2');
-  const [err, setErr] = useState('');
-  const [badField, setBadField] = useState('');
+  // One object so the mark and its message always clear together; a new one per failed submit, so it scrolls again.
+  const [error, setError] = useState<{ field: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setErr('');
-    setBadField('');
+    setError(null);
   }, [open]);
+
+  // After render: focus() in fail() runs before the message exists. Centred, to clear the sticky buttons.
+  useLayoutEffect(() => {
+    if (error) document.getElementById(error.field)?.closest('.setting-row')?.scrollIntoView?.({ block: 'center' });
+  }, [error]);
 
   if (!open) return null;
 
@@ -73,22 +77,23 @@ export function CreateTournamentModal({
     if (next === 'renju') setBoardSize(15);
   };
 
-  // Focus here, not in an effect on `err`: the same error twice in a row must focus again.
-  const fail = (fieldId: string, message: string) => {
-    setErr(message);
-    setBadField(fieldId);
-    document.getElementById(fieldId)?.focus();
+  // Focus here, not in an effect on `error`: then a screen reader hears the message once, from the alert.
+  const fail = (field: string, message: string) => {
+    setError({ field, message });
+    document.getElementById(field)?.focus();
   };
-  const invalid = (fieldId: string) => (badField === fieldId ? 'true' : undefined);
+  const errorFor = (fieldId: string) => (error?.field === fieldId ? error.message : undefined);
+  const startError = errorFor('t-starts-at') ?? errorFor('t-starts-at-time');
+  // The two plain inputs of the start row share one message; only the wrong one points at it.
+  const startAria = (fieldId: string) => (errorFor(fieldId) ? { 'aria-invalid': true, 'aria-describedby': 't-starts-at-e' } : {});
   const edit = (fieldId: string, set: (v: string) => void) => (v: string) => {
     set(v);
-    setBadField((bad) => (bad === fieldId ? '' : bad));
+    setError((cur) => (cur?.field === fieldId ? null : cur));
   };
 
   const submit = (e: Event) => {
     e.preventDefault();
-    setErr('');
-    setBadField('');
+    setError(null);
     let startsAt: string | null = null;
     if (startsTime && !startsDate) { fail('t-starts-at', t('tournaments.start_date_required')); return; }
     if (startsDate && startsTime) {
@@ -158,7 +163,6 @@ export function CreateTournamentModal({
   return (
     <Modal id="modal-create-tournament" title={t('tournaments.modal_title')} closeLabel={t('modal.close')} onClose={onClose} onSubmit={submit}>
           {clubSlug && <p class="dispute-notice" id="tournament-club-note">{t('tournaments.club_note', { slug: clubSlug })}</p>}
-          {err && <p class="v2-err" role="alert">{err}</p>}
 
           <TextField skin="setting" label={t('tournaments.name_label')} controlId="tournament-name" type="text" maxLength={80} value={name} placeholder={t('tournaments.name_placeholder')} onValue={setName} />
 
@@ -200,23 +204,23 @@ export function CreateTournamentModal({
 
           {isTeam && (
             <div id="t-team-options">
-              <TextField skin="setting" label={t('tournaments.board_count_label')} controlId="t-board-count" type="number" min={1} max={30} value={boardCount} onValue={edit('t-board-count', setBoardCount)} aria-invalid={invalid('t-board-count')} />
-              <TextField skin="setting" label={t('tournaments.team_rounds_label')} controlId="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onValue={edit('t-team-rounds', setTeamRounds)} aria-invalid={invalid('t-team-rounds')} />
+              <TextField skin="setting" label={t('tournaments.board_count_label')} controlId="t-board-count" type="number" min={1} max={30} value={boardCount} onValue={edit('t-board-count', setBoardCount)} error={errorFor('t-board-count')} />
+              <TextField skin="setting" label={t('tournaments.team_rounds_label')} controlId="t-team-rounds" type="number" min={1} max={10} value={teamRounds} onValue={edit('t-team-rounds', setTeamRounds)} error={errorFor('t-team-rounds')} />
             </div>
           )}
 
           {!isTeam && (
             <>
-              <TextField skin="setting" label={t('tournaments.max_players_label')} controlId="t-max-players" type="number" min={2} max={512} value={maxPlayers} placeholder="—" onValue={edit('t-max-players', setMaxPlayers)} aria-invalid={invalid('t-max-players')} />
+              <TextField skin="setting" label={t('tournaments.max_players_label')} controlId="t-max-players" type="number" min={2} max={512} value={maxPlayers} placeholder="—" onValue={edit('t-max-players', setMaxPlayers)} error={errorFor('t-max-players')} />
               <SelectField skin="setting" label={t('tournaments.series_mode_label')} controlId="t-series-mode" name="tSeriesMode" value={seriesMode} onValue={(v) => setSeriesMode(v as any)}
             options={[['single', t('tournaments.series_single')], ['fixedCount', t('tournaments.series_fixed')], ['raceToMargin', t('tournaments.series_race')]]} />
               {seriesMode === 'fixedCount' && (
-                <TextField skin="setting" label={t('tournaments.series_game_count_label')} controlId="t-series-game-count" rowId="t-series-count-row" type="number" min={2} max={21} value={seriesGameCount} onValue={edit('t-series-game-count', setSeriesGameCount)} aria-invalid={invalid('t-series-game-count')} />
+                <TextField skin="setting" label={t('tournaments.series_game_count_label')} controlId="t-series-game-count" rowId="t-series-count-row" type="number" min={2} max={21} value={seriesGameCount} onValue={edit('t-series-game-count', setSeriesGameCount)} error={errorFor('t-series-game-count')} />
               )}
               {seriesMode === 'raceToMargin' && (
                 <>
-                  <TextField skin="setting" label={t('tournaments.series_target_label')} controlId="t-series-target" rowId="t-series-race-row" type="number" min={1} max={20} value={seriesTarget} onValue={edit('t-series-target', setSeriesTarget)} aria-invalid={invalid('t-series-target')} />
-                  <TextField skin="setting" label={t('tournaments.series_margin_label')} controlId="t-series-margin" rowId="t-series-margin-row" type="number" min={1} max={10} value={seriesMargin} onValue={edit('t-series-margin', setSeriesMargin)} aria-invalid={invalid('t-series-margin')} />
+                  <TextField skin="setting" label={t('tournaments.series_target_label')} controlId="t-series-target" rowId="t-series-race-row" type="number" min={1} max={20} value={seriesTarget} onValue={edit('t-series-target', setSeriesTarget)} error={errorFor('t-series-target')} />
+                  <TextField skin="setting" label={t('tournaments.series_margin_label')} controlId="t-series-margin" rowId="t-series-margin-row" type="number" min={1} max={10} value={seriesMargin} onValue={edit('t-series-margin', setSeriesMargin)} error={errorFor('t-series-margin')} />
                 </>
               )}
             </>
@@ -225,13 +229,14 @@ export function CreateTournamentModal({
           <div class="setting-row">
             <label class="setting-label" for="t-starts-at">{t('tournaments.starts_at_label')}</label>
             <div class="setting-row--pair">
-              <div class="timer-input timer-input--block"><input id="t-starts-at" type="date" value={startsDate} aria-invalid={invalid('t-starts-at')} onInput={(e) => edit('t-starts-at', setStartsDate)((e.target as HTMLInputElement).value)} /></div>
-              <div class="timer-input timer-input--block"><input id="t-starts-at-time" type="time" value={startsTime} aria-invalid={invalid('t-starts-at-time')} onInput={(e) => edit('t-starts-at-time', setStartsTime)((e.target as HTMLInputElement).value)} /></div>
+              <div class="timer-input timer-input--block"><input id="t-starts-at" type="date" value={startsDate} {...startAria('t-starts-at')} onInput={(e) => edit('t-starts-at', setStartsDate)((e.target as HTMLInputElement).value)} /></div>
+              <div class="timer-input timer-input--block"><input id="t-starts-at-time" type="time" value={startsTime} {...startAria('t-starts-at-time')} onInput={(e) => edit('t-starts-at-time', setStartsTime)((e.target as HTMLInputElement).value)} /></div>
             </div>
+            {startError && <p id="t-starts-at-e" class="pnote pnote--error" role="alert">{startError}</p>}
           </div>
 
           {!isAuto && (
-            <TextField skin="setting" label={t('tournaments.ends_at_label')} controlId="t-ends-at" rowId="t-ends-at-wrap" type="date" value={endsAt} onValue={edit('t-ends-at', setEndsAt)} aria-invalid={invalid('t-ends-at')} />
+            <TextField skin="setting" label={t('tournaments.ends_at_label')} controlId="t-ends-at" rowId="t-ends-at-wrap" type="date" value={endsAt} onValue={edit('t-ends-at', setEndsAt)} error={errorFor('t-ends-at')} />
           )}
 
           <TextField skin="setting" label={t('tournaments.reg_closes_label')} controlId="t-reg-closes-at" type="date" value={regClosesAt} onValue={setRegClosesAt} />

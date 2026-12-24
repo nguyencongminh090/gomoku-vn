@@ -1254,6 +1254,8 @@ dialog.cb-sheet::backdrop {
 .modal .setting-select { padding-right: 36px; }
 .modal .timer-input input:focus-visible,
 .modal .setting-select:focus-visible { outline: var(--focus-w) solid var(--c-focus); outline-offset: var(--focus-offset); border-color: var(--c-border-strong); box-shadow: none; }
+.modal .timer-input input[aria-invalid="true"] { border-color: var(--c-error); }   /* after both rules above (same specificity): the wrong field is focused */
+.modal .setting-row > .pnote--error { margin-top: 8px; }
 .modal .timer-input { display: flex; align-items: center; gap: 8px; width: 100%; }
 .modal .timer-input input[type="number"] { flex: 1; font-variant-numeric: tabular-nums; }
 .modal .timer-input .unit { flex: none; font-size: calc(14px * var(--fs-scale, 1)); font-weight: 600; color: var(--c-ink-2); }

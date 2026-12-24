@@ -19,5 +19,4 @@ in the detail file / fix-log).
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
-- **#715.** Create-tournament dialog: the error message is off-screen and the field is not marked visibly `[Model: Sonnet]` — [detail](docs/todo/B715-create-tournament-error-visible.md)
 - **#716.** A challenge toast covers the open notification panel `[Model: Sonnet]` — [detail](docs/todo/B716-challenge-toast-covers-bell.md)

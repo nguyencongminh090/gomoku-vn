@@ -631,3 +631,4 @@
 | 2026-12-24 17:37 | #718 cheat reports filed in the same millisecond keep their filing order, which also ends a random CI failure | [detail](fix-log/2026-12-24-718-cheat-report-order.md) |
 | 2026-12-24 17:48 | /lab component kit focus, touch targets, tabs and examples | [detail](fix-log/2026-12-24-lab-component-kit.md) |
 | 2026-12-24 22:17 | #717 picking a club invite suggestion keeps the focus in the invite field | [detail](fix-log/2026-12-24-717-club-invite-pick-focus.md) |
+| 2026-12-24 22:19 | #715 a create-tournament error now shows under its field, with a red border, instead of at the top of the dialog | [detail](fix-log/2026-12-24-715-create-tournament-error-visible.md) |
