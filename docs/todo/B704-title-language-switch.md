@@ -1,5 +1,5 @@
 # B704 — Tab title keeps the old language after a language switch
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (a switch retitles TITLES pages and pages with no title of their own; named titles are left alone)
 **Area:** client-v2/src/app.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

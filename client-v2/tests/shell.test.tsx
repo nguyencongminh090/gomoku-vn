@@ -6,13 +6,14 @@ import en_ from 'virtual:i18n/en';
 import { OWN } from '../src/texts';
 import * as shellMod from '../../server/v2/shell.js';
 
-const session = vi.hoisted(() => ({ user: null as null | { userId: string; displayName: string; isGuest: boolean } }));
+const session = vi.hoisted(() => ({ user: null as null | { userId: string; displayName: string; isGuest: boolean }, offline: false }));
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
   return {
     ...real,
     GvnSession: { getUser: () => session.user, setUser() {}, hasBelievedSession: () => false, logout: async () => true },
-    SocketClient: { shared: () => { throw new Error('no socket'); } },
+    // offline: connect() gives up quietly, for the signed-in pages that open a socket on mount (#704)
+    SocketClient: { shared: () => { if (session.offline) return { socket: null }; throw new Error('no socket'); } },
   };
 });
 
@@ -180,7 +181,7 @@ test('#614: the opened page keeps the server title; client navigation retitles s
 });
 
 // #672, v1 page-title-server-meta: switching language retitled the page at once (the login page has that switch).
-test.fails('#704: a language switch retitles the page it happens on', async () => {
+test('#704: a language switch retitles the page it happens on', async () => {
   document.body.innerHTML = '<div id="app"></div>';
   navigate('/lab', { replace: true });
   await Promise.all([setLang('vi'), preloadPage('lab'), preloadPage('rankings')]);
@@ -191,6 +192,44 @@ test.fails('#704: a language switch retitles the page it happens on', async () =
     await setLang('en');
     await vi.waitFor(() => expect(document.title).toBe((en_ as Record<string, string>)['rankings.title']), { timeout: 300 });
   } finally { await setLang('vi'); }
+});
+
+/** Opens `path` as the document's own page (server title in place), waits, then switches to English and lets effects run. */
+async function openThenSwitch(path: string, page: Parameters<typeof preloadPage>[0]) {
+  document.body.innerHTML = '<div id="app"></div>';
+  navigate(path, { replace: true });
+  await Promise.all([setLang('vi'), preloadPage(page)]);
+  document.title = 'Server title';
+  render(<App />, document.getElementById('app')!);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(document.title).toBe('Server title'); // #614: no switch, no change
+  await setLang('en');
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+test.each([
+  ['rankings', '/rankings', (en_ as Record<string, string>)['rankings.title']],
+  ['login', '/login', (en_ as Record<string, string>)['login.title']],
+  ['settings', '/settings', 'Play3CR'], // no title key: the server's was in the old language
+  ['tournament-match', '/tournament-match?tournamentId=t1&pairingId=p1', 'Play3CR'], // the same; its ⚙ switches language
+] as const)('#704: the opened %s page is retitled by a language switch', async (name, path, title) => {
+  if (name === 'settings' || name === 'tournament-match') { session.user = me.value = { userId: 'u1', displayName: 'Ana', isGuest: false }; session.offline = true; } // signed out, it redirects
+  try {
+    await openThenSwitch(path, name);
+    expect(document.title).toBe(title);
+  } finally { session.user = me.value = null; session.offline = false; await setLang('vi'); }
+});
+
+test.each([
+  ['room', '/room?id=r1'], ['tournament', '/tournament?id=t1'],
+  ['club', '/c/abc'], ['profile', '/u/ana'], ['replay', '/replay/g1'], ['puzzles_play', '/puzzle/p1'],
+] as const)('#704: a language switch leaves the %s title alone', async (name, path) => {
+  session.user = me.value = { userId: 'u1', displayName: 'Ana', isGuest: false }; // else room routes show Login
+  session.offline = true;
+  try {
+    await openThenSwitch(path, name);
+    expect(document.title).toBe('Server title');
+  } finally { session.user = me.value = null; session.offline = false; await setLang('vi'); }
 });
 
 test.each([

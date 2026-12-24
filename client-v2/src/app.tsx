@@ -2,7 +2,7 @@
 import { h, type ComponentType } from 'preact';
 import { Suspense } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 import { Nav } from './nav';
 import { elsewhere, notice } from './room-store';
 import { pendingMatch, tmatchElsewhere } from './tmatch-store';
@@ -192,18 +192,25 @@ const TITLES: Partial<Record<RouteName, string>> = {
   home: 'lobby.title', login: 'login.title', rankings: 'rankings.title', puzzles: 'puzzles.title', clubs: 'clubs.title',
 };
 
+/** Routes whose title names an entity or a game: a language switch must not replace it with a generic one (#704). */
+const OWN_TITLE: ReadonlySet<RouteName> = new Set(['room', 'tournament', 'club', 'profile', 'replay', 'puzzles_play']);
+
 /**
  * #614: client-side navigation keeps the previous page's title otherwise. The page the document opened on keeps the
- * server's (already in the right language). Inside Suspense, after the old page's own title cleanup; `opened` is App's
- * because the boundary is remounted per page.
+ * server's (already in the right language) until the language is switched (#704). Inside Suspense, after the old page's
+ * own title cleanup; `opened` is App's because the boundary is remounted per page.
  */
 function TitleSync({ name, opened }: { name: RouteName; opened: { current: RouteName | null } }) {
+  const l = lang.value; // setLang has the new texts in before it sets this
+  const was = useRef(l);
   useEffect(() => {
-    if (opened.current === name) return;
+    const switched = was.current !== l;
+    was.current = l;
+    if (switched ? OWN_TITLE.has(name) : opened.current === name) return;
     opened.current = null;
     const key = TITLES[name];
     document.title = key ? t(key) : 'Play3CR';
-  }, [name]);
+  }, [name, l]);
   return null;
 }
 

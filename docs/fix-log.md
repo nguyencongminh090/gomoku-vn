@@ -611,3 +611,4 @@
 | 2026-12-24 15:32 | #702 club chat edit mode ends when another device or a moderator removes the message being edited | [detail](fix-log/2026-12-24-702-club-edit-removed-row.md) |
 | 2026-12-24 15:34 | #691 My path shows "waiting for round n" and how the event ends again (swiss, round robin) | [detail](fix-log/2026-12-24-691-path-next-steps.md) |
 | 2026-12-24 15:35 | #701 a late club chat tick no longer repaints a poll over my vote or close | [detail](fix-log/2026-12-24-701-club-poll-stale-tick.md) |
+| 2026-12-24 15:34 | #704 the tab title follows a language switch on the page it happens on | [detail](fix-log/2026-12-24-704-title-language-switch.md) |

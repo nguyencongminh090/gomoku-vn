@@ -1,3 +1,4 @@
+- ✅ **#704.** Tab title keeps the old language after a language switch `[Model: Sonnet]` — [detail](docs/todo/B704-title-language-switch.md)
 - ✅ **#701.** Club poll: a late tick repaints over my vote `[Model: Sonnet]` — [detail](docs/todo/B701-club-poll-stale-tick.md)
 - ✅ **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
 - ✅ **#702.** Club chat: edit mode survives when the edited message is deleted `[Model: Sonnet]` — [detail](docs/todo/B702-club-edit-removed-row.md)
