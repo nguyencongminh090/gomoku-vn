@@ -218,6 +218,8 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
   const hasHeadScript = headEnd >= 0 && /<script\b/.test(indexHtml.slice(0, headEnd));
   const head = [
     ...(heroLink && !hasHeadScript ? [heroLink] : []),
+    // #684: index.html preloads the latin subset; Vietnamese pages need this one too (English ones often do not).
+    ...(lang === 'vi' ? ['<link rel="preload" as="font" type="font/woff2" href="/vendor/fonts/nunito/nunito-vietnamese.woff2" crossorigin>'] : []),
     ...r.css.map((f) => `<link rel="stylesheet" crossorigin href="${base}${f}">`),
     ...(publicLanding ? [] : [...(dict ? [dict] : []), ...r.js].map((f) => `<link rel="modulepreload" crossorigin href="${base}${f}">`)),
     // #604: every route's CSS files, so the SPA can switch off the sheets of pages no longer shown (client-v2/src/route-css.ts).
