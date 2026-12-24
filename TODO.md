@@ -20,7 +20,6 @@ in the detail file / fix-log).
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#688.** Bracket tabs ignore arrow keys `[Model: Sonnet]` — [detail](docs/todo/B688-bracket-tab-arrows.md)
 - **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
-- **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
 - **#697.** Room invite on the social notifications view has no Accept / Decline `[Model: Sonnet]` — [detail](docs/todo/B697-social-invite-actions.md)

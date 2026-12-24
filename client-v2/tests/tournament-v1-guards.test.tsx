@@ -427,12 +427,63 @@ describe('my path', () => {
 });
 
 describe('what comes next', () => {
-  // #691: v1 added "waiting for round n" and "last round" steps after the open one.
-  test.fails('the path says the next round waits and where it ends', async () => {
+  // v1 added "waiting for round n" (only with no open match) and an end step ("last round") after my matches (#691).
+  const waitStep = () => el('#path li.is-next');
+  const endStep = () => el('#path li.is-end');
+  const RR = (o: object = {}) => T({ format: 'round_robin', scheduleMode: 'rounds', totalRounds: 3, currentRoundIndex: 0, ...o });
+
+  test('the path says the next round waits and where it ends', async () => {
     await open('u2');
     await detail(T({ currentRoundIndex: 1 }), [done()]);
     expect(el('#path')!.textContent).toContain('tdetail.next_round_wait');
     expect(el('#path')!.textContent).toContain('tdetail.step_last_round');
+    expect(waitStep()!.querySelector('small')!.textContent).toBe('tdetail.round_word 2');
+    expect(all('#path .tm4-tl > li').slice(-2)).toEqual([waitStep(), endStep()]);
+    expect(endStep()!.querySelector('.tm4-node')!.children).toHaveLength(1);
+  });
+
+  test('with my match still open only the end is announced', async () => {
+    await open('u2');
+    await detail(T(), [P()]);
+    expect(waitStep()).toBeNull();
+    expect(endStep()!.textContent).toContain('tdetail.step_last_round');
+    expect(all('#path .tm4-tl > li').at(-1)).toBe(endStep());
+  });
+
+  test('the last round waits for nothing', async () => {
+    await open('u2');
+    await detail(T({ currentRoundIndex: 3 }), [done({ roundIndex: 3 })]);
+    expect(waitStep()).toBeNull();
+    expect(endStep()!.textContent).toContain('tdetail.step_last_round');
+  });
+
+  test('a round robin by rounds counts its rounds from zero', async () => {
+    await open('u2');
+    await detail(RR({ currentRoundIndex: 1 }), [done()]);
+    expect(waitStep()!.querySelector('small')!.textContent).toBe('tdetail.round_word 3');
+    expect(endStep()!.textContent).toContain('tdetail.step_last_round');
+    await detail(RR({ currentRoundIndex: 2 }), [done()]);
+    expect(waitStep()).toBeNull();
+    expect(endStep()).not.toBeNull();
+  });
+
+  test('double elimination gets neither step', async () => {
+    await open('u2');
+    await detail(T({ format: 'double_elim' }), [done()]);
+    expect(el('#path li.is-done')).not.toBeNull();
+    expect(waitStep()).toBeNull();
+    expect(endStep()).toBeNull();
+  });
+
+  test.each([
+    ['a withdrawn entry', { entries: [E(1), E(2, { withdrawn: true }), E(3)] }],
+    ['a completed event', { status: 'completed' }],
+  ])('%s gets neither step', async (_, over) => {
+    await open('u2');
+    await detail(T(over), [done()]);
+    expect(el('#path li.is-done')).not.toBeNull();
+    expect(waitStep()).toBeNull();
+    expect(endStep()).toBeNull();
   });
 });
 
@@ -991,11 +1042,12 @@ describe('team tournament', () => {
   });
 });
 
-// #691 (same missing tail as swiss): v1 ended an open round robin's live path with "ends when every match is done".
-test.fails('the open round robin path says when it ends', async () => {
+// v1 ended an open round robin's live path with "ends when every match is done".
+test('the open round robin path says when it ends', async () => {
   await open('u1');
   await detail(T({ format: 'round_robin', scheduleMode: 'open', totalRounds: null, organizerId: 'u9' }), [P({ roundIndex: null, state: 'Negotiating' })]);
-  expect(host.querySelector('#path')!.textContent).toContain(t('tdetail.step_rr_open_end'));
+  expect(host.querySelector('#path li.is-end')!.textContent).toBe(t('tdetail.step_rr_open_end'));
+  expect(host.querySelector('#path li.is-next')).toBeNull();
 });
 
 // ── #672, tournaments-list-m4 ───────────────────────────────────────────────

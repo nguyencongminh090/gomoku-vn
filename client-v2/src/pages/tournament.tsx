@@ -1625,6 +1625,14 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
               }
             }
 
+            // The rest of the road (not double elimination): the round still to be paired, then how the event ends.
+            const onTheRoad = tour.status === 'active' && !myEnt!.withdrawn && tour.format !== 'double_elim';
+            const curRound = tour.format === 'round_robin' ? (tour.currentRoundIndex || 0) + 1 : (tour.currentRoundIndex || 1);
+            const waitRound = onTheRoad && !hasOpen && tour.totalRounds && curRound < tour.totalRounds ? curRound : null;
+            const endText = !onTheRoad ? ''
+              : openRR ? t('tdetail.step_rr_open_end')
+              : tour.totalRounds ? t('tdetail.step_last_round', { n: tour.totalRounds }) : '';
+
             const myRow = standings.find((r) => r.id === myEnt!.entryId);
             const myRank = myRow ? (tour.status === 'completed' && myEnt!.finalRank ? myEnt!.finalRank : myRow.rank) : null;
 
@@ -1659,6 +1667,21 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                         <b class="tm4-step__main">{deNext.who}</b>
                         <span class="tm4-step__sub">{t(deNext.ifWin ? 'tdetail.step_if_win' : 'tdetail.step_wait')}</span>
                       </div>
+                    </li>
+                  )}
+                  {waitRound && (
+                    <li class="is-next">
+                      <span class="tm4-node" />
+                      <div class="tm4-step">
+                        <small>{`${t('tdetail.round_word')} ${waitRound + 1}`}</small>
+                        <b class="tm4-step__main">{t('tdetail.next_round_wait', { n: waitRound })}</b>
+                      </div>
+                    </li>
+                  )}
+                  {endText && (
+                    <li class="is-end">
+                      <span class="tm4-node"><Icon name="ph-regular-trophy" /></span>
+                      <div class="tm4-step"><b class="tm4-step__main">{endText}</b></div>
                     </li>
                   )}
                 </ol>
