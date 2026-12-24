@@ -998,22 +998,82 @@ describe('polls', () => {
     expect(texts('.cb-poll__n')[0]).toBe(t('clubs.poll_votes', { n: 4 }));
   });
 
-  test.fails('#701: a tick reply that lands after my vote does not repaint the card with the older state', async () => {
-    let release!: () => void;
-    await open(clubAs('member'), {
+  /** A card whose ticks are held: `answer()` releases the oldest one with the given state. `act` answers the writes. */
+  async function heldTicks(act: (c: Call) => unknown, { poll = POLL as object, role = 'member', msgs = [row(poll)] } = {}) {
+    const held: Array<(p: object) => void> = [];
+    await open(clubAs(role), {
       reply: (c) => {
-        if (c.url.endsWith('/vote')) return json({ poll: { ...POLL, counts: [2, 3], total: 5, myOption: 0 } });
-        if (c.url.includes('polls=')) return new Promise((r) => { release = () => r(json({ messages: [], polls: { 7: POLL } })); });
-        if (c.url.includes('/messages')) return json({ messages: [row(POLL)] });
+        if (c.method !== 'GET') return act(c);
+        if (c.url.includes('polls=')) return new Promise((r) => { held.push((p) => r(json({ messages: [], polls: { 7: p } }))); });
+        if (c.url.includes('/messages')) return json({ messages: msgs });
         return undefined;
       },
     });
+    return async (p: object = poll) => { held.shift()!(p); await flush(); };
+  }
+  const VOTED = { ...POLL, counts: [2, 3], total: 5, myOption: 0 };
+  const pressed = () => opts()[0]!.getAttribute('aria-pressed');
+
+  test('#701: a tick reply that lands after my vote does not repaint the card with the older state', async () => {
+    const answer = await heldTicks(() => json({ poll: VOTED }));
     await tick();
     await click(opts()[0]!);
-    expect(opts()[0]!.getAttribute('aria-pressed')).toBe('true');
-    release();
+    expect(pressed()).toBe('true');
+    await answer();
+    expect(pressed()).toBe('true');
+    // A tick that leaves after the vote still brings other people's votes.
+    await tick();
+    await answer({ ...VOTED, counts: [2, 9], total: 11 });
+    expect(texts('.cb-poll__n')[1]).toBe(t('clubs.poll_votes', { n: 9 }));
+  });
+
+  test('#701: a tick that left while my vote was unanswered does not repaint the card either', async () => {
+    let answerVote!: () => void;
+    const answer = await heldTicks(() => new Promise((r) => { answerVote = () => r(json({ poll: VOTED })); }));
+    await click(opts()[0]!);
+    await tick();
+    answerVote();
     await flush();
-    expect(opts()[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(pressed()).toBe('true');
+    await answer();
+    expect(pressed()).toBe('true');
+  });
+
+  test('#701: a tick that left before I closed the poll does not reopen it', async () => {
+    mountConfirmHost();
+    const poll = { ...POLL, canClose: true };
+    const answer = await heldTicks(() => json({ poll: { ...poll, closed: true } }), { poll, role: 'owner' });
+    await tick();
+    ($$('.cb-poll__link')[1]!).click();
+    await answerConfirm(flush);
+    await flush();
+    expect($('.cb-poll').dataset.open).toBe('0');
+    await answer();
+    expect($('.cb-poll').dataset.open).toBe('0');
+    expect(opts().every((b) => b.disabled)).toBe(true);
+  });
+
+  test('#701: a refused vote does not freeze the card, even for a tick already on its way', async () => {
+    const answer = await heldTicks(() => json({ code: 'CLUB_POLL_CLOSED', error: 'x' }, 409));
+    await tick();
+    await click(opts()[0]!);
+    await answer({ ...POLL, counts: [4, 3], total: 7 });
+    expect(texts('.cb-poll__n')[0]).toBe(t('clubs.poll_votes', { n: 4 }));
+  });
+
+  test('#701: an open poll past the 200 rows the tick lists as visible still updates after my vote', async () => {
+    const msgs = [...Array.from({ length: 200 }, (_, i) => msg(i + 1)), row(POLL, 500)];
+    await open(clubAs('member'), {
+      msgs,
+      reply: (c) => {
+        if (c.method !== 'GET') return json({ poll: VOTED });
+        if (c.url.includes('polls=')) return json({ messages: [], polls: { 500: { ...VOTED, counts: [2, 9], total: 11 } } });
+        return undefined;
+      },
+    });
+    await click(opts()[0]!);
+    await tick();
+    expect(texts('.cb-poll__n')[1]).toBe(t('clubs.poll_votes', { n: 9 }));
   });
 
   test('the sheet previews a real card (all disabled), grows to six options, and a server error is shown', async () => {
