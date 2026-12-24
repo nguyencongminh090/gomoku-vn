@@ -628,3 +628,4 @@
 | 2026-12-24 16:46 | #707 a live tournament update no longer clears the date and time typed in the time dialog | [detail](fix-log/2026-12-24-707-time-dialog-reset.md) |
 | 2026-12-24 16:51 | #712 a create-tournament error focuses the field it is about and marks it aria-invalid | [detail](fix-log/2026-12-24-712-create-tournament-error-focus.md) |
 | 2026-12-24 16:55 | #710 My path ends again with withdrawn, final rank or champion, eliminated, or the grand final ahead, as in v1 | [detail](fix-log/2026-12-24-710-path-end-rows.md) |
+| 2026-12-24 17:37 | #718 cheat reports filed in the same millisecond keep their filing order, which also ends a random CI failure | [detail](fix-log/2026-12-24-718-cheat-report-order.md) |
