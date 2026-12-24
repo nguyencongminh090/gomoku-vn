@@ -21,7 +21,6 @@ in the detail file / fix-log).
 - **#676.** `home.test` "Create room modal…" fails under full-suite load `[Model: Sonnet]` — [detail](docs/todo/B676-home-create-modal-test-flaky.md)
 - **#679.** Rooms "Xem thêm" stays disabled after a tab switch `[Model: Sonnet]` — [detail](docs/todo/B679-rooms-load-more-stuck.md)
 - **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)
-- **#686.** A bare `?ready=` link no longer focuses the check-in button `[Model: Sonnet]` — [detail](docs/todo/B686-ready-link-focus.md)
 - **#687.** Tournament games pages: no gap for long runs, unnamed step buttons `[Model: Sonnet]` — [detail](docs/todo/B687-games-pagination.md)
 - **#688.** Bracket tabs ignore arrow keys `[Model: Sonnet]` — [detail](docs/todo/B688-bracket-tab-arrows.md)
 - **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)

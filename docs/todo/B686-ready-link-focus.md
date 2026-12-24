@@ -1,5 +1,5 @@
 # B686 — A bare `?ready=` link no longer focuses the check-in button
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

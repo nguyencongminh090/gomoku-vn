@@ -750,6 +750,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
   const snapshotSeqRef = useRef(0);
   const hasSocketStateRef = useRef(false);
   const deepLinkDoneRef = useRef(false);
+  const focusReadyRef = useRef<string | null>(null);
   const navigatingMatchRef = useRef(false);
   const tourRef = useRef<TournamentDetail | null>(null);
   const pairingsMapRef = useRef<Map<string, TournamentPairing>>(new Map());
@@ -786,12 +787,21 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
     if (p && mine && (p.player1EntryId === mine.entryId || p.player2EntryId === mine.entryId)) {
       if (readyId && p.state === 'Ready' && !(p.readyPlayers || []).includes(mine.entryId)) {
         if (intent) getClient()?.emit('tournament:ready', { tournamentId: tr.tournamentId, pairingId: p.pairingId });
+        else focusReadyRef.current = p.pairingId;
       } else if (reportId && !isAutoQueue(tr) && (p.state === 'Negotiating' || p.state === 'Paired')) {
         setModal({ kind: 'report', pairingId: p.pairingId });
       }
     }
     try { history.replaceState(null, '', `${location.pathname}?id=${encodeURIComponent(tr.tournamentId)}${location.hash}`); } catch { /* ignore */ }
   };
+
+  // #686: a bare ?ready= link only focuses my check-in button, once it has rendered.
+  useLayoutEffect(() => {
+    const id = focusReadyRef.current;
+    if (!id || !tour) return;
+    focusReadyRef.current = null;
+    Array.from(document.querySelectorAll<HTMLElement>('[data-action="ready"]')).find((b) => b.dataset.pairingId === id)?.focus();
+  }, [tour, pairings]);
 
   const applySnapshot = (data: { tournament?: TournamentDetail; pairings?: TournamentPairing[]; snapshotSeq?: number }, source: 'http' | 'socket') => {
     if (!data?.tournament || data.tournament.tournamentId !== tournamentId) return;
@@ -819,6 +829,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
     snapshotSeqRef.current = 0;
     hasSocketStateRef.current = false;
     deepLinkDoneRef.current = false;
+    focusReadyRef.current = null;
     navigatingMatchRef.current = false;
     pairingsMapRef.current = new Map();
     setTour(null);
