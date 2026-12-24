@@ -1,5 +1,5 @@
 # B687 — Tournament games pages: no gap for long runs, unnamed step buttons
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — v1 gap rule and step labels restored; not checked in a browser.
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

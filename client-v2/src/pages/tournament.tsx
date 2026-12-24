@@ -1789,11 +1789,16 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                   </table>
                   {gamesPage && gamesPage.totalPages > 1 && (
                     <nav class="tm4-pages" aria-label={t('tdetail.games_pages_aria')}>
-                      <button type="button" class="tm4-pages__step" disabled={gamesPage.page <= 1} onClick={() => void loadGames(gamesPage.page - 1)}>‹</button>
-                      {Array.from({ length: gamesPage.totalPages }, (_, i) => i + 1).map((p) => (
-                        <button key={p} type="button" class="tm4-num" aria-current={p === gamesPage.page ? 'page' : undefined} onClick={() => { if (p !== gamesPage.page) void loadGames(p); }}>{p}</button>
-                      ))}
-                      <button type="button" class="tm4-pages__step" disabled={gamesPage.page >= gamesPage.totalPages} onClick={() => void loadGames(gamesPage.page + 1)}>›</button>
+                      <button type="button" class="tm4-pages__step" aria-label={t('tdetail.games_prev')} disabled={gamesPage.page <= 1} onClick={() => void loadGames(gamesPage.page - 1)}>‹</button>
+                      {Array.from({ length: gamesPage.totalPages }, (_, i) => i + 1).map((p) => {
+                        // Over 7 pages: first, last and current ±2; each hidden run touches page 2 or the one before last, which prints its gap.
+                        const { page, totalPages } = gamesPage;
+                        if (totalPages > 7 && Math.abs(p - page) > 2 && p !== 1 && p !== totalPages) {
+                          return p === 2 || p === totalPages - 1 ? <span key={p} class="tm4-pages__gap" aria-hidden="true">…</span> : null;
+                        }
+                        return <button key={p} type="button" class="tm4-num" aria-current={p === page ? 'page' : undefined} onClick={() => { if (p !== page) void loadGames(p); }}>{p}</button>;
+                      })}
+                      <button type="button" class="tm4-pages__step" aria-label={t('tdetail.games_next')} disabled={gamesPage.page >= gamesPage.totalPages} onClick={() => void loadGames(gamesPage.page + 1)}>›</button>
                     </nav>
                   )}
                 </>

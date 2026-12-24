@@ -1,3 +1,4 @@
+- ✅ **#687.** Tournament games pages: no gap for long runs, unnamed step buttons `[Model: Sonnet]` — [detail](docs/todo/B687-games-pagination.md)
 - ✅ **#676.** `home.test` "Create room modal…" fails under full-suite load `[Model: Sonnet]` — [detail](docs/todo/B676-home-create-modal-test-flaky.md)
 - ✅ **#694.** Tournament undo toast does not wait for pointer or focus `[Model: Sonnet]` — [detail](docs/todo/B694-undo-toast-pause.md)
 - ✅ **#693.** Tournament register button stays busy when the server never answers `[Model: Sonnet]` — [detail](docs/todo/B693-register-stays-busy.md)

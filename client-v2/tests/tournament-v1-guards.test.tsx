@@ -650,11 +650,26 @@ describe('games history pages', () => {
     expect(asked().at(-1)).toContain('page=3');
   });
 
-  // #687: long runs are not collapsed and the step buttons have no label.
-  test.fails('ten pages collapse into a gap and the steps are named', async () => {
+  // #687: v1's rule. Over 7 pages keep the first, the last and current ±2; each hidden run is one text gap.
+  test.each([
+    ['first page', 1, 10, '1 2 3 … 10'],
+    ['middle page', 5, 10, '1 … 3 4 5 6 7 … 10'],
+    ['last page', 10, 10, '1 … 8 9 10'],
+    ['short run', 1, 7, '1 2 3 4 5 6 7'],
+  ])('%s of the run: gaps are text, not buttons', async (_name, page, total, shown) => {
+    await openGames(page, total);
+    expect(all('.tm4-pages > :not(.tm4-pages__step)').map((n) => n.textContent).join(' ')).toBe(shown);
+    expect(all('.tm4-pages button').map((b) => b.textContent)).not.toContain('…');
+  });
+
+  test('the steps are named and stop at the ends', async () => {
     await openGames(1, 10);
-    expect(all('.tm4-pages button').map((b) => b.textContent)).not.toContain('5');
-    expect(el('.tm4-pages__step')!.getAttribute('aria-label')).toBeTruthy();
+    const [prev, next] = all<HTMLButtonElement>('.tm4-pages__step');
+    expect([prev!.getAttribute('aria-label'), next!.getAttribute('aria-label')]).toEqual([t('tdetail.games_prev'), t('tdetail.games_next')]);
+    expect([prev!.disabled, next!.disabled]).toEqual([true, false]);
+    // The page bundle only carries the keys the source names, so check both built dictionaries.
+    const dicts = [(await import('virtual:i18n/vi')).default, (await import('virtual:i18n/en')).default];
+    expect(dicts.map((d) => [d['tdetail.games_prev'], d['tdetail.games_next']])).toEqual([['Trang trước', 'Trang sau'], ['Previous page', 'Next page']]);
   });
 });
 
