@@ -413,6 +413,7 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
   // What the player typed; a pick fills the field but empties this, so it searches nothing (#709).
   const [query, setQuery] = useState('');
   const seq = useRef(0);
+  const field = useRef<HTMLInputElement>(null);
   const enc = encodeURIComponent;
   useEffect(() => {
     const needle = query.trim();
@@ -451,11 +452,11 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
       </div>
       <h3 class="cl-h3">{t('clubs.invite_title')}</h3>
       <form id="cb-invite-form" class="cb-inline" onSubmit={invite}>
-        <input id="cb-invite-name" type="text" maxLength={40} required autoComplete="off" placeholder={t('clubs.invite_ph')} aria-label={t('clubs.invite_ph')} value={name} onInput={(e) => { setName(e.currentTarget.value); setQuery(e.currentTarget.value); setErr(''); }} />
+        <input ref={field} id="cb-invite-name" type="text" maxLength={40} required autoComplete="off" placeholder={t('clubs.invite_ph')} aria-label={t('clubs.invite_ph')} value={name} onInput={(e) => { setName(e.currentTarget.value); setQuery(e.currentTarget.value); setErr(''); }} />
         <Button type="submit">{t('clubs.invite_btn')}</Button>
       </form>
       <p id="cb-invite-msg" class="pnote" role="status">{err}</p>
-      {sugg.length > 0 && <div id="cb-invite-sugg" class="prows cb-sugg">{sugg.slice(0, 5).map((p) => <button key={p.username} type="button" class="prow" onClick={() => { setName(p.username); setQuery(''); setSugg([]); }}><PersonAv m={p} cls="pav--sm" /><div class="prow__body"><div class="prow__t">{p.displayName} (@{p.username})</div></div></button>)}</div>}
+      {sugg.length > 0 && <div id="cb-invite-sugg" class="prows cb-sugg">{sugg.slice(0, 5).map((p) => <button key={p.username} type="button" class="prow" onClick={() => { setName(p.username); setQuery(''); setSugg([]); field.current?.focus(); }}><PersonAv m={p} cls="pav--sm" /><div class="prow__body"><div class="prow__t">{p.displayName} (@{p.username})</div></div></button>)}</div>}
       <div id="cb-invites" class="prows prows--tickets">
         {(club.invites ?? []).map((p) => <UserRow key={p.username} u={p}><Button small onClick={() => act('DELETE', `/invites/${enc(p.username)}`)}>{t('clubs.revoke')}</Button></UserRow>)}
       </div>

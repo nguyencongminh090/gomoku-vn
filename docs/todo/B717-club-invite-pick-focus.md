@@ -1,5 +1,5 @@
 # B717 — Club invite: picking a suggestion loses the focus
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — reproduced by test; a pick focuses the field. Not yet checked in a browser.
 **Area:** client-v2/src/pages/club.tsx (`Requests`)
 **From:** agent note on #709, 2026-12-24   **Depends:** —
 
