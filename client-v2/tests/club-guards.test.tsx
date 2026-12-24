@@ -572,10 +572,185 @@ describe('chat stream', () => {
     expect(prompt).not.toHaveBeenCalled();
   });
 
-  test.fails('#699: every message has a ⋯ button, the only control the touch CSS leaves reachable (edit / report / delete on a phone)', async () => {
+  test('#699: every message has a ⋯ button, the only control the touch CSS leaves reachable (edit / report / delete on a phone)', async () => {
     expect(raw('src/shared/css/club.css')).toContain('.cb-tools > :not(.cb-tools__more) { display: none; }');
     await open(clubAs('member'), { msgs: [msg(1, { username: 'mem', mine: true }), msg(2)] });
+    expect($$('.cb-tools')).toHaveLength(2);
     for (const bar of $$('.cb-tools')) expect(bar.querySelector('.cb-tools__more')).not.toBeNull();
+  });
+});
+
+describe('#699 message actions (menu, phone sheet, keyboard, focus)', () => {
+  const row = (id: number) => $(`.cb-chat__msg[data-id="${id}"]`);
+  const more = (id: number) => row(id).querySelector<HTMLButtonElement>('.cb-tools__more')!;
+  const acts = (box: Element) => [...box.querySelectorAll<HTMLElement>('[data-act]')].map((b) => b.dataset.act);
+  const focused = () => document.activeElement as HTMLElement;
+  const press = async (el: Element, k: string) => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await flush(); };
+  const mine = (id: number, extra = {}) => msg(id, { username: 'mem', displayName: 'Mem', mine: true, ...extra });
+  const sheet = () => app().querySelector<HTMLDialogElement>('#cb-sheet-actions');
+  const touch = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('pointer: coarse'), addEventListener() {}, removeEventListener() {} }));
+  const ptr = (type: string, el: Element, x = 10, y = 10) => el.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch', clientX: x, clientY: y }));
+  const context = (el: Element) => { const ev = new Event('contextmenu', { bubbles: true, cancelable: true }); el.dispatchEvent(ev); return ev; };
+  const textOf = (id: number) => row(id).querySelector('.cb-chat__text')!;
+
+  test('toolbar per role, ⋯ last; one tab stop with roving focus (Left/Right/Home/End)', async () => {
+    await open(clubAs('member'), { msgs: [mine(1), msg(2), mine(3, { kind: 'poll', poll: null })] });
+    expect([1, 2, 3].map((id) => acts(row(id).querySelector('.cb-tools')!))).toEqual([['edit', 'delete', 'more'], ['report', 'more'], ['delete', 'more']]);
+    expect(more(2).getAttribute('aria-haspopup')).toBe('menu');
+    const btns = [...row(1).querySelectorAll<HTMLButtonElement>('.cb-tools button')];
+    expect(btns.map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    btns[0]!.focus();
+    await press(btns[0]!, 'ArrowRight');
+    expect(focused()).toBe(btns[1]);
+    expect(btns.map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    await press(btns[1]!, 'End');
+    expect(focused()).toBe(btns[2]);
+    await press(btns[2]!, 'ArrowRight');
+    expect(focused()).toBe(btns[0]);
+    await open(clubAs('owner'), { msgs: [msg(4, { username: 'mem', displayName: 'Mem' })] });
+    expect(acts(row(4).querySelector('.cb-tools')!)).toEqual(['report', 'delete', 'more']);
+  });
+
+  test('desktop ⋯ opens a menu without "select text"; arrows move; Esc returns focus to ⋯; an outside click closes it', async () => {
+    await open(clubAs('member'), { msgs: [mine(1), msg(2)] });
+    await click(more(1));
+    const menu = row(1).querySelector('.cb-menu')!;
+    expect(menu.getAttribute('role')).toBe('menu');
+    expect(acts(menu)).toEqual(['edit', 'copy', 'delete']);
+    expect(more(1).getAttribute('aria-expanded')).toBe('true');
+    expect(row(1).classList.contains('is-hover')).toBe(true);
+    expect(focused()).toBe(menu.firstElementChild);
+    await press(focused(), 'ArrowDown');
+    expect(focused().dataset.act).toBe('copy');
+    await press(focused(), 'Escape');
+    expect(app().querySelector('.cb-menu')).toBeNull();
+    expect(more(1).getAttribute('aria-expanded')).toBe('false');
+    expect(focused()).toBe(more(1));
+    await click(more(2));
+    expect(acts(row(2).querySelector('.cb-menu')!)).toEqual(['copy', 'report']);
+    await click('#cb-chat-log');
+    expect(app().querySelector('.cb-menu')).toBeNull();
+    await click(more(1));
+    await click(row(1).querySelector<HTMLElement>('.cb-menu [data-act=edit]')!);
+    expect(app().querySelector('.cb-menu')).toBeNull();
+    expect(input().value).toBe('tin 1');
+    expect(focused()).toBe(input());
+  });
+
+  test('phone: a 450 ms hold opens the sheet; moving > 8 px, scrolling or pointercancel cancels; the lifting tap keeps it open', async () => {
+    touch();
+    await open(clubAs('member'), { msgs: [mine(1, { text: 'xin &lt;chào&gt;' }), msg(2)] });
+    expect([more(1).tabIndex, row(1).querySelector<HTMLElement>('[data-act=edit]')!.tabIndex]).toEqual([0, -1]);
+    for (const cancel of [() => ptr('pointermove', textOf(1), 30, 10), () => $('#cb-stream').dispatchEvent(new Event('scroll')), () => ptr('pointercancel', textOf(1)), () => ptr('pointerup', textOf(1))]) {
+      ptr('pointerdown', textOf(1));
+      cancel();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(sheet()).toBeNull();
+    }
+    ptr('pointerdown', textOf(1));
+    await vi.advanceTimersByTimeAsync(449);
+    expect(sheet()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    await flush();
+    expect(sheet()!.open).toBe(true);
+    expect(sheet()!.closest('.cl-hq')).not.toBeNull();
+    expect(row(1).classList.contains('is-selected')).toBe(true);
+    expect($('#cb-sheet-quote > div').textContent).toBe('Memxin <chào>');
+    expect(acts($('#cb-sheet-list'))).toEqual(['edit', 'copy', 'select', 'delete']);
+    expect(focused()).toBe(sheet()); // touch: no ring on an item
+    await click(sheet()!); // the finger lifting after the hold
+    expect(sheet()).not.toBeNull();
+    ptr('pointerdown', sheet()!);
+    await click(sheet()!); // a tap that started on the backdrop
+    expect(sheet()).toBeNull();
+    expect(row(1).classList.contains('is-selected')).toBe(false);
+    expect(focused()).toBe(more(1));
+  });
+
+  test('phone: contextmenu opens the same sheet; Esc closes it; "select text" gives the row back its native menu until a tap elsewhere', async () => {
+    touch();
+    await open(clubAs('member'), { msgs: [mine(1), msg(2)] });
+    expect(context(textOf(2)).defaultPrevented).toBe(true);
+    await flush();
+    expect(acts($('#cb-sheet-list'))).toEqual(['copy', 'select', 'report']);
+    sheet()!.close(); // Esc / Android back: the browser closes the dialog and fires "close"
+    await flush();
+    expect(sheet()).toBeNull();
+    expect(focused()).toBe(more(2));
+    context(textOf(2));
+    await flush();
+    await click('#cb-sheet-list [data-act=select]');
+    expect(sheet()).toBeNull();
+    expect(row(2).classList.contains('is-selecting')).toBe(true);
+    expect(String(window.getSelection())).toBe('tin 2');
+    expect(context(textOf(2)).defaultPrevented).toBe(false);
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await flush();
+    expect(row(2).classList.contains('is-selecting')).toBe(false);
+  });
+
+  test('phone: ⋯ (keyboard / screen reader) focuses the first item; copy writes the decoded text; edit moves to the composer', async () => {
+    touch();
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    await open(clubAs('member'), { msgs: [msg(2, { text: 'a &lt;b&gt;' }), mine(3)] });
+    await click(more(2));
+    expect(focused().dataset.act).toBe('copy');
+    await click(focused());
+    expect(writeText).toHaveBeenCalledWith('a <b>');
+    expect($('#cb-msg').textContent).toBe(t('clubs.copied'));
+    expect(focused()).toBe(more(2));
+    await click(more(3));
+    await click('#cb-sheet-list [data-act=edit]');
+    expect(sheet()).toBeNull();
+    expect(input().value).toBe('tin 3');
+    expect(focused()).toBe(input());
+  });
+
+  test('delete focuses Cancel; Cancel and a refusal return to ⋯; a deletion focuses the composer (also from the phone sheet)', async () => {
+    let refuse = true;
+    touch();
+    await open(clubAs('member'), { msgs: [mine(1), mine(2)], reply: (c) => (c.method === 'DELETE' && refuse ? json({ error: 'no' }, 403) : undefined) });
+    await click(more(1));
+    await click('#cb-sheet-list [data-act=delete]');
+    expect(focused().id).toBe('cb-dlg-delete-cancel');
+    expect($('#cb-dlg-delete .cb-quote > div').textContent).toBe('Memtin 1');
+    expect($<HTMLDialogElement>('#cb-dlg-delete').open).toBe(true);
+    await click('#cb-dlg-delete-cancel');
+    expect(focused()).toBe(more(1));
+    await click(row(1).querySelector<HTMLElement>('[data-act=delete]')!);
+    $<HTMLDialogElement>('#cb-dlg-delete').close(); // Esc / Android back
+    await flush();
+    expect(app().querySelector('#cb-dlg-delete')).toBeNull();
+    expect(focused()).toBe(more(1));
+    await click(row(1).querySelector<HTMLElement>('[data-act=delete]')!);
+    await click('#cb-dlg-delete-ok');
+    expect(focused()).toBe(more(1));
+    refuse = false;
+    await click(row(1).querySelector<HTMLElement>('[data-act=delete]')!);
+    await click('#cb-dlg-delete-ok');
+    expect($$('.cb-chat__msg').map((r) => r.dataset.id)).toEqual(['2']);
+    expect(focused()).toBe(input());
+  });
+
+  test('report focuses the chosen reason; Cancel and a sent report return to ⋯', async () => {
+    await open(clubAs('member'), { msgs: [msg(2)] });
+    await click(more(2));
+    await click(row(2).querySelector<HTMLElement>('.cb-menu [data-act=report]')!);
+    expect(focused()).toBe($('#cb-report-form input:checked'));
+    expect($('#cb-dlg-report').closest('.cl-hq')).not.toBeNull();
+    for (const close of [() => $('#cb-dlg-report-cancel').click(), () => $('#cb-dlg-report-x').click(), () => $<HTMLDialogElement>('#cb-dlg-report').close()]) {
+      close(); // the last one is Esc / Android back
+      await flush();
+      expect(app().querySelector('#cb-dlg-report')).toBeNull();
+      expect(focused()).toBe(more(2));
+      await click('[data-act=report]');
+    }
+    await click('#cb-dlg-report-cancel');
+    await click('[data-act=report]');
+    await submit('#cb-report-form');
+    expect(app().querySelector('#cb-report-form')).toBeNull();
+    expect(focused()).toBe(more(2));
   });
 });
 

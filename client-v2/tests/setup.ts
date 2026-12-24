@@ -7,3 +7,9 @@
 import { options } from 'preact';
 
 options.requestAnimationFrame = (cb: () => void) => { setTimeout(cb, 0); };
+
+// jsdom has no modal dialogs. Like a browser: `open` flips at once, "close" fires after close() has returned.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { if (!this.open) return; this.removeAttribute('open'); setTimeout(() => this.dispatchEvent(new Event('close')), 0); };
+}
