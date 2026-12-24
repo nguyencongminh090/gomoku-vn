@@ -44,6 +44,7 @@ function NotifRow({ n }: { n: NotifItem }) {
     return (
       <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-challenge">
         <span>{notifText(n)}</span>
+        {p.stake === 'swap' && <div>{t('challenge.stake_swap')}</div>}
         <div class="pbell__acts">
           {st.gone
             ? <span class="pbell__err">{t('v2.challenge_gone')}</span>

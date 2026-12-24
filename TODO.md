@@ -20,7 +20,6 @@ in the detail file / fix-log).
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
-- **#698.** Challenge does not show the Elo stake or its other terms `[Model: Sonnet]` — [detail](docs/todo/B698-challenge-terms.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#700.** Club poll sheet lost the v1 editing and validation `[Model: Sonnet]` — [detail](docs/todo/B700-club-poll-sheet.md)
 - **#706.** Club invite suggestions show no @username `[Model: Sonnet]` — [detail](docs/todo/B706-club-invite-suggestion-username.md)

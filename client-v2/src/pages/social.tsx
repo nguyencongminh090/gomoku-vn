@@ -14,7 +14,7 @@ import { href, profilePath } from '../router';
 import { dmThreads, loadDmConversations, markNotifRead, notifications, notifPageOpen, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
 import { RoomInviteRow } from '../shell-ui';
 import { me } from '../socket';
-import type { Coded } from '../types';
+import type { Coded, RoomSettings } from '../types';
 import { Avatar, Button, Icon, Link } from '../ui';
 
 const ic = (n: string) => <Icon name={`ph-regular-${n}`} />;
@@ -26,7 +26,7 @@ const PV = ((PresenceViewModule as unknown as PresenceApi | undefined)?.describe
 interface Person { username: string; displayName: string; frameTier?: number; avatarUrl: string | null; st?: { c?: string; a?: number; k?: string } }
 interface FriendsData { friends: Person[]; incoming: Person[]; outgoing: Person[] }
 interface SearchRow extends Person { status?: string; canRequest?: boolean }
-interface Challenge { id: string; from: Person; to: Person; rule?: string; time?: string; rated?: boolean; games?: number; stake?: string; settings?: { winningRule: string; boardSize: number; ranked: boolean } }
+interface Challenge { id: string; from: Person; to: Person; rule?: string; time?: string | null; rated?: boolean; games?: number; stake?: 'none' | 'swap'; settings?: RoomSettings }
 interface Challenges { incoming: Challenge[]; outgoing: Challenge[] }
 
 const RANK: Record<string, number> = { play: 0, tour: 0, online: 1, search: 1, watch: 2, away: 3, reconnecting: 3, offline: 4 };
@@ -43,13 +43,15 @@ function Av({ url, name, d, frameTier }: { frameTier?: number; url: string | nul
   );
 }
 
-function PersonRow({ p, friend, sub, cls, children }: { p: Person; friend?: Person; sub?: string; cls?: string; children?: preact.ComponentChildren }) {
+function PersonRow({ p, friend, sub, facts, cls, children }: { p: Person; friend?: Person; sub?: string; facts?: string[]; cls?: string; children?: preact.ComponentChildren }) {
   return (
     <div class={`sc-ci${cls ? ` ${cls}` : ''}`} data-user={p.username}>
       <Av frameTier={p.frameTier} url={p.avatarUrl} name={p.displayName} d={friend ? presence(friend) : null} />
       <div class="sc-nmbox">
         <Link to={profilePath(p.username)} class="sc-nm sc-ci__t" title={p.displayName}>{p.displayName}</Link>
         {sub && <span class="sc-nm sc-ci__m" title={sub}>{sub}</span>}
+        {/* Wraps, unlike `sub`: an ellipsis must never hide a challenge's terms (#698). */}
+        {facts && <div class="sc-ci__m"><div class="prow__meta">{facts.map((f, i) => <span key={i}>{f}</span>)}</div></div>}
       </div>
       {children}
     </div>
@@ -61,12 +63,28 @@ function IconBtn({ icon, label, pri, lg, onClick, disabled }: { icon: string; la
   return <button type="button" class={`sc-ibtn${lg ? '' : ' sc-ibtn--sm'}${pri ? ' sc-ibtn--pri' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ic(icon)}</button>;
 }
 
-function describeChallenge(c: Challenge): string {
+/** The clock of a challenge as v1 worded it: 5'+3s, or seconds per move / per game. */
+function challengeClock(s: RoomSettings): string {
+  const sec = s.timerSeconds ?? 60;
+  if (s.timerMode === 'blitz') return `${sec % 60 === 0 ? `${sec / 60}'` : `${sec}s`}+${s.timerIncrementSeconds ?? 0}s`;
+  return t(s.timerMode === 'per_game' ? 'challenge.clock_game' : 'challenge.clock_move', { s: sec });
+}
+
+/** Everything the recipient agrees to by accepting (#222); the Elo stake comes first. */
+function describeChallenge(c: Challenge): string[] {
   const s = c.settings;
-  const parts = s ? [t(`rankings.cat_${s.winningRule}`), `${s.boardSize}×${s.boardSize}`] : [c.rule ? t(`rankings.cat_${c.rule}`) : '', c.time ?? ''];
+  const parts = c.stake === 'swap' ? [t('challenge.stake_swap')] : [];
+  if (s) {
+    parts.push(t(`rankings.cat_${s.winningRule}`), `${s.boardSize}×${s.boardSize}`);
+    if (s.ruleSwap2) parts.push('Swap2');
+    if (s.openingRule) parts.push(t(`rule.opening_${s.openingRule}`));
+    if (s.ruleWall) parts.push(t('modal.rule_wall'));
+    if (s.rulePortal) parts.push(t('modal.rule_portal'));
+    parts.push(challengeClock(s));
+  } else parts.push(c.rule ? t(`rankings.cat_${c.rule}`) : '', c.time ?? '');
   if ((c.games ?? 1) > 1) parts.push(t('challenge.best_of', { n: c.games ?? 1 }));
   parts.push((s ? s.ranked : c.rated) ? t('challenge.rated') : t('room.mode_friendly'));
-  return parts.filter(Boolean).join(' • ');
+  return parts.filter(Boolean);
 }
 
 export function Social() {
@@ -244,7 +262,7 @@ export function Social() {
           <div class="sc-list">
             <div class="sc-group">
               {ch.incoming.map((c) => (
-                <PersonRow key={c.id} p={c.from} friend={friendOf.get(c.from.username)} sub={`${t('social.ch_in')} — ${describeChallenge(c)}`}>
+                <PersonRow key={c.id} p={c.from} friend={friendOf.get(c.from.username)} facts={[t('social.ch_in'), ...describeChallenge(c)]} cls={c.stake === 'swap' ? 'sc-ci--stake' : ''}>
                   <div class="sc-ci__acts" data-challenge={c.id}>
                     <IconBtn icon="check" label={t('challenge.accept')} pri onClick={() => void challengeAct(c, '/accept', 'POST')} />
                     <IconBtn icon="x" label={t('friends.decline')} onClick={() => void challengeAct(c, '', 'DELETE')} />
@@ -252,7 +270,7 @@ export function Social() {
                 </PersonRow>
               ))}
               {ch.outgoing.map((c) => (
-                <PersonRow key={c.id} p={c.to} friend={friendOf.get(c.to.username)} sub={`${t('social.ch_out')} — ${describeChallenge(c)}`}>
+                <PersonRow key={c.id} p={c.to} friend={friendOf.get(c.to.username)} facts={[t('social.ch_out'), ...describeChallenge(c)]} cls={c.stake === 'swap' ? 'sc-ci--stake' : ''}>
                   <div class="sc-ci__acts" data-challenge={c.id}><IconBtn icon="x" label={t('friends.cancel')} onClick={() => void challengeAct(c, '', 'DELETE')} /></div>
                 </PersonRow>
               ))}

@@ -12,7 +12,7 @@ import { serverMessage, t } from './i18n';
 import { expectRoom } from './room-store';
 import { navigate, replayPath, roomPath } from './router';
 import { getClient, me, onClient, onDisconnect } from './socket';
-import type { Coded } from './types';
+import type { Coded, RoomSettings } from './types';
 
 export interface NotifPayload {
   from?: { userId?: string; username?: string; displayName?: string; frameTier?: number; avatarUrl?: string | null };
@@ -23,9 +23,11 @@ export interface NotifPayload {
   inviteId?: string;
   challengeId?: string;
   rule?: string;
-  time?: string;
+  time?: string | null;
   rated?: boolean;
   games?: number;
+  settings?: RoomSettings;
+  stake?: 'none' | 'swap';
   game?: { id?: string; source?: string; black?: string; white?: string };
 }
 
@@ -358,7 +360,8 @@ function challengeSummary(p: NotifPayload): string {
   if (p.rule) parts.push(t(`rankings.cat_${p.rule}`));
   if (p.time) parts.push(p.time.startsWith('m') ? t('home.per_move', { s: p.time.slice(1) }) : p.time);
   if (typeof p.rated === 'boolean') parts.push(t(p.rated ? 'room.mode_rated' : 'room.mode_friendly'));
-  return parts.join(' · ');
+  if (p.stake === 'swap') parts.push(t('challenge.stake_swap'));
+  return parts.join(', ');
 }
 
 function onNotify(n: NotifItem): void {

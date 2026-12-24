@@ -616,3 +616,4 @@
 | 2026-12-24 15:37 | #688 Left / Right move between the tournament bracket tabs, focus follows | [detail](fix-log/2026-12-24-688-bracket-tab-arrows.md) |
 | 2026-12-24 15:38 | #697 a room invite in Social notifications has the bell's Accept / Decline buttons | [detail](fix-log/2026-12-24-697-social-invite-actions.md) |
 | 2026-12-24 15:39 | #690 the tournament time dialog moves focus to the empty date or time field on an error | [detail](fix-log/2026-12-24-690-time-error-focus.md) |
+| 2026-12-24 15:41 | #698 a challenge shows its Elo stake, clock and rule toggles; the bell and toast show the stake | [detail](fix-log/2026-12-24-698-challenge-terms.md) |
