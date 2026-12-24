@@ -819,11 +819,46 @@ describe('time picker', () => {
     expect(emitted('tournament:report_time')).toEqual([]);
   });
 
-  // #690: v1 moved focus to the empty date field.
-  test.fails('the error moves focus to the date field', async () => {
+  // #690: v1 moved focus to the empty field.
+  const type = async (k: 'date' | 'time', v: string) => {
+    const input = d<HTMLInputElement>(`[data-sched-${k}]`);
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+  };
+
+  test('the error moves focus to the date field', async () => {
     await openReport(new Date(2026, 11, 5, 14, 0));
     await submit();
     expect(document.activeElement).toBe(d('[data-sched-date]'));
+  });
+
+  test('a date without a time moves focus to the time field', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await type('date', '2026-12-06');
+    await type('time', '');
+    await submit();
+    expect(document.activeElement).toBe(d('[data-sched-time]'));
+  });
+
+  test('confirming again with the same error moves focus again', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await submit();
+    const confirm = document.querySelector<HTMLElement>('[data-testid=time-modal-confirm]')!;
+    confirm.focus();
+    expect(document.activeElement).toBe(confirm);
+    await submit();
+    expect(document.activeElement).toBe(d('[data-sched-date]'));
+  });
+
+  test('both fields filled: sent with no error and no focus on a field', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await type('date', '2026-12-06');
+    const focused = [d('[data-sched-date]'), d('[data-sched-time]')].map((f) => vi.spyOn(f, 'focus'));
+    await submit();
+    expect(emitted('tournament:report_time')).toHaveLength(1);
+    expect(document.querySelector('.sched__main--error')).toBeNull();
+    focused.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   });
 });
 

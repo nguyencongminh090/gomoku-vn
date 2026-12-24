@@ -2,7 +2,7 @@
  * tournament-modals.tsx — Create Tournament modal, Schedule Time Picker modal
  * (report / reschedule / organizer resolve), Dispute, Adjust Pairing, and Cancel Tournament modals.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n';
 import {
   describePickedTime, partsToDate, quickTimes, toDateTimeParts,
@@ -246,6 +246,8 @@ export function TimePickerModal({
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [missingErr, setMissingErr] = useState(false);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const timeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -271,7 +273,11 @@ export function TimePickerModal({
 
   const submit = () => {
     const d = partsToDate(date, time);
-    if (!d) { setMissingErr(true); return; }
+    if (!d) {
+      setMissingErr(true);
+      (date ? timeRef : dateRef).current?.focus();
+      return;
+    }
     onSubmit(d.toISOString());
     onClose();
   };
@@ -306,14 +312,14 @@ export function TimePickerModal({
               <label class="sched__field">
                 <span class="sched__field-label">{t('sched.date')}</span>
                 <span class="timer-input">
-                  <input type="date" data-sched-date value={date} aria-invalid={missingErr && !date ? 'true' : undefined}
+                  <input type="date" ref={dateRef} data-sched-date value={date} aria-invalid={missingErr && !date ? 'true' : undefined}
                     onInput={(e) => { const v = (e.target as HTMLInputElement).value; setDate(v); if (v && !time) setTime('20:00'); setMissingErr(false); }} />
                 </span>
               </label>
               <label class="sched__field">
                 <span class="sched__field-label">{t('sched.time')}</span>
                 <span class="timer-input">
-                  <input type="time" data-sched-time value={time} aria-invalid={missingErr && !time ? 'true' : undefined}
+                  <input type="time" ref={timeRef} data-sched-time value={time} aria-invalid={missingErr && !time ? 'true' : undefined}
                     onInput={(e) => { const v = (e.target as HTMLInputElement).value; setTime(v); if (v && !date) setDate(toDateTimeParts(new Date()).date); setMissingErr(false); }} />
                 </span>
               </label>
