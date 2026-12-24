@@ -1,5 +1,5 @@
 # B681 — DM thread no longer shows whether the partner is online
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (branch fix/681-dm-presence)
 **Area:** client-v2/src/shell-ui.tsx, shell-store.ts
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

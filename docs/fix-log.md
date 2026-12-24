@@ -593,3 +593,4 @@
 | 2026-12-24 11:54 | #678 tournament undo toast button no longer wraps | [detail](fix-log/2026-12-24-678-tournament-undo-toast-wrap.md) |
 | 2026-12-24 12:00 | #677 /lab gallery icons exist in the sprite; DM back uses the arrow-left icon | [detail](fix-log/2026-12-24-677-gallery-icons-dm-back.md) |
 | 2026-12-24 12:07 | #680 tournament undo toast button shows the translated label, not the raw key | [detail](fix-log/2026-12-24-680-tournament-undo-toast-raw-key.md) |
+| 2026-12-24 13:07 | #681 the DM thread head shows the partner's presence again (v2 never asked the server) | [detail](fix-log/2026-12-24-681-dm-presence-status.md) |

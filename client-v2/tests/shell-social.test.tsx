@@ -61,6 +61,7 @@ const { navigate, route } = await import('../src/router');
 const { elsewhere, notice, startRoomStore } = await import('../src/room-store');
 const { pendingMatch, tmatchElsewhere } = await import('../src/tmatch-store');
 const shell = await import('../src/shell-store');
+const { t } = await import('../src/i18n');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
 const flush = () => new Promise((r) => setTimeout(r, 20));
@@ -514,10 +515,58 @@ test('the back-to-game pill stays on the home screen; only the desktop CSS hides
 });
 
 // #681, was client/tests/private-chat-online-paging (#490/#497): a member's DM window said whether the partner is online.
-test.fails('the open DM thread shows the partner’s presence', async () => {
+test('the open DM thread shows the partner’s presence', async () => {
   render(<App />, document.getElementById('app')!);
   await flush();
   await shell.openDm('u2', { displayName: 'Bob', online: true });
   await flush();
   expect(document.querySelector('[data-testid=dm-drawer] .pres-dot')).not.toBeNull();
+});
+
+const statusText = () => document.querySelector('.v2-dm__status')?.textContent ?? null;
+/** Open Bob's thread and return the ack of the status query it sent. */
+async function openWithQuery() {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  await shell.openDm('u2', { displayName: 'Bob' });
+  await flush();
+  const call = h.client.emitAck.mock.calls.find((c: any[]) => c[0] === 'lobby:online_query')!;
+  expect(call[1]).toEqual({ ids: ['u2'] });
+  return call[3] as (err: Error | null, res?: unknown) => void;
+}
+
+test('#681 DM status: a friend keeps the friend wording, a stranger is listed or offline, going offline drops it', async () => {
+  fakeBellServer({ dm: 1 });
+  const ack = await openWithQuery();
+  expect(statusText()).toBeNull(); // unknown is not "offline"
+  ack(null, { online: [], st: { u2: { c: 'on', k: 'play', a: 1 } } });
+  await flush();
+  expect(statusText()).toBe(t('presence.playing_away'));
+  await shell.loadDmConversations();
+  await flush();
+  expect(statusText()).toBe(t('presence.playing_away'));
+  h.fire('user:status', { userId: 'u2', status: 'offline' });
+  await flush();
+  expect(statusText()).toBe(t('presence.offline'));
+  ack(null, { online: ['u2'] });
+  await flush();
+  expect(statusText()).toBe(t('presence.online'));
+  ack(null, { online: [] });
+  await flush();
+  expect(statusText()).toBe(t('presence.offline'));
+});
+
+test('#681 DM status is rechecked every 20 s only while the thread is on screen', async () => {
+  fakeBellServer();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await openWithQuery();
+    const queries = () => h.client.emitAck.mock.calls.filter((c: any[]) => c[0] === 'lobby:online_query').length;
+    const first = queries();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(queries()).toBe(first + 1);
+    shell.toggleDmDrawer(false);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(queries()).toBe(first + 1);
+  } finally { vi.useRealTimers(); }
 });
