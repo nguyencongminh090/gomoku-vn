@@ -235,3 +235,14 @@ describe('widget-system CSS regressions', () => {
     expect(rulesFor(read('lobby-zen.css'), /\.filter-select$/)).toEqual([]);
   });
 });
+
+test('Switch hit area contains a compact track and glass labels stay visible during motion', () => {
+  expect(platform).toMatch(/\.pswitch \{[^}]*width: 44px; height: 44px/);
+  expect(platform).toMatch(/\.pswitch input \{[^}]*inset: 0/);
+  expect(platform).toMatch(/\.pswitch span \{[^}]*inset: 11px 3px/);
+  const flow = sheet('flow-tabs.css');
+  expect(flow).toContain('flex: 1 0 44px');
+  expect(flow).not.toMatch(/\.ptab span\s*\{[^}]*(opacity|blur)/);
+  expect(flow).toContain('transition: transform var(--dur-base)');
+  expect(flow + components).not.toMatch(/\.ptabs[^{}]*::before\s*\{[^}]*transition:[^;]*\bwidth\b/);
+});

@@ -47,37 +47,29 @@ export function FlowGlass({ active, count, navigation = false }: { active: strin
       surface.setAttribute('width', String(width));
       const destination = centers[target]!;
       const origin = animate ? Number(light.getAttribute('cx') ?? centers[from]) : destination;
-      const distance = Math.abs(target - from);
-      const duration = navigation ? 360 + Math.abs(destination - origin) * .75 : distance === 1 ? 700 : distance < 4 ? 900 : 1000;
+      const duration = navigation ? 360 + Math.abs(destination - origin) * .75
+        : parseFloat(getComputedStyle(row).getPropertyValue('--dur-base')) || 240;
       const start = performance.now();
-      if (animate && !navigation) {
-        tabs[target]!.querySelector('.icon')?.animate?.([
-          { clipPath: 'inset(0)', offset: 0.25 },
-          { clipPath: 'inset(0 100% 0 0)', offset: 0.5 },
-          { clipPath: 'inset(0)' },
-        ], { duration, easing: 'ease-in-out' });
-      }
       const draw = (now: number) => {
-        const elapsed = animate ? now - start : duration + 900;
+        const elapsed = animate ? now - start : duration;
         const t = Math.min(1, elapsed / duration);
         const u = t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
         const x = origin + (destination - origin) * u;
-        const age = Math.max(0, elapsed - duration);
-        const lift = (navigation && t === 1) || age >= 900 ? 1 : 1 - .94 * Math.sin(Math.PI * t) + .06 * Math.sin(age / 45) * Math.exp(-age / 100);
+        const lift = t === 1 ? 1 : 1 - .94 * Math.sin(Math.PI * t);
         path.setAttribute('d', outline(width, x, lift, navigation));
         light.setAttribute('cx', String(x));
         light.setAttribute('cy', String(63 - lift * 29));
         ring.setAttribute('cx', String(destination));
         ring.setAttribute('r', String(9 + elapsed / 22));
-        ring.style.opacity = navigation ? '0' : String(Math.max(0, .45 - elapsed / 1000));
-        const progress = navigation ? 1 : Math.min(1, age / 900);
+        ring.style.opacity = navigation ? '0' : String(.45 * (1 - t));
+        const progress = navigation ? 1 : t;
         sweep.setAttribute('x', String((width + 120) * progress - 90));
         sweep.style.opacity = String(.12 * Math.sin(progress * Math.PI));
         tabs.forEach((tab, i) => {
           const a = Math.max(0, 1 - Math.abs(centers[i]! - x) / 54) ** 1.5 * lift;
           tab.style.setProperty('--lift', String(a));
         });
-        if (t < 1 || progress < 1) frame = requestAnimationFrame(draw);
+        if (t < 1) frame = requestAnimationFrame(draw);
       };
       draw(start);
     };

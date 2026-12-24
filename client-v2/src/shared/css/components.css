@@ -764,7 +764,7 @@ select.cb-in,
   background-color: var(--c-brand);
   background-image: var(--btn-sheen);
   box-shadow: var(--btn-rim), 0 3px 12px -2px var(--btn-glow);
-  transition: transform 320ms cubic-bezier(.3, 1.25, .5, 1), width 320ms var(--ease-out);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 .ptabs--flow.is-placed > .ptab[aria-selected="true"],
 .ptabs--flow.is-placed > .ptab[aria-selected="true"]:hover { background-color: transparent; box-shadow: none; color: var(--c-on-brand); }

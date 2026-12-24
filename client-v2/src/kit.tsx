@@ -61,9 +61,9 @@ export type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'error';
 export function Tag({ tone = 'neutral', children }: { tone?: Tone; children: ComponentChildren }) {
   return <span class={cx('ui-tag', tone !== 'neutral' && `ui-tag--${tone}`)}>{children}</span>;
 }
-/** Bordered label with an optional icon (counts, roles). */
+/** Compact count with an optional icon. */
 export function Badge({ icon, children }: { icon?: string; children: ComponentChildren }) {
-  return <span class="pbadge">{icon && ph(icon)}{children}</span>;
+  return <span class="pbadge pbadge--count">{icon && ph(icon)}{children}</span>;
 }
 
 // ── Surfaces ────────────────────────────────────────────────────────────────
@@ -84,10 +84,14 @@ export function Row({ icon, label, hint, children }: { icon: string; label: Comp
   return <div class="psrow">{ph(icon)}<div class="psrow__t"><span>{label}</span>{hint && <small>{hint}</small>}</div>{children}</div>;
 }
 
-/** Message block: neutral note, or an error with role=alert. Renders nothing when `children` is empty. */
-export function Notice({ tone = 'neutral', children }: { tone?: 'neutral' | 'error'; children?: ComponentChildren }) {
+const noticeIcons = { neutral: 'info', success: 'check-circle', warning: 'warning', error: 'x' };
+
+/** Only errors interrupt screen readers. */
+export function Notice({ tone = 'neutral', children, action }: { tone?: keyof typeof noticeIcons; children?: ComponentChildren; action?: ComponentChildren }) {
   if (children === undefined || children === null || children === '' || children === false) return null;
-  return tone === 'error' ? <p class="pnote pnote--error" role="alert">{children}</p> : <p class="pnote">{children}</p>;
+  return <div class={cx('pnote pnotice', `pnotice--${tone}`, tone === 'error' && 'pnote--error')} role={tone === 'error' ? 'alert' : 'status'}>
+    {ph(noticeIcons[tone])}<span>{children}</span>{action}
+  </div>;
 }
 
 /** Nothing-here placeholder. */
@@ -193,9 +197,9 @@ export function Tabs({ tabs, active, onPick, label, glass = false }: { glass?: b
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const next = tabs[(i + d + tabs.length) % tabs.length]!;
-    onPick(next.id);
-    document.getElementById(`tab-${next.id}`)?.focus();
+    const index = (i + d + tabs.length) % tabs.length;
+    onPick(tabs[index]!.id);
+    row.current?.querySelectorAll<HTMLElement>('[role=tab]')[index]?.focus();
   };
   // #641 flow bar: one indicator slides under the selected tab; its box is measured into --flow-x/--flow-w.
   const row = useRef<HTMLDivElement>(null);
@@ -241,6 +245,23 @@ export function DialogButton({ kind = 'confirm', type = 'button', id, disabled, 
   return <button {...rest} id={id} type={type} class={cls} disabled={disabled} onClick={onClick}>{children}</button>;
 }
 
+// Keep only the top dialog in the keyboard loop, including when a second modal opens.
+const modalStack: HTMLElement[] = [];
+
+function wrapTab(box: HTMLElement, event: KeyboardEvent) {
+  const stops = Array.from(box.querySelectorAll<HTMLElement>(
+    'a[href],button,input,select,textarea,[tabindex],[contenteditable="true"]',
+  )).filter(node => node.tabIndex >= 0 && !node.matches(':disabled, input[type=hidden]') &&
+    !node.closest('[hidden],[inert]') && (node.checkVisibility?.({ visibilityProperty: true }) ?? true));
+  const first = stops[0];
+  const last = stops.at(-1);
+  const active = document.activeElement;
+  if (active === (event.shiftKey ? first : last) || !stops.includes(active as HTMLElement)) {
+    event.preventDefault();
+    ((event.shiftKey ? last : first) ?? box).focus();
+  }
+}
+
 /**
  * Dialog on the shared `.modal-overlay` (role=dialog, aria-modal). Escape and a click on the scrim close it; focus moves
  * into the dialog on open (unless the content already took it) and returns to the opener on close.
@@ -259,12 +280,23 @@ export function Modal({ title, onClose, closeLabel, children, actions, onSubmit,
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const el = box.current;
-    if (el && !el.contains(document.activeElement)) {
-      (noAutoFocus ? el : el.querySelector<HTMLElement>('input,select,textarea,[data-autofocus],.pbtn--primary,button:not(.modal__close)') ?? el).focus();
+    if (!el) return;
+    modalStack.push(el);
+    if (!el.contains(document.activeElement)) {
+      (noAutoFocus ? el : el.querySelector<HTMLElement>('input:not([type=hidden]):enabled,select:enabled,textarea:enabled,[data-autofocus],button:enabled:not(.modal__close)') ?? el).focus();
     }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); } };
+    const key = (e: KeyboardEvent) => {
+      if (modalStack.at(-1) !== el || e.defaultPrevented) return;
+      if (e.key === 'Tab') wrapTab(el, e);
+      if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); }
+    };
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('keydown', key); opener?.focus?.(); };
+    return () => {
+      document.removeEventListener('keydown', key);
+      const top = modalStack.at(-1) === el;
+      modalStack.splice(modalStack.indexOf(el), 1);
+      if (top) opener?.focus?.();
+    };
   }, []);
   const inner = (
     <>

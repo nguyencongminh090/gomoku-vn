@@ -34,8 +34,8 @@ test('Glass demo keeps keyboard focus and the raised icon together with reduced 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/lab');
   const bar = page.getByRole('tablist', { name: 'Demo' });
-  const home = bar.getByRole('tab', { name: 'Home' });
-  const profile = bar.getByRole('tab', { name: 'Profile' });
+  const home = bar.getByRole('tab', { name: 'Sảnh' });
+  const profile = bar.getByRole('tab', { name: 'Tôi' });
   await expect(home).toHaveAttribute('aria-selected', 'true');
   await profile.click();
   await expect(profile).toHaveCSS('--lift', '1');
@@ -122,4 +122,34 @@ test('Flow surfaces follow the mode toggle and the mobile home palette', async (
   await expect(nav).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await toggle.click();
   await expect(track).toHaveCSS('fill', 'rgba(17, 18, 29, 0.96)');
+});
+
+test('Lab controls fit at 320px and dialog focus stays inside until Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/lab');
+  const gallery = page.getByTestId('kit-gallery');
+  const glass = gallery.getByRole('tablist', { name: 'Demo' });
+  await expect(glass.getByRole('tab')).toHaveCount(5);
+  expect(await glass.evaluate(row => row.scrollWidth <= row.clientWidth)).toBe(true);
+  for (const label of await glass.locator('button span').all()) await expect(label).toHaveCSS('opacity', '1');
+  const sound = gallery.getByRole('switch');
+  await expect(sound).toHaveCSS('height', '44px');
+  await expect(sound).toHaveCSS('width', '44px');
+  await gallery.getByText('Âm thanh', { exact: true }).click();
+  await expect(sound).not.toBeChecked();
+  const values = gallery.locator('.pcard b');
+  await expect(values).toHaveCount(2);
+  expect(await values.evaluateAll(nodes => nodes[0].getBoundingClientRect().top === nodes[1].getBoundingClientRect().top)).toBe(true);
+  const open = gallery.getByRole('button', { name: 'Tạo phòng' });
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Hủy')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Đóng' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByText('Đồng ý')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
 });
