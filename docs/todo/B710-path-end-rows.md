@@ -1,5 +1,5 @@
 # B710 — My path lost its closing rows (withdrawn, final rank, eliminated, grand final)
-**Status:** ✅ FIXED 2026-12-24 (jsdom + build; not checked in a browser)
+**Status:** ✅ FIXED 2026-12-24 (jsdom + build; grand final, withdrawn and champion rows checked in Chromium at 1280 and 375 px after the merge)
 **Area:** client-v2/src/pages/tournament.tsx (`#path`)
 **From:** agent note on #691, 2026-12-24   **Depends:** —
 
