@@ -1,5 +1,5 @@
 # B711 — Room rules opened from the ≡ menu by keyboard may drop the focus
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (branch fix/711-menu-rules-focus; docs/fix-log/2026-12-24-711-menu-rules-focus.md)
 **Area:** client-v2/src/pages/room.tsx (`TopBar`)
 **From:** agent note on #692, 2026-12-24   **Depends:** —
 
