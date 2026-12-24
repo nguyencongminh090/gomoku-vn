@@ -24,4 +24,3 @@ in the detail file / fix-log).
 - **#709.** Club invite: the suggestion list reopens after a pick `[Model: Sonnet]` — [detail](docs/todo/B709-club-invite-suggest-reopens.md)
 - **#710.** My path lost its closing rows (withdrawn, final rank, eliminated, grand final) `[Model: Sonnet]` — [detail](docs/todo/B710-path-end-rows.md)
 - **#712.** Create-tournament dialog errors do not move focus to the field `[Model: Sonnet]` — [detail](docs/todo/B712-create-tournament-error-focus.md)
-- **#714.** Test "a schedule conflict is told…" fails when run alone `[Model: Sonnet]` — [detail](docs/todo/B714-schedule-conflict-test-order.md)
