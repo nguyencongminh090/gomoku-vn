@@ -397,3 +397,529 @@ test('Social (guest): says to sign in and does not call the friends API', async 
   expect(app().querySelector('.sc-status')!.textContent).toContain('Đăng nhập');
   expect(calls.length).toBe(0);
 });
+
+// ── #672: v1 settings-page + settings-tabs ──────────────────────────────────
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app().querySelector(sel) as T;
+const press = async (el: Element | null) => { (el as HTMLElement).click(); await flush(); };
+async function openSettings(user: typeof MEMBER, hash = '', search = '') {
+  me.value = user;
+  history.replaceState(null, '', `/v2/settings${search}${hash}`);
+  route.value = parse({ pathname: '/v2/settings', search });
+  render(<Settings />, app());
+  await flush();
+}
+const OWN = { username: 'alice', displayName: 'Alice', avatarUrl: null, bio: 'hi', privacy: { country: 'VN', city: 'Hue' } };
+const ownApi = (over: Handler = () => undefined): Handler => (url, init) => over(url, init)
+  ?? (url === '/api/rankings/me' ? json({ username: 'alice' }) : url === '/api/profile/alice' ? json(OWN) : undefined);
+const shownPanels = () => ['profile', 'look', 'game', 'account'].filter((id) => !$(`#p-${id}`).hidden);
+const iconOf = (el: Element | null) => el!.querySelector('svg use')!.getAttribute('href')!.split('#')[1];
+
+test('Settings: #game opens that tab, #profile is ignored for guests, arrows move between visible tabs only', async () => {
+  mockFetch(ownApi());
+  await openSettings(MEMBER, '#game');
+  expect(shownPanels()).toEqual(['game']);
+  render(null, app());
+  await openSettings(GUEST, '#profile');
+  expect(shownPanels()).toEqual(['look']);
+  $('[role="tablist"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  await flush();
+  expect(shownPanels()).toEqual(['account']);
+  expect($('#p-account a[href*="/login"]').getAttribute('href')).toContain('tab=register');
+  expect($('[data-testid="st-logout"]')).toBeNull();
+  expect([...$('#p-account .psrow__who').children].map((n) => n.tagName)).toEqual(['SPAN', 'SPAN']); // name and badge stay apart
+});
+
+test('Settings: a tab switch keeps the path and ?return=', async () => {
+  await openSettings(GUEST, '#look', '?return=%2Froom%3Fid%3DABC');
+  await press($('#tab-game'));
+  expect(location.pathname + location.search + location.hash).toBe('/v2/settings?return=%2Froom%3Fid%3DABC#game');
+  expect($('.pset__back').getAttribute('href')).toContain('/room?id=ABC');
+});
+
+test('Settings: the look segments call the shared stores and follow a colour-mode change made elsewhere', async () => {
+  const w = window as any;
+  let mode = 'dark';
+  vi.stubGlobal('setSkin', vi.fn());
+  vi.stubGlobal('setColorMode', vi.fn());
+  vi.stubGlobal('getColorMode', () => mode);
+  await openSettings(GUEST);
+  const pressed = () => [...app().querySelectorAll('#p-look .pseg__opt[aria-pressed="true"]')].map((b) => (b as HTMLElement).dataset.value);
+  expect(pressed()).toContain('dark');
+  await press($('#p-look [data-value="zen"]'));
+  await press($('#p-look [data-value="light"]'));
+  expect(w.setSkin).toHaveBeenCalledWith('zen');
+  expect(w.setColorMode).toHaveBeenCalledWith('light');
+  mode = 'light';
+  window.dispatchEvent(new CustomEvent('colormodechange'));
+  await flush();
+  expect(pressed()).toContain('light');
+  expect(pressed()).not.toContain('dark');
+});
+
+test('Settings (#214): one icon per concept, privacy toggles carry one, challenge is a glove', async () => {
+  mockFetch(ownApi());
+  await openSettings(MEMBER);
+  expect(['st-country', 'st-city', 'st-bio'].map((id) => iconOf($(`label[for="${id}"]`)))).toEqual(['ph-regular-globe', 'ph-regular-map-pin', 'ph-regular-quotes']);
+  expect(['st-hide-history', 'st-hide-bio', 'st-hide-online'].map((id) => iconOf($(`#${id}`).closest('label'))))
+    .toEqual(['ph-regular-clock-counter-clockwise', 'ph-regular-quotes', 'ph-regular-user-circle-dashed']);
+  expect(iconOf($('#lab-whoCanChallenge'))).toBe('ph-regular-boxing-glove');
+  expect(iconOf($('[data-testid="st-avatar-remove"]'))).toBe('ph-regular-trash');
+  const rows = [...app().querySelectorAll('#p-look .ptile')][0]!.querySelectorAll('.psrow');
+  expect([iconOf(rows[1]!), iconOf(rows[2]!)]).toEqual(['ph-regular-circle-half', 'ph-regular-translate']);
+});
+
+test('Settings: audiences are labelled radio groups; no "friends" for friend requests; the bio counter follows typing', async () => {
+  mockFetch(ownApi());
+  await openSettings(MEMBER);
+  const options = (k: string) => [...app().querySelectorAll<HTMLInputElement>(`[data-aud="${k}"] input`)].map((i) => i.value);
+  expect(options('whoCanDm')).toEqual(['everyone', 'friends', 'nobody']);
+  expect(options('whoCanFriend')).toEqual(['everyone', 'nobody']);
+  for (const k of ['whoCanDm', 'whoCanChallenge', 'whoCanFriend']) {
+    expect($(`[data-aud="${k}"]`).getAttribute('role')).toBe('radiogroup');
+    expect($(`[data-aud="${k}"]`).getAttribute('aria-labelledby')).toBe(`lab-${k}`);
+    expect(app().querySelectorAll(`[data-aud="${k}"] input:checked`)).toHaveLength(1);
+  }
+  const bio = $<HTMLTextAreaElement>('#st-bio');
+  bio.value = 'abc';
+  bio.dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  expect($('.pcount').textContent).toBe('3/280');
+  const codes = [...$<HTMLSelectElement>('#st-country').options].map((o) => o.value);
+  expect(codes[0]).toBe('');
+  expect(codes.slice(1).every((c) => /^[A-Z]{2}$/.test(c))).toBe(true);
+  expect(codes).toEqual(expect.arrayContaining(['VN', 'US', 'JP']));
+  expect(new Set(codes).size).toBe(codes.length);
+});
+
+test('Settings: a failed save says so and Cancel restores the stored values', async () => {
+  mockFetch(ownApi((url, init) => (init?.method === 'PUT' ? json({}, false, 400) : undefined)));
+  await openSettings(MEMBER);
+  const city = () => $<HTMLInputElement>('#st-city');
+  city().value = 'changed';
+  city().dispatchEvent(new Event('input', { bubbles: true }));
+  await flush();
+  $('[data-testid="st-form"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  const status = () => $('.pset__save [role="status"]').textContent;
+  expect(status()).toBe((viDict as Record<string, string>)['profile.error']);
+  await press([...app().querySelectorAll('.pset__save button')].find((b) => b.textContent!.includes((viDict as Record<string, string>)['settings.cancel']!))!);
+  expect(city().value).toBe('Hue');
+  expect(status()).toBe('');
+});
+
+test('Settings: guests never call the profile API; a member without a username gets no form', async () => {
+  const calls = mockFetch(() => json({}));
+  await openSettings(GUEST);
+  expect(calls.filter((c) => /\/api\/(profile|rankings)/.test(c.url))).toEqual([]);
+  render(null, app());
+  await openSettings(MEMBER);
+  expect($('[data-testid="st-form"]')).toBeNull();
+  expect($('.pintro [role="status"]').textContent).toBe((viDict as Record<string, string>)['settings.members_only']);
+});
+
+test('Settings: the avatar goes through the crop editor, the nav chip follows, cancel uploads nothing', async () => {
+  const { myChip } = await import('../src/nav');
+  const blob = new Blob(['x'], { type: 'image/webp' });
+  let cropped: Blob | null = blob;
+  const calls = mockFetch(ownApi((url) => (url === '/api/profile/avatar' ? json({ avatarUrl: '/a.webp?v=2' }) : undefined)));
+  await openSettings(MEMBER);
+  const real = (window as any).AvatarCrop;
+  (window as any).AvatarCrop = { open: async () => cropped };
+  const input = $<HTMLInputElement>('#st-file');
+  const choose = async () => {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['y'], 'big.png', { type: 'image/png' })] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+  };
+  const posts = () => calls.filter((c) => c.url === '/api/profile/avatar');
+  try {
+    await choose();
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0]!.init).toMatchObject({ method: 'POST', body: blob, headers: { 'Content-Type': 'image/webp' } });
+    expect(myChip.value.avatarUrl).toBe('/a.webp?v=2');
+    cropped = null;
+    await choose();
+    expect(posts()).toHaveLength(1);
+  } finally { (window as any).AvatarCrop = real; }
+});
+
+test('Settings: a failed logout keeps the user on the page and says so', async () => {
+  const session = await import('../src/socket');
+  const spy = vi.spyOn(session, 'logout').mockResolvedValue(false);
+  await openSettings(MEMBER, '#account');
+  await press($('[data-testid="st-logout"]'));
+  expect($<HTMLButtonElement>('[data-testid="st-logout"]').disabled).toBe(false);
+  expect($('[data-testid="st-logout"]').textContent).toContain((viDict as Record<string, string>)['gset.btn_logout_failed']);
+  spy.mockRestore();
+});
+
+// v1 let the floating back button be dragged out of the way (fix-log 2026-10-11).
+test.fails('#696: the floating back button can be dragged and does not navigate on release', async () => {
+  await openSettings(GUEST, '#look', '?return=%2Froom%3Fid%3DABC');
+  const back = $('.pset__back');
+  const at = (type: string, x: number) => back.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+  at('pointerdown', 900); at('pointermove', 300);
+  expect(back.classList.contains('is-dragging')).toBe(true);
+});
+
+// ── #672: v1 social-bell, social page ───────────────────────────────────────
+
+const P = (username: string, extra: object = {}) => ({ username, displayName: username.toUpperCase(), avatarUrl: null, ...extra });
+const NONE = { friends: [] as object[], incoming: [] as object[], outgoing: [] as object[] };
+const socialApi = (over: Handler = () => undefined): Handler => (url, init) => over(url, init) ?? (
+  url === '/api/friends' ? json(NONE) : url === '/api/challenges' ? json({ incoming: [], outgoing: [] })
+    : url === '/api/dm' ? json({ conversations: [] }) : url === '/api/friends/code' ? json({ code: 'me#0042' })
+      : url === '/api/challenges/online' ? json({ players: [] }) : url === '/api/notifications' ? json({ items: [], unread: 0 }) : undefined);
+async function openSocial(over?: Handler, hash = '') {
+  me.value = MEMBER;
+  const calls = mockFetch(socialApi(over));
+  history.replaceState(null, '', `/v2/social${hash}`);
+  render(<Social />, app());
+  await flush();
+  return calls;
+}
+const labels = (sel: string) => [...app().querySelectorAll(sel)].map((b) => b.getAttribute('aria-label'));
+const vi_ = viDict as Record<string, string>;
+const shellStore = await import('../src/shell-store');
+
+test('Social: the strip puts playing before free before watching before offline (greyed); + focuses the search', async () => {
+  await openSocial((url) => (url === '/api/friends' ? json({ ...NONE, friends: [
+    P('off', { st: { c: 'off' } }), P('wat', { st: { c: 'on', k: 'watch', r: 'r2' } }),
+    P('fre', { st: { c: 'on', k: 'idle' } }), P('pla', { st: { c: 'on', k: 'play', r: 'r1' } })] }) : undefined));
+  const strip = [...app().querySelectorAll<HTMLElement>('.sc-story [data-user]')];
+  expect(strip.map((b) => b.dataset.user)).toEqual(['pla', 'fre', 'wat', 'off']);
+  expect(strip.map((b) => b.querySelector<HTMLElement>('.sc-av')!.dataset.st)).toEqual(['play', 'online', 'watch', undefined]);
+  expect(strip[3]!.classList.contains('is-off')).toBe(true);
+  await press($('.sc-story__add'));
+  expect(document.activeElement).toBe($('.sc-search input'));
+});
+
+test.each([[403, 'social.guest'], [500, 'social.error']])('Social: friends answering %i shows %s', async (status, key) => {
+  await openSocial((url) => (url === '/api/friends' ? json({}, false, status as number) : undefined));
+  expect($('.sc-status').textContent).toBe(vi_[key as string]);
+});
+
+test('Social: requests are pinned with accept/decline, sent ones with cancel; accepting moves the friend to the strip', async () => {
+  let data = { friends: [P('bob')], incoming: [P('cat')], outgoing: [P('dan')] };
+  await openSocial((url, init) => {
+    if (url === '/api/friends/cat/accept' && init?.method === 'POST') { data = { friends: [P('bob'), P('cat')], incoming: [], outgoing: [P('dan')] }; return json({ status: 'friends' }); }
+    return url === '/api/friends' ? json(data) : undefined;
+  });
+  expect(labels('.sc-ci--req button')).toEqual([vi_['friends.accept'], vi_['friends.decline']]);
+  expect(labels('.sc-out button')).toEqual([vi_['friends.cancel']]);
+  const name = $('.sc-ci--req .sc-ci__t');
+  expect([name.title, name.getAttribute('href')!.endsWith('/u/cat')]).toEqual(['CAT', true]);
+  await press($('.sc-ci--req button'));
+  await flush();
+  expect($('.sc-ci--req')).toBeNull();
+  expect([...app().querySelectorAll<HTMLElement>('.sc-story [data-user]')].map((b) => b.dataset.user)).toEqual(['bob', 'cat']);
+});
+
+test('Social: no chats → my code and the people online, friends excluded; the button sends a request', async () => {
+  const calls = await openSocial((url) => (url === '/api/friends' ? json({ ...NONE, friends: [P('bob')] })
+    : url === '/api/challenges/online' ? json({ players: [P('bob'), P('zed')] }) : url === '/api/friends/zed' ? json({}) : undefined));
+  expect($('[data-testid="sc-code"]').textContent).toBe('me#0042');
+  const suggested = [...app().querySelectorAll<HTMLElement>('.sc-list .sc-group [data-user]')].map((n) => n.dataset.user);
+  expect(suggested).toEqual(['zed']);
+  await press($('.sc-list [data-user="zed"] button'));
+  expect(calls.some((c) => c.url === '/api/friends/zed' && c.init?.method === 'POST')).toBe(true);
+});
+
+const CH = { incoming: [{ id: 'c1', rule: 'caro', time: '3+2', rated: true, from: P('cat') }], outgoing: [{ id: 'c2', rule: 'freestyle', time: '1+0', rated: false, to: P('dan') }] };
+
+test('Social challenges: who, direction, rule, clock and rated; decline and the 10 s poll refresh; a 404 accept is silent', async () => {
+  let state: object = CH;
+  const calls = await openSocial((url, init) => {
+    if (url === '/api/challenges') return json(state);
+    if (url === '/api/challenges/c1' && init?.method === 'DELETE') { state = { incoming: [], outgoing: CH.outgoing }; return json({}); }
+    if (url === '/api/challenges/c2/accept') return json({}, false, 404);
+    return undefined;
+  });
+  const rows = () => [...app().querySelectorAll('[data-challenge]')].map((n) => n.closest('.sc-ci')!);
+  for (const part of [vi_['social.ch_in']!, vi_['rankings.cat_caro']!, '3+2', vi_['challenge.rated']!]) expect(rows()[0]!.textContent).toContain(part);
+  expect(rows()[1]!.textContent).not.toContain(vi_['challenge.rated']);
+  expect(labels('[data-challenge="c1"] button')).toEqual([vi_['challenge.accept'], vi_['friends.decline']]);
+  expect(labels('[data-challenge="c2"] button')).toEqual([vi_['friends.cancel']]);
+  await press($('[data-challenge="c1"] button:last-child'));
+  expect(calls.some((c) => c.url === '/api/challenges/c1' && c.init?.method === 'DELETE')).toBe(true);
+  expect(rows()).toHaveLength(1);
+  state = { incoming: [], outgoing: [] };
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(rows()).toHaveLength(0);
+});
+
+test('Social: accepting a challenge goes to its room; an expired one (404) just refreshes', async () => {
+  let status = 404;
+  let state: object = CH;
+  await openSocial((url) => {
+    if (url === '/api/challenges') return json(state);
+    if (url === '/api/challenges/c1/accept') { if (status === 404) state = { incoming: [], outgoing: [] }; return json({ roomId: 'r 1' }, status === 200, status); }
+    return undefined;
+  });
+  await press($('[data-challenge="c1"] button'));
+  expect($('[data-challenge]')).toBeNull();
+  expect($('.sc-status').textContent).toBe('');
+  render(null, app());
+  status = 200;
+  state = CH;
+  await openSocial((url) => (url === '/api/challenges' ? json(CH) : url === '/api/challenges/c1/accept' ? json({ roomId: 'r 1' }) : undefined));
+  await press($('[data-challenge="c1"] button'));
+  await vi.dynamicImportSettled();
+  await flush();
+  expect([route.value.name, route.value.query.get('id')]).toEqual(['room', 'r 1']);
+});
+
+test('Social: the sword button and #challenge open the friend picker', async () => {
+  await openSocial();
+  await press($(`[aria-label="${vi_['challenge.pick_title']}"]`));
+  const picker = () => document.querySelector('[data-testid="challenge-dialog"]');
+  expect(picker()!.textContent).toContain(vi_['challenge.pick_title']);
+  render(null, app());
+  await openSocial(undefined, '#challenge');
+  expect(document.querySelector('[data-testid="challenge-dialog"]')).not.toBeNull();
+});
+
+const notifItem = (id: number, type: string, payload: object = {}, read = false) => ({ id, type, read, createdAt: '2026-12-01T00:00:00Z', payload: { from: { username: 'ann', displayName: '<b>Ann</b>' }, ...payload } });
+
+test('Social #notifs: the bell items as text, unread marked; opening one marks it read; Back returns', async () => {
+  shellStore._resetShellForTest();
+  const bodies: string[] = [];
+  await openSocial((url, init) => {
+    if (url === '/api/notifications') return json({ items: [notifItem(2, 'friend_request'), notifItem(1, 'friend_accepted', {}, true)], unread: 0 });
+    if (url === '/api/notifications/read') { bodies.push(String(init!.body)); return json({ unread: 0 }); }
+    return undefined;
+  }, '#notifs');
+  const rows = () => [...app().querySelectorAll<HTMLAnchorElement>('.sc-notifs .pbell__item')];
+  expect(rows()).toHaveLength(2);
+  expect(app().querySelector('.sc-notifs b')).toBeNull();
+  expect(rows()[1]!.getAttribute('href')).toContain('/u/ann');
+  expect(rows()[0]!.classList.contains('is-unread')).toBe(true);
+  rows()[0]!.addEventListener('click', (e) => e.preventDefault());
+  await press(rows()[0]!);
+  expect(bodies).toContain('{"id":2}');
+  await press($(`.sc-notifs [aria-label="${vi_['social.back']}"]`));
+  expect($('.sc-notifs')).toBeNull();
+});
+
+test.fails('#697: a room invite in #notifs carries Accept / Decline instead of being a link', async () => {
+  shellStore._resetShellForTest();
+  await openSocial((url) => (url === '/api/notifications'
+    ? json({ items: [notifItem(5, 'room_invite', { inviteId: 'inv9', roomId: '#ABC', roomName: 'R' })], unread: 1 }) : undefined), '#notifs');
+  expect($('.sc-notifs a.pbell__item')).toBeNull();
+  expect(app().querySelectorAll('.sc-notifs button.pbell__act')).toHaveLength(2);
+});
+
+test.fails('#698: a challenge row says when it is played for an Elo stake', async () => {
+  const settings = { boardSize: 19, winningRule: 'standard', ranked: true, rulePortal: true, ruleWall: false, ruleSwap2: false, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
+  await openSocial((url) => (url === '/api/challenges'
+    ? json({ incoming: [{ id: 'c3', rule: 'standard', rated: true, settings, games: 3, stake: 'swap', from: P('cat') }], outgoing: [] }) : undefined));
+  expect($('[data-challenge="c3"]').closest('.sc-ci')!.textContent).toContain(vi_['challenge.stake_swap']);
+});
+
+// ── #672: v1 profile-page ───────────────────────────────────────────────────
+
+async function openProfile(over: object = {}, history_: object | null = null, extra: Handler = () => undefined) {
+  const calls = mockFetch((url, init) => extra(url, init)
+    ?? (history_ && url.includes('/rating-history') ? json(history_) : profileApi(over)(url, init)));
+  render(null, app());
+  navigate('/u/bob');
+  render(<Profile />, app());
+  await flush();
+  return calls;
+}
+const facts = () => [...app().querySelectorAll('.pf-facts > div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
+const note = () => app().querySelector('.pchart ~ .pnote, .pchips ~ .pnote')!.textContent!;
+const actions = () => [...app().querySelectorAll('[data-testid="pf-social"] button')];
+const R = (category: string, rating: number, games: number, more: object = {}) => ({ category, rating, games, rank: null, provisional: false, delta7: 0, ...more });
+const tr = (k: string, v: Record<string, string | number> = {}) => Object.entries(v).reduce((s, [a, b]) => s.replace(`{${a}}`, String(b)), vi_[k]!);
+
+test('Profile CV: the fact strip follows the most-played rule; rows keep category order with rank and games', async () => {
+  await openProfile({ ratings: [R('caro', 1655, 9, { provisional: true }), R('standard', 1742, 80, { rank: 12, delta7: -8 }), R('freestyle', 1811, 212, { rank: 3, delta7: 54 })] });
+  expect(facts()).toEqual([[vi_['profile.fact_main'], vi_['rankings.cat_freestyle']], [vi_['profile.fact_rank'], '#3'], [vi_['profile.fact_rating'], '1811'], [vi_['profile.fact_week'], '+54']]);
+  expect([...app().querySelectorAll('.pf-skill__r span')].map((n) => n.textContent)).toEqual(['freestyle', 'standard', 'caro'].map((c) => vi_[`rankings.cat_${c}`]));
+  expect([...app().querySelectorAll('.pf-skill__m span:first-child')].map((n) => n.textContent)).toEqual([tr('profile.rank', { rank: 3 }), tr('profile.rank', { rank: 12 }), vi_['profile.provisional_hint']]);
+  expect(app().querySelector('.pf-skill__m .pprov')).not.toBeNull();
+  expect([...app().querySelectorAll<HTMLElement>('.pf-lv i')].map((i) => Math.round(parseFloat(i.style.width) * 10) / 10)).toEqual([61.1, 54.2, 45.5]);
+  expect(app().querySelector('.pf-tag b')!.textContent).toBe('#3');
+});
+
+test('Profile CV (B341): an unranked main rule has no rank; a zero week shows no line; no ratings → no facts', async () => {
+  await openProfile({ ratings: [R('caro', 1500, 4)] });
+  expect(facts().map((f) => f[0])).toEqual([vi_['profile.fact_main'], vi_['profile.fact_rating']]);
+  expect(app().querySelector('.pf-tag b')).toBeNull();
+  await openProfile({ ratings: [R('caro', 1500, 4, { delta7: -6 })] });
+  expect(app().querySelector('.pf-delta.dn')!.textContent).toBe('-6');
+  await openProfile({ ratings: [] });
+  expect(app().querySelector('.pf-facts')).toBeNull();
+  expect(app().querySelector('.pf-tag')).toBeNull();
+  expect(app().querySelector('.pf-side-note')!.textContent).toBe(vi_['profile.no_ratings']);
+});
+
+test('Profile: the chart asks 90 days of the main rule and plots it with the peak; hidden and one-point histories explain', async () => {
+  const calls = await openProfile({}, { points: [{ rating: 1500 }, { rating: 1580 }, { rating: 1650 }], peak: 1700 });
+  expect(calls.some((c) => c.url === '/api/profile/bob/rating-history?category=caro&days=90')).toBe(true);
+  expect(app().querySelector('.pchart polyline')!.getAttribute('points')!.split(' ')).toHaveLength(3);
+  expect(note()).toContain('1700');
+  await openProfile({}, { hidden: true, points: [] });
+  expect(app().querySelector('.pchart')).toBeNull();
+  expect(note()).toBe(vi_['profile.chart_hidden']);
+  await openProfile({}, { points: [{ rating: 1500 }], peak: 1500 });
+  expect(app().querySelector('.pchart')).toBeNull();
+  expect(note()).toBe(tr('profile.chart_empty', { days: 90 }));
+});
+
+test('Profile: user text stays text; place and join date are listed with their icons; bio notes', async () => {
+  await openProfile({ displayName: '<img src=x>', bio: '<b>fan</b>', city: '<b>Hà Nội</b>', country: 'VN' });
+  expect(app().querySelector('h1')!.textContent).toBe('<img src=x>');
+  expect(app().querySelector('.pf-sum')!.textContent).toBe('<b>fan</b>');
+  expect(app().querySelector('h1 img, .pf-sum b, .pf-contact b')).toBeNull();
+  const contact = [...app().querySelectorAll('.pf-contact > span')];
+  expect(contact.map((c) => iconOf(c))).toEqual(['ph-regular-user-circle', 'ph-regular-map-pin', 'ph-regular-calendar']);
+  expect(contact[0]!.textContent).toBe('@bob');
+  expect(contact[1]!.textContent).toMatch(/^<b>Hà Nội<\/b>, /);
+  await openProfile({ isSelf: true, bio: null, privacy: { hideBio: true } });
+  expect(app().querySelector('.pf-sum')!.textContent).toBe(vi_['profile.bio_hidden']);
+  await openProfile({ bio: null });
+  expect(app().querySelector('.pf-sum')!.textContent).toBe('');
+});
+
+test('Profile: stats and W/D/L bar; withheld history says so', async () => {
+  await openProfile({ stats: { games: 10, wins: 6, draws: 1 }, streak: { current: 2, best: 5 } });
+  expect([...app().querySelectorAll('.pf-nums dd')].map((d) => d.textContent)).toEqual(['10', '60%', '1', '2', '5']);
+  expect([...app().querySelectorAll<HTMLElement>('.pf-wdl i')].map((i) => [i.className, i.style.width])).toEqual([['w', '60%'], ['d', '10%'], ['l', '30%']]);
+  expect(app().querySelector('.pf-wdl')!.getAttribute('aria-label')).toBe(tr('profile.wdl_aria', { w: 6, d: 1, l: 3 }));
+  await openProfile({ stats: { games: 0, wins: 0, draws: 0 }, streak: { current: 0, best: 0 }, opponents: [] });
+  expect(app().querySelector('.pf-wdl')).toBeNull();
+  expect(app().querySelectorAll('.pf-nums dd')).toHaveLength(3);
+  expect(app().querySelector('#pf-games .pnote')!.textContent).toBe(vi_['profile.no_recent']);
+  await openProfile({ stats: null, opponents: [] });
+  expect(app().querySelector('.pf-nums')).toBeNull();
+  expect(app().querySelector('#pf-games .pnote')!.textContent).toBe(vi_['profile.history_hidden']);
+});
+
+test('Profile: clubs keep role and count apart with the server avatar; puzzles show level dots or the unlock hint', async () => {
+  await openProfile({ clubs: [{ slug: 'hn', name: '<b>HN</b>', role: 'member', members: 3, avatarUrl: '/api/clubs/hn/avatar?v=4' }], puzzles: { solved: 12, level: 'medium' } });
+  expect(app().querySelector('.pf-club small')!.textContent).toBe(vi_['clubs.role_member']);
+  expect(app().querySelector('.pf-club__cnt')!.textContent).toBe('3');
+  expect(app().querySelector('.pf-club__n b')).toBeNull();
+  expect(app().querySelector('.pf-club')!.getAttribute('href')).toBe('/c/hn');
+  expect(app().querySelector('.pf-club img')!.getAttribute('src')).toBe('/api/clubs/hn/avatar?v=4');
+  expect([...app().querySelectorAll('.pf-dots i')].map((i) => i.className)).toEqual(['on', 'on', '', '']);
+  await openProfile({ clubs: [], puzzles: { solved: 3, level: null, threshold: 10 } });
+  expect(app().querySelector('.pf-clubs')).toBeNull();
+  expect(app().querySelector('.pf-dots')).toBeNull();
+  expect(app().querySelector('.pf-org')!.textContent).toContain(tr('profile.puzzles_level_hint', { n: 10 }));
+  await openProfile({ clubs: [], puzzles: { solved: 0, level: null } });
+  expect(app().querySelector('.pf-org')).toBeNull();
+});
+
+test.each([
+  ['none', ['ph-regular-user-plus'], 1], ['outgoing', ['ph-regular-x'], 1],
+  ['incoming', ['ph-regular-check', 'ph-regular-x'], 1], ['friends', ['ph-regular-user-minus'], 1],
+])('Profile friendship=%s: challenge first, one filled button, friend buttons carry their icons', async (friendship, icons, filled) => {
+  await openProfile({ friendship });
+  const all = actions();
+  expect(all[0]!.getAttribute('data-testid')).toBe('pf-challenge');
+  expect(app().querySelectorAll('[data-testid="pf-social"] .pbtn--primary')).toHaveLength(filled as number);
+  expect(all.slice(1, -1).map((b) => iconOf(b))).toEqual(icons);
+  expect([iconOf(all[0]!), iconOf(all.at(-1)!)]).toEqual(['ph-regular-boxing-glove', 'ph-regular-chat-circle']);
+});
+
+test('Profile: a refused friend action re-enables the button and reports it', async () => {
+  const calls = await openProfile({ friendship: 'incoming' }, null, (url) => (url.endsWith('/accept') ? json({}, false, 500) : undefined));
+  const accept = actions()[1] as HTMLButtonElement;
+  await press(accept);
+  expect(calls.some((c) => c.url === '/api/friends/bob/accept')).toBe(true);
+  expect(accept.disabled).toBe(false);
+  expect(app().querySelector('.pprofile > .pnote')!.textContent).toBe(vi_['friends.error']);
+});
+
+test('Profile: Challenge skips the friend picker and sends to this player', async () => {
+  const calls = await openProfile({}, null, (url) => (url === '/api/challenges' ? json({}, true, 201) : undefined));
+  await press($('[data-testid="pf-challenge"]'));
+  const dlg = () => document.querySelector('[data-testid="challenge-dialog"]');
+  expect(dlg()!.textContent).toContain(tr('challenge.modal_title', { name: 'Bob' }));
+  expect(calls.some((c) => c.url === '/api/friends')).toBe(false);
+  dlg()!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+  const post = calls.find((c) => c.url === '/api/challenges')!;
+  expect(JSON.parse(String(post.init!.body))).toMatchObject({ to: 'bob', games: 1, stake: 'none' });
+  expect(dlg()).toBeNull();
+  expect($('[data-testid="pf-social"]').textContent).toContain(vi_['challenge.sent']);
+});
+
+test('Profile: copying the own-profile link confirms or says it failed', async () => {
+  const write = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+  await openProfile({ isSelf: true });
+  await press($('[data-testid="pf-copy"]'));
+  expect(write).toHaveBeenCalledWith(`${location.origin}/u/bob`);
+  const status = () => $('[data-testid="pf-copy"]').parentElement!.querySelector('[role="status"]')!.textContent;
+  expect(status()).toBe(vi_['profile.copied']);
+  write.mockRejectedValue(new Error('denied'));
+  await press($('[data-testid="pf-copy"]'));
+  expect(status()).toBe(vi_['profile.copy_failed']);
+});
+
+const DAYS = (day: string, page: number, totalPages = 2) => json({ days: [{ day, wins: 1, losses: 1, draws: 0 }], pagination: { page, totalPages } });
+const GAMES = (id: string, page: number) => json({ games: [{ id, result: 'loss', endedAt: '2026-10-02T14:30:00Z' }], pagination: { page, totalPages: 2 } });
+
+test('Profile head-to-head: paged days and games; reopening refetches nothing', async () => {
+  const calls = await openProfile({}, null, (url) => {
+    const two = url.includes('page=2');
+    if (url.includes('/opponents/days')) return DAYS(two ? '2026-10-01' : '2026-10-02', two ? 2 : 1);
+    if (url.includes('/games?')) return GAMES(two ? 'g2' : 'g1', two ? 2 : 1);
+    return undefined;
+  });
+  const days = () => app().querySelectorAll('.pf-day__btn');
+  const games = () => [...app().querySelectorAll('.pf-game a')].map((a) => a.getAttribute('href')!.split('/').pop());
+  const asked = (part: string) => calls.filter((c) => c.url.includes(part)).map((c) => c.url);
+  await press($('.pf-opp__btn'));
+  expect(asked('/opponents/days')[0]).toMatch(/^\/api\/profile\/bob\/opponents\/days\?vs=carl&tz=-?\d+&page=1$/);
+  await press($('.pf-day-more button'));
+  expect(days()).toHaveLength(2);
+  expect($('.pf-day-more')).toBeNull();
+  await press($('.pf-day__btn'));
+  expect(asked('/games?')[0]).toMatch(/^\/api\/profile\/bob\/games\?vs=carl&day=2026-10-02&tz=-?\d+&page=1$/);
+  await press($('.pf-game-more button'));
+  expect(games()).toEqual(['g1', 'g2']);
+  await press($('.pf-opp__btn'));
+  expect(days()).toHaveLength(0);
+  const before = calls.length;
+  await press($('.pf-opp td:last-child'));
+  expect(days()).toHaveLength(2);
+  expect(games()).toEqual([]); // v2 reopens the days closed (v1 also restored the open day)
+  expect(calls.length).toBe(before);
+});
+
+test('Profile head-to-head: a guest opponent is asked by name; a failed load leaves the row closed for retry', async () => {
+  let ok = false;
+  const calls = await openProfile({ opponents: [{ name: 'Khách 1', wins: 0, losses: 1, draws: 0 }] }, null,
+    (url) => (url.includes('/opponents/days') ? (ok ? DAYS('2026-10-02', 1, 1) : json({}, false, 500)) : url.includes('/games?') ? json({}, false, 500) : undefined));
+  const open = () => $('.pf-opp__btn').getAttribute('aria-expanded');
+  await press($('.pf-opp__btn'));
+  expect(calls.find((c) => c.url.includes('/days'))!.url).toContain(`guest=${encodeURIComponent('Khách 1')}`);
+  expect(open()).toBe('false');
+  ok = true;
+  await press($('.pf-opp__btn'));
+  expect(open()).toBe('true');
+  await press($('.pf-day__btn'));
+  expect($('.pf-day__btn').getAttribute('aria-expanded')).toBe('false');
+});
+
+test('Profile head-to-head: "load more" only while more opponents exist', async () => {
+  await openProfile({ opponentTotal: 1 });
+  expect($('[data-testid="pf-more"]')).toBeNull();
+  const calls = await openProfile({ opponentTotal: 2 }, null, (url) => (url === '/api/profile/bob/opponents?page=2'
+    ? json({ opponents: [{ name: 'cy', username: 'cy', wins: 1, losses: 0, draws: 0 }], pagination: { page: 2, totalPages: 2 } }) : undefined));
+  await press($('[data-testid="pf-more"]'));
+  expect(calls.some((c) => c.url === '/api/profile/bob/opponents?page=2')).toBe(true);
+  expect([...app().querySelectorAll('.pf-opp__btn')].map((b) => b.textContent)).toEqual(['Carl', 'cy']);
+  expect($('[data-testid="pf-more"]')).toBeNull();
+});
+
+test('no profile.* string joins facts with a middle dot', async () => {
+  const { raw } = await import('./css-sheets');
+  expect(raw('src/shared/js/i18n.js').split('\n').filter((l) => /'profile\./.test(l) && l.includes('·'))).toEqual([]);
+});

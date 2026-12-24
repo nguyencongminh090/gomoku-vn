@@ -179,6 +179,20 @@ test('#614: the opened page keeps the server title; client navigation retitles s
   await vi.waitFor(() => expect(document.title).toBe('Play3CR'));
 });
 
+// #672, v1 page-title-server-meta: switching language retitled the page at once (the login page has that switch).
+test.fails('#704: a language switch retitles the page it happens on', async () => {
+  document.body.innerHTML = '<div id="app"></div>';
+  navigate('/lab', { replace: true });
+  await Promise.all([setLang('vi'), preloadPage('lab'), preloadPage('rankings')]);
+  render(<App />, document.getElementById('app')!);
+  navigate('/rankings');
+  await vi.waitFor(() => expect(document.title).toBe(vi_['rankings.title']));
+  try {
+    await setLang('en');
+    await vi.waitFor(() => expect(document.title).toBe((en_ as Record<string, string>)['rankings.title']), { timeout: 300 });
+  } finally { await setLang('vi'); }
+});
+
 test.each([
   ['profile', '/u/ana', 'vi'], ['profile', '/u/ana', 'en'], ['puzzles_play', '/puzzle/p1', 'vi'], ['tournament', '/tournament?id=t1', 'en'],
 ] as const)('#615: %s summary (%s, %s) is still there, node for node, while the data loads', async (name, path, l) => {
