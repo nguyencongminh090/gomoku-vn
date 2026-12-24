@@ -21,7 +21,6 @@ in the detail file / fix-log).
 - **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
-- **#697.** Room invite on the social notifications view has no Accept / Decline `[Model: Sonnet]` — [detail](docs/todo/B697-social-invite-actions.md)
 - **#698.** Challenge does not show the Elo stake or its other terms `[Model: Sonnet]` — [detail](docs/todo/B698-challenge-terms.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#700.** Club poll sheet lost the v1 editing and validation `[Model: Sonnet]` — [detail](docs/todo/B700-club-poll-sheet.md)

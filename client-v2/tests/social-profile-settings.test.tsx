@@ -702,12 +702,69 @@ test('Social #notifs: the bell items as text, unread marked; opening one marks i
   expect($('.sc-notifs')).toBeNull();
 });
 
-test.fails('#697: a room invite in #notifs carries Accept / Decline instead of being a link', async () => {
+const roomInvite = notifItem(5, 'room_invite', { inviteId: 'inv9', roomId: '#ABC', roomName: '<i>R</i>' });
+/** #notifs with one room invite; `answer` serves the accept / decline call, `items` the list on each fetch. */
+async function openInvite(answer: Handler = () => undefined, items: () => object[] = () => [roomInvite]) {
   shellStore._resetShellForTest();
-  await openSocial((url) => (url === '/api/notifications'
-    ? json({ items: [notifItem(5, 'room_invite', { inviteId: 'inv9', roomId: '#ABC', roomName: 'R' })], unread: 1 }) : undefined), '#notifs');
+  return openSocial((url, init) => (url === '/api/notifications' ? json({ items: items(), unread: 1 })
+    : url === '/api/notifications/read' ? json({ unread: 0 })
+      : url.startsWith('/api/room-invites/') ? answer(url, init) : undefined), '#notifs');
+}
+const inviteRow = () => app().querySelector<HTMLElement>('.sc-notifs [data-testid="notif-invite"]');
+const inviteButtons = () => [...app().querySelectorAll<HTMLButtonElement>('.sc-notifs button.pbell__act')];
+
+test('#697: a room invite in #notifs carries Accept / Decline instead of being a link', async () => {
+  await openInvite();
   expect($('.sc-notifs a.pbell__item')).toBeNull();
-  expect(app().querySelectorAll('.sc-notifs button.pbell__act')).toHaveLength(2);
+  expect(inviteRow()!.tagName).toBe('DIV');
+  expect(inviteRow()!.querySelector('a, i')).toBeNull(); // the room name is text
+  expect(inviteRow()!.textContent).toContain('<i>R</i>');
+  expect(inviteButtons().map((b) => b.textContent)).toEqual([vi_['notif.room_accept'], vi_['notif.room_decline']]);
+});
+
+test('#697: Accept cannot be used twice while pending, then goes to the room', async () => {
+  let release!: (r: unknown) => void;
+  const calls = await openInvite(() => new Promise((r) => { release = r; }));
+  await press(inviteButtons()[0]!);
+  expect(inviteButtons().map((b) => b.disabled)).toEqual([true, true]);
+  await press(inviteButtons()[0]!);
+  await press(inviteButtons()[1]!);
+  expect(calls.filter((c) => c.url.startsWith('/api/room-invites/')).map((c) => [c.init!.method, c.url]))
+    .toEqual([['POST', '/api/room-invites/inv9/accept']]);
+  release(json({ roomId: '#ABC' }));
+  await flush();
+  expect([route.value.name, route.value.query.get('id')]).toEqual(['room', '#ABC']);
+});
+
+test('#697: Decline sends DELETE and the row goes', async () => {
+  let items: object[] = [roomInvite];
+  const calls = await openInvite(() => { items = []; return json({ ok: true }); }, () => items);
+  await press(inviteButtons()[1]!);
+  expect(calls.some((c) => c.url === '/api/room-invites/inv9' && c.init?.method === 'DELETE')).toBe(true);
+  expect(inviteRow()).toBeNull();
+});
+
+test('#697: a 409 shows the server message and re-enables both buttons', async () => {
+  await openInvite(() => json({ error: 'Phòng đã đầy.' }, false, 409));
+  const before = route.value.name;
+  await press(inviteButtons()[0]!);
+  expect($('.sc-notifs .pbell__err').textContent).toBe('Phòng đã đầy.');
+  expect(inviteButtons().map((b) => b.disabled)).toEqual([false, false]);
+  expect(route.value.name).toBe(before);
+});
+
+test('#697: a 404 swaps the buttons for the expired text and marks the invite read', async () => {
+  const calls = await openInvite(() => json({}, false, 404));
+  await press(inviteButtons()[0]!);
+  expect(inviteButtons()).toHaveLength(0);
+  expect(inviteRow()!.textContent).toContain(vi_['notif.room_gone']);
+  expect(calls.filter((c) => c.url === '/api/notifications/read').map((c) => String(c.init!.body))).toContain('{"id":5}');
+});
+
+test('#697: only the room invite gets buttons; challenge and DM rows stay links', async () => {
+  await openInvite(undefined, () => [notifItem(7, 'challenge', { challengeId: 'c9' }), notifItem(6, 'dm', { from: { userId: 'u9', username: 'ann', displayName: 'Ann' } })]);
+  expect(app().querySelectorAll('.sc-notifs a.pbell__item')).toHaveLength(2);
+  expect(inviteButtons()).toHaveLength(0);
 });
 
 test.fails('#698: a challenge row says when it is played for an Elo stake', async () => {

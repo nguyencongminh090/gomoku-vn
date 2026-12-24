@@ -614,3 +614,4 @@
 | 2026-12-24 15:34 | #704 the tab title follows a language switch on the page it happens on | [detail](fix-log/2026-12-24-704-title-language-switch.md) |
 | 2026-12-24 15:37 | #703 a club chat row is marked when @all or @officers reached me, not only my @username | [detail](fix-log/2026-12-24-703-club-group-mention-row.md) |
 | 2026-12-24 15:37 | #688 Left / Right move between the tournament bracket tabs, focus follows | [detail](fix-log/2026-12-24-688-bracket-tab-arrows.md) |
+| 2026-12-24 15:38 | #697 a room invite in Social notifications has the bell's Accept / Decline buttons | [detail](fix-log/2026-12-24-697-social-invite-actions.md) |

@@ -14,27 +14,31 @@ import PresenceViewModule from '@shared/js/presence-view.js';
 import { me } from './socket';
 import { Avatar, Button, Icon } from './ui';
 
+/** A room invite with its Accept / Decline, in the bell and in Social's #notifs. Not a link: buttons cannot nest in one. */
+export function RoomInviteRow({ n }: { n: NotifItem }) {
+  const id = n.payload!.inviteId!;
+  const st = actionState.value[`invite:${id}`] ?? {};
+  return (
+    <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-invite">
+      <span>{notifText(n)}</span>
+      <div class="pbell__acts">
+        {st.gone
+          ? <span class="pbell__err">{t('notif.room_gone')}</span>
+          : <>
+              <Button variant="primary" class="pbell__act" disabled={!!st.busy}
+                onClick={() => void answerRoomInvite(id, true, n.id)}>{t('notif.room_accept')}</Button>
+              <Button class="pbell__act" disabled={!!st.busy}
+                onClick={() => void answerRoomInvite(id, false, n.id)}>{t('notif.room_decline')}</Button>
+              {st.err && <span class="pbell__err" role="status">{st.err}</span>}
+            </>}
+      </div>
+    </div>
+  );
+}
+
 function NotifRow({ n }: { n: NotifItem }) {
   const p = n.payload ?? {};
-  if (n.type === 'room_invite' && p.inviteId) {
-    const st = actionState.value[`invite:${p.inviteId}`] ?? {};
-    return (
-      <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-invite">
-        <span>{notifText(n)}</span>
-        <div class="pbell__acts">
-          {st.gone
-            ? <span class="pbell__err">{t('notif.room_gone')}</span>
-            : <>
-                <Button variant="primary" class="pbell__act" disabled={!!st.busy}
-                  onClick={() => void answerRoomInvite(p.inviteId!, true, n.id)}>{t('notif.room_accept')}</Button>
-                <Button class="pbell__act" disabled={!!st.busy}
-                  onClick={() => void answerRoomInvite(p.inviteId!, false, n.id)}>{t('notif.room_decline')}</Button>
-                {st.err && <span class="pbell__err" role="status">{st.err}</span>}
-              </>}
-        </div>
-      </div>
-    );
-  }
+  if (n.type === 'room_invite' && p.inviteId) return <RoomInviteRow n={n} />;
   if (n.type === 'challenge' && p.challengeId) {
     const st = actionState.value[`challenge:${p.challengeId}`] ?? {};
     return (
