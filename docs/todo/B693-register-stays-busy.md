@@ -1,5 +1,5 @@
 # B693 — Tournament register button stays busy when the server never answers
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (list page; not checked in a real browser)
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

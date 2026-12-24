@@ -600,3 +600,4 @@
 | 2026-12-24 14:50 | #686 a bare ?ready= link focuses the check-in button again | [detail](fix-log/2026-12-24-686-ready-link-focus.md) |
 | 2026-12-24 14:50 | #685 the tournament Manage menu closes on a tap outside it | [detail](fix-log/2026-12-24-685-manage-menu-outside-tap.md) |
 | 2026-12-24 15:18 | #705 deleting my own club chat message asks "delete this message?" instead of naming me as someone else | [detail](fix-log/2026-12-24-705-club-own-delete-title.md) |
+| 2026-12-24 15:19 | #693 the tournament list gives the register button back after 10 s without a server answer | [detail](fix-log/2026-12-24-693-register-stays-busy.md) |
