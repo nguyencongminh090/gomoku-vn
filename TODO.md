@@ -20,4 +20,3 @@ in the detail file / fix-log).
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#719.** A private-message toast covers the open notification panel `[Model: Sonnet]` — [detail](docs/todo/B719-dm-toast-covers-bell.md)
-- **#720.** The room-update burst test fails on a loaded machine `[Model: Sonnet]` — [detail](docs/todo/B720-room-update-burst-test-load.md)

@@ -1,5 +1,5 @@
 # B720 — The room-update burst test fails on a loaded machine
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (see fix-log)
 **Area:** server/tests/room-update-delta.test.js (`a 40-room burst is flushed in chunks…`, #388)
 **From:** user "ghi item test room-update-delta fail khi máy tải nặng", full gate of the `ui/binary-settings` merge, 2026-12-24   **Depends:** —
 

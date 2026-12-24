@@ -390,36 +390,51 @@ describe('broadcastRoomUpdate — burst across many rooms (#388)', () => {
   // A reconnect storm calls broadcastRoomUpdate for hundreds of rooms in one tick. Their windows all end
   // together; flushing every room in one timer callback held the event loop ~50 ms (#388 profile). The
   // flush must yield to I/O between chunks while still sending every room its update.
-  test('a 40-room burst is flushed in chunks that let other callbacks run, and every room is sent', async () => {
+  const burstIds = Array.from({ length: 40 }, (_, i) => 'burst' + i);
+  const POLL_DEADLINE_MS = 8000;
+  const TEST_TIMEOUT_MS = 10000; // above the deadline: Jest does not stop a timed-out body
+
+  beforeEach(() => {
     jest.runOnlyPendingTimers();
     jest.useRealTimers();
-    try {
-      const io = makeIo();
-      const marks = [];
-      const realEmit = io.to;
-      io.to = jest.fn((room) => ({ emit: (event, data) => {
-        if (marks.length === 0) setImmediate(() => marks.push('yield')); // queued before any continuation
-        marks.push(room);
-        realEmit(room).emit(event, data);
-      } }));
-      mockRoomManager.serializeRoomUpdate.mockImplementation(() => {
-        const t = performance.now(); while (performance.now() - t < 1) { /* 1 ms of work per room */ }
-        return currentFullState;
-      });
-      currentFullState = fullState();
-      for (let i = 0; i < 40; i++) broadcastRoomUpdate(io, { roomId: 'burst' + i });
-      await new Promise((r) => setTimeout(r, DEBOUNCE_MS + 150));
-
-      const rooms = marks.filter((m) => m !== 'yield');
-      expect(rooms.sort()).toEqual(Array.from({ length: 40 }, (_, i) => 'burst' + i).sort());
-      const y = marks.indexOf('yield');
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(marks.length - 1); // another callback ran BETWEEN room flushes
-    } finally {
-      mockRoomManager.serializeRoomUpdate.mockImplementation(() => currentFullState);
-      jest.useFakeTimers();
-    }
   });
+
+  // Also runs after a failure or timeout. A drain left queued keeps state.js from arming any later
+  // flush, which failed the tests after this one (#720).
+  afterEach(async () => {
+    mockRoomManager.serializeRoomUpdate.mockImplementation(() => currentFullState);
+    burstIds.forEach(clearRoomUpdateSnapshot); // drops unsent rooms and the pending timer
+    await new Promise((r) => setImmediate(r)); // an already queued drain runs first and finds nothing
+    jest.useFakeTimers();
+  });
+
+  test('a 40-room burst is flushed in chunks that let other callbacks run, and every room is sent', async () => {
+    const io = makeIo();
+    const marks = [];
+    const realEmit = io.to;
+    io.to = jest.fn((room) => ({ emit: (event, data) => {
+      if (marks.length === 0) setImmediate(() => marks.push('yield')); // queued before any continuation
+      marks.push(room);
+      realEmit(room).emit(event, data);
+    } }));
+    mockRoomManager.serializeRoomUpdate.mockImplementation(() => {
+      const t = performance.now(); while (performance.now() - t < 1) { /* 1 ms of work per room */ }
+      return currentFullState;
+    });
+    currentFullState = fullState();
+    for (const roomId of burstIds) broadcastRoomUpdate(io, { roomId });
+    // Poll, not a fixed sleep: a loaded machine needs longer to drain (#720). +1 is the 'yield' mark.
+    const deadline = performance.now() + POLL_DEADLINE_MS;
+    while (marks.length < burstIds.length + 1 && performance.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+
+    const rooms = marks.filter((m) => m !== 'yield');
+    expect(rooms.sort()).toEqual([...burstIds].sort());
+    const y = marks.indexOf('yield');
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(marks.length - 1); // another callback ran BETWEEN room flushes
+  }, TEST_TIMEOUT_MS);
 });
 
 describe('clearRoomUpdateSnapshot', () => {
