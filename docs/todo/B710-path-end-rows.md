@@ -1,5 +1,5 @@
 # B710 — My path lost its closing rows (withdrawn, final rank, eliminated, grand final)
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (jsdom + build; not checked in a browser)
 **Area:** client-v2/src/pages/tournament.tsx (`#path`)
 **From:** agent note on #691, 2026-12-24   **Depends:** —
 

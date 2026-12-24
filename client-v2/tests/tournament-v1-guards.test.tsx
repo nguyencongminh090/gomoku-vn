@@ -467,23 +467,41 @@ describe('what comes next', () => {
     expect(endStep()).not.toBeNull();
   });
 
-  test('double elimination gets neither step', async () => {
+  // The end of the road: one row, v1's precedence (#710).
+  const ends = () => all('#path li.is-end').map((li) => li.querySelector('.tm4-step__main')!.textContent);
+  const DE = { format: 'double_elim' };
+  const gone = { entries: [E(1), E(2, { withdrawn: true }), E(3)] };
+  const ranked = (finalRank: number) => ({ status: 'completed', entries: [E(1), E(2, { finalRank }), E(3)] });
+  const goneRanked = { status: 'completed', entries: [E(1), E(2, { withdrawn: true, finalRank: 3 }), E(3)] };
+  const lost = (n: number) => Array.from({ length: n }, (_, i) => done({ pairingId: `l${i}`, roundIndex: i + 1, result: { winnerEntryId: 'e1', reason: 'win' } }));
+
+  test.each([
+    ['a withdrawn entry', gone, [done()], 'tdetail.withdrawn_self', false],
+    ['the champion', ranked(1), [done()], 'tdetail.cross_table_champion', true],
+    ['a final rank', ranked(3), [done()], 'tdetail.final_rank', true],
+    ['a second double elimination loss', DE, lost(2), 'tdetail.eliminated', false],
+    ['double elimination with the grand final ahead', DE, lost(1), 'tdetail.bracket_grand_final', false],
+    ['withdrawn over a final rank', goneRanked, [done()], 'tdetail.withdrawn_self', true],
+    ['final rank over eliminated', { ...DE, ...ranked(3) }, lost(2), 'tdetail.final_rank', true],
+    ['withdrawn over eliminated', { ...DE, ...gone }, lost(2), 'tdetail.withdrawn_self', false],
+  ])('one end row: %s', async (_, over, pairings, text, isDone) => {
     await open('u2');
-    await detail(T({ format: 'double_elim' }), [done()]);
-    expect(el('#path li.is-done')).not.toBeNull();
+    await detail(T(over), pairings);
+    expect(ends()).toEqual([text]);
+    expect(endStep()!.classList.contains('is-done')).toBe(isDone);
+    expect(all('#path .tm4-tl > li').at(-1)).toBe(endStep());
     expect(waitStep()).toBeNull();
-    expect(endStep()).toBeNull();
   });
 
   test.each([
-    ['a withdrawn entry', { entries: [E(1), E(2, { withdrawn: true }), E(3)] }],
-    ['a completed event', { status: 'completed' }],
-  ])('%s gets neither step', async (_, over) => {
+    ['a completed event without a final rank', { status: 'completed' }, [done()]],
+    ['double elimination with my grand final paired', DE, [...lost(1), P({ pairingId: 'gf', bracketMatchId: 'GF' })]],
+  ])('no end row: %s', async (_, over, pairings) => {
     await open('u2');
-    await detail(T(over), [done()]);
+    await detail(T(over), pairings);
     expect(el('#path li.is-done')).not.toBeNull();
     expect(waitStep()).toBeNull();
-    expect(endStep()).toBeNull();
+    expect(ends()).toEqual([]);
   });
 });
 
