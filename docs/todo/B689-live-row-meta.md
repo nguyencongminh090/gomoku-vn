@@ -1,5 +1,5 @@
 # B689 — Live-game rows lost the round, board and game number
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — live rows show round, team board and series game number (team rows keep the round, unlike v1)
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

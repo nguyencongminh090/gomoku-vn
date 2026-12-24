@@ -357,7 +357,7 @@ describe('live games section', () => {
   });
 
   // #689: v1 named the round, the board and the game number on each live row.
-  test.fails('a live row says which round it is', async () => {
+  test('a live row says which round it is', async () => {
     await open('u9');
     await detail(T(), [P({ state: 'InProgress', roundIndex: 2 })]);
     expect(el('#live-games li')!.textContent).toContain('tdetail.round_word');
@@ -1386,4 +1386,23 @@ test('a reconnect asks the list and its live matches again, and the detail page 
   const before = [count('tournament:subscribe'), count('live_matches:subscribe')];
   await reconnect();
   expect([count('tournament:subscribe'), count('live_matches:subscribe')]).toEqual([before[0]! + 1, before[1]! + 1]);
+});
+
+// #689: the facts of a live row. A team event has several rounds, so it names the round beside the board. Last with the history test above: needs a loaded dictionary.
+const G = (index: number) => ({ index });
+test.each([
+  ['swiss: the round', T(), { roundIndex: 2 }, ['Round 2']],
+  ['round robin by rounds: counted from 1', T({ format: 'round_robin', scheduleMode: 'rounds' }), { roundIndex: 0 }, ['Round 1']],
+  ['double elimination: the bracket match', T({ format: 'double_elim' }), { bracketMatchId: 'GF' }, ['Grand final']],
+  ['team: round and board', T({ format: 'team' }), { roundIndex: 2, boardNumber: 1 }, ['Round 2', 'Board 1']],
+  ['series: round and running game', T({}, { seriesMode: 'fixedCount', seriesGameCount: 3 }), { games: [G(0), G(1)] }, ['Round 1', 'Game 3']],
+  ['series: first game', T({}, { seriesMode: 'raceToMargin' }), {}, ['Round 1', 'Game 1']],
+  ['team series: round, board and game', T({ format: 'team' }, { seriesMode: 'fixedCount' }), { roundIndex: 2, boardNumber: 2, games: [G(0)] }, ['Round 2', 'Board 2', 'Game 2']],
+  ['open round robin: no round', T({ format: 'round_robin', scheduleMode: 'open' }), { roundIndex: null }, []],
+])('live row meta, %s', async (_, tour, pairing, want) => {
+  await setLang('en');
+  await open('u9');
+  await detail(tour, [P({ state: 'InProgress', ...pairing })]);
+  expect(all('#live-games .tm4-live-row__meta > span').map((s) => s.textContent)).toEqual(want);
+  expect(all('#live-games .tm4-live-row__meta')).toHaveLength(want.length ? 1 : 0);
 });
