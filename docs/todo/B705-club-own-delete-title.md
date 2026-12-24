@@ -1,5 +1,5 @@
 # B705 — Club chat: deleting my own message uses the "someone else" title
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (title picked by `delMsg.mine`; jsdom only)
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

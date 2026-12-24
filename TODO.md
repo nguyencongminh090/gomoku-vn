@@ -38,5 +38,4 @@ in the detail file / fix-log).
 - **#702.** Club chat: edit mode survives when the edited message is deleted `[Model: Sonnet]` — [detail](docs/todo/B702-club-edit-removed-row.md)
 - **#703.** Club chat: @all / @officers does not mark the message row `[Model: Sonnet]` — [detail](docs/todo/B703-club-group-mention-row.md)
 - **#704.** Tab title keeps the old language after a language switch `[Model: Sonnet]` — [detail](docs/todo/B704-title-language-switch.md)
-- **#705.** Club chat: deleting my own message uses the "someone else" title `[Model: Sonnet]` — [detail](docs/todo/B705-club-own-delete-title.md)
 - **#706.** Club invite suggestions show no @username `[Model: Sonnet]` — [detail](docs/todo/B706-club-invite-suggestion-username.md)

@@ -1,3 +1,4 @@
+- ✅ **#705.** Club chat: deleting my own message uses the "someone else" title `[Model: Sonnet]` — [detail](docs/todo/B705-club-own-delete-title.md)
 - ✅ **#686.** A bare `?ready=` link no longer focuses the check-in button `[Model: Sonnet]` — [detail](docs/todo/B686-ready-link-focus.md)
 - ✅ **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)
 - ✅ **#684.** v2 does not preload the Nunito font `[Model: Sonnet]` — [detail](docs/todo/B684-nunito-preload.md)
