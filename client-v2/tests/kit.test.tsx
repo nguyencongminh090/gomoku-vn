@@ -2,6 +2,7 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Badge, Button, Chip, DialogButton, EmptyState, Field, IconButton, Modal, Notice, Row, SelectField, Stat, Switch, Tabs, Tag, TextField, Tile, ToggleRow } from '../src/kit';
+import { KitGallery } from '../src/pages/kit-gallery';
 
 const host = () => document.getElementById('app')!;
 const show = (v: preact.VNode) => render(v, host());
@@ -263,4 +264,40 @@ test('Button magnetic adds the full-width class; href renders a plain external <
   expect(m2.getAttribute('href')).toBe('/api/auth/google');
   expect(m2.className).toBe('pbtn pbtn--outline pbtn--magnetic');
   expect(m2.getAttribute('data-testid')).toBe('g');
+});
+
+test('Modal wraps Tab in both directions, excluding hidden and disabled actions', async () => {
+  show(<Modal title="Test" closeLabel="Close" onClose={() => {}} actions={<>
+    <Button id="last">Last</Button><Button disabled>Disabled</Button><Button hidden>Hidden</Button>
+  </>}><input /></Modal>);
+  const close = host().querySelector<HTMLButtonElement>('.modal__close')!;
+  const last = document.getElementById('last')!;
+  await vi.waitFor(() => expect(document.activeElement).toBe(host().querySelector('input')));
+  const tab = (shiftKey: boolean) => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }));
+  expect(tab(false)).toBe(true);
+  last.focus();
+  expect(tab(false)).toBe(false);
+  expect(document.activeElement).toBe(close);
+  expect(tab(true)).toBe(false);
+  expect(document.activeElement).toBe(last);
+});
+
+test('Lab shows both tab styles, grouped stats, distinct notices and a recoverable email field', async () => {
+  show(<KitGallery />);
+  const root = host();
+  expect(root.querySelectorAll('.ptabs')).toHaveLength(2);
+  expect(root.querySelectorAll('.ptabs--glass .ptab span')).toHaveLength(5);
+  expect(root.querySelectorAll('.pcards .pcard')).toHaveLength(2);
+  expect(root.querySelector('.pbadge--count')?.textContent).toBe('12');
+  expect(root.querySelectorAll('.pnotice > svg')).toHaveLength(4);
+  const input = root.querySelector<HTMLInputElement>('input[type=email]')!;
+  expect(input.autocomplete).toBe('email');
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  input.value = 'player@example.com';
+  input.dispatchEvent(new Event('input'));
+  await vi.waitFor(() => expect(input.hasAttribute('aria-invalid')).toBe(false));
+  expect(input.hasAttribute('aria-describedby')).toBe(false);
+  root.querySelector<HTMLButtonElement>('.pnotice[role=alert] button')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.pnotice[role=alert]')).toBeNull());
+  expect(root.querySelectorAll('.pnotice--success')).toHaveLength(2);
 });

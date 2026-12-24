@@ -45,7 +45,7 @@
   inset: 0 auto auto 0;
   pointer-events: none;
   color: var(--light);
-  transition: color 750ms ease-in-out;
+  transition: color var(--dur-base) var(--ease-out);
 }
 .ptabs.ptabs--glass.is-placed::before {
   top: 34px;
@@ -53,12 +53,12 @@
   background: radial-gradient(ellipse, var(--light), transparent 70%);
   box-shadow: none;
   opacity: .52;
-  transition: transform 750ms ease-in-out, width 750ms ease-in-out;
+  transition: transform var(--dur-base) var(--ease-out);
 }
 .ptabs.ptabs--glass > .ptab,
 .ptabs.ptabs--glass > .ptab:is([aria-selected=true], :hover, :focus-visible) {
-  flex: 1 0 56px;
-  min-width: 56px;
+  flex: 1 0 44px;
+  min-width: min-content;
   height: 60px;
   padding: 0;
   background: transparent;
@@ -71,22 +71,16 @@
   position: absolute;
   width: 24px;
   height: 24px;
-  transform: translateY(calc(-34px * var(--lift, 0))) scale(calc(1 + .1 * var(--lift, 0)));
+  transform: translateY(calc(-10px - 24px * var(--lift, 0))) scale(calc(1 + .1 * var(--lift, 0)));
   opacity: calc(var(--flow-idle-opacity, .55) + var(--lift, 0) * .65);
 }
 .ptabs.ptabs--glass .ptab:is(:hover, :focus-visible) .icon { opacity: 1; }
 .ptabs.ptabs--glass .ptab span {
-  --show: clamp(0, calc(2.2 * var(--lift, 0) - 1.2), 1);
-  opacity: var(--show);
-  transform: translateY(calc(8px - 6px * var(--show)));
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-@media (max-width: 600px) {
-  .ptabs.ptabs--glass .ptab span { font-size: 11px; }
+  transform: translateY(14px);
+  font-size: calc(12px * var(--fs-scale, 1));
+  font-weight: 600;
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 601px) {
-  .ptabs--glass .ptab span { filter: blur(calc(4px - 4px * var(--show))); }
   .ptabs--glass .flow-glass { filter: drop-shadow(0 3px 4px var(--flow-tab-shadow)); }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,15 +1,16 @@
-/** kit-gallery.tsx — every kit component in every state, on /lab. Plain English on purpose: a dev page, not shipped copy. */
+/** kit-gallery.tsx — every kit component in every state, on /lab. Developer examples, including Vietnamese game UI. */
 import { useEffect, useState } from 'preact/hooks';
-import { Badge, Button, Chip, DialogButton, EmptyState, IconButton, Modal, Notice, Row, SelectField, Seg, Stat, Switch, Tabs, Tag, TextArea, TextField, Tile } from '../ui';
+import { Icon, Badge, Button, Chip, DialogButton, EmptyState, IconButton, Modal, Notice, Row, SelectField, Seg, Stat, Switch, Tabs, Tag, TextArea, TextField, Tile } from '../ui';
 
 const demoTabs = [
-  { id: 'home', label: 'Home', icon: 'grid-four' },
-  { id: 'search', label: 'Search', icon: 'magnifying-glass' },
-  { id: 'insights', label: 'Insights', icon: 'ranking' },
-  { id: 'activity', label: 'Activity', icon: 'clock-counter-clockwise' },
-  { id: 'profile', label: 'Profile', icon: 'user-circle' },
+  { id: 'home', label: 'Sảnh', icon: 'grid-four' },
+  { id: 'search', label: 'Tìm', icon: 'magnifying-glass' },
+  { id: 'insights', label: 'Hạng', icon: 'ranking' },
+  { id: 'activity', label: 'Ván', icon: 'clock-counter-clockwise' },
+  { id: 'profile', label: 'Tôi', icon: 'user-circle' },
 ];
 
+const sections = [{ id: 'rooms', label: 'Phòng' }, { id: 'games', label: 'Ván đấu' }];
 const sequence = ['home', 'search', 'activity', 'insights', 'profile'];
 const holds = [2000, 1500, 1600, 1400, 1500];
 
@@ -32,6 +33,9 @@ function FlowDemo() {
 }
 
 export function KitGallery() {
+  const [section, setSection] = useState('rooms');
+  const [email, setEmail] = useState('x');
+  const [retry, setRetry] = useState(false);
   const [on, setOn] = useState(true);
   const [chip, setChip] = useState(false);
   const [seg, setSeg] = useState('x');
@@ -52,30 +56,46 @@ export function KitGallery() {
       </Tile>
       <Tile icon="swatches" title="Chips, tags, badges, stats" span="wide">
         <div class="v2-row">
-          <Chip active={chip} onToggle={setChip}>Filter</Chip>
-          <Tag>Neutral</Tag><Tag tone="brand">Brand</Tag><Tag tone="success">Success</Tag><Tag tone="warning">Warning</Tag><Tag tone="error">Error</Tag>
+          <Chip active={chip} onToggle={setChip}>Còn chỗ</Chip>
+          <Tag>Tự do</Tag><Tag tone="brand"><Icon name="ph-regular-trophy" />Xếp hạng</Tag><Tag tone="success">Đang chơi</Tag><Tag tone="warning">Sắp bắt đầu</Tag><Tag tone="error">Đã hủy</Tag>
           <Badge icon="users-three">12</Badge>
         </div>
-        <div class="v2-row"><Stat label="Rating" value={1520} note="+12 this week" /><Stat label="Games" value={84} /></div>
+        <div class="pcards"><Stat label="Điểm Elo" value={1520} note="+12 tuần này" /><Stat label="Số ván" value={84} /></div>
       </Tile>
       <Tile icon="sliders-horizontal" title="Rows and controls" span="wide">
-        <Row icon="speaker-high" label="Sound" hint="Move and timer sounds"><Switch label="Sound" checked={on} onChange={setOn} /></Row>
-        <Row icon="circle-half" label="Mode"><Seg options={[['x', 'One'], ['y', 'Two']]} active={seg} onPick={setSeg} /></Row>
+        <Row icon="speaker-high" label={<label for="lab-sound">Âm thanh</label>} hint="Nước đi và đồng hồ"><Switch id="lab-sound" label="Âm thanh" checked={on} onChange={setOn} /></Row>
+        <Row icon="circle-half" label="Đặt quân"><Seg label="Đặt quân" options={[['x', 'Một chạm'], ['y', 'Hai chạm']]} active={seg} onPick={setSeg} /></Row>
       </Tile>
       <Tile icon="pencil-simple" title="Form fields" span="wide">
         <form class="pform" onSubmit={(e) => e.preventDefault()}>
-          <TextField label="Name" hint="Shown to other players" value={name} onValue={setName} />
-          <TextField label="Email" error="Not a valid email" value="x" onValue={() => {}} />
-          <SelectField label="Format" value={fmt} onValue={setFmt} options={[['swiss', 'Swiss'], ['rr', 'Round robin']]} />
-          <TextArea label="Bio" value={bio} onValue={setBio} maxLength={200} />
+          <TextField label="Tên hiển thị" autoComplete="nickname" hint="Tên người chơi khác nhìn thấy" value={name} onValue={setName} />
+          <TextField label="Email" type="email" autoComplete="email" value={email} onValue={setEmail}
+            error={/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? undefined : 'Nhập email theo mẫu ten@example.com.'} />
+          <SelectField label="Thể thức" value={fmt} onValue={setFmt} options={[['swiss', 'Swiss'], ['rr', 'Vòng tròn']]} />
+          <TextArea label="Giới thiệu" value={bio} onValue={setBio} maxLength={200} />
         </form>
       </Tile>
-      <Tile icon="grid-four" title="Tabs, notices, empty state, modal" span="wide">
-        <FlowDemo />
-        <Notice>A neutral note.</Notice><Notice tone="error">Something went wrong.</Notice>
-        <EmptyState title="Nothing here yet" hint="Create the first one" action={<Button variant="primary" onClick={() => setOpen(true)}>Open modal</Button>} />
+      <Tile icon="info" title="Notices" span="wide">
+        <Notice>Đang chờ đối thủ.</Notice>
+        <Notice tone="success">Đã đăng ký giải đấu.</Notice>
+        <Notice tone="warning">Kết nối không ổn định.</Notice>
+        {retry ? <Notice tone="success">Đã kết nối lại.</Notice> :
+          <Notice tone="error" action={<Button small onClick={() => setRetry(true)}>Thử lại</Button>}>Mất kết nối.</Notice>}
       </Tile>
-      {open && <Modal title="Example" closeLabel="Close" onClose={() => setOpen(false)} actions={<><DialogButton kind="cancel" onClick={() => setOpen(false)}>Cancel</DialogButton><DialogButton onClick={() => setOpen(false)}>OK</DialogButton></>}><p>Escape, the scrim and the X all close this.</p></Modal>}
+      <Tile icon="grid-four" title="Tabs, empty state, modal" span="wide">
+        <Tabs label="Danh sách" active={section} onPick={setSection} tabs={sections} />
+        <div role="tabpanel" id={section} aria-labelledby={`tab-${section}`}>
+          {section === 'rooms'
+            ? <EmptyState title={chip ? 'Không có phòng còn chỗ' : 'Chưa có phòng'} hint="Tạo phòng để mời bạn chơi"
+                action={<Button variant="primary" onClick={() => setOpen(true)}>Tạo phòng</Button>} />
+            : <EmptyState title="Chưa có ván đấu" hint="Các ván đã chơi sẽ hiện ở đây." />}
+        </div>
+      </Tile>
+      <Tile icon="swatches" title="Glass tabs" span="wide"><FlowDemo /></Tile>
+      {open && <Modal title="Tạo phòng" closeLabel="Đóng" onClose={() => setOpen(false)}
+        actions={<><DialogButton kind="cancel" onClick={() => setOpen(false)}>Hủy</DialogButton><DialogButton onClick={() => setOpen(false)}>Đồng ý</DialogButton></>}>
+        <p>Đây là bản xem trước. Thao tác này sẽ không tạo phòng thật.</p>
+      </Modal>}
     </section>
   );
 }
