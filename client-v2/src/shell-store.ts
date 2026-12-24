@@ -7,7 +7,7 @@
  *   - Only the ONE server-chosen preferred tab (without `silent: true`) plays a sound or shows a desktop notification.
  *   - Only the ONE server-chosen preferred tab (or the tab where the user clicked Accept) auto-redirects to a room.
  */
-import { batch, effect, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import { challengeTerms } from './challenge-terms';
 import { askDmNotifyPermission, showDmNotification } from './dm-notify';
 import { serverMessage, t } from './i18n';
@@ -87,6 +87,8 @@ export interface ActionStatus {
 export const notifications = signal<NotifItem[]>([]);
 export const notifUnread = signal(0);
 export const notifOpen = signal(false);
+/** The rows the bell panel shows. Their toasts are not drawn while it is open (#716). */
+export const panelNotifs = computed(() => notifications.value.slice(0, 8));
 /** The Social #notifs view is mounted (the other place the list is shown). */
 export const notifPageOpen = signal(false);
 export const actionState = signal<Record<string, ActionStatus>>({});
@@ -163,6 +165,11 @@ export function dismissToast(id: string): void {
   const tm = toastTimers.get(id);
   if (tm) { clearTimeout(tm); toastTimers.delete(id); }
   toasts.value = toasts.value.filter((x) => x.id !== id);
+}
+
+/** An answered challenge / invite is over, whichever control answered it: its toast must not stay or come back. */
+export function dismissAnswered(key: 'challengeId' | 'inviteId', id: string): void {
+  for (const x of toasts.value) if (x[key] === id) dismissToast(x.id);
 }
 
 export function pushToast(item: Omit<ShellToast, 'id'>, duration?: number): string {
@@ -291,7 +298,7 @@ function setAction(key: string, next: ActionStatus | null): void {
   actionState.value = copy;
 }
 
-export async function answerRoomInvite(inviteId: string, accept: boolean, notifId?: number, toastId?: string): Promise<void> {
+export async function answerRoomInvite(inviteId: string, accept: boolean, notifId?: number): Promise<void> {
   const key = `invite:${inviteId}`;
   setAction(key, { busy: true });
   const base = `/api/room-invites/${encodeURIComponent(inviteId)}`;
@@ -299,7 +306,7 @@ export async function answerRoomInvite(inviteId: string, accept: boolean, notifI
     const res = await fetch(accept ? `${base}/accept` : base, { method: accept ? 'POST' : 'DELETE', credentials: 'same-origin' });
     if (res.ok) {
       setAction(key, null);
-      if (toastId) dismissToast(toastId);
+      dismissAnswered('inviteId', inviteId);
       if (accept) {
         const body = await res.json().catch(() => ({})) as { roomId?: string };
         if (body.roomId) {
@@ -313,7 +320,7 @@ export async function answerRoomInvite(inviteId: string, accept: boolean, notifI
     }
     if (res.status === 404) {
       setAction(key, { gone: true });
-      if (toastId) dismissToast(toastId);
+      dismissAnswered('inviteId', inviteId);
       if (notifId != null) void markNotifRead(notifId);
       return;
     }
@@ -324,7 +331,7 @@ export async function answerRoomInvite(inviteId: string, accept: boolean, notifI
   }
 }
 
-export async function answerChallenge(challengeId: string, accept: boolean, notifId?: number, toastId?: string): Promise<void> {
+export async function answerChallenge(challengeId: string, accept: boolean, notifId?: number): Promise<void> {
   const key = `challenge:${challengeId}`;
   setAction(key, { busy: true });
   const base = `/api/challenges/${encodeURIComponent(challengeId)}`;
@@ -332,7 +339,7 @@ export async function answerChallenge(challengeId: string, accept: boolean, noti
     const res = await fetch(accept ? `${base}/accept` : base, { method: accept ? 'POST' : 'DELETE', credentials: 'same-origin' });
     if (res.ok) {
       setAction(key, null);
-      if (toastId) dismissToast(toastId);
+      dismissAnswered('challengeId', challengeId);
       if (accept) {
         const body = await res.json().catch(() => ({})) as { roomId?: string };
         if (body.roomId) {
@@ -346,7 +353,7 @@ export async function answerChallenge(challengeId: string, accept: boolean, noti
     }
     if (res.status === 404) {
       setAction(key, { gone: true });
-      if (toastId) dismissToast(toastId);
+      dismissAnswered('challengeId', challengeId);
       if (notifId != null) void markNotifRead(notifId);
       return;
     }
@@ -373,10 +380,10 @@ function onNotify(n: NotifItem): void {
     pushToast({ kind: 'challenge', text: notifText(n), sub: challengeTerms(p), challengeId: p.challengeId, notifId: n.id });
     if (!n.silent) playMessageChime();
   } else if (n.type === 'room_invite_declined') {
-    pushToast({ kind: 'info', text: notifText(n) });
+    pushToast({ kind: 'info', text: notifText(n), notifId: n.id });
   } else if (n.type === 'challenge_accepted') {
     if (p.roomId) expectRoom(p.roomId); // only the ONE preferred tab receiving room:joined from onSeated auto-navigates
-    pushToast({ kind: 'info', text: notifText(n) });
+    pushToast({ kind: 'info', text: notifText(n), notifId: n.id });
   }
 }
 
