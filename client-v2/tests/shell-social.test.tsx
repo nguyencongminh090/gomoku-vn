@@ -179,24 +179,60 @@ test('notify:new room_invite and challenge show interactive toasts; F573 plays s
   expect(chimes).toHaveBeenCalledTimes(1);
 });
 
-test.each([['swap', true], ['none', false]])('#698: the challenge toast and bell row with stake %s', async (stake, shown) => {
+const terms = { boardSize: 19, winningRule: 'caro', ranked: true, ruleWall: false, rulePortal: false, ruleSwap2: false, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
+const cat = () => t('rankings.cat_caro');
+const rated = () => t('challenge.rated');
+const blitz = "5'+3s";
+/** The toast has Accept, and so has the bell row: both must say every term (#698, #713). */
+const TERMS: Array<[string, object, () => string[]]> = [
+  ['blitz', {}, () => [cat(), '19×19', blitz, rated()]],
+  ['per move', { settings: { ...terms, timerMode: 'per_move', timerSeconds: 45 } }, () => [cat(), '19×19', t('challenge.clock_move', { s: 45 }), rated()]],
+  ['per game', { settings: { ...terms, timerMode: 'per_game', timerSeconds: 600 } }, () => [cat(), '19×19', t('challenge.clock_game', { s: 600 }), rated()]],
+  ['wall', { settings: { ...terms, ruleWall: true } }, () => [cat(), '19×19', t('modal.rule_wall'), blitz, rated()]],
+  ['portal', { settings: { ...terms, rulePortal: true } }, () => [cat(), '19×19', t('modal.rule_portal'), blitz, rated()]],
+  ['swap2', { settings: { ...terms, ruleSwap2: true } }, () => [cat(), '19×19', 'Swap2', blitz, rated()]],
+  ...['taraguchi10', 'yamaguchi'].map((o): [string, object, () => string[]] => [
+    o, { settings: { ...terms, boardSize: 15, winningRule: 'renju', openingRule: o } },
+    () => [t('rankings.cat_renju'), '15×15', t(`rule.opening_${o}`), blitz, rated()],
+  ]),
+  ['stake and series', { stake: 'swap', games: 3 }, () => [t('challenge.stake_swap'), cat(), '19×19', blitz, t('challenge.best_of', { n: 3 }), rated()]],
+  ['friendly', { rated: false, settings: { ...terms, ranked: false } }, () => [cat(), '19×19', blitz, t('room.mode_friendly')]],
+  ['no settings, per move chip', { settings: undefined, time: 'm30', stake: 'swap' }, () => [cat(), t('home.per_move', { s: 30 }), t('room.mode_rated'), t('challenge.stake_swap')]],
+  ['no settings, blitz chip', { settings: undefined, time: '3+2' }, () => [cat(), '3+2', t('room.mode_rated')]],
+];
+
+async function challengeArrives(over: object, lang: 'vi' | 'en' = 'vi') {
+  await setLang(lang); // without a dictionary t() returns the bare key and drops {s} / {n}
   render(<App />, document.getElementById('app')!);
   await flush();
-  const settings = { boardSize: 19, winningRule: 'caro', ranked: true, ruleWall: false, rulePortal: false, ruleSwap2: false, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
   const item = {
     id: 12, type: 'challenge', read: false, createdAt: new Date().toISOString(), unread: 1,
-    payload: { challengeId: 'ch2', rule: 'caro', time: null, rated: true, settings, games: 1, stake, from: { displayName: 'Carol' } },
+    payload: { challengeId: 'ch2', rule: 'caro', time: null, rated: true, settings: terms, games: 1, stake: 'none', from: { displayName: 'Carol' }, ...over },
   };
   vi.mocked(fetch).mockImplementation(async () => Response.json({ items: [item], unread: 1, dmUnread: 0 }));
   h.fire('notify:new', item);
   await flush();
-  const label = t('challenge.stake_swap');
-  const sub = document.querySelector('[data-testid=toast-challenge] .v2-toast__sub')!.textContent!;
-  expect(sub).toBe([t('rankings.cat_caro'), t('room.mode_rated'), ...(shown ? [label] : [])].join(', '));
   (document.querySelector('[data-testid=notif-bell]') as HTMLButtonElement).click();
   await flush();
-  const row = document.querySelector('[data-testid=notif-challenge]')!;
-  expect(row.textContent!.includes(label)).toBe(shown);
+}
+
+const shownTerms = () => [
+  document.querySelector('[data-testid=toast-challenge] .v2-toast__sub')?.textContent,
+  document.querySelector('[data-testid=notif-challenge-terms]')?.textContent,
+];
+
+test.each(TERMS)('#713: challenge toast and bell row terms, %s', async (_name, over, expected) => {
+  await challengeArrives(over);
+  const line = expected().join(', ');
+  expect(shownTerms()).toEqual([line, line]);
+});
+
+test('#713: the challenge terms in English', async () => {
+  try {
+    await challengeArrives({ settings: { ...terms, ruleWall: true, timerMode: 'per_move', timerSeconds: 30 } }, 'en');
+    const line = 'Caro VN, 19×19, Wall, 30s per move, Rated';
+    expect(shownTerms()).toEqual([line, line]);
+  } finally { await setLang('vi'); }
 });
 
 test('accepting a challenge toast POSTs accept and navigates to the room; 404 marks gone', async () => {

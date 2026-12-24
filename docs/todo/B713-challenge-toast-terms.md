@@ -1,5 +1,5 @@
 # B713 — Challenge toast shows no clock or rule toggles
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — toast and bell row show every term; browser pass pending
 **Area:** client-v2/src/shell-store.ts (`challengeSummary`)
 **From:** agent note on #698, 2026-12-24   **Depends:** —
 

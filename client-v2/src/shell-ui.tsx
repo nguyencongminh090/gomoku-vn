@@ -3,6 +3,7 @@
  * Mounted once in App() so all routes share one bell, one DM drawer, and one toast stack without teardown.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { challengeTerms } from './challenge-terms';
 import { t } from './i18n';
 import { href, navigate } from './router';
 import {
@@ -44,7 +45,8 @@ function NotifRow({ n }: { n: NotifItem }) {
     return (
       <div class={`pbell__item pbell__item--invite${n.read ? '' : ' is-unread'}`} data-testid="notif-challenge">
         <span>{notifText(n)}</span>
-        {p.stake === 'swap' && <div>{t('challenge.stake_swap')}</div>}
+        {/* Accept sits below, so every term is here, wrapping: no ellipsis (#698, #713). */}
+        <div data-testid="notif-challenge-terms">{challengeTerms(p)}</div>
         <div class="pbell__acts">
           {st.gone
             ? <span class="pbell__err">{t('v2.challenge_gone')}</span>
