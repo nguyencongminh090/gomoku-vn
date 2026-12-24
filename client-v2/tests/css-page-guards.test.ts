@@ -255,8 +255,7 @@ describe('tournament-stone-dot-css (#469): the black stone dot is visible in eve
 });
 
 describe('tm4-toast-undo-overflow (#557), now .v2-tourn-toast', () => {
-  // #678: v2's toast button lacks both declarations. Turn into a plain test with the fix.
-  test.fails('the undo button keeps its label on one line', () => {
+  test('the undo button keeps its label on one line', () => {
     const b = body(source('src/pages/tournament.css'), '.v2-tourn-toast button');
     expect(b).toMatch(/flex:\s*none/);
     expect(b).toMatch(/white-space:\s*nowrap/);
