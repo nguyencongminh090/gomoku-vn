@@ -242,9 +242,15 @@ export function ToastStack() {
   // A toast with a row in the open panel would sit on top of that row (#716). It stays alive, only undrawn.
   const inPanel = new Set(notifOpen.value ? panelNotifs.value.map((n) => n.id) : []);
   const list = toasts.value.filter((x) => x.notifId === undefined || !inPanel.has(x.notifId));
+  // The rest has no row to replace it (a DM, a local info toast): the stack moves off the panel instead (#719, app.css).
+  const ref = useRef<HTMLDivElement>(null);
+  const newest = list[list.length - 1]?.id;
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; // on a phone the moved stack is capped
+  }, [newest, notifOpen.value]);
   if (!list.length) return null;
   return (
-    <div class="v2-toasts" aria-live="polite" data-testid="toast-stack">
+    <div ref={ref} class={`v2-toasts${notifOpen.value ? ' v2-toasts--bell' : ''}`} aria-live="polite" data-testid="toast-stack">
       {list.map((item) => {
         const busy = item.inviteId
           ? !!actionState.value[`invite:${item.inviteId}`]?.busy
