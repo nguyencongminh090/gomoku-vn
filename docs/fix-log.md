@@ -634,3 +634,4 @@
 | 2026-12-24 22:19 | #715 a create-tournament error now shows under its field, with a red border, instead of at the top of the dialog | [detail](fix-log/2026-12-24-715-create-tournament-error-visible.md) |
 | 2026-12-24 22:21 | #716 the open notification panel is no longer covered by toasts of its own rows | [detail](fix-log/2026-12-24-716-toast-covers-bell.md) |
 | 2026-12-24 23:57 | #719 a private-message or info toast no longer covers the open notification panel | [detail](fix-log/2026-12-24-719-dm-toast-covers-bell.md) |
+| 2026-12-24 23:57 | #720 the room-update burst test waits for all 40 rooms and leaves no drain behind (test only) | [detail](fix-log/2026-12-24-720-room-update-burst-test.md) |
