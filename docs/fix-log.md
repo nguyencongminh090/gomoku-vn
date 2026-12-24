@@ -618,3 +618,4 @@
 | 2026-12-24 15:39 | #690 the tournament time dialog moves focus to the empty date or time field on an error | [detail](fix-log/2026-12-24-690-time-error-focus.md) |
 | 2026-12-24 15:41 | #698 a challenge shows its Elo stake, clock and rule toggles; the bell and toast show the stake | [detail](fix-log/2026-12-24-698-challenge-terms.md) |
 | 2026-12-24 15:42 | #700 the club poll sheet splits /binhchon Q | A | B and has reorder, remove, field errors and counters again | [detail](fix-log/2026-12-24-700-club-poll-sheet.md) |
+| 2026-12-24 15:45 | #706 club invite suggestions show Name (@username), so two players with one name can be told apart | [detail](fix-log/2026-12-24-706-club-invite-suggestion-username.md) |

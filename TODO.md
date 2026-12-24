@@ -21,4 +21,3 @@ in the detail file / fix-log).
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
-- **#706.** Club invite suggestions show no @username `[Model: Sonnet]` — [detail](docs/todo/B706-club-invite-suggestion-username.md)
