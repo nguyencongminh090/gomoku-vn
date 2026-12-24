@@ -1,5 +1,5 @@
 # B719 — A private-message toast covers the open notification panel
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (see fix-log)
 **Area:** client-v2/src/shell-ui.tsx (`ToastStack`), client-v2/src/shell-store.ts (`onPrivateMessage`), `.v2-toasts` CSS
 **From:** user "ghi item toast DM", from the #716 browser pass, 2026-12-24   **Depends:** #716
 

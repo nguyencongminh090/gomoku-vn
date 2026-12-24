@@ -1004,3 +1004,37 @@ test.each(['challenge_accepted', 'room_invite_declined'])('#716: the %s info toa
   await clickBell();
   expect(toastsOf('info')).toBe(1);
 });
+
+// #719: a DM toast has no panel row, so it stays drawn and the stack moves off the open panel (the CSS keys on the class;
+// geometry needs a real browser).
+const dmArrives = async (n: number) => {
+  h.fire('private_message:receive', { messageId: `m${n}`, fromUserId: 'u2', fromUsername: 'Bob', conversationWith: 'u2', text: `hi ${n}` });
+  await flush();
+};
+const stack = () => document.querySelector('[data-testid=toast-stack]') as HTMLElement;
+const aside = () => stack().classList.contains('v2-toasts--bell');
+
+test.each([['the bell is open when the DM arrives', true], ['the toast is up when the bell opens', false]])('#719: %s: the stack steps aside, keeps the toast and returns', async (_name, bellFirst) => {
+  shell.setShellSoundPlayer(() => {});
+  const srv = answering([]);
+  await mountWith();
+  if (bellFirst) await clickBell();
+  await dmArrives(1);
+  srv.dm = 1; // the server counts it too: the bell's refresh reads this
+  const node = stack();
+  if (!bellFirst) { expect(aside()).toBe(false); await clickBell(); }
+  expect([stack() === node, aside(), toastsOf('dm'), shell.dmUnread.value]).toEqual([true, true, 1, 1]);
+  await clickBell();
+  expect([stack() === node, aside(), toastsOf('dm')]).toEqual([true, false, 1]);
+});
+
+test('#719: a capped stack is scrolled to its newest toast', async () => {
+  shell.setShellSoundPlayer(() => {});
+  answering([]);
+  await mountWith();
+  await clickBell();
+  await dmArrives(1);
+  Object.defineProperty(stack(), 'scrollHeight', { configurable: true, value: 500 });
+  await dmArrives(2);
+  expect(stack().scrollTop).toBe(500);
+});

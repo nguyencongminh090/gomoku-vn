@@ -633,3 +633,4 @@
 | 2026-12-24 22:17 | #717 picking a club invite suggestion keeps the focus in the invite field | [detail](fix-log/2026-12-24-717-club-invite-pick-focus.md) |
 | 2026-12-24 22:19 | #715 a create-tournament error now shows under its field, with a red border, instead of at the top of the dialog | [detail](fix-log/2026-12-24-715-create-tournament-error-visible.md) |
 | 2026-12-24 22:21 | #716 the open notification panel is no longer covered by toasts of its own rows | [detail](fix-log/2026-12-24-716-toast-covers-bell.md) |
+| 2026-12-24 23:57 | #719 a private-message or info toast no longer covers the open notification panel | [detail](fix-log/2026-12-24-719-dm-toast-covers-bell.md) |
