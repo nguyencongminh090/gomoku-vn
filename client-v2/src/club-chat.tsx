@@ -460,7 +460,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
         )}
         {delMsg && (
           <div class="ppanel" id="cb-dlg-delete" role="alertdialog" aria-labelledby="cb-dlg-delete-h">
-            <h3 id="cb-dlg-delete-h" class="ph2">{t('clubs.delete_title_other', { name: delMsg.displayName })}</h3>
+            <h3 id="cb-dlg-delete-h" class="ph2">{delMsg.mine ? t('clubs.confirm_delete_message') : t('clubs.delete_title_other', { name: delMsg.displayName })}</h3>
             <div class="cb-quote">{decode(delMsg.text)}</div>
             <p class="cb-warn">{t(delMsg.mine ? 'clubs.delete_warn_own' : 'clubs.delete_warn_staff')}</p>
             <div class="pform__row"><Button variant="danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</Button><Button onClick={() => setDelMsg(null)}>{t('clubs.cancel_draft')}</Button></div>

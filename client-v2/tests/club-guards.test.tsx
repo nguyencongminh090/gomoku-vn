@@ -463,7 +463,7 @@ describe('chat stream', () => {
     expect(writes()).toHaveLength(0);
   });
 
-  test.fails('#705: deleting my own message asks "delete this message?", not "delete <my name>\'s message?"', async () => {
+  test('#705: deleting my own message asks "delete this message?", not "delete <my name>\'s message?"', async () => {
     await open(clubAs('member'), { msgs: [msg(9, { username: 'mem', displayName: 'Mem', mine: true })] });
     await click('[data-act=delete]');
     expect($('#cb-dlg-delete-h').textContent).toBe(t('clubs.confirm_delete_message'));
