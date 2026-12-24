@@ -875,3 +875,55 @@ test.each([
   expect((h.client as any).quietReconnectOk()).toBe(want);
 });
 
+
+// #672, was client/tests/tournament-match-board-resize (#90): only the board's first paint lays it out.
+test('moves never resize the board again', async () => {
+  const resize = vi.spyOn(BoardRenderer.prototype as any, 'resize');
+  navigate(tournamentMatchPath('T1', 'P1'));
+  render(<TournamentMatchPage />, host);
+  h.fire('tmatch:init', makeInit());
+  await flush();
+  const after = resize.mock.calls.length;
+  expect(after).toBeGreaterThan(0);
+  for (let n = 1; n <= 3; n++) h.fire('tmatch:moved2', encode({ x: n, y: 7, color: n % 2 ? 'BLACK' : 'WHITE', nextTurn: n % 2 ? 'u2' : 'u1', moveCount: n, gameOver: false, result: null }));
+  await flush();
+  expect(store.currentMatchState()!.moveCount).toBe(3);
+  expect(resize.mock.calls.length).toBe(after);
+});
+
+// was client/tests/tournament-match-opening-colours
+describe('a Renju opening to normal play', () => {
+  const opening = { enabled: true, rule: 'yamaguchi', openingPhase: 'rx_pick', step: 'pick', firstPlayerId: 'u1', secondPlayerId: 'u2', colorsAssigned: false, tentativeBlackId: 'u1', offers: [{ x: 3, y: 3 }], offerN: 1 };
+  const seats = (a: string | null, b: string | null) => [{ userId: 'u1', displayName: 'Alice', color: a }, { userId: 'u2', displayName: 'Bob', color: b }];
+  const start = async (userId: string) => {
+    h.setUser({ userId, displayName: userId, isGuest: false });
+    me.value = h.user;
+    const drawn = vi.spyOn(BoardRenderer.prototype as any, 'setState');
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit({ winningRule: 'renju', currentTurn: 'u2', moveCount: 4, swap2: opening, players: seats(null, null) }));
+    await flush();
+    return () => drawn.mock.calls.at(-1)![0] as any;
+  };
+  const colours = async (board: number[][], currentTurn: string) => {
+    h.fire('tmatch:swap2_state', { tournamentId: 'T1', pairingId: 'P1', board, moveCount: 8, moveHistory: [], currentTurn, openingPhase: 'play',
+      swap2: { ...opening, openingPhase: 'play', step: null, offers: [], colorsAssigned: true }, players: seats('BLACK', 'WHITE'), lastStone: null, nextColor: null });
+    await flush();
+  };
+
+  test('mid-opening draws the offers; the finished opening makes it a normal board for my colour', async () => {
+    const last = await start('u2');
+    expect(last()).toMatchObject({ offers: [{ x: 3, y: 3 }], interactive: true });
+    await colours(blankBoard(), 'u2');
+    expect(last()).toMatchObject({ myColor: 'WHITE', interactive: true, isMyTurn: true, offers: [] });
+  });
+
+  test('Black gets the forbidden marks once colours arrive', async () => {
+    const last = await start('u1');
+    const board = blankBoard();
+    for (const [x, y] of [[5, 7], [6, 7], [7, 5], [7, 6]]) board[y!]![x!] = 1;
+    for (const [x, y] of [[0, 0], [0, 2], [0, 4], [0, 6]]) board[y!]![x!] = 2;
+    await colours(board, 'u1');
+    expect(last().forbidden).toContainEqual({ x: 7, y: 7 });
+  });
+});

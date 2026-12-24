@@ -12,8 +12,6 @@ const fs = await import(/* @vite-ignore */ `${'node:fs'}`);
 const symbols = new Set([...raw('../public/assets/icons/phosphor-sprite.svg').matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]));
 const code = (fs.readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(tsx?|js)$/.test(f)).map((f) => `src/${f}`);
 const i18n = source('src/shared/js/i18n.js');
-// #677: the /lab kit gallery (dev page) names icons the sprite lacks. Remove with the fix.
-const KNOWN_MISSING = ['gear', 'tag', 'users', 'pencil', 'squares-four'].map((n) => `src/pages/kit-gallery.tsx ph-regular-${n}`);
 
 /** Icon names a file spells out: literal ids, and the short forms v2 prefixes with ph-regular- itself. */
 function names(text: string): string[] {
@@ -33,7 +31,7 @@ describe('icon + label review (#212)', () => {
   test('every referenced icon exists in the sprite', () => {
     const all = code.flatMap((f) => names(source(f)).map((n) => ({ f, n })));
     expect(all.length).toBeGreaterThan(100);
-    expect([...new Set(all.filter((x) => !symbols.has(x.n)).map((x) => `${x.f} ${x.n}`))].sort()).toEqual([...KNOWN_MISSING].sort());
+    expect([...new Set(all.filter((x) => !symbols.has(x.n)).map((x) => `${x.f} ${x.n}`))].sort()).toEqual([]);
   });
 
   test('no text glyphs used as search / waiting icons', () => {
@@ -102,6 +100,10 @@ describe('site-wide icons (#214)', () => {
     has('src/pages/puzzles_play.tsx', /ph-regular-arrow-left[\s\S]{0,80}t\('puzzles\.back'\)/);
     has('src/pages/puzzles_editor.tsx', /ph-regular-arrow-left[\s\S]{0,80}t\('puzzles\.mine_back'\)/);
     for (const key of ['puzzles.back', 'puzzles.mine_back']) expect(i18n).not.toMatch(new RegExp(`'${key.replace('.', '\\.')}': '←`));
+  });
+
+  test('#677: no ← glyph drawn by a component (replay.prev in i18n is a keyboard hint)', () => {
+    expect(code.filter((f) => !f.endsWith('i18n.js') && /←/.test(source(f)))).toEqual([]);
   });
 
   test('no emoji icons inside i18n strings', () => {

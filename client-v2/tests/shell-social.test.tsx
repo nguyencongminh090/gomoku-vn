@@ -512,3 +512,12 @@ test('the back-to-game pill stays on the home screen; only the desktop CSS hides
   expect(fs.readFileSync('src/app.css', 'utf8')).toMatch(/@media \(min-width: 861px\) \{ body\.zen-lobby\.is-home \.v2-return--game \{ display: none; \} \}/);
   elsewhere.value = null;
 });
+
+// #681, was client/tests/private-chat-online-paging (#490/#497): a member's DM window said whether the partner is online.
+test.fails('the open DM thread shows the partner’s presence', async () => {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  await shell.openDm('u2', { displayName: 'Bob', online: true });
+  await flush();
+  expect(document.querySelector('[data-testid=dm-drawer] .pres-dot')).not.toBeNull();
+});

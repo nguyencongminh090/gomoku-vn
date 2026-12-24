@@ -47,14 +47,14 @@ export function KitGallery() {
         <div class="v2-row">
           <Button>Default</Button><Button variant="primary" icon="check">Primary</Button><Button variant="ghost">Ghost</Button>
           <Button variant="danger" icon="trash">Danger</Button><Button small>Small</Button><Button loading={busy} onClick={() => { setBusy(true); setTimeout(() => setBusy(false), 1200); }}>Click: loading</Button><Button disabled>Disabled</Button>
-          <Button to="/lab" variant="ghost" icon="link">As link</Button><IconButton icon="gear" label="Settings" />
+          <Button to="/lab" variant="ghost" icon="link">As link</Button><IconButton icon="gear-six" label="Settings" />
         </div>
       </Tile>
-      <Tile icon="tag" title="Chips, tags, badges, stats" span="wide">
+      <Tile icon="swatches" title="Chips, tags, badges, stats" span="wide">
         <div class="v2-row">
           <Chip active={chip} onToggle={setChip}>Filter</Chip>
           <Tag>Neutral</Tag><Tag tone="brand">Brand</Tag><Tag tone="success">Success</Tag><Tag tone="warning">Warning</Tag><Tag tone="error">Error</Tag>
-          <Badge icon="users">12</Badge>
+          <Badge icon="users-three">12</Badge>
         </div>
         <div class="v2-row"><Stat label="Rating" value={1520} note="+12 this week" /><Stat label="Games" value={84} /></div>
       </Tile>
@@ -62,7 +62,7 @@ export function KitGallery() {
         <Row icon="speaker-high" label="Sound" hint="Move and timer sounds"><Switch label="Sound" checked={on} onChange={setOn} /></Row>
         <Row icon="circle-half" label="Mode"><Seg options={[['x', 'One'], ['y', 'Two']]} active={seg} onPick={setSeg} /></Row>
       </Tile>
-      <Tile icon="pencil" title="Form fields" span="wide">
+      <Tile icon="pencil-simple" title="Form fields" span="wide">
         <form class="pform" onSubmit={(e) => e.preventDefault()}>
           <TextField label="Name" hint="Shown to other players" value={name} onValue={setName} />
           <TextField label="Email" error="Not a valid email" value="x" onValue={() => {}} />
@@ -70,7 +70,7 @@ export function KitGallery() {
           <TextArea label="Bio" value={bio} onValue={setBio} maxLength={200} />
         </form>
       </Tile>
-      <Tile icon="squares-four" title="Tabs, notices, empty state, modal" span="wide">
+      <Tile icon="grid-four" title="Tabs, notices, empty state, modal" span="wide">
         <FlowDemo />
         <Notice>A neutral note.</Notice><Notice tone="error">Something went wrong.</Notice>
         <EmptyState title="Nothing here yet" hint="Create the first one" action={<Button variant="primary" onClick={() => setOpen(true)}>Open modal</Button>} />

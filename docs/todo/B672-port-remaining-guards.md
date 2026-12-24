@@ -21,17 +21,14 @@ docs/todo/B670-deleted-tests.md § Partly covered and § Keep. The sprite gap is
 - Each kept name is ported, or marked obsolete with a reason; each ported guard seen red once.
 
 ## Progress
-- 2026-12-22, merged 29ef6497: socket-client/session (12) + board.js (8). Obsolete: "tournament page needs no
-  redirect" (F642), socket-client.js's own toasts, private-chat `silent`, `room:control` (covered elsewhere).
-- 2026-12-22 shared CSS + icons (21): `css-page-guards`, `css-room-guards`, `icons`. Red on current code: #677, #678.
-  e2e phone-width: CSS cause pinned, pixels NOT ported. Obsolete, v2 renders no such element:
-  room-btn-primary-style, tournament-detail-anchors-css, `.tournament-card`, #home-q / :empty, RoomTabs + double
-  load. Every passing case seen red on a scratch copy.
-- 2026-12-24 shared modules + i18n (11): `audio-manager`, `avatar-crop`, `rooms-h`, `rules-guide`, `settings-panel`
-  (with no-theme-row, a11y names, panel rows of colour mode/skin), `skin-mode`, `i18n-strings`; renju-opening-ui →
-  `room-store.test.tsx` + `i18n-strings`. Obsolete: rooms sort select + filter chips (the screen has neither).
-  Red on current code: #679.
-  Seen red on a scratch copy: whole-module breakage, plus targeted mutations for escaping, in-place patch, stale
-  reply, aria names, channel volume, retry, saved skin, cookie order, place click. Not every assertion one by one.
-- pwa-install (8): covered by `pwa`, `pwa-banner`, `standalone/tests/pwa-standalone`, `server/tests/v2-root`.
-Left: "behaviour not found in v2", § Partly covered, phone-width pixels.
+- 12-22 (29ef6497): socket-client/session (12) + board.js (8). Obsolete: tournament redirect (F642),
+  socket-client.js's own toasts, private-chat `silent`, `room:control` (covered elsewhere).
+- 12-22 CSS + icons (21). Red: #677, #678. e2e phone-width pixels NOT ported. Obsolete (no such element):
+  room-btn-primary-style, detail anchors, `.tournament-card`, #home-q, RoomTabs + double load.
+- 12-24 shared modules + i18n (11), pwa-install (8, covered). Red: #679. Obsolete: rooms sort + filter chips.
+- 12-24 "behaviour not found in v2" (27 names): ported into home, auth-lab, room-store, move-tree, shell-social,
+  replay, tournament-match, tournament-v1-guards, page-load-guards. Red: #681–#691. Obsolete: shell presence beat
+  (SPA always holds a socket), api-early and login.html script order, online-users modal (`rooms-h.test`),
+  `?from=rooms` return (fix-log 12-11), v1 settings wording, detail anchors. Guards seen red by mutation on a
+  scratch copy, per behaviour, not per assertion.
+Left: § Partly covered, phone-width pixels.

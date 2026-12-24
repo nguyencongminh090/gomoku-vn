@@ -90,7 +90,7 @@ const moved = (x: number, y: number, n: number) => h.fire('game:moved2', encode(
 const sent = (ev: string) => h.client.emit.mock.calls.filter(([e]) => e === ev).length;
 const board = () => (document.getElementById('game-canvas') as any).__gboard;
 const { isPhone } = await import('../src/room-extras');
-const { t } = await import('../src/i18n');
+const { t, setLang } = await import('../src/i18n');
 const { setClickMode } = await import('../src/click-mode');
 const flush = () => vi.advanceTimersByTimeAsync(20);
 
@@ -114,6 +114,32 @@ beforeEach(async () => {
   h.engineReleased.length = 0;
 });
 afterEach(async () => { render(null, document.getElementById('app')!); navigate('/'); await flush(); engine.dispose('route'); store.elsewhere.value = null; vi.useRealTimers(); });
+
+// #672, room-socket-strict-presence. Keep first: the store starts once, so its poll runs on this test’s fake clock.
+test('presence: blur with the tab visible reports away, focus active; no repeats; the poll catches a missed blur', async () => {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  const reports = () => h.client.emit.mock.calls.filter(([e]) => e === 'room:presence').map(([, d]) => d.presence);
+  window.dispatchEvent(new Event('focus'));
+  h.client.emit.mockClear();
+  focus.mockReturnValue(false);
+  window.dispatchEvent(new Event('blur'));
+  window.dispatchEvent(new Event('blur'));
+  expect(reports()).toEqual(['away']);
+  focus.mockReturnValue(true);
+  window.dispatchEvent(new Event('focus'));
+  expect(reports()).toEqual(['away', 'active']);
+  focus.mockReturnValue(false);
+  await vi.advanceTimersByTimeAsync(2100);
+  expect(reports()).toEqual(['away', 'active', 'away']);
+  // and nothing once no room is shown
+  navigate('/');
+  await flush();
+  h.client.emit.mockClear();
+  focus.mockReturnValue(true);
+  window.dispatchEvent(new Event('focus'));
+  expect(reports()).toEqual([]);
+  focus.mockRestore();
+});
 
 test('moves and clock ticks render no component', async () => {
   let renders = 0;
@@ -1339,4 +1365,91 @@ test('Renju opening, pick step: offers on the board; the opponent only waits', a
   expect(board().interactive).toBe(false);
   expect(waiting.querySelector('button[data-action=swap2Choose]')).toBeNull();
   expect(waiting.textContent).toContain('game.rx_wait_pick');
+});
+
+// ── #672: v1 room guards whose behaviour v2 still has ──
+const spectator = (id: string, o: object = {}) => ({ ...user(id, 1), slot: null, ...o });
+
+test('game:absent (#493): a chat line each time, and the game stays ongoing', async () => {
+  const before = store.chat.value.length;
+  h.fire('game:absent', { playerName: 'Xu', abortable: false });
+  expect(store.currentGame()!.status).toBe('ongoing');
+  h.fire('game:absent', { playerName: 'Xu', abortable: true });
+  expect(store.chat.value.slice(before).map((m) => store.systemText(m))).toEqual([t('room.absent', { name: 'Xu' }), t('room.absent_abortable', { name: 'Xu' })]);
+});
+
+// room-entry-overlay, #367
+test('room:joined records the room on the socket auth for a later reconnect, keeping what was there', () => {
+  h.client.socket.auth = { reconnect: true };
+  h.fire('room:joined', joined({ gameState: gameState() }));
+  expect(h.client.socket.auth).toMatchObject({ reconnect: true, roomId: ID });
+});
+
+// room-score-table-sort
+test('score rows: points (draw = ½), then wins, then fewer losses', () => {
+  const rows = (scoreTable: object) => store.scoreRows({ users: [], scoreTable } as never).map((e) => e.name);
+  expect(rows({ a: { name: 'A', loss: 3 }, b: { name: 'B', win: 3 }, c: { name: 'C', win: 1 } })).toEqual(['B', 'C', 'A']);
+  expect(rows({ a: { name: 'A', draw: 2 }, b: { name: 'B', win: 1, loss: 5 }, c: { name: 'C', win: 1, loss: 1 } })).toEqual(['C', 'B', 'A']);
+});
+
+// room-ui-viewer-presence-dot, #373
+test.each(['away', 'disconnected'])('spectators: a %s guest is not listed, and the panel hides when nobody watches', async (presence) => {
+  h.fire('room:updated', { users: { upserts: [spectator('g1', { presence })] } });
+  await click('tab-people');
+  expect(document.getElementById('users-panel')!.hidden).toBe(true);
+  h.fire('room:updated', { users: { upserts: [spectator('g2', { presence: undefined })] } });
+  await flush();
+  expect(document.getElementById('users-panel')!.hidden).toBe(false);
+  expect(q('spectators')!.textContent).toContain('g2');
+  expect(q('spectators')!.textContent).not.toContain('g1');
+});
+
+// room-slot-status-active-inactive, #114/#491
+test.each([
+  ['playing', 'active', 'ready-dot--active pres-dot pres-dot--ok pres-dot--fill', 'room.status_active'],
+  ['waiting', 'active', 'pres-dot--idle pres-dot--fill', 'room.status_waiting'],
+  ['playing', 'away', 'pres-dot--warn pres-dot--half', 'room.status_away'],
+  ['playing', 'disconnected', 'pres-dot--bad pres-dot--gap', 'room.status_disconnected'],
+])('seat dot: room %s, presence %s', async (state, presence, cls, label) => {
+  h.fire('room:updated', { state, users: { upserts: [{ ...user('opp', 2), presence, ready: state === 'waiting' }] } });
+  await flush();
+  const dot = q('seat-2')!.querySelector('.ready-dot')!;
+  expect(dot.className).toContain(cls);
+  expect(dot.getAttribute('aria-label')).toBe(t(label));
+});
+
+// room-copy-code-qr
+test('the table code copies on click; the QR dialog shows an svg and closes', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  document.getElementById('room-id-nav')!.click();
+  expect(writeText).toHaveBeenCalledWith(ID);
+  await click('qr-open');
+  await vi.waitFor(() => expect(q('qr')!.querySelector('.room-qr__img svg')).not.toBeNull());
+  [...q('qr')!.querySelectorAll('button')].find((b) => b.textContent === t('common.close_x'))!.click();
+  await flush();
+  expect(q('qr')).toBeNull();
+});
+
+// room-site-links, #191
+test('site links: hidden only while a seated player’s game is on', async () => {
+  const links = () => document.getElementById('room-site-links');
+  expect(links()).toBeNull();
+  h.fire('game:ended', { result: { winner: 'me' } });
+  await flush();
+  expect([...links()!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/#rooms', '/tournaments', '/rankings', '/clubs', '/puzzles']);
+  h.fire('room:joined', joined({ users: [user('a', 1), user('opp', 2), spectator('me')], gameState: gameState({ players: [] }) }));
+  await flush();
+  expect(links()).not.toBeNull();
+});
+
+// room-settings-notice, #286 (last: setLang keeps its dictionary loaded for the file)
+test('the settings-changed line names what changed and falls back to the generic one', async () => {
+  await setLang('vi');
+  const line = (changes: unknown[]) => store.systemText({ isSystem: true, code: 'ROOM_SETTINGS_CHANGED', vars: { changes } } as never);
+  const named = line([{ k: 'boardSize', v: 19 }, { k: 'ranked', v: false }]);
+  expect(named).toContain('19×19');
+  expect(named).toContain('tắt');
+  expect(named).not.toContain('{detail}');
+  expect(line([])).toBe(t('sys.room_settings_changed'));
 });

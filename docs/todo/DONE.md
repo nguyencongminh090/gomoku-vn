@@ -1,4 +1,5 @@
 - ✅ **#680.** Tournament undo toast button shows the raw i18n key `[Model: Sonnet]` — [detail](docs/todo/B680-tournament-undo-toast-raw-key.md)
+- ✅ **#677.** `/lab` kit gallery names 5 icons missing from the sprite `[Model: Sonnet]` — [detail](docs/todo/B677-kit-gallery-missing-icons.md)
 - ✅ **#678.** Tournament undo toast button label can wrap `[Model: Sonnet]` — [detail](docs/todo/B678-tournament-undo-toast-wrap.md)
 - ✅ **#675.** SEO guide pages name the sprite without ?v= `[Model: Sonnet]` — [detail](docs/todo/B675-guides-sprite-url.md)
 - ✅ **#673.** Sprite URL in v2 has no ?v= while assets are cached for a year `[Model: Sonnet]` — [detail](docs/todo/B673-sprite-url-unversioned.md)

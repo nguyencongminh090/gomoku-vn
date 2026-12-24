@@ -149,7 +149,7 @@ export function DmDrawer() {
     <div class="v2-dm" role="dialog" aria-label={t('v2.dm_title')} data-testid="dm-drawer">
       <header class="v2-dm__head">
         {active
-          ? <Button class="v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }}>← {t('v2.dm_back')}</Button>
+          ? <Button class="v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }} icon="arrow-left">{t('v2.dm_back')}</Button>
           : <b>{t('v2.dm_title')}</b>}
         {active && <span class="v2-dm__peer">{active.displayName}</span>}
         <Button class="v2-dm__close" aria-label={t('common.close_x')} onClick={() => toggleDmDrawer(false)}>×</Button>

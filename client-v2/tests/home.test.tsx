@@ -473,6 +473,53 @@ describe('#656 phone rooms lobby', () => {
   const presence = () => h.fire('lobby:online_patch', { joined: [], left: ['p0'] });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+  // #230/#381, was client/tests/online-users-patch: the page is a partial list, so the count is max(held ids, total).
+  describe('online count from the snapshot + patches', () => {
+    const count = () => document.querySelector('#rooms-n-online')!.textContent;
+    const patch = (p: object) => h.fire('lobby:online_patch', p);
+
+    test('joined adds, left removes, both idempotent; a new snapshot discards the patched state', async () => {
+      await open();
+      h.fire('lobby:online_users', people(2));
+      expect(count()).toBe('2');
+      patch({ joined: people(1, 'x'), left: ['p1'] });
+      patch({ joined: people(1, 'x'), left: ['zz'] });
+      expect(count()).toBe('2');
+      patch({ joined: people(2, 'y'), left: [] });
+      expect(count()).toBe('4');
+      h.fire('lobby:online_users', people(1, 'c'));
+      expect(count()).toBe('1');
+    });
+
+    test('a total beyond the page is the count; one below the held list is ignored; without it, the list length', async () => {
+      await open();
+      h.fire('lobby:online_users', people(2));
+      patch({ joined: [], left: [], total: 9000 });
+      expect(count()).toBe('9000');
+      patch({ joined: [], left: [], total: 1 });
+      expect(count()).toBe('2');
+      patch({ joined: [], left: [], total: -4 });
+      expect(count()).toBe('2');
+      patch({ joined: people(1, 'x'), left: [] });
+      expect(count()).toBe('3');
+    });
+
+    test('a malformed payload is tolerated', async () => {
+      await open();
+      h.fire('lobby:online_users', null);
+      patch({});
+      expect(count()).toBe('0');
+    });
+
+    // #682: a non-numeric total turns the count into 0.
+    test.fails('a total that is not a number is ignored', async () => {
+      await open();
+      h.fire('lobby:online_users', people(2));
+      patch({ joined: [], left: [], total: 'x' });
+      expect(count()).toBe('2');
+    });
+  });
+
   test('#659 roster, preview and room seats share a fallback and keep valid photos', async () => {
     await open();
     const users = people(3).map((p, i) => ({ ...p, frameTier: i ? 10 : 1, avatarUrl: i ? p.avatarUrl : null }));
