@@ -595,3 +595,4 @@
 | 2026-12-24 12:07 | #680 tournament undo toast button shows the translated label, not the raw key | [detail](fix-log/2026-12-24-680-tournament-undo-toast-raw-key.md) |
 | 2026-12-24 13:02 | #682 a non-numeric online total is ignored instead of showing 0 online | [detail](fix-log/2026-12-24-682-online-count-non-numeric.md) |
 | 2026-12-24 13:07 | #681 the DM thread head shows the partner's presence again (v2 never asked the server) | [detail](fix-log/2026-12-24-681-dm-presence-status.md) |
+| 2026-12-24 13:42 | #683 room entry overlay shows the slow-network hint again and fades out on join | [detail](fix-log/2026-12-24-683-entry-overlay-hint-fade.md) |

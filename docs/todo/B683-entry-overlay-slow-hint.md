@@ -1,5 +1,5 @@
 # B683 — Room entry overlay lost the slow-network hint and the fade-out
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (hint + fade restored; no real-browser pass)
 **Area:** client-v2/src/pages/room.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

@@ -674,6 +674,26 @@ const ESC_FIRST = '.modal-overlay [role="dialog"], .modal-overlay[role="dialog"]
 
 type Tab = 'moves' | 'chat' | 'people' | 'settings';
 
+/** Covers the empty room until room:joined, then fades out; the timer covers a missing animationend (hidden tab). */
+function EntryOverlay({ done }: { done: boolean }) {
+  const [gone, setGone] = useState(done);
+  useEffect(() => {
+    if (!done) { setGone(false); return undefined; }
+    const id = setTimeout(() => setGone(true), 300);
+    return () => clearTimeout(id);
+  }, [done]);
+  if (done && gone) return null;
+  return (
+    <div class={`game-overlay visible${done ? ' leaving' : ''}`} id="room-entry-overlay" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setGone(true); }}>
+      <div class="game-overlay__card">
+        <div class="game-overlay__icon"><Icon name="ph-regular-hourglass" /></div>
+        <div class="game-overlay__result" role="status">{t('room.entering')}</div>
+        <div class="game-overlay__slow">{t('conn.lagging')}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function Room() {
   const host = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -771,11 +791,7 @@ export default function Room() {
   const swipeY = useRef<number | null>(null);
   return (
     <>
-      {!r && (
-        <div class="game-overlay visible" id="room-entry-overlay">
-          <div class="game-overlay__card"><div class="game-overlay__icon"><Icon name="ph-regular-hourglass" /></div><div class="game-overlay__result" role="status">{t('room.entering')}</div></div>
-        </div>
-      )}
+      <EntryOverlay done={!!r} />
       <TopBar r={r} rated={!!r && isRated(r, live ? g!.rated : undefined)} locked={locked} canInvite={!!r && r.hostId === myId() && !me.value?.isGuest} url={url}
         onLeave={async () => { if (!(live && player && control) || await confirmDialog({ title: t('room.leave_title'), message: t('room.confirm_leave'), confirmLabel: t('room.leave_btn'), danger: true })) store.leaveRoom(); }}
         onInvite={() => setInviting(true)} onQr={() => setQr(true)} onSettings={() => { setTab('settings'); setFocus(false); if (phone) setSheetOpen(true); }} />
