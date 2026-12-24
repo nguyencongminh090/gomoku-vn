@@ -212,26 +212,24 @@ async function challengeArrives(over: object, lang: 'vi' | 'en' = 'vi') {
   vi.mocked(fetch).mockImplementation(async () => Response.json({ items: [item], unread: 1, dmUnread: 0 }));
   h.fire('notify:new', item);
   await flush();
+  const toast = document.querySelector('[data-testid=toast-challenge] .v2-toast__sub')?.textContent;
   (document.querySelector('[data-testid=notif-bell]') as HTMLButtonElement).click();
   await flush();
+  // The open bell hides the toast (#716), so the toast's terms are read before.
+  return [toast, document.querySelector('[data-testid=notif-challenge-terms]')?.textContent];
 }
 
-const shownTerms = () => [
-  document.querySelector('[data-testid=toast-challenge] .v2-toast__sub')?.textContent,
-  document.querySelector('[data-testid=notif-challenge-terms]')?.textContent,
-];
-
 test.each(TERMS)('#713: challenge toast and bell row terms, %s', async (_name, over, expected) => {
-  await challengeArrives(over);
+  const shown = await challengeArrives(over);
   const line = expected().join(', ');
-  expect(shownTerms()).toEqual([line, line]);
+  expect(shown).toEqual([line, line]);
 });
 
 test('#713: the challenge terms in English', async () => {
   try {
-    await challengeArrives({ settings: { ...terms, ruleWall: true, timerMode: 'per_move', timerSeconds: 30 } }, 'en');
+    const shown = await challengeArrives({ settings: { ...terms, ruleWall: true, timerMode: 'per_move', timerSeconds: 30 } }, 'en');
     const line = 'Caro VN, 19×19, Wall, 30s per move, Rated';
-    expect(shownTerms()).toEqual([line, line]);
+    expect(shown).toEqual([line, line]);
   } finally { await setLang('vi'); }
 });
 
@@ -873,4 +871,135 @@ describe('#695 desktop notification for a private message', () => {
     expect(request).toHaveBeenCalledTimes(asked);
     expect(h.client.emit).toHaveBeenCalledWith('private_message:send', { toUserId: 'u2', text: 'hi' });
   });
+});
+
+// #716: the toast stack sat over the open bell panel, showing the same challenge twice.
+const challengeItem = (id: number) => ({ id, type: 'challenge', read: false, createdAt: new Date().toISOString(), payload: { challengeId: `c${id}`, rule: 'caro', time: '3+2', rated: true, from: { displayName: 'Carol' } } });
+const inviteItem = (id: number) => ({ id, type: 'room_invite', read: false, createdAt: new Date().toISOString(), payload: { inviteId: `i${id}`, roomName: 'Arena', from: { displayName: 'Bob' } } });
+const KINDS = [['challenge', challengeItem, 'notif-challenge'], ['room_invite', inviteItem, 'notif-invite']] as const;
+const toastsOf = (kind: string) => document.querySelectorAll(`[data-testid=toast-${kind}]`).length;
+
+/** A bell server holding `items`, whose challenge / invite answer requests end with `status`. */
+function answering(items: any[], status = 200) {
+  const srv = fakeBellServer({ items });
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url: any, opts: any) => (/^\/api\/(challenges|room-invites)\//.test(String(url))
+    ? Response.json(status === 200 && String(url).endsWith('/accept') ? { roomId: '#NEW' } : {}, { status })
+    : real(url, opts)));
+  return srv;
+}
+async function arrive(...items: any[]) {
+  for (const item of items) h.fire('notify:new', { ...item, silent: true });
+  await flush();
+}
+async function mountWith(...items: any[]) {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  await arrive(...items);
+}
+async function clickBell() { bell().click(); await flush(); }
+
+test.each(KINDS)('#716: the open bell hides the %s toast that has a row, and an unanswered one comes back', async (kind, make, row) => {
+  answering([make(40)]);
+  await mountWith(make(40));
+  expect(toastsOf(kind)).toBe(1);
+  await clickBell();
+  expect([toastsOf(kind), document.querySelectorAll(`[data-testid=${row}]`).length]).toEqual([0, 1]);
+  expect(shell.toasts.value).toHaveLength(1);
+  await clickBell();
+  expect(toastsOf(kind)).toBe(1);
+});
+
+test.each(KINDS.flatMap(([kind, make, row]) => ([['accept', 200], ['decline', 200], ['accept', 404], ['decline', 404]] as const)
+  .map(([act, status]) => [kind, act, status, make, row] as const)))(
+  '#716: a %s answered from the panel (%s, %i) leaves no toast', async (kind, act, status, make, row) => {
+    answering([make(41)], status);
+    await mountWith(make(41));
+    await clickBell();
+    (document.querySelectorAll(`[data-testid=${row}] button`)[act === 'accept' ? 0 : 1] as HTMLButtonElement).click();
+    await flush();
+    await flush();
+    expect(shell.toasts.value).toEqual([]);
+    shell.toggleNotifPanel(false);
+    navigate('/rankings');
+    await flush();
+    expect(toastsOf(kind)).toBe(0);
+  });
+
+test.each(KINDS)('#716: a failed %s answer keeps the toast', async (kind, make, row) => {
+  answering([make(42)], 500);
+  await mountWith(make(42));
+  await clickBell();
+  (document.querySelector(`[data-testid=${row}] .pbtn--primary`) as HTMLButtonElement).click();
+  await flush();
+  expect(shell.toasts.value).toHaveLength(1);
+  await clickBell();
+  expect(toastsOf(kind)).toBe(1);
+});
+
+test('#716: only rows the panel shows hide their toast; info and DM toasts stay', async () => {
+  const items = [challengeItem(1), ...[9, 8, 7, 6, 5, 4, 3].map((i) => friendReq(100 + i)), challengeItem(2)];
+  answering(items);
+  await mountWith();
+  await shell.refreshNotifications();
+  shell.pushToast({ kind: 'challenge', text: 'in', challengeId: 'c1', notifId: 1 });
+  shell.pushToast({ kind: 'challenge', text: 'ninth', challengeId: 'c2', notifId: 2 });
+  shell.pushToast({ kind: 'info', text: 'info' });
+  shell.pushToast({ kind: 'dm', text: 'dm', peerId: 'u2' });
+  await clickBell();
+  expect([...document.querySelectorAll('.v2-toast__text')].map((e) => e.textContent)).toEqual(['ninth', 'info', 'dm']);
+});
+
+// A signed-in user is bounced from /login to the lobby: the nav goes and comes back, and the panel must not reopen with it.
+test.each([['the room page', '/room?id=%23ABC', 'room'], ['the login bounce', '/login', 'home']])('#716: the panel closed by %s hides no toast', async (_name, to, end) => {
+  answering([challengeItem(43)]);
+  await mountWith(challengeItem(43));
+  await clickBell();
+  navigate(to);
+  await flush();
+  expect(document.querySelector('[data-testid=notif-panel]')).toBeNull();
+  expect([route.value.name, shell.notifOpen.value, toastsOf('challenge')]).toEqual([end, false, 1]);
+});
+
+test('#716: a challenge arriving while the bell is open is a row with the toast\'s id and can be accepted there', async () => {
+  const srv = answering([]);
+  await mountWith();
+  await clickBell();
+  srv.items = [challengeItem(44)];
+  await arrive(challengeItem(44));
+  expect(shell.toasts.value.map((x) => x.notifId)).toEqual([44]);
+  expect(shell.notifications.value.map((n) => n.id)).toEqual([44]);
+  expect(toastsOf('challenge')).toBe(0);
+  (document.querySelector('[data-testid=notif-challenge] .pbtn--primary') as HTMLButtonElement).click();
+  await flush();
+  expect([route.value.query.get('id'), shell.toasts.value]).toEqual(['#NEW', []]);
+});
+
+test.each([['accept', '/accept', 'POST'], ['decline', '', 'DELETE']])('#716: a challenge answered from the Social list (%s) leaves no toast', async (_name, suffix, method) => {
+  answering([challengeItem(45)]);
+  const real = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url: any, opts: any) => (String(url) === '/api/challenges'
+    ? Response.json({ incoming: [{ id: 'c45', from: { username: 'carol', displayName: 'Carol' }, rule: 'caro', time: '3+2', rated: true }], outgoing: [] })
+    : real(url, opts)));
+  await preloadPage('social');
+  navigate('/social', { replace: true });
+  await mountWith(challengeItem(45));
+  await flush();
+  expect(toastsOf('challenge')).toBe(1);
+  (document.querySelectorAll('[data-challenge=c45] button')[suffix ? 0 : 1] as HTMLButtonElement).click();
+  await flush();
+  await flush();
+  expect(vi.mocked(fetch).mock.calls.some(([u, o]: any[]) => String(u) === `/api/challenges/c45${suffix}` && o?.method === method)).toBe(true);
+  expect(shell.toasts.value).toEqual([]);
+});
+
+test.each(['challenge_accepted', 'room_invite_declined'])('#716: the %s info toast has a row too: hidden while the bell is open, back after', async (type) => {
+  const item = { id: 46, type, read: false, createdAt: new Date().toISOString(), payload: { from: { displayName: 'Bob' } } };
+  answering([item]);
+  await mountWith(item);
+  expect(toastsOf('info')).toBe(1);
+  await clickBell();
+  expect([toastsOf('info'), unreadRows()]).toEqual([0, 1]);
+  await clickBell();
+  expect(toastsOf('info')).toBe(1);
 });

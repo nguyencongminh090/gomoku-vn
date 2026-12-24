@@ -8,7 +8,7 @@ import { t } from './i18n';
 import { href, navigate } from './router';
 import {
   actionState, answerChallenge, answerRoomInvite, dismissToast, checkDmPresence, dmActivePeer, dmError, dmOpen, dmThreads, dmUnread,
-  markNotifRead, notifOpen, notifTarget, notifText, notifUnread, notifications, openDm, sendDm, toggleDmDrawer,
+  markNotifRead, notifOpen, notifTarget, notifText, notifUnread, notifications, openDm, panelNotifs, sendDm, toggleDmDrawer,
   toggleNotifPanel, toasts, warmDmProfanity, type NotifItem,
 } from './shell-store';
 import PresenceViewModule from '@shared/js/presence-view.js';
@@ -95,7 +95,11 @@ export function ShellNavActions() {
     };
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onKey); };
+    return () => {
+      document.removeEventListener('click', onDocClick);
+      document.removeEventListener('keydown', onKey);
+      notifOpen.value = false; // the panel goes with the nav (room, match, login): no toast may stay hidden for it (#716)
+    };
   }, []);
 
   if (!user) return null;
@@ -127,7 +131,7 @@ export function ShellNavActions() {
               </div>
               {items.length === 0
                 ? <p class="pbell__empty">{t('notif.empty')}</p>
-                : items.slice(0, 8).map((n) => <NotifRow key={n.id} n={n} />)}
+                : panelNotifs.value.map((n) => <NotifRow key={n.id} n={n} />)}
               <a class="pbell__all" href="/social.html#notifs">{t('notif.open_social')}</a>
             </div>
           )}
@@ -235,7 +239,9 @@ export function DmDrawer() {
 
 /** Global toast stack: incoming challenge/invite action toasts + DM/info toasts (reaches all tabs). */
 export function ToastStack() {
-  const list = toasts.value;
+  // A toast with a row in the open panel would sit on top of that row (#716). It stays alive, only undrawn.
+  const inPanel = new Set(notifOpen.value ? panelNotifs.value.map((n) => n.id) : []);
+  const list = toasts.value.filter((x) => x.notifId === undefined || !inPanel.has(x.notifId));
   if (!list.length) return null;
   return (
     <div class="v2-toasts" aria-live="polite" data-testid="toast-stack">
@@ -251,17 +257,17 @@ export function ToastStack() {
               {item.kind === 'room_invite' && item.inviteId && (
                 <div class="v2-toast__acts">
                   <Button variant="primary" disabled={busy}
-                    onClick={() => void answerRoomInvite(item.inviteId!, true, item.notifId, item.id)}>{t('notif.room_accept')}</Button>
+                    onClick={() => void answerRoomInvite(item.inviteId!, true, item.notifId)}>{t('notif.room_accept')}</Button>
                   <Button disabled={busy}
-                    onClick={() => void answerRoomInvite(item.inviteId!, false, item.notifId, item.id)}>{t('notif.room_decline')}</Button>
+                    onClick={() => void answerRoomInvite(item.inviteId!, false, item.notifId)}>{t('notif.room_decline')}</Button>
                 </div>
               )}
               {item.kind === 'challenge' && item.challengeId && (
                 <div class="v2-toast__acts">
                   <Button variant="primary" disabled={busy}
-                    onClick={() => void answerChallenge(item.challengeId!, true, item.notifId, item.id)}>{t('v2.challenge_accept')}</Button>
+                    onClick={() => void answerChallenge(item.challengeId!, true, item.notifId)}>{t('v2.challenge_accept')}</Button>
                   <Button disabled={busy}
-                    onClick={() => void answerChallenge(item.challengeId!, false, item.notifId, item.id)}>{t('v2.challenge_decline')}</Button>
+                    onClick={() => void answerChallenge(item.challengeId!, false, item.notifId)}>{t('v2.challenge_decline')}</Button>
                 </div>
               )}
               {item.kind === 'dm' && item.peerId && (

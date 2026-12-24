@@ -12,7 +12,7 @@ import { describeChallenge } from '../challenge-terms';
 import { openDmByUsername } from '../dm-open';
 import { serverMessage, t } from '../i18n';
 import { href, profilePath } from '../router';
-import { dmThreads, loadDmConversations, markNotifRead, notifications, notifPageOpen, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
+import { dismissAnswered, dmThreads, loadDmConversations, markNotifRead, notifications, notifPageOpen, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
 import { RoomInviteRow } from '../shell-ui';
 import { me } from '../socket';
 import type { Coded, RoomSettings } from '../types';
@@ -164,12 +164,14 @@ export function Social() {
     try {
       const res = await fetch(`/api/challenges/${encodeURIComponent(c.id)}${suffix}`, { method, credentials: 'same-origin' });
       if (res.ok && suffix === '/accept') {
+        dismissAnswered('challengeId', c.id);
         const { roomId } = await res.json() as { roomId: string };
         const { navigate, roomPath } = await import('../router');
         navigate(roomPath(roomId));
         return;
       }
       if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
+      dismissAnswered('challengeId', c.id);
       await loadChallenges();
     } catch { setStatus(t('friends.error')); }
   }

@@ -1,5 +1,5 @@
 # B716 — A challenge toast covers the open notification panel
-**Status:** OPEN
+**Status:** FIXED 2026-12-24 on fix/716-toast-covers-bell (vitest + build only; not yet checked in a browser)
 **Area:** client-v2/src/shell-ui.tsx (toast stack, bell), client-v2/src/shared/css/main.css (`.v2-toasts`), platform-shell.css (`.pbell__panel`)
 **From:** browser check after #713, 2026-12-24   **Depends:** —
 
