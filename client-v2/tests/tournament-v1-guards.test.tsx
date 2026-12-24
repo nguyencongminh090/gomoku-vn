@@ -201,10 +201,14 @@ describe('?ready= / ?report= deep links (#542)', () => {
   });
 
   // #686: v1 moved focus to my check-in button.
-  test.fails('a bare link focuses my check-in button', async () => {
+  test('a bare link focuses my check-in button', async () => {
     await open('u2', '&ready=p1');
     await detail(T(), [P()]);
     expect(document.activeElement).toBe(el('[data-action=ready][data-pairing-id=p1]'));
+    // Once only: a later snapshot must not pull focus back.
+    (document.activeElement as HTMLElement).blur();
+    await detail(T(), [P()]);
+    expect(document.activeElement).toBe(document.body);
   });
 
   test('?report= opens the report-time dialog for my unscheduled pairing', async () => {
