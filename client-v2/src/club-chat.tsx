@@ -238,19 +238,21 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
         const open = list.filter((m) => m.poll && !m.poll.closed).slice(-20).map((m) => m.id);
         if (open.length) q += `&polls=${open.join(',')}`;
       }
-      const sentVer = new Map(shown.map((m) => [m.id, c.ver.get(m.id) ?? 0]));
+      const sentVer = new Map(c.ver); // every row: an open poll can sit past `shown`
       const res = await fetch(`${base}/messages${q}`, { credentials: 'same-origin' });
       if (!res.ok) return;
       const d = await res.json() as { messages: Msg[]; polls?: Record<string, Poll>; removed?: number[]; rev?: number; edited?: Array<{ id: number; text: string; editedAt: string; mentioned?: string[] }> };
       const el = scroller.current;
       stick.current = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-      // An edit lands only on a row not re-versioned since this request left (my own PATCH bumps it first).
-      const edits = new Map((d.edited ?? []).filter((e) => (c.ver.get(e.id) ?? 0) === (sentVer.get(e.id) ?? 0)).map((e) => [e.id, e]));
+      // An edit or a poll lands only on a row not re-versioned since this request left (my PATCH bumps as it leaves, my vote or close as it is answered).
+      const fresh = (id: number) => (c.ver.get(id) ?? 0) === (sentVer.get(id) ?? 0);
+      const edits = new Map((d.edited ?? []).filter((e) => fresh(e.id)).map((e) => [e.id, e]));
+      const polls = Object.fromEntries(Object.entries(d.polls ?? {}).filter(([id]) => fresh(Number(id))));
       if (Number.isInteger(d.rev) && (mode === 'newest' || (mode === 'newer' && shown.length))) c.rev = d.rev;
       setMsgs((prev) => {
         let next = prev.filter((m) => !d.removed?.includes(m.id)).map((m) => {
           const e = edits.get(m.id);
-          const p = m.poll && d.polls?.[m.id];
+          const p = m.poll && polls[m.id];
           return e || p ? { ...m, ...(e ? { text: e.text, editedAt: e.editedAt, mentioned: e.mentioned ?? [] } : {}), ...(p ? { poll: p } : {}) } : m;
         });
         if (mode === 'older') next = [...d.messages, ...next];
@@ -442,7 +444,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
               {m.kind === 'challenge'
                 ? <div class="cb-chat__terms"><span class="cl-count">{t(`rule.${m.meta?.rule}`)}</span><span class="cl-count">{m.meta?.time ?? ''}</span><span class="cl-count">{t('clubs.sys_unrated')}</span></div>
                 : <div class={`cb-chat__text${m.kind === 'poll' ? ' cb-poll__q' : ''}`}>{decode(m.text)}</div>}
-              {m.kind === 'poll' && m.poll && <PollCard m={m} base={base} act={act} onChange={(id, p) => setMsgs((prev) => prev.map((x) => (x.id === id ? { ...x, poll: p } : x)))} />}
+              {m.kind === 'poll' && m.poll && <PollCard m={m} base={base} act={act} onChange={(id, p) => { cur.current.ver.set(id, (cur.current.ver.get(id) ?? 0) + 1); setMsgs((prev) => prev.map((x) => (x.id === id ? { ...x, poll: p } : x))); }} />}
             </div>
           </>
         ) : (

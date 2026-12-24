@@ -1,3 +1,4 @@
+- ✅ **#701.** Club poll: a late tick repaints over my vote `[Model: Sonnet]` — [detail](docs/todo/B701-club-poll-stale-tick.md)
 - ✅ **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
 - ✅ **#702.** Club chat: edit mode survives when the edited message is deleted `[Model: Sonnet]` — [detail](docs/todo/B702-club-edit-removed-row.md)
 - ✅ **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)

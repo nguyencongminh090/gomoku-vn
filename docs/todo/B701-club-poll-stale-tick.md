@@ -1,5 +1,5 @@
 # B701 — Club poll: a late tick repaints over my vote
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — polls ride the message tick, so they use the same per-row version guard as edits.
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
