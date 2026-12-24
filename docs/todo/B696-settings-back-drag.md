@@ -1,5 +1,5 @@
 # B696 — Settings floating back button cannot be dragged
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (drag + remembered place restored; real touch drag not checked in a browser)
 **Area:** client-v2/src/pages/settings.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

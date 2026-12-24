@@ -48,8 +48,10 @@ afterEach(async () => {
   render(null, app());
   await flush();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 // ── routes ──────────────────────────────────────────────────────────────────
@@ -555,12 +557,153 @@ test('Settings: a failed logout keeps the user on the page and says so', async (
 });
 
 // v1 let the floating back button be dragged out of the way (fix-log 2026-10-11).
-test.fails('#696: the floating back button can be dragged and does not navigate on release', async () => {
-  await openSettings(GUEST, '#look', '?return=%2Froom%3Fid%3DABC');
-  const back = $('.pset__back');
-  const at = (type: string, x: number) => back.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
-  at('pointerdown', 900); at('pointermove', 300);
+const RETURN = '?return=%2Froom%3Fid%3DABC';
+const BOX = { left: 900, top: 600 };
+async function openBack() {
+  await openSettings(GUEST, '#look', RETURN);
+  const back = $<HTMLAnchorElement>('.pset__back');
+  back.getBoundingClientRect = () => BOX as DOMRect; // jsdom has no layout
+  return back;
+}
+const at = (el: Element, type: string, x = BOX.left, y = BOX.top, init: MouseEventInit = {}) => {
+  const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, ...init });
+  el.dispatchEvent(e);
+  return e;
+};
+const drag = (el: Element, x: number, y: number) => { at(el, 'pointerdown'); at(el, 'pointermove', x, y); at(el, 'pointerup', x, y); };
+const tap = (el: Element) => at(el, 'click', BOX.left, BOX.top, { detail: 1 }); // a pointer click; keyboard clicks have detail 0
+const saved = () => JSON.parse(sessionStorage.getItem('gvn_back_pos') ?? 'null');
+const rightX = () => `${window.innerWidth - 48 - 12}px`;
+const reopen = async () => { render(null, app()); return openBack(); };
+const resizeTo = (width: number) => { vi.stubGlobal('innerWidth', width); window.dispatchEvent(new Event('resize')); };
+
+test('#696: the floating back button can be dragged and does not navigate on release', async () => {
+  const back = await openBack();
+  at(back, 'pointerdown'); at(back, 'pointermove', 300, 300);
   expect(back.classList.contains('is-dragging')).toBe(true);
+  expect([back.style.left, back.style.top]).toEqual(['300px', '300px']);
+  at(back, 'pointerup', 300, 300);
+  expect(tap(back).defaultPrevented).toBe(true);
+  drag(back, 300, 300);
+  expect(at(back, 'click').defaultPrevented).toBe(true); // a browser reporting detail 0 after a drag
+  await flush();
+  expect(route.value.name).toBe('settings');
+  expect(back.classList.contains('is-dragging')).toBe(false);
+  expect([back.style.left, back.style.top]).toEqual(['12px', '300px']); // snapped to the nearer edge
+  expect(saved()).toEqual({ side: 'l', y: 300 });
+});
+
+test.each([['a plain tap', 0], ['a jitter under 6px', 5]])('#696: %s still goes back to the room', async (_, d) => {
+  const back = await openBack();
+  drag(back, BOX.left + d, BOX.top);
+  expect(back.style.left).toBe('');
+  expect(saved()).toBeNull();
+  tap(back);
+  expect(route.value.name).toBe('room');
+});
+
+test('#696: 6px is already a drag', async () => {
+  const back = await openBack();
+  drag(back, BOX.left + 6, BOX.top);
+  expect(saved()).toEqual({ side: 'r', y: 600 });
+});
+
+test('#696: the secondary button does not drag', async () => {
+  const back = await openBack();
+  at(back, 'pointerdown', BOX.left, BOX.top, { button: 2 }); at(back, 'pointermove', 300, 300);
+  expect(back.classList.contains('is-dragging')).toBe(false);
+});
+
+test('#696: a second finger does not break an active drag', async () => {
+  const back = await openBack();
+  at(back, 'pointerdown'); at(back, 'pointermove', 300, 300);
+  const second = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  Object.defineProperties(second, { isPrimary: { value: false }, pointerId: { value: 2 } });
+  back.dispatchEvent(second);
+  at(back, 'pointerup', 300, 300);
+  expect(back.classList.contains('is-dragging')).toBe(false);
+  expect(saved()).toEqual({ side: 'l', y: 300 });
+});
+
+test.each(['pointerup', 'pointercancel'])('#696: keyboard activation works after a drag ended by %s', async (end) => {
+  const back = await openBack();
+  at(back, 'pointerdown'); at(back, 'pointermove', 300, 300); at(back, end, 300, 300);
+  expect(back.classList.contains('is-dragging')).toBe(false);
+  at(back, 'pointermove', 500, 400);
+  expect(back.style.top).toBe('300px'); // the drag is over
+  // pointerup is normally followed by a click; if none came, the key press still works. pointercancel never gets one.
+  if (end === 'pointerup') back.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  back.click();
+  expect(route.value.name).toBe('room');
+});
+
+test.each([['l', () => '12px'], ['r', rightX]])('#696: a saved place (%s) is restored on the next visit', async (side, left) => {
+  sessionStorage.setItem('gvn_back_pos', JSON.stringify({ side, y: 200 }));
+  const back = await openBack();
+  expect([back.style.left, back.style.top, back.style.right, back.style.bottom]).toEqual([left(), '200px', 'auto', 'auto']);
+});
+
+test.each([[-500, () => 12], [99999, () => window.innerHeight - 48 - 12]])('#696: a saved y of %i is clamped into the viewport', async (y, top) => {
+  sessionStorage.setItem('gvn_back_pos', JSON.stringify({ side: 'l', y }));
+  expect((await openBack()).style.top).toBe(`${top()}px`);
+});
+
+test('#696: the button stays below the top bar and above the tab bar', async () => {
+  for (const [cls, h] of [['pnav', 56], ['ptabbar', 64]] as const) {
+    const el = document.body.appendChild(document.createElement('div'));
+    el.className = cls;
+    Object.defineProperty(el, 'offsetHeight', { value: h });
+  }
+  const back = await openBack();
+  drag(back, 900, -500);
+  expect(back.style.top).toBe('68px');
+  drag(back, 900, 99999);
+  expect(back.style.top).toBe(`${window.innerHeight - 64 - 48 - 12}px`);
+});
+
+test('#696: a resize keeps the side and clamps the height; after leaving the page it no longer listens', async () => {
+  sessionStorage.setItem('gvn_back_pos', JSON.stringify({ side: 'r', y: 600 }));
+  vi.stubGlobal('innerWidth', 400);
+  const back = await openBack();
+  resizeTo(1600);
+  expect(back.style.left).toBe(rightX());
+  vi.stubGlobal('innerHeight', 300);
+  resizeTo(1600);
+  expect(back.style.top).toBe('240px');
+  render(null, app());
+  await flush();
+  resizeTo(700);
+  expect(back.style.left).toBe('1540px');
+});
+
+test('#696: the place survives leaving and reopening the page', async () => {
+  drag(await openBack(), 100, 250);
+  const back = await reopen();
+  expect([back.style.left, back.style.top]).toEqual(['12px', '250px']);
+});
+
+test.each(['{oops', 'null', '7', '{"side":"x","y":10}', '{"side":"l","y":"10"}'])('#696: a broken stored place (%s) leaves the default', async (raw) => {
+  sessionStorage.setItem('gvn_back_pos', raw);
+  const back = await openBack();
+  expect([back.style.left, back.style.top]).toEqual(['', '']);
+});
+
+test('#696: blocked storage does not throw and dragging still works', async () => {
+  const { getItem, setItem } = Storage.prototype;
+  const deny = (k: string) => { if (k === 'gvn_back_pos') throw new Error('blocked'); };
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k) { deny(k); return getItem.call(this, k); });
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) { deny(k); setItem.call(this, k, v); });
+  const errors: unknown[] = [];
+  const onError = (e: ErrorEvent) => errors.push(e.error);
+  window.addEventListener('error', onError);
+  try {
+    const back = await openBack();
+    drag(back, 100, 250);
+    expect([back.style.left, back.style.top]).toEqual(['12px', '250px']);
+    expect(read).toHaveBeenCalledWith('gvn_back_pos');
+    expect(write).toHaveBeenCalledWith('gvn_back_pos', expect.any(String));
+    expect(errors).toEqual([]);
+  } finally { window.removeEventListener('error', onError); }
 });
 
 // ── #672: v1 social-bell, social page ───────────────────────────────────────
