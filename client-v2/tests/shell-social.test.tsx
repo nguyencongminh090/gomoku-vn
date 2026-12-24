@@ -953,6 +953,7 @@ test('#716: only rows the panel shows hide their toast; info and DM toasts stay'
 // A signed-in user is bounced from /login to the lobby: the nav goes and comes back, and the panel must not reopen with it.
 test.each([['the room page', '/room?id=%23ABC', 'room'], ['the login bounce', '/login', 'home']])('#716: the panel closed by %s hides no toast', async (_name, to, end) => {
   answering([challengeItem(43)]);
+  await preloadPage('login'); // the bounce runs when the lazy page mounts: a cold import outlasts flush()
   await mountWith(challengeItem(43));
   await clickBell();
   navigate(to);

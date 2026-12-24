@@ -14,3 +14,4 @@ Two things made hiding unsafe on its own: panel answers passed no `toastId` (the
 ## Verification
 `tests/shell-social.test.tsx` #716: 18 of 20 new cases failed before (the 2 "failed answer keeps the toast" are guards).
 The #713 terms tests now read the toast before opening the bell. Build OK. No browser pass.
+The login-bounce case preloads the lazy login page: without it the test failed in the full gate (chunk slower than the 20 ms flush).
