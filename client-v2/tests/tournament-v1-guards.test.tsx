@@ -1034,6 +1034,7 @@ describe('open round robin', () => {
   });
 
   test('a schedule conflict is told with the window length', async () => {
+    await setLang('en'); // the err.* texts must be loaded, or the toast is the server's message (#714)
     const pushed = vi.spyOn(shell, 'pushToast');
     await open('u1');
     await detail(RR(), OPEN);

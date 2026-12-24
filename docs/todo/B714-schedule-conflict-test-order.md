@@ -1,5 +1,5 @@
 # B714 — Test "a schedule conflict is told…" fails when run alone
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — the test loads its own dictionary
 **Area:** client-v2/tests/tournament-v1-guards.test.tsx
 **From:** #693 merge, split test run, 2026-12-24   **Depends:** —
 
