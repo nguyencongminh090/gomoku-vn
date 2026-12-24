@@ -1,5 +1,5 @@
 # B690 — Time dialog error does not move focus to the empty field
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — confirm focuses the first empty field; no real-browser check.
 **Area:** client-v2/src/tournament-modals.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
