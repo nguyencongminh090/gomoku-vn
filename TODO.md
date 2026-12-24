@@ -19,7 +19,6 @@ in the detail file / fix-log).
 - **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
 - **#688.** Bracket tabs ignore arrow keys `[Model: Sonnet]` — [detail](docs/todo/B688-bracket-tab-arrows.md)
-- **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)
 - **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
 - **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)

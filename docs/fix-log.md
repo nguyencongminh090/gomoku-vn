@@ -607,3 +607,4 @@
 | 2026-12-24 15:28 | #679 "Xem thêm" on the rooms page works again after a rule tab switch while a page was loading | [detail](fix-log/2026-12-24-679-rooms-load-more-stuck.md) |
 | 2026-12-24 15:26 | #699 club chat message menu, phone long-press sheet and focus rules are back (phone browser pass pending) | [detail](fix-log/2026-12-24-699-club-message-actions-phone.md) |
 | 2026-12-24 15:30 | #692 Escape on the room rules popover or menu returns the focus to its nav button | [detail](fix-log/2026-12-24-692-rules-popover-focus.md) |
+| 2026-12-24 15:30 | #689 tournament live-game rows name the round, the team board and the game number of a series again | [detail](fix-log/2026-12-24-689-live-row-meta.md) |

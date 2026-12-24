@@ -1432,6 +1432,12 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
             {liveGames.map((p) => {
               const mine = isMinePairing(p);
               const isSeries = rs.seriesMode === 'fixedCount' || rs.seriesMode === 'raceToMargin';
+              // #689: an open round robin has no rounds.
+              const meta = [
+                openRR ? '' : roundLabelOf(tour, p),
+                isTeam && p.boardNumber ? t('tdetail.team_board', { n: p.boardNumber }) : '',
+                isSeries ? t('tdetail.live_game_num', { n: (p.games?.length || 0) + 1 }) : '',
+              ].filter(Boolean);
               return (
                 <li key={p.pairingId} class={`tm4-live-row${mine ? ' is-me' : ''}`} data-pairing-id={p.pairingId}>
                   <div class="tm4-live-row__info">
@@ -1442,6 +1448,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                         : <span class="pairing-card__vs">vs</span>}
                       <span>{myEnt && p.player2EntryId === myEnt.entryId ? <span class="pairing-card__you">{t('tdetail.you')}</span> : entryName(p.player2EntryId)}</span>
                     </div>
+                    {meta.length > 0 && <div class="tm4-facts tm4-live-row__meta">{meta.map((m) => <span key={m} class="tm4-num">{m}</span>)}</div>}
                   </div>
                   <Button class="tm4-live-row__btn" onClick={() => openMatch(p.pairingId)}>
                     <Icon name={mine ? 'ph-regular-sword' : 'ph-regular-eye'} />

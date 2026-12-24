@@ -1,3 +1,4 @@
+- ✅ **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)
 - ✅ **#692.** Escape on the room rules popover loses keyboard focus `[Model: Sonnet]` — [detail](docs/todo/B692-rules-popover-focus.md)
 - ✅ **#679.** Rooms "Xem thêm" stays disabled after a tab switch `[Model: Sonnet]` — [detail](docs/todo/B679-rooms-load-more-stuck.md)
 - ✅ **#687.** Tournament games pages: no gap for long runs, unnamed step buttons `[Model: Sonnet]` — [detail](docs/todo/B687-games-pagination.md)
