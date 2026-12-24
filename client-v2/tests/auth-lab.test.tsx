@@ -378,3 +378,18 @@ test.each([['login', 'login-username'], ['register', 'reg-username']])(
     }
   },
 );
+
+// #672, was client/tests/login-always-light: the override lives only while Login is mounted.
+test('Login is light even over a dark mode, keeps the stored choice, and gives the mode back on leave', () => {
+  const root = document.documentElement;
+  root.setAttribute('data-mode', 'dark');
+  localStorage.setItem('gvn_color_mode', 'dark');
+  const host = document.getElementById('app')!;
+  render(<Login />, host);
+  expect(root.getAttribute('data-mode')).toBe('light');
+  expect(localStorage.getItem('gvn_color_mode')).toBe('dark');
+  render(null, host);
+  expect(root.getAttribute('data-mode')).toBe('dark');
+  root.removeAttribute('data-mode');
+  localStorage.removeItem('gvn_color_mode');
+});

@@ -752,3 +752,9 @@ describe('#645 members ask, the owner runs', () => {
     expect(panel()!.textContent).toContain('42 s');
   });
 });
+
+// #672, was client/tests/tournament-history-reason (#471): the header never shows an engine code.
+test.each([['win', 'BLACK', 'history.reason_normal'], ['agreement', 'draw', 'history.reason_draw_agreement']])('header: stored reason %s reads as text', async (reason, winner, key) => {
+  await mountReplay('/replay/g1', { '/api/games/g1': { body: { game: makeGame({ reason, winner }) } } });
+  expect(document.body.textContent).toContain(t(key));
+});
