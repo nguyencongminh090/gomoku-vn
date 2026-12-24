@@ -1,3 +1,4 @@
+- ✅ **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)
 - ✅ **#684.** v2 does not preload the Nunito font `[Model: Sonnet]` — [detail](docs/todo/B684-nunito-preload.md)
 - ✅ **#683.** Room entry overlay lost the slow-network hint and the fade-out `[Model: Sonnet]` — [detail](docs/todo/B683-entry-overlay-slow-hint.md)
 - ✅ **#681.** DM thread no longer shows whether the partner is online `[Model: Sonnet]` — [detail](docs/todo/B681-dm-presence-status.md)

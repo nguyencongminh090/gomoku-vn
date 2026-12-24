@@ -925,6 +925,14 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
     if (gamesOpen && games === null && !gamesErr) void loadGames(1);
   }, [gamesOpen]);
 
+  // #685: pointerdown, not click — iOS fires no click on blank areas.
+  useEffect(() => {
+    if (!manageOpen) return undefined;
+    const out = (e: Event) => { if (!(e.target as Element).closest?.('.manage-wrap')) setManageOpen(false); };
+    document.addEventListener('pointerdown', out);
+    return () => document.removeEventListener('pointerdown', out);
+  }, [manageOpen]);
+
   const entriesById = useMemo(() => new Map((tour?.entries || []).map((e) => [e.entryId, e])), [tour?.entries]);
   const entryName = (id: string | null | undefined) => (id && entriesById.get(id)?.displayName) || '—';
   const teamForEntry = (entryId: string) => {
