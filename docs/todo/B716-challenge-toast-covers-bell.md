@@ -1,5 +1,5 @@
 # B716 — A challenge toast covers the open notification panel
-**Status:** ✅ FIXED 2026-12-24 — the open bell hides the toasts of its own rows (vitest). Not yet checked in a browser.
+**Status:** ✅ FIXED 2026-12-24 — the open bell hides the toasts of its own rows. Checked in Chromium at 1280x800 and 375x667; DM toasts still cover the panel. Not on a phone or Safari.
 **Area:** client-v2/src/shell-ui.tsx (toast stack, bell), client-v2/src/shared/css/main.css (`.v2-toasts`), platform-shell.css (`.pbell__panel`)
 **From:** browser check after #713, 2026-12-24   **Depends:** —
 

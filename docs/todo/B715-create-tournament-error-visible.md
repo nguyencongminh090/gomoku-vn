@@ -1,5 +1,5 @@
 # B715 — Create-tournament dialog: the error message is off-screen and the field is not marked visibly
-**Status:** ✅ FIXED 2026-12-24 — message under the field, red border (vitest). Not yet checked in a browser.
+**Status:** ✅ FIXED 2026-12-24 — message under the field, red border. Checked in Chromium at 1280x800 and 375x667, light and dark; not on a phone, Safari or a screen reader.
 **Area:** client-v2/src/tournament-modals.tsx (`CreateTournamentModal`), client-v2/src/shared/css/components.css (`.modal .timer-input`)
 **From:** browser check after #712, 2026-12-24   **Depends:** —
 
