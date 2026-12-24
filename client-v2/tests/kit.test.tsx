@@ -282,6 +282,20 @@ test('Modal wraps Tab in both directions, excluding hidden and disabled actions'
   expect(document.activeElement).toBe(last);
 });
 
+test('Lab uses separate outlined choices for placement and piece style', async () => {
+  show(<KitGallery />);
+  const buttons = host().querySelectorAll<HTMLButtonElement>('.seg-outlined[aria-label="Đặt quân"] button');
+  expect(buttons).toHaveLength(2);
+  const styles = host().querySelectorAll<HTMLButtonElement>('.seg-outlined[aria-label="Kiểu quân"] button');
+  expect(styles).toHaveLength(3);
+  styles.item(2).click();
+  await vi.waitFor(() => expect(styles.item(2).getAttribute('aria-pressed')).toBe('true'));
+  expect(buttons.item(0).getAttribute('aria-pressed')).toBe('true');
+  buttons.item(1).click();
+  await vi.waitFor(() => expect(buttons.item(1).getAttribute('aria-pressed')).toBe('true'));
+  expect(buttons.item(0).getAttribute('aria-pressed')).toBe('false');
+});
+
 test('Lab shows both tab styles, grouped stats, distinct notices and a recoverable email field', async () => {
   show(<KitGallery />);
   const root = host();

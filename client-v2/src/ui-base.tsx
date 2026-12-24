@@ -23,9 +23,15 @@ export function Link({ to, children, ...rest }: {
 }
 
 /** Segmented choice (components.css .pseg); an icon name shows in place of the text. */
-export function Seg({ options, active, onPick, label }: { options: Array<[string, string, string?]>; active: string; onPick: (v: string) => void; label?: string }) {
+export function Seg({ options, active, onPick, label, variant }: {
+  variant?: 'track' | 'outlined';
+  options: Array<[string, string, string?]>;
+  active: string;
+  onPick: (v: string) => void;
+  label?: string;
+}) {
   return (
-    <div class="pseg" role="group" aria-label={label}>
+    <div class={variant ? `pseg seg-${variant}` : 'pseg'} role="group" aria-label={label}>
       {options.map(([value, text, icon]) => (
         <button key={value} type="button" class={`pseg__opt${value === active ? ' is-active' : ''}`} aria-pressed={value === active}
           aria-label={text} title={text} data-value={value} onClick={() => onPick(value)}>{icon ? <Icon name={`ph-regular-${icon}`} /> : text}</button>

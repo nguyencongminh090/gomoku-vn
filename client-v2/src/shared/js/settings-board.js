@@ -33,7 +33,7 @@
   }
 
   function segment(options, active, onPick, label) {
-    const wrap = el('div', undefined, 'pseg');
+    const wrap = el('div', undefined, 'pseg seg-track');
     wrap.setAttribute('role', 'group');
     if (label) wrap.setAttribute('aria-label', label);
     for (const [value, text] of options) {

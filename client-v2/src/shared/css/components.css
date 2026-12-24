@@ -978,6 +978,53 @@ select.cb-in,
   content: "✓" / "";
   font-weight: 900;
 }
+/* Outlined choices use the tint and rim alone, keeping label metrics stable. */
+.seg-outlined > .pseg__opt {
+  padding-inline: var(--ctl-px-md);
+  font-weight: 700;
+}
+.seg-outlined > .pseg__opt::before {
+  content: none;
+}
+@media (max-width: 380px) {
+  .seg-outlined > .pseg__opt { padding-inline: 8px; }
+}
+
+/* Inset the fill inside the hit area so the whole track stays one control high. */
+.seg-track {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(44px, 1fr);
+  gap: 0;
+  max-width: 100%;
+  border-radius: var(--ctl-r-pill);
+  background-color: color-mix(in srgb, var(--c-ink) var(--ctl-fill-pct), var(--c-surface));
+}
+.seg-track > button[aria-pressed],
+.seg-track > label > span {
+  box-sizing: border-box;
+  min-height: var(--ctl-h-md);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  padding: 0 8px;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+.seg-track > button[aria-pressed="false"]:not(:hover) {
+  background-color: transparent;
+}
+.seg-track > button[aria-pressed="true"].is-active,
+.seg-track input:checked + span {
+  background-color: var(--c-brand);
+  color: var(--c-on-brand);
+  box-shadow: none;
+}
+.seg-track > button[aria-pressed="true"]::before {
+  content: none;
+}
+
 .ui-seg__opt:focus-visible,
 .pseg__opt:focus-visible,
 .mseg__opt:focus-visible,

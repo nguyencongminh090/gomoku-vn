@@ -716,7 +716,7 @@ export default function Replay() {
         </div>
 
         <div class="rp-opts">
-          <div id="rp-speed" class="pseg rp-speed" role="group" aria-label={t('replay.speed')} style={{ '--i': String(SPEEDS.indexOf(speedMs as 1200 | 600 | 300)) } as any}>
+          <div id="rp-speed" class="pseg rp-speed seg-track" role="group" aria-label={t('replay.speed')} style={{ '--i': String(SPEEDS.indexOf(speedMs as 1200 | 600 | 300)) } as any}>
             {SPEEDS.map((ms) => {
               const active = speedMs === ms;
               return (

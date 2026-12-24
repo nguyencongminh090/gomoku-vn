@@ -53,15 +53,15 @@ function LookTab() {
     <>
       <Tile icon="paint-brush" title={t('settings.tab_look')} span="wide">
         <Row icon="swatches" label={t('settings.row_skin')}>
-          <Seg options={[['arena', t('gset.skin_arena')], ['zen', t('gset.skin_zen')], ['bento', t('gset.skin_bento')]]}
+          <Seg variant="track" options={[['arena', t('gset.skin_arena')], ['zen', t('gset.skin_zen')], ['bento', t('gset.skin_bento')]]}
             active={w.getSkin?.() ?? 'arena'} onPick={(v) => { w.setSkin?.(v); rerender(); }} />
         </Row>
         <Row icon="circle-half" label={t('settings.row_mode')}>
-          <Seg options={[['light', t('gset.mode_light'), 'sun'], ['dark', t('gset.mode_dark'), 'moon']]}
+          <Seg variant="track" options={[['light', t('gset.mode_light'), 'sun'], ['dark', t('gset.mode_dark'), 'moon']]}
             active={w.getColorMode?.() ?? 'dark'} onPick={(v) => { w.setColorMode?.(v); rerender(); }} />
         </Row>
         <Row icon="translate" label={t('gset.language')}>
-          <Seg options={[['vi', 'VI'], ['en', 'EN']]} active={lang.value} onPick={pickLang} />
+          <Seg variant="track" options={[['vi', 'VI'], ['en', 'EN']]} active={lang.value} onPick={pickLang} />
         </Row>
       </Tile>
       <BoardLook />
@@ -92,7 +92,7 @@ function GameTab() {
     <>
       <Tile icon="cursor-click" title={t('settings.tile_input')} span="half">
         <Row icon="cursor-click" label={t('gset.click_mode_default')} hint={t('settings.row_click_hint')}>
-          <Seg options={[['single', t('settings.click_single')], ['double', t('settings.click_double')]]} active={getClickMode()} onPick={setClick} />
+          <Seg variant="track" options={[['single', t('settings.click_single')], ['double', t('settings.click_double')]]} active={getClickMode()} onPick={setClick} />
         </Row>
       </Tile>
       <Tile icon="speaker-high" title={t('settings.sound')} span="half">
@@ -263,7 +263,7 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
         {([['whoCanDm', 'chat-circle', 'settings.who_dm'], ['whoCanChallenge', 'boxing-glove', 'settings.who_challenge'], ['whoCanFriend', 'user-plus', 'settings.who_friend']] as const).map(([key, icon, label]) => (
           <div class="paud" key={key}>
             <span class="paud__lab" id={`lab-${key}`}>{ic(icon)}<span>{t(label)}</span></span>
-            <div class="paudseg" role="radiogroup" aria-labelledby={`lab-${key}`} data-aud={key}>
+            <div class="paudseg seg-track" role="radiogroup" aria-labelledby={`lab-${key}`} data-aud={key}>
               {AUDIENCE[key]!.map((v) => (
                 <label key={v}><input type="radio" name={key} value={v} checked={form[key] === v} onChange={() => set({ [key]: v })} /><span>{t(`settings.aud_${v}`)}</span></label>
               ))}
