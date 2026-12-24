@@ -1,3 +1,4 @@
+- ✅ **#717.** Club invite: picking a suggestion loses the focus `[Model: Sonnet]` — [detail](docs/todo/B717-club-invite-pick-focus.md)
 - ✅ **#718.** Cheat-report queue: two reports of the same millisecond come in random order `[Model: Sonnet]` — [detail](docs/todo/B718-cheat-report-order.md)
 - ✅ **#708.** Club chat: an edit to a message past the first 200 loaded can be lost `[Model: Sonnet]` — [detail](docs/todo/B708-club-chat-edit-past-200.md)
 - ✅ **#710.** My path lost its closing rows (withdrawn, final rank, eliminated, grand final) `[Model: Sonnet]` — [detail](docs/todo/B710-path-end-rows.md)

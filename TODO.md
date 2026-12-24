@@ -21,4 +21,3 @@ in the detail file / fix-log).
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#715.** Create-tournament dialog: the error message is off-screen and the field is not marked visibly `[Model: Sonnet]` — [detail](docs/todo/B715-create-tournament-error-visible.md)
 - **#716.** A challenge toast covers the open notification panel `[Model: Sonnet]` — [detail](docs/todo/B716-challenge-toast-covers-bell.md)
-- **#717.** Club invite: picking a suggestion loses the focus `[Model: Sonnet]` — [detail](docs/todo/B717-club-invite-pick-focus.md)

@@ -386,6 +386,23 @@ describe('club page', () => {
       expect(searches()).toEqual(['Ngu', 'nguyen']);
     });
 
+    test('#717: a pick puts the focus back in the field, and that starts no search', async () => {
+      await boot();
+      await fill('#cb-invite-name', 'Ngu');
+      const pick = $('#cb-invite-sugg button');
+      pick.focus(); // a synthetic click moves no focus
+      expect(document.activeElement).toBe(pick);
+      await click(pick);
+      const settled = () => {
+        expect(document.activeElement).toBe($('#cb-invite-name'));
+        expect($$('#cb-invite-sugg')).toHaveLength(0);
+        expect(searches()).toEqual(['Ngu']);
+      };
+      settled();
+      await vi.advanceTimersByTimeAsync(1000);
+      settled();
+    });
+
     test('a pick cancels the search still waiting on the debounce', async () => {
       await boot();
       await fill('#cb-invite-name', 'Ng');
