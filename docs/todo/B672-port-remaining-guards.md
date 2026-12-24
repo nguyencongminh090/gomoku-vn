@@ -21,19 +21,17 @@ docs/todo/B670-deleted-tests.md § Partly covered and § Keep. The sprite gap is
 - Each kept name is ported, or marked obsolete with a reason; each ported guard seen red once.
 
 ## Progress
-### socket-client / session (12 of 81) — 2026-12-22, branch fix/672-socket-client-guards
-- Ported to `client-v2/tests/socket-client.test.ts`: socket-client-connect-options, -direct-route, -enter-detach, -liveness,
-  -on-reconnect, -quiet-banner, -reupgrade, -server-disconnect; session-complete-login; the client-side parts of multi-tab-client.
-- Ported to `assigned-match-url.test.ts`: socket-client-match-assigned, multi-tab-client § assignedMatchUrl (F642 URL).
-- session-kicked-notice: socket half → socket-client.test.ts, login half → auth-lab.test.tsx. `seatIsQuiet` has no caller in v2: its rule is
-  the stores' `quietReconnectOk`, now tested in room-store.test.tsx and tournament-match.test.tsx.
-- Obsolete: "tournament page needs no redirect" (F642); socket-client.js's own toasts (v2: tmatch-store toasts the match, the
-  banner shows the tab limit); private-chat.js `silent` and game-ui `room:control` (covered elsewhere).
-- Seen red: every ported case, by mutating socket-client.js / session.js / login.tsx.
-### board.js (8 of 81) — 2026-12-22, same branch
-- board-prefs → `board-prefs.test.ts`; -incremental-draw, -optimistic-stone, -renju-forbidden, -viewer-peek →
-  `board-renderer.test.ts`; -pinch-zoom, -touch-scroll-page, -touch-scroll-prevention → `board-touch.test.ts`. Loader: `load-board.ts`.
-- Nothing obsolete: the <canvas> swap stays (/diag passes a canvas). "look changed between moves" now pins the prefs:
-  v1's case passed through the boardprefschange redraw alone.
-- Seen red: all 100 tests of the three files, over 46 mutations of board.js.
-Left: other shared modules and i18n, shared CSS, "behaviour not found in v2", pwa-install (#674), § Partly covered.
+- 2026-12-22, merged 29ef6497: socket-client/session (12) + board.js (8). Obsolete: "tournament page needs no
+  redirect" (F642), socket-client.js's own toasts, private-chat `silent`, `room:control` (covered elsewhere).
+- 2026-12-22 shared CSS + icons (21): `css-page-guards`, `css-room-guards`, `icons`. Red on current code: #677, #678.
+  e2e phone-width: CSS cause pinned, pixels NOT ported. Obsolete, v2 renders no such element:
+  room-btn-primary-style, tournament-detail-anchors-css, `.tournament-card`, #home-q / :empty, RoomTabs + double
+  load. Every passing case seen red on a scratch copy.
+- 2026-12-24 shared modules + i18n (11): `audio-manager`, `avatar-crop`, `rooms-h`, `rules-guide`, `settings-panel`
+  (with no-theme-row, a11y names, panel rows of colour mode/skin), `skin-mode`, `i18n-strings`; renju-opening-ui →
+  `room-store.test.tsx` + `i18n-strings`. Obsolete: rooms sort select + filter chips (the screen has neither).
+  Red on current code: #679.
+  Seen red on a scratch copy: whole-module breakage, plus targeted mutations for escaping, in-place patch, stale
+  reply, aria names, channel volume, retry, saved skin, cookie order, place click. Not every assertion one by one.
+- pwa-install (8): covered by `pwa`, `pwa-banner`, `standalone/tests/pwa-standalone`, `server/tests/v2-root`.
+Left: "behaviour not found in v2", § Partly covered, phone-width pixels.

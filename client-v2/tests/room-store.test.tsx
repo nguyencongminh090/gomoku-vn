@@ -1295,3 +1295,48 @@ test.each([
   expect((h.client as any).quietReconnectOk()).toBe(want);
 });
 
+
+// The rest of v1's renju-opening-ui (#672); offers, offer clicks, swap and declare are pinned above.
+const rxStep = async (swap2: object, o: Partial<GameState> = {}) => {
+  h.fire('game:init', gameState({ swap2: { enabled: true, openingPhase: `rx_${(swap2 as { step: string }).step}`, firstPlayerId: 'me', secondPlayerId: 'opp', tentativeBlackId: 'me', offers: [], maxN: 10, ...swap2 } as never, ...o }));
+  await flush();
+  return document.querySelector<HTMLElement>('[data-testid=opening]')!;
+};
+
+test('Renju opening, place step: central 5x5 zone on the board, Black preview, a click places', async () => {
+  await rxStep({ rule: 'taraguchi10', step: 'place', stoneColor: 'BLACK', zone: 2 });
+  expect(board()).toMatchObject({ interactive: true, myColor: 'BLACK', showZones: true });
+  expect(board().firstMoveZones).toContainEqual({ x: 5, y: 5 });
+  board().onCellClick(6, 6);
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_place', { x: 6, y: 6 });
+});
+
+test('Renju opening, centre step: one point needs no highlighted zone', async () => {
+  const box = await rxStep({ rule: 'taraguchi10', step: 'place', stoneColor: 'BLACK', zone: 0 });
+  expect(board().showZones).toBe(false);
+  expect(box.textContent).toContain('game.rx_place_centre');
+});
+
+test('Renju opening, Taraguchi choice step: three options incl. offering 10', async () => {
+  const box = await rxStep({ rule: 'taraguchi10', step: 'choice' });
+  expect([...box.querySelectorAll<HTMLElement>('[data-action=swap2Choose]')].map((b) => b.dataset.arg)).toEqual(['stay', 'swap', 'offer']);
+});
+
+test('Renju opening, Yamaguchi declare: 1..10, the picked number is sent', async () => {
+  const box = await rxStep({ rule: 'yamaguchi', step: 'declare' });
+  const select = box.querySelector<HTMLSelectElement>('.rx-declare-n')!;
+  expect([...select.options].map((o) => o.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+  select.value = '4';
+  box.querySelector<HTMLButtonElement>('[data-action=rxDeclare]')!.click();
+  expect(h.client.emit).toHaveBeenCalledWith('game:swap2_choice', { choice: 'declare', n: 4 });
+});
+
+test('Renju opening, pick step: offers on the board; the opponent only waits', async () => {
+  const offers = [{ x: 1, y: 1 }, { x: 3, y: 3 }];
+  await rxStep({ rule: 'yamaguchi', step: 'pick', offers, tentativeBlackId: 'opp' });
+  expect(board()).toMatchObject({ offers, interactive: true });
+  const waiting = await rxStep({ rule: 'yamaguchi', step: 'pick', offers }, { currentTurn: 'opp' });
+  expect(board().interactive).toBe(false);
+  expect(waiting.querySelector('button[data-action=swap2Choose]')).toBeNull();
+  expect(waiting.textContent).toContain('game.rx_wait_pick');
+});
