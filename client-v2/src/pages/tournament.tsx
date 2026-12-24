@@ -1625,11 +1625,16 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
               }
             }
 
-            // The rest of the road (not double elimination): the round still to be paired, then how the event ends.
+            // The round still to be paired (not double elimination).
             const onTheRoad = tour.status === 'active' && !myEnt!.withdrawn && tour.format !== 'double_elim';
             const curRound = tour.format === 'round_robin' ? (tour.currentRoundIndex || 0) + 1 : (tour.currentRoundIndex || 1);
             const waitRound = onTheRoad && !hasOpen && tour.totalRounds && curRound < tour.totalRounds ? curRound : null;
-            const endText = !onTheRoad ? ''
+            // The end of the road, at most one row, in v1's order.
+            const endText = myEnt!.withdrawn ? t('tdetail.withdrawn_self')
+              : tour.status === 'completed' && myEnt!.finalRank ? (myEnt!.finalRank === 1 ? t('tdetail.cross_table_champion') : t('tdetail.final_rank', { n: myEnt!.finalRank }))
+              : tour.format === 'double_elim' && l >= 2 ? t('tdetail.eliminated')
+              : tour.status !== 'active' ? ''
+              : tour.format === 'double_elim' ? (myPairingsList.some((p) => /^GF/.test(p.bracketMatchId || '')) ? '' : t('tdetail.bracket_grand_final'))
               : openRR ? t('tdetail.step_rr_open_end')
               : tour.totalRounds ? t('tdetail.step_last_round', { n: tour.totalRounds }) : '';
 
@@ -1679,7 +1684,7 @@ function TournamentDetailView({ tournamentId }: { tournamentId: string }) {
                     </li>
                   )}
                   {endText && (
-                    <li class="is-end">
+                    <li class={tour.status === 'completed' ? 'is-end is-done' : 'is-end'}>
                       <span class="tm4-node"><Icon name="ph-regular-trophy" /></span>
                       <div class="tm4-step"><b class="tm4-step__main">{endText}</b></div>
                     </li>
