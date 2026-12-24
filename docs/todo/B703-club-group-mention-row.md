@@ -1,5 +1,5 @@
 # B703 — Club chat: @all / @officers does not mark the message row
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — a non-empty `mentioned` marks the row; guards in club-guards.test.tsx.
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
