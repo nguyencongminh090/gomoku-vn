@@ -451,8 +451,9 @@ function Requests({ club, act, base, setMsg }: { club: ClubData; act: Act; base:
         )) : <p class="pnote">{t('clubs.no_pending')}</p>}
       </div>
       <h3 class="cl-h3">{t('clubs.invite_title')}</h3>
+      {/* A pick moves focus here; a held Enter must not then submit by auto-repeat (#717). */}
       <form id="cb-invite-form" class="cb-inline" onSubmit={invite}>
-        <input ref={field} id="cb-invite-name" type="text" maxLength={40} required autoComplete="off" placeholder={t('clubs.invite_ph')} aria-label={t('clubs.invite_ph')} value={name} onInput={(e) => { setName(e.currentTarget.value); setQuery(e.currentTarget.value); setErr(''); }} />
+        <input ref={field} id="cb-invite-name" type="text" maxLength={40} required autoComplete="off" placeholder={t('clubs.invite_ph')} aria-label={t('clubs.invite_ph')} value={name} onInput={(e) => { setName(e.currentTarget.value); setQuery(e.currentTarget.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }} />
         <Button type="submit">{t('clubs.invite_btn')}</Button>
       </form>
       <p id="cb-invite-msg" class="pnote" role="status">{err}</p>

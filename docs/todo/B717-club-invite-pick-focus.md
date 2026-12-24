@@ -1,5 +1,5 @@
 # B717 — Club invite: picking a suggestion loses the focus
-**Status:** ✅ FIXED 2026-12-24 — a pick focuses the field. Checked in Chromium at 1280x800 and 375x667 (click or tap, Enter, Space); not on a phone or Safari.
+**Status:** ✅ FIXED 2026-12-24 — a pick focuses the field; a held Enter no longer submits it. Checked in Chromium at 1280x800 and 375x667 (click or tap, Enter, Space, held Enter); not on a phone or Safari.
 **Area:** client-v2/src/pages/club.tsx (`Requests`)
 **From:** agent note on #709, 2026-12-24   **Depends:** —
 

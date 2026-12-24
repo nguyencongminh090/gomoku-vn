@@ -11,3 +11,6 @@ event, so it starts no search (#709). Branch `fix/717-club-invite-focus` off dev
 New test `#717` in `client-v2/tests/club-guards.test.tsx`: pick from the focused button, focus in the field, no list, one
 request, again 1000 ms later. Failed before on the focus assertion (1 failed, 110 passed); after: 111 passed, also alone
 with `-t`. client-v2 build passes. No browser check: pick by Enter (must not also submit the form), Space and touch at 375 px.
+## Follow-up (browser pass)
+Holding Enter on a suggestion picked it and then, by auto-repeat in the now-focused field, sent the invite (1 POST at 1280 and
+375 px). The field now cancels a repeated Enter keydown; a fresh Enter still submits. Test failed before, passes after.

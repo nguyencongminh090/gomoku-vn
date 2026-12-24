@@ -403,6 +403,13 @@ describe('club page', () => {
       settled();
     });
 
+    // A held Enter picks the suggestion, then auto-repeats in the now-focused field, which would submit the form.
+    test('#717: an auto-repeated Enter in the field does not submit, a fresh one still may', async () => {
+      await boot();
+      const enter = (repeat: boolean) => new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      expect([true, false].map((repeat) => !$('#cb-invite-name').dispatchEvent(enter(repeat)))).toEqual([true, false]);
+    });
+
     test('a pick cancels the search still waiting on the debounce', async () => {
       await boot();
       await fill('#cb-invite-name', 'Ng');
