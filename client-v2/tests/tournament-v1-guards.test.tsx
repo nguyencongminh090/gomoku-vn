@@ -1194,17 +1194,85 @@ describe('tournament list', () => {
   });
 
   // #694: v1 held the undo window while the pointer or focus was on the toast (WCAG 2.2.1).
-  test.fails('the undo toast waits while the pointer is on it', async () => {
+  // Registers 'a' and lets the server's answer show the toast, with fake timers running from before it appears.
+  const toastUp = async (input?: 'keydown' | 'pointerdown') => {
     await openList([L('a')]);
+    // A pointer user may have used the keyboard earlier: the later pointerdown is what counts.
+    if (input) register('a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    if (input === 'pointerdown') register('a')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     await registerClick('a');
     vi.useFakeTimers();
     h.fire('tournament:list_patch', { upserts: [L('a', { entryUserIds: ['u1'] })], removed: [] });
-    await vi.advanceTimersByTimeAsync(20);
-    for (const type of ['pointerenter', 'mouseenter', 'pointerover']) toast()!.dispatchEvent(new MouseEvent(type, { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(8_000);
-    const shown = !!toast();
-    vi.useRealTimers();
-    expect(shown).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const point = (type: 'pointerenter' | 'pointerleave') => toast()!.dispatchEvent(new MouseEvent(type));
+  const undoBtn = () => toast()!.querySelector('button')!;
+
+  test('the undo toast waits while the pointer is on it', async () => {
+    await toastUp();
+    await tick(2_900); // ~3 s shown, ~2 s left
+    point('pointerenter');
+    await tick(8_000);
+    expect(toast()).not.toBeNull();
+    point('pointerleave');
+    await tick(1_800);
+    expect(toast()).not.toBeNull();
+    await tick(300);
+    expect(toast()).toBeNull();
+  });
+
+  test('#694: the undo toast waits while keyboard focus is in it', async () => {
+    await toastUp();
+    undoBtn().focus();
+    await tick(8_000);
+    expect(toast()).not.toBeNull();
+    undoBtn().blur();
+    await tick(5_100);
+    expect(toast()).toBeNull();
+  });
+
+  test.each(['pointer', 'focus'])('#694: with pointer and focus on the toast, the %s leaving first keeps it open', async (first) => {
+    await toastUp();
+    point('pointerenter');
+    undoBtn().focus();
+    const leave = { pointer: () => point('pointerleave'), focus: () => undoBtn().blur() };
+    leave[first as 'pointer' | 'focus']();
+    await tick(8_000);
+    expect(toast()).not.toBeNull();
+    leave[first === 'pointer' ? 'focus' : 'pointer']();
+    await tick(5_100);
+    expect(toast()).toBeNull();
+  });
+
+  test('#694: clicking Undo with the pointer on the toast does not hold the next toast open', async () => {
+    await toastUp();
+    point('pointerenter');
+    undoBtn().click();
+    await tick(100);
+    h.fire('tournament:list_patch', { upserts: [L('a')], removed: [] });
+    await tick(100);
+    expect(toast()!.textContent).toBe(t('tournaments.toast_unregistered', { name: 'Cup a' }));
+    await tick(5_100);
+    expect(toast()).toBeNull();
+  });
+
+  test('#694: after a keyboard registration focus moves to Undo, and after undo back to the register button', async () => {
+    await toastUp('keydown');
+    expect(document.activeElement).toBe(undoBtn());
+    await tick(8_000);
+    undoBtn().click();
+    await tick(100);
+    h.fire('tournament:list_patch', { upserts: [L('a')], removed: [] });
+    await tick(100);
+    expect(document.activeElement).toBe(register('a'));
+  });
+
+  test('#694: a mouse or touch registration leaves focus alone', async () => {
+    await toastUp('pointerdown');
+    expect(document.activeElement).not.toBe(undoBtn());
+    await tick(5_100);
+    expect(toast()).toBeNull();
   });
 
   test('#561: registering for an auto-queue event asks first; a scheduled one does not', async () => {

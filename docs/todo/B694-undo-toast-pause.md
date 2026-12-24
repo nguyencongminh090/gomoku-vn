@@ -1,5 +1,5 @@
 # B694 — Tournament undo toast does not wait for pointer or keyboard focus
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (pause on hover/focus, keyboard focus to Undo and back; no real-browser pass)
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

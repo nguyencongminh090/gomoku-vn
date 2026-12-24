@@ -96,11 +96,65 @@ function TournamentListView() {
     pendingTimerRef.current = setTimeout(() => { if (pendingRef.current.size) setPending(new Map()); }, 10_000);
   };
 
-  const showUndoToast = (text: string, undoId: string | null) => {
+  // #694: the 5 s undo window pauses while the pointer or focus is on the toast (WCAG 2.2.1), and a
+  // keyboard registration moves focus to Undo, then back to the row after undo (WCAG 2.4.3).
+  // Refs only: the socket handlers keep the closures of the render that subscribed them.
+  const toastRef = useRef<HTMLDivElement>(null);
+  const toastLeftRef = useRef(0);
+  const toastStartedRef = useRef(0);
+  const toastHoverRef = useRef(false);
+  const keyboardRef = useRef(false);
+  const focusAfterRef = useRef<'undo' | { id: string } | null>(null);
+
+  const stopToastTimer = () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ text, undoId });
-    toastTimerRef.current = setTimeout(() => setToast(null), 5000);
+    toastTimerRef.current = null;
   };
+  const hideToast = () => {
+    stopToastTimer();
+    toastHoverRef.current = false; // a removed element gets no pointerleave
+    setToast(null);
+  };
+  const pauseToast = () => {
+    if (!toastTimerRef.current) return;
+    stopToastTimer();
+    toastLeftRef.current = Math.max(1000, toastLeftRef.current - (Date.now() - toastStartedRef.current));
+  };
+  const resumeToast = () => {
+    const el = toastRef.current;
+    if (!el || toastTimerRef.current || toastHoverRef.current || el.contains(document.activeElement)) return;
+    toastStartedRef.current = Date.now();
+    toastTimerRef.current = setTimeout(hideToast, toastLeftRef.current);
+  };
+
+  const showUndoToast = (text: string, undoId: string | null) => {
+    stopToastTimer();
+    toastLeftRef.current = 5000;
+    setToast({ text, undoId }); // the layout effect below starts the timer
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') keyboardRef.current = true; };
+    const onPointer = () => { keyboardRef.current = false; };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const want = focusAfterRef.current;
+    focusAfterRef.current = null;
+    if (want === 'undo') {
+      toastRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    } else if (want) {
+      const row = Array.from(document.querySelectorAll<HTMLElement>('.tm4-item')).find((n) => n.dataset.tournamentId === want.id);
+      (row?.querySelector<HTMLElement>('[data-action="register"]') ?? row?.querySelector<HTMLElement>('.tm4-item__link'))?.focus({ preventScroll: true });
+    }
+    resumeToast(); // after the focus move, so a focused Undo holds the toast
+  }, [toast, list]);
 
   useEffect(() => {
     try {
@@ -109,7 +163,7 @@ function TournamentListView() {
       if (slug) { setClubSlug(slug); setCreateOpen(true); }
     } catch { /* ignore */ }
     return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      stopToastTimer();
       if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
     };
   }, []);
@@ -144,9 +198,11 @@ function TournamentListView() {
           if (act === 'register' && entered) {
             cur.delete(id); changed = true;
             showUndoToast(t('tournaments.toast_registered', { name: item.name }), id);
+            if (keyboardRef.current) focusAfterRef.current = 'undo';
           } else if (act === 'unregister' && !entered) {
             cur.delete(id); changed = true;
             showUndoToast(t('tournaments.toast_unregistered', { name: item.name }), null);
+            if (keyboardRef.current) focusAfterRef.current = { id };
           }
         }
         if (changed) setPending(cur);
@@ -225,7 +281,7 @@ function TournamentListView() {
   };
 
   const doUndoRegister = (tournamentId: string) => {
-    setToast(null);
+    hideToast();
     const next = new Map(pending);
     next.set(tournamentId, 'unregister');
     setPending(next);
@@ -456,7 +512,16 @@ function TournamentListView() {
       )}
 
       {toast && (
-        <div class="v2-tourn-toast" role="status" aria-live="polite">
+        <div
+          class="v2-tourn-toast"
+          role="status"
+          aria-live="polite"
+          ref={toastRef}
+          onPointerEnter={() => { toastHoverRef.current = true; pauseToast(); }}
+          onPointerLeave={() => { toastHoverRef.current = false; resumeToast(); }}
+          onFocusIn={pauseToast}
+          onFocusOut={() => { setTimeout(resumeToast, 0); }}
+        >
           <span>{toast.text}</span>
           {toast.undoId && <button type="button" onClick={() => doUndoRegister(toast.undoId!)}>{t('tournaments.undo')}</button>}
         </div>
