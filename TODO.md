@@ -21,7 +21,6 @@ in the detail file / fix-log).
 - **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
 - **#676.** `home.test` "Create room modal…" fails under full-suite load `[Model: Sonnet]` — [detail](docs/todo/B676-home-create-modal-test-flaky.md)
 - **#679.** Rooms "Xem thêm" stays disabled after a tab switch `[Model: Sonnet]` — [detail](docs/todo/B679-rooms-load-more-stuck.md)
-- **#682.** Online count drops to 0 on a non-numeric total `[Model: Sonnet]` — [detail](docs/todo/B682-online-count-non-numeric.md)
 - **#683.** Room entry overlay lost the slow-network hint and the fade-out `[Model: Sonnet]` — [detail](docs/todo/B683-entry-overlay-slow-hint.md)
 - **#684.** v2 does not preload the Nunito font `[Model: Sonnet]` — [detail](docs/todo/B684-nunito-preload.md)
 - **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)

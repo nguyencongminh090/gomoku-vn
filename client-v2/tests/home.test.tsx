@@ -511,8 +511,7 @@ describe('#656 phone rooms lobby', () => {
       expect(count()).toBe('0');
     });
 
-    // #682: a non-numeric total turns the count into 0.
-    test.fails('a total that is not a number is ignored', async () => {
+    test('a total that is not a number is ignored', async () => {
       await open();
       h.fire('lobby:online_users', people(2));
       patch({ joined: [], left: [], total: 'x' });
