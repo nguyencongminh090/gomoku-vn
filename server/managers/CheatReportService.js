@@ -54,12 +54,12 @@ function report(userId, gameId, { side, reason } = {}) {
   })();
 }
 
-/** Open reports, oldest first, with the game summary and the accused's history. Staff only. */
+/** Open reports, oldest first (rowid = filing order within one millisecond, ids are random: #718), with the game summary and the accused's history. Staff only. */
 function openReports(staffId, { page } = {}) {
   requireStaff(staffId);
   const pg = Math.max(1, parseInt(page, 10) || 1);
   const total = db().prepare('SELECT COUNT(*) AS n FROM game_reports WHERE resolved_at IS NULL').get().n;
-  const rows = db().prepare('SELECT * FROM game_reports WHERE resolved_at IS NULL ORDER BY created_at, id LIMIT ? OFFSET ?').all(PAGE, (pg - 1) * PAGE);
+  const rows = db().prepare('SELECT * FROM game_reports WHERE resolved_at IS NULL ORDER BY created_at, rowid LIMIT ? OFFSET ?').all(PAGE, (pg - 1) * PAGE);
   const user = db().prepare('SELECT id, username, display_name FROM users WHERE id = ?');
   const game = db().prepare('SELECT id, black_player_name, white_player_name, black_player_id, white_player_id, winner, reason, ended_at FROM games WHERE id = ?');
   const count = db().prepare('SELECT COUNT(DISTINCT game_id) AS n FROM game_reports WHERE accused_id = ? AND resolved_at IS NULL');

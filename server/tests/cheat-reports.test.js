@@ -127,6 +127,13 @@ describe('staff queue', () => {
     expect(JSON.stringify(r.body)).not.toContain('reporter_id');
     expect(r.body.reports[0].reporter).toEqual({ displayName: 'CAROL' });
   });
+  it('reports of the same millisecond keep the order they were filed in (#718)', async () => {
+    await rep('g1', 'carol', { side: 'WHITE', reason: 'first' });
+    await rep('g1', 'dave', { side: 'WHITE', reason: 'second' });
+    // Same time, and ids that sort the other way round (real ones are random UUIDs).
+    db.prepare("UPDATE game_reports SET created_at = ?, id = CASE reason WHEN 'first' THEN 'z' ELSE 'a' END").run(NOW);
+    expect((await open()).body.reports.map((r) => r.reason)).toEqual(['first', 'second']);
+  });
   it('dismiss closes every open report on that game+accused and logs no edge', async () => {
     await rep('g1', 'carol', { side: 'WHITE', reason: 'r1' });
     await rep('g1', 'dave', { side: 'WHITE', reason: 'r2' });
