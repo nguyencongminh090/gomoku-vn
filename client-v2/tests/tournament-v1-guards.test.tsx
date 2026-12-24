@@ -1165,15 +1165,32 @@ describe('tournament list', () => {
     vi.useRealTimers();
   });
 
-  // #693: v1 gave the button back after 10 s of silence. Turn into `test` with the fix.
-  test.fails('a register nobody answers gives the button back within 10 s', async () => {
+  // #693: v1 gave the button back after 10 s of silence.
+  test('a register nobody answers gives the button back within 10 s', async () => {
     await openList([L('a')]);
     vi.useFakeTimers();
     register('a')!.click();
-    await vi.advanceTimersByTimeAsync(10_100);
+    await vi.advanceTimersByTimeAsync(9_900);
+    expect(register('a')!.getAttribute('aria-disabled')).toBe('true');
+    await vi.advanceTimersByTimeAsync(200);
     const busy = register('a')!.hasAttribute('aria-disabled');
     vi.useRealTimers();
     expect(busy).toBe(false);
+  });
+
+  test('#693: an undo nobody answers is forgotten after 10 s, so a later patch does not announce it', async () => {
+    await openList([L('a')]);
+    await registerClick('a');
+    h.fire('tournament:list_patch', { upserts: [L('a', { entryUserIds: ['u1'] })], removed: [] });
+    await flush();
+    vi.useFakeTimers();
+    toast()!.querySelector('button')!.click();
+    await vi.advanceTimersByTimeAsync(10_100);
+    h.fire('tournament:list_patch', { upserts: [L('a')], removed: [] });
+    await vi.advanceTimersByTimeAsync(100);
+    const shown = toast()?.textContent ?? null;
+    vi.useRealTimers();
+    expect(shown).toBeNull();
   });
 
   // #694: v1 held the undo window while the pointer or focus was on the toast (WCAG 2.2.1).

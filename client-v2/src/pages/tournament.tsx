@@ -89,6 +89,13 @@ function TournamentListView() {
   pendingRef.current = pending;
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // #693: no answer within 10 s (dropped socket): give the button back rather than stay busy forever.
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const armPendingTimeout = () => {
+    if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+    pendingTimerRef.current = setTimeout(() => { if (pendingRef.current.size) setPending(new Map()); }, 10_000);
+  };
+
   const showUndoToast = (text: string, undoId: string | null) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ text, undoId });
@@ -101,7 +108,10 @@ function TournamentListView() {
       sessionStorage.removeItem('gvn_club_tournament');
       if (slug) { setClubSlug(slug); setCreateOpen(true); }
     } catch { /* ignore */ }
-    return () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); };
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+    };
   }, []);
 
   const loadMyMatches = () => {
@@ -211,6 +221,7 @@ function TournamentListView() {
     next.set(x.tournamentId, 'register');
     setPending(next);
     getClient()?.emit('tournament:register', { tournamentId: x.tournamentId });
+    armPendingTimeout();
   };
 
   const doUndoRegister = (tournamentId: string) => {
@@ -219,6 +230,7 @@ function TournamentListView() {
     next.set(tournamentId, 'unregister');
     setPending(next);
     getClient()?.emit('tournament:unregister', { tournamentId });
+    armPendingTimeout();
   };
 
   const doCreate = (payload: CreateTournamentPayload) => {
