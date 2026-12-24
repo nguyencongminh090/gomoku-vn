@@ -1,3 +1,4 @@
+- ✅ **#700.** Club poll sheet lost the v1 editing and validation `[Model: Sonnet]` — [detail](docs/todo/B700-club-poll-sheet.md)
 - ✅ **#698.** Challenge does not show the Elo stake or its other terms `[Model: Sonnet]` — [detail](docs/todo/B698-challenge-terms.md)
 - ✅ **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
 - ✅ **#697.** Room invite on the social notifications view has no Accept / Decline `[Model: Sonnet]` — [detail](docs/todo/B697-social-invite-actions.md)

@@ -5,13 +5,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ActionSheet, Menu, Quote, Sheet, Tools, actionsFor, coarse, copyText, shut, useHold } from './club-msg-actions';
+import { PollSheet } from './club-poll-sheet';
 import type { ClubData, Msg, Person, Poll } from './club-util';
 import { P, dayKey, dayLabel, decode, fmtWhen, ic } from './club-util';
 import { lang, t } from './i18n';
 import { profilePath } from './router';
 import { Avatar, Button, Link } from './ui';
 
-export type Act = (method: string, path: string, body?: unknown, confirmKey?: string) => Promise<Record<string, any> | null>;
+export type Act = (method: string, path: string, body?: unknown, confirmKey?: string, onError?: (text: string) => void) => Promise<Record<string, any> | null>;
 
 const CHAT_POLL_MS = 8000;
 const CHAT_PAGE = 50;
@@ -192,9 +193,8 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState<Msg | null>(null);
-  const [pollOpen, setPollOpen] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [options, setOptions] = useState(['', '']);
+  const [poll, setPoll] = useState<{ arg: string; opener: HTMLElement | null } | null>(null);
+  const pollBox = useRef<HTMLDialogElement>(null);
   const [delMsg, setDelMsg] = useState<Msg | null>(null);
   const [report, setReport] = useState<Msg | null>(null);
   const [why, setWhy] = useState('abuse');
@@ -354,7 +354,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     const arg = (m?.[2] ?? '').trim();
     if (command?.kind === 'help') { setText('/'); refreshHints('/', 1); return; }
     if (command?.kind === 'calendar' && !arg && set.cmdCalendar) { setText(''); onEvents(); return; }
-    if (command?.kind === 'poll' && set.cmdPoll) { setQuestion(arg); setOptions(['', '']); setPollOpen(true); setText(''); return; }
+    if (command?.kind === 'poll' && set.cmdPoll) { setPoll({ arg, opener: input.current }); setText(''); return; }
     if (command?.kind === 'calendar' && P.isStaff(club.myRole) && set.cmdCalendar) {
       const draft = P.parseEventArg(arg);
       setText('');
@@ -371,12 +371,15 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     if (sent.kind === 'event') { await load(); onEvents(); return; }
     await fetchChat('newer');
   };
-  const sendPoll = async (e: Event) => {
-    e.preventDefault();
-    if (!(await act('POST', '/polls', { question, options }))) return;
-    setPollOpen(false);
+  const publishPoll = async (question: string, options: string[]) => {
+    let error = '';
+    if (!(await act('POST', '/polls', { question, options }, undefined, (text) => { error = text; }))) return error;
+    shut(pollBox.current);
+    setPoll(null);
+    poll?.opener?.focus();
     stick.current = true;
     await fetchChat('newer');
+    return '';
   };
   const rowOf = (id: number) => log.current?.querySelector<HTMLElement>(`.cb-chat__msg[data-id="${id}"]`);
   const focusMore = (id: number) => rowOf(id)?.querySelector<HTMLElement>('.cb-tools__more')?.focus();
@@ -480,23 +483,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
           <div id="cb-chat-log" ref={log} class="cl-log" role="log" aria-live="polite">{rows}</div>
           {loaded && !msgs.length && <p id="cb-chat-empty" class="pnote cl-empty">{t('clubs.chat_empty')}</p>}
         </div>
-        {pollOpen && (
-          <form id="cb-poll-form" class="ppanel pform" onSubmit={sendPoll}>
-            <h3 class="ph2">{t('clubs.poll_sheet_title')}</h3>
-            <label for="cb-question">{t('clubs.question')}</label>
-            <input id="cb-question" maxLength={140} autoComplete="off" value={question} onInput={(e) => setQuestion(e.currentTarget.value)} />
-            <span class="pform__label">{t('clubs.options')}</span>
-            {options.map((o, i) => <input key={i} aria-label={`${t('clubs.options')} ${i + 1}`} maxLength={50} autoComplete="off" value={o} onInput={(e) => setOptions(options.map((x, j) => (j === i ? e.currentTarget.value : x)))} />)}
-            {options.length < 6 && <Button small id="cb-add-option" onClick={() => setOptions([...options, ''])}>{t('clubs.add_option')}</Button>}
-            <div class="cb-preview" id="cb-poll-preview">
-              <span class="cb-preview__label">{t('clubs.preview')}</span>
-              <div class="cb-poll"><div class="cb-poll__q cb-chat__text">{question || '…'}</div>
-                <div class="cb-poll__opts">{options.filter((o) => o.trim()).map((o, i) => <button key={i} type="button" class="cb-poll__opt" disabled style={{ '--pct': '0%' }}><span class="cb-poll__label">{o}</span><span class="cb-poll__n">{t('clubs.poll_votes', { n: 0 })}</span></button>)}</div></div>
-            </div>
-            <p class="cb-warn">{t('clubs.poll_note')}</p>
-            <div class="pform__row"><Button type="submit" variant="primary">{t('clubs.publish_poll')}</Button><Button id="cb-poll-cancel" onClick={() => setPollOpen(false)}>{t('clubs.cancel_draft')}</Button></div>
-          </form>
-        )}
+        {poll && <PollSheet arg={poll.arg} box={pollBox} onPublish={publishPoll} onDismiss={() => { setPoll(null); poll.opener?.focus(); }} />}
         {delMsg && (
           <Sheet key={delMsg.id} id="cb-dlg-delete" labelledBy="cb-dlg-delete-h" box={delBox} focus="#cb-dlg-delete-cancel" onDismiss={() => { setDelMsg(null); focusMore(delMsg.id); }}>
             <div class="cb-sheet__in">
@@ -546,7 +533,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
               placeholder={t('clubs.chat_placeholder')} aria-label={t('clubs.chat_placeholder')} value={text}
               onInput={(e) => { setText(e.currentTarget.value); setMsg(''); setHint(0); refreshHints(e.currentTarget.value, e.currentTarget.selectionStart ?? e.currentTarget.value.length); }}
               onKeyDown={onKey} onBlur={() => setHints([])} />
-            {set.cmdPoll && !editing && <button type="button" class="cl-ib" id="cb-poll-new" aria-label={t('clubs.new_poll')} title={t('clubs.new_poll')} onClick={() => { setQuestion(''); setOptions(['', '']); setPollOpen(true); }}>{ic('check-square')}</button>}
+            {set.cmdPoll && !editing && <button type="button" class="cl-ib" id="cb-poll-new" aria-label={t('clubs.new_poll')} title={t('clubs.new_poll')} onClick={(e) => setPoll({ arg: '', opener: e.currentTarget })}>{ic('check-square')}</button>}
             <button type="submit" class="cl-send" id="cb-chat-send" aria-label={t(editing ? 'clubs.edit_save' : 'clubs.chat_send')} title={t(editing ? 'clubs.edit_save' : 'clubs.chat_send')}>{ic(editing ? 'check' : 'paper-plane-tilt')}</button>
           </div>
         </form>
