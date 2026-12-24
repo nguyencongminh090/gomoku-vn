@@ -669,13 +669,41 @@ describe('double elimination and swiss pagers', () => {
     expect(cols().indexOf(on())).toBe(5);
   });
 
-  // #688: v2's tabs have roving tabIndex but no arrow-key handler.
-  test.fails('arrow keys move between the bracket tabs', async () => {
+  // #688: v1 wrapped at the ends, moved focus with the selection, and left other keys alone.
+  const press = async (target: Element, key: string) => {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    await flush();
+    return ev.defaultPrevented;
+  };
+  const expectOnlyTab = (k: string) => {
+    const tab = el(`[data-br-tab=${k}]`)!;
+    expect(all('[data-br-tab][aria-selected=true]')).toEqual([tab]);
+    expect(all('[data-br-tab]').filter((b) => b.tabIndex === 0)).toEqual([tab]);
+    expect(el(`[data-br-pane=${k}]`)!.hidden).toBe(false);
+  };
+
+  test('arrow keys move between the bracket tabs', async () => {
     await open('u1');
     await detail(de(), []);
-    el('[data-br-tab=w]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    await flush();
-    expect(el('[data-br-tab=f]')!.getAttribute('aria-selected')).toBe('true');
+    el('[data-br-tab=w]')!.focus();
+    for (const [key, k] of [['ArrowRight', 'l'], ['ArrowLeft', 'w'], ['ArrowLeft', 'f'], ['ArrowRight', 'w']] as const) {
+      expect(await press(document.activeElement!, key)).toBe(true);
+      expect(document.activeElement).toBe(el(`[data-br-tab=${k}]`));
+      expectOnlyTab(k);
+    }
+  });
+
+  test('the bracket tabs do not swallow other keys', async () => {
+    await open('u1');
+    await detail(de(), []);
+    const tab = el('[data-br-tab=w]')!;
+    tab.focus();
+    for (const key of ['Tab', 'Enter', ' ', 'Home', 'End', 'ArrowUp', 'ArrowDown']) {
+      expect(await press(tab, key)).toBe(false);
+      expectOnlyTab('w');
+    }
+    expect(await press(tab, 'ArrowRight')).toBe(true);
   });
 });
 

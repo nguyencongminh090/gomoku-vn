@@ -1,3 +1,4 @@
+- ✅ **#688.** Bracket tabs ignore arrow keys `[Model: Sonnet]` — [detail](docs/todo/B688-bracket-tab-arrows.md)
 - ✅ **#703.** Club chat: @all / @officers does not mark the message row `[Model: Sonnet]` — [detail](docs/todo/B703-club-group-mention-row.md)
 - ✅ **#704.** Tab title keeps the old language after a language switch `[Model: Sonnet]` — [detail](docs/todo/B704-title-language-switch.md)
 - ✅ **#701.** Club poll: a late tick repaints over my vote `[Model: Sonnet]` — [detail](docs/todo/B701-club-poll-stale-tick.md)

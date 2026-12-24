@@ -1,5 +1,5 @@
 # B688 — Bracket tabs ignore arrow keys
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (arrow keys wrap and move focus; not checked in a real browser)
 **Area:** client-v2/src/tournament-bracket.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

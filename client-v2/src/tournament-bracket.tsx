@@ -358,6 +358,17 @@ function DoubleElimView({ tour, pairings, me, entryName, onOpenMatch }: {
   })();
   const activeTab = tab && keys.includes(tab) ? tab : defaultTab;
 
+  // Left/Right wrap, and focus follows the selection. Other keys pass through.
+  const onTabKey = (e: KeyboardEvent) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const tabs = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const next = tabs[(tabs.indexOf(e.target as HTMLButtonElement) + d + tabs.length) % tabs.length]!;
+    setTab(next.dataset.brTab!);
+    next.focus();
+  };
+
   const defaultRoundOf = (cols: CanvasCol[]) => {
     const mine = cols.findIndex((c) => c.matches.some((m) => m.open && m.mine));
     if (mine >= 0) return mine;
@@ -370,7 +381,7 @@ function DoubleElimView({ tour, pairings, me, entryName, onOpenMatch }: {
       <Podium tour={tour} />
       <div class="bracket tm4-br">
         {panes.length > 1 && (
-          <div class="tm4-seg" role="tablist" aria-label={t('tdetail.sec_bracket')}>
+          <div class="tm4-seg" role="tablist" aria-label={t('tdetail.sec_bracket')} onKeyDown={onTabKey}>
             {panes.map(([k, label]) => (
               <button key={k} type="button" role="tab" data-br-tab={k} aria-selected={k === activeTab ? 'true' : 'false'} tabIndex={k === activeTab ? 0 : -1} onClick={() => setTab(k)}>
                 {label}
