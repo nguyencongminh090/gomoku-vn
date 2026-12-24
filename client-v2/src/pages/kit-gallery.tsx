@@ -38,6 +38,7 @@ export function KitGallery() {
   const [retry, setRetry] = useState(false);
   const [on, setOn] = useState(true);
   const [chip, setChip] = useState(false);
+  const [style, setStyle] = useState('classic');
   const [seg, setSeg] = useState('x');
   const [name, setName] = useState('');
   const [fmt, setFmt] = useState('swiss');
@@ -64,7 +65,8 @@ export function KitGallery() {
       </Tile>
       <Tile icon="sliders-horizontal" title="Rows and controls" span="wide">
         <Row icon="speaker-high" label={<label for="lab-sound">Âm thanh</label>} hint="Nước đi và đồng hồ"><Switch id="lab-sound" label="Âm thanh" checked={on} onChange={setOn} /></Row>
-        <Row icon="circle-half" label="Đặt quân"><Seg label="Đặt quân" options={[['x', 'Một chạm'], ['y', 'Hai chạm']]} active={seg} onPick={setSeg} /></Row>
+        <Row icon="circle-half" label="Đặt quân"><Seg variant="outlined" label="Đặt quân" options={[['x', 'Một chạm'], ['y', 'Hai chạm']]} active={seg} onPick={setSeg} /></Row>
+        <Row icon="paint-brush" label="Kiểu quân"><Seg variant="outlined" label="Kiểu quân" options={[['classic', 'Thường'], ['bold', 'Đậm'], ['hand', 'Vẽ tay']]} active={style} onPick={setStyle} /></Row>
       </Tile>
       <Tile icon="pencil-simple" title="Form fields" span="wide">
         <form class="pform" onSubmit={(e) => e.preventDefault()}>

@@ -155,7 +155,7 @@
 
   function segment(options, activeValue, onPick) {
     const wrap = document.createElement('div');
-    wrap.className = 'gset-segment';
+    wrap.className = 'gset-segment seg-track';
     options.forEach(([value, label]) => {
       const btn = document.createElement('button');
       btn.type = 'button';

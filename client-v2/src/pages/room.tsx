@@ -463,7 +463,7 @@ function QuickLook() {
   const row = (label: string, options: Array<[string, string]>, active: string, onPick: (v: string) => void) => (
     <div class="setting-row">
       <span class="setting-label">{label}</span>
-      <Seg label={label} options={options} active={active} onPick={(v) => { onPick(v); bump((n) => n + 1); }} />
+      <Seg variant="track" label={label} options={options} active={active} onPick={(v) => { onPick(v); bump((n) => n + 1); }} />
     </div>
   );
   return (
