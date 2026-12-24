@@ -1,3 +1,4 @@
+- ✅ **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
 - ✅ **#706.** Club invite suggestions show no @username `[Model: Sonnet]` — [detail](docs/todo/B706-club-invite-suggestion-username.md)
 - ✅ **#700.** Club poll sheet lost the v1 editing and validation `[Model: Sonnet]` — [detail](docs/todo/B700-club-poll-sheet.md)
 - ✅ **#698.** Challenge does not show the Elo stake or its other terms `[Model: Sonnet]` — [detail](docs/todo/B698-challenge-terms.md)

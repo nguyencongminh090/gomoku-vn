@@ -281,11 +281,92 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
   );
 }
 
+const BACK_POS_KEY = 'gvn_back_pos';
+interface BackPos { side: 'l' | 'r'; y: number }
+
+/**
+ * v1 settings-page.js makeDraggable: the button may cover a control, so it can be dragged; on release it snaps to
+ * the nearest side edge and the place is kept for the session. A drag never counts as a click.
+ */
+function makeDraggable(btn: HTMLElement): () => void {
+  const M = 12, SIZE = 48;
+  const clampY = (y: number) => {
+    const top = (document.querySelector<HTMLElement>('.pnav')?.offsetHeight ?? 0) + M;
+    const bar = document.querySelector<HTMLElement>('.ptabbar')?.offsetHeight ?? 0; // 0 when hidden; it is fixed, so offsetParent can't tell
+    return Math.min(Math.max(y, top), Math.max(top, window.innerHeight - bar - SIZE - M));
+  };
+  const move = (x: number, y: number) => Object.assign(btn.style, { right: 'auto', bottom: 'auto', left: `${x}px`, top: `${clampY(y)}px` });
+  let pos: BackPos | null = null;
+  const place = () => { if (pos) move(pos.side === 'l' ? M : window.innerWidth - SIZE - M, pos.y); };
+  try {
+    const v = JSON.parse(sessionStorage.getItem(BACK_POS_KEY) ?? 'null') as BackPos | null;
+    if (v && (v.side === 'l' || v.side === 'r') && Number.isFinite(v.y)) pos = v;
+  } catch { /* blocked storage or a broken value */ }
+  place();
+
+  let start: { x: number; y: number; left: number; top: number; id: number } | null = null;
+  let moved = false;
+  const down = (e: PointerEvent) => {
+    if (e.button > 0 || e.isPrimary === false) return; // a second finger must not take over the drag
+    const r = btn.getBoundingClientRect();
+    start = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, id: e.pointerId };
+    moved = false;
+    btn.setPointerCapture?.(e.pointerId); // keep receiving moves when the pointer outruns the 48px button
+  };
+  const drag = (e: PointerEvent) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    moved = true;
+    btn.classList.add('is-dragging');
+    move(Math.min(Math.max(start.left + dx, 0), window.innerWidth - SIZE), start.top + dy);
+  };
+  const end = (e: PointerEvent) => {
+    if (!start || e.pointerId !== start.id) return;
+    start = null;
+    if (!moved) return;
+    if (e.type === 'pointercancel') moved = false; // no click follows
+    btn.classList.remove('is-dragging');
+    pos = { side: parseFloat(btn.style.left) + SIZE / 2 < window.innerWidth / 2 ? 'l' : 'r', y: parseFloat(btn.style.top) };
+    place();
+    try { sessionStorage.setItem(BACK_POS_KEY, JSON.stringify(pos)); } catch { /* blocked storage */ }
+  };
+  // Capture phase: runs before Link's own handler, which leaves a defaultPrevented click alone.
+  const click = (e: MouseEvent) => { if (moved) e.preventDefault(); moved = false; };
+  const key = () => { moved = false; }; // a drag that got no click must not swallow keyboard activation
+  const noNativeDrag = (e: Event) => e.preventDefault();
+
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointermove', drag);
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+  btn.addEventListener('click', click, true);
+  btn.addEventListener('keydown', key);
+  btn.addEventListener('dragstart', noNativeDrag);
+  window.addEventListener('resize', place);
+  return () => {
+    btn.removeEventListener('pointerdown', down);
+    btn.removeEventListener('pointermove', drag);
+    btn.removeEventListener('pointerup', end);
+    btn.removeEventListener('pointercancel', end);
+    btn.removeEventListener('click', click, true);
+    btn.removeEventListener('keydown', key);
+    btn.removeEventListener('dragstart', noNativeDrag);
+    window.removeEventListener('resize', place);
+  };
+}
+
 /** ?return=<room path>: a back-to-room button. Room paths only (no "//", scheme or backslash → no open redirect). */
 function BackToRoom() {
   const r = route.value.query.get('return');
-  if (!r || !ROOM_RETURN.test(r)) return null;
-  return <Link to={r} class="pset__back" aria-label={t('settings.back_room')}>{ic('arrow-left')}</Link>;
+  const shown = !!r && ROOM_RETURN.test(r);
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const btn = host.current?.firstElementChild as HTMLElement | null | undefined;
+    return btn ? makeDraggable(btn) : undefined;
+  }, [shown]);
+  if (!r || !shown) return null;
+  return <div ref={host} style={{ display: 'contents' }}><Link to={r} class="pset__back" aria-label={t('settings.back_room')}>{ic('arrow-left')}</Link></div>;
 }
 
 export function Settings() {
