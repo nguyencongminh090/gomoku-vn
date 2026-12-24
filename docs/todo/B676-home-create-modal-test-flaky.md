@@ -1,5 +1,5 @@
 # B676 — home.test "Create room modal…" fails under load
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — effect scheduling in client-v2/tests/setup.ts, see fix-log
 **Area:** client-v2/tests/home.test.tsx
 **From:** #672 gate runs, 2026-12-22   **Depends:** —
 
