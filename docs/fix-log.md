@@ -604,3 +604,4 @@
 | 2026-12-24 15:23 | #694 the tournament undo toast waits while pointer or focus is on it; a keyboard registration focuses Undo | [detail](fix-log/2026-12-24-694-undo-toast-pause.md) |
 | 2026-12-24 15:20 | #676 client-v2 tests run Preact effects as a microtask, so a slow render cannot lose to flush() (home create modal flake) | [detail](fix-log/2026-12-24-676-home-create-modal-flaky.md) |
 | 2026-12-24 15:26 | #687 tournament games pager collapses long runs into a gap and names its previous / next buttons | [detail](fix-log/2026-12-24-687-games-pagination.md) |
+| 2026-12-24 15:28 | #679 "Xem thêm" on the rooms page works again after a rule tab switch while a page was loading | [detail](fix-log/2026-12-24-679-rooms-load-more-stuck.md) |

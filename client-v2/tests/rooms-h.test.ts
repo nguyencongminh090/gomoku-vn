@@ -205,10 +205,23 @@ describe('#382 "Xem thêm" + server-side sort', () => {
     expect($('rooms-n-playing').textContent).toBe('4');
   });
 
-  // #679: the early return for a stale reply never clears `moreBusy`. Turn into `it` with the fix.
-  it.fails('"Xem thêm" works again on the new tab after a dropped reply', () => {
+  it('"Xem thêm" works again on the new tab after a dropped reply', () => {
     staleMore().cb(null, { rooms: [], matched: 0, stats: stats() });
     client.fire('lobby:update', { stats: stats({ rooms: 40 }), rooms: [room('#C', { winningRule: 'caro' })] });
+    expect($('rooms-more').disabled).toBe(false);
+  });
+
+  it('#679: a tab switch while a page is loading frees the button; the old reply does not unlock the new request', () => {
+    const stale = staleMore();
+    client.fire('lobby:update', { stats: stats({ rooms: 40 }), rooms: [room('#C', { winningRule: 'caro' })] });
+    expect($('rooms-more').disabled).toBe(false);
+    $('rooms-more').click();
+    const fresh = client.acks.at(-1);
+    expect(fresh).toMatchObject({ ev: 'lobby:rooms_query', data: { rule: 'caro', offset: 1 } });
+    stale.cb(null, { rooms: [], matched: 0, stats: stats() });
+    expect($('rooms-more').disabled).toBe(true);
+    fresh.cb(null, { rooms: [room('#D', { winningRule: 'caro' })], matched: 40, stats: stats({ rooms: 40 }) });
+    expect(cards()).toEqual(['#C', '#D']);
     expect($('rooms-more').disabled).toBe(false);
   });
 });

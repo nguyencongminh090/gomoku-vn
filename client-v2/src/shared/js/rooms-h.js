@@ -147,7 +147,7 @@
       if (ruleChanged) {
         rule = id;
         try { if (storage) storage.setItem(RULE_KEY, rule); } catch (e) { /* private mode */ }
-        rooms = new Map(); querySeq++; awaiting = true;
+        rooms = new Map(); querySeq++; awaiting = true; moreBusy = false; // #679: the dropped reply will not clear it
         roster.users = []; roster.extra = false; roster.seq++; previewSeq++; peopleVer++;
       }
       renderTabs();

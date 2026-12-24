@@ -1,5 +1,5 @@
 # B679 — Rooms "Xem thêm" stays disabled after a tab switch
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (selectTab clears moreBusy; 2 tests in client-v2/tests/rooms-h.test.ts)
 **Area:** client-v2/src/shared/js/rooms-h.js
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
