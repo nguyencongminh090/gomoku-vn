@@ -1,5 +1,5 @@
 # B682 — Online count drops to 0 on a non-numeric total
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — on fix/682-online-count-nan; test in client-v2/tests/home.test.tsx
 **Area:** client-v2/src/pages/home.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

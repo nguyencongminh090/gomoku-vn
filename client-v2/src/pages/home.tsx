@@ -284,7 +284,7 @@ export function Home() {
       const onLive = (live: HomeLiveGame[]) => setHomeData((d) => ({ ...(d ?? {}), live: Array.isArray(live) ? live : [] }));
       let online: ((n: number) => void) | null = null;
       const onlineIds = new Set<string>();
-      const report = (total?: number) => online?.(Math.max(onlineIds.size, total ?? 0));
+      const report = (total?: number) => online?.(Math.max(onlineIds.size, Number.isFinite(total) ? total! : 0));
       const onOnlineUsers = (users: OnlineUser[]) => { onlineIds.clear(); for (const u of users ?? []) onlineIds.add(u.userId); report(); };
       const onOnlinePatch = (patch: { joined?: OnlineUser[]; left?: string[]; total?: number } | null) => {
         for (const id of patch?.left ?? []) onlineIds.delete(id);
