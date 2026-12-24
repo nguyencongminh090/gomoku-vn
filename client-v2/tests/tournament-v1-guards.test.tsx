@@ -281,8 +281,8 @@ describe('organizer Start, register, withdraw and drop (#632, B241)', () => {
     }
   });
 
-  // #685: the Manage menu stays open on a tap outside it.
-  test.fails('the manage menu closes on a pointerdown outside it', async () => {
+  // #685: the Manage menu closes on a tap outside it.
+  test('the manage menu closes on a pointerdown outside it', async () => {
     await open('u2');
     await detail(T());
     await click('#btn-manage');

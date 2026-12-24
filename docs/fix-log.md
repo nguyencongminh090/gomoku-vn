@@ -598,3 +598,4 @@
 | 2026-12-24 13:42 | #683 room entry overlay shows the slow-network hint again and fades out on join | [detail](fix-log/2026-12-24-683-entry-overlay-hint-fade.md) |
 | 2026-12-24 14:00 | #684 v2 preloads the Nunito font again (latin always, vietnamese on vi pages) | [detail](fix-log/2026-12-24-684-nunito-preload.md) |
 | 2026-12-24 14:50 | #686 a bare ?ready= link focuses the check-in button again | [detail](fix-log/2026-12-24-686-ready-link-focus.md) |
+| 2026-12-24 14:50 | #685 the tournament Manage menu closes on a tap outside it | [detail](fix-log/2026-12-24-685-manage-menu-outside-tap.md) |

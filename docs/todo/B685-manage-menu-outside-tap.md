@@ -1,5 +1,5 @@
 # B685 — Tournament Manage menu does not close on an outside tap
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (branch fix/685-manage-menu-outside-tap)
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

@@ -1,4 +1,5 @@
 - ✅ **#686.** A bare `?ready=` link no longer focuses the check-in button `[Model: Sonnet]` — [detail](docs/todo/B686-ready-link-focus.md)
+- ✅ **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)
 - ✅ **#684.** v2 does not preload the Nunito font `[Model: Sonnet]` — [detail](docs/todo/B684-nunito-preload.md)
 - ✅ **#683.** Room entry overlay lost the slow-network hint and the fade-out `[Model: Sonnet]` — [detail](docs/todo/B683-entry-overlay-slow-hint.md)
 - ✅ **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
