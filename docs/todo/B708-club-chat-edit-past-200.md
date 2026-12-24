@@ -1,5 +1,5 @@
 # B708 — Club chat: an edit to a message past the first 200 loaded can be lost
-**Status:** OPEN
+**Status:** OPEN, parked 2026-12-24: not reproducible, owner to decide (close, or add a guard)
 **Area:** client-v2/src/club-chat.tsx (`fetchChat`)
 **From:** agent note on #702, 2026-12-24   **Depends:** —
 
@@ -19,3 +19,8 @@ the list shrinks and the next tick covers it. Found by code reading (client and 
 
 ## Done when
 - The edit shows after the next tick; with 200 rows or fewer nothing changes.
+
+## Finding 2026-12-24 (no code changed)
+The client cannot hold more than 200 rows, so `list.slice(0, 200)` is always every loaded row. `insertMessage` (ClubService.js) is the
+only insert and trims to `CHAT_KEEP` in the same transaction; each `after=` tick returns the new rows and `removed` together; `before=`
+only adds rows the server still has. 201 rows need a fake server that returns more than the real one ever does.
