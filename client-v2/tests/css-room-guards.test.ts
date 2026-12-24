@@ -152,7 +152,7 @@ describe('tournament-match-board-css (#470)', () => {
   });
 });
 
-// Static half of e2e/tournament-match-board-phone-width.spec.ts (#426): the pixel measurement is not ported.
+// Static half of #426; the pixel measurement is e2e/tournament-match-board-phone-width.spec.ts.
 describe('phone board width (#426): the full-bleed shell is cancelled where .room has no padding', () => {
   test('room.css still bleeds the shell 16px per side on phones', () => {
     expect(sheet('room.css')).toMatch(/\.board-area-shell \{[^}]*width: calc\(100% \+ 32px\);[^}]*margin-left: -16px/);

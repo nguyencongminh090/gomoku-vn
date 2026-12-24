@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { raw } from './css-sheets';
 
 vi.mock('../src/v1', async (orig) => {
   const real = await orig<typeof import('../src/v1')>();
@@ -12,6 +13,7 @@ vi.mock('../src/v1', async (orig) => {
 
 const { navigate } = await import('../src/router');
 const { me } = await import('../src/socket');
+const { lang, t } = await import('../src/i18n');
 const { Avatar } = await import('../src/ui');
 const { default: Rankings, readQuery, queryPath } = await import('../src/pages/rankings');
 
@@ -267,4 +269,107 @@ test('placement has no medal or frame and never shows a negative target across g
   expect(document.querySelector('#rk-wrap .rk-frame, #rk-wrap .rank-frame')).toBeNull();
   expect(document.querySelector('#rk-mine .rk-badge')).not.toBeNull();
   expect(document.querySelector('.rk-goal')?.textContent).not.toMatch(/-510/);
+});
+
+// ── #672: v1 rankings-page (the v2 page is a redesign: ticker, dock and 5 s opening are gone) ──
+
+const mine = () => [...document.querySelectorAll<HTMLSelectElement>('#rk-scope option')].map((o) => o.value);
+const rowsOf = () => [...document.querySelectorAll<HTMLTableRowElement>('#rk-wrap tbody tr')];
+function serve(data: object = {}, clubs: unknown[] = []) {
+  const urls: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any) => {
+    const url = String(input);
+    urls.push(url);
+    if (url === '/api/clubs/mine') return Response.json({ clubs });
+    return Response.json({ category: 'freestyle', scope: 'all', minGames: 5, players: [], pagination: { page: 1, limit: 50, total: 0, totalPages: 1 }, ...data });
+  });
+  return urls;
+}
+async function open(path = '/rankings') {
+  navigate(path);
+  render(<Rankings />, document.getElementById('app')!);
+  await vi.advanceTimersByTimeAsync(150);
+}
+
+test('rows: names and clubs are text, own row marked, signed 7-day change, column order, no club → dash', async () => {
+  me.value = { userId: 'u5', displayName: 'Me', isGuest: false };
+  serve({ players: [player(4, { displayName: '<b>Bob</b>', delta7: 12, club: { slug: 'k-1', name: '<i>K1</i>' } }), player(5, { delta7: -5, provisional: true })] });
+  await open();
+  const [bob, meRow] = rowsOf() as [HTMLTableRowElement, HTMLTableRowElement];
+  expect(bob.querySelector('.rk-name')!.textContent).toBe('<b>Bob</b>');
+  expect(bob.querySelector('b b, i')).toBeNull();
+  expect(meRow.className).toBe('is-me');
+  expect(meRow.querySelector('.rk-badge')).not.toBeNull();
+  expect([bob, meRow].map((r) => [r.children[3]!.textContent, r.children[3]!.firstElementChild!.className])).toEqual([['+12', 'up'], ['-5', 'dn']]);
+  expect(bob.children[4]!.textContent).toBe('<i>K1</i>');
+  expect(bob.children[4]!.querySelector('a')!.getAttribute('href')).toContain('/c/k-1');
+  expect(meRow.children[4]!.textContent).toBe('—');
+  const heads = [...document.querySelectorAll('#rk-wrap thead th')];
+  expect(heads.map((h) => h.textContent)).toEqual(['#', t('rankings.col_player'), t('rankings.col_rating'), t('rankings.col_delta'), t('rankings.col_club'), t('rankings.col_games')]);
+  for (const [i, cls] of [[3, 'ptbl__delta'], [4, 'ptbl__club'], [5, 'ptbl__games']] as const) {
+    expect(heads[i]!.classList.contains(cls)).toBe(true);
+    expect(bob.children[i]!.classList.contains(cls)).toBe(true);
+  }
+});
+
+test('phone hides the 7-day, club and games columns', () => {
+  expect(raw('src/shared/css/platform.css')).toMatch(/@media \(max-width: 640px\) \{\s*#rk-wrap \.ptbl__delta, #rk-wrap \.ptbl__club, #rk-wrap \.ptbl__games \{ display: none; \}/);
+});
+
+test('friends scope is for members; the club scope only for a club member; guests ask for no club', async () => {
+  const guest = serve({}, [{ slug: 'k1' }]);
+  await open();
+  expect(mine()).toEqual(['all', 'vn']);
+  expect(guest).not.toContain('/api/clubs/mine');
+  render(null, document.getElementById('app')!);
+  me.value = { userId: 'u1', displayName: 'Me', isGuest: false };
+  vi.restoreAllMocks();
+  serve({}, []);
+  await open();
+  expect(mine()).toEqual(['all', 'vn', 'friends']);
+  render(null, document.getElementById('app')!);
+  me.value = { userId: 'u2', displayName: 'Club', isGuest: false };
+  vi.restoreAllMocks();
+  const urls = serve({}, [{ slug: 'k1' }]);
+  await open();
+  expect(mine()).toEqual(['all', 'vn', 'friends', 'club']);
+  const sel = document.querySelector<HTMLSelectElement>('#rk-scope')!;
+  sel.value = 'club';
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  await vi.advanceTimersByTimeAsync(150);
+  expect(urls.at(-1)).toContain('scope=club');
+  expect(location.search).toContain('scope=club');
+});
+
+test('a country is a flag named after the country; no flag when unset', async () => {
+  serve({ players: [player(4, { country: 'vn' }), player(5, { country: '' })] });
+  await open();
+  const [a, b] = rowsOf();
+  const flag = a!.querySelector('.rk-flag')!;
+  expect(flag.getAttribute('role')).toBe('img');
+  expect(flag.getAttribute('aria-label')).toBe(new Intl.DisplayNames([lang.value], { type: 'region' }).of('VN'));
+  expect(b!.querySelector('.rk-flag')).toBeNull();
+});
+
+test('1–3 alone stand on the podium with no empty table; a search has no podium; an empty board says so', async () => {
+  serve({ players: [player(1), player(2)] });
+  await open();
+  expect(document.querySelectorAll('#rk-pod > li')).toHaveLength(2);
+  expect(document.getElementById('rk-wrap')).toBeNull();
+  render(null, document.getElementById('app')!);
+  vi.restoreAllMocks();
+  serve({ q: 'p', players: [player(1), player(2)] });
+  await open('/rankings?q=p');
+  expect(document.getElementById('rk-pod')).toBeNull();
+  expect(rowsOf().map((r) => r.children[0]!.textContent)).toEqual(['1', '2']);
+  render(null, document.getElementById('app')!);
+  vi.restoreAllMocks();
+  serve();
+  await open('/rankings?category=caro');
+  expect(document.getElementById('rk-wrap')).toBeNull();
+  expect(document.querySelector('.rk-board .pnote')!.textContent).toBe(t('rankings.empty', { min: 5 }));
+});
+
+test('no rankings.* string joins facts with a middle dot', () => {
+  expect(raw('src/shared/js/i18n.js').split('\n').filter((l) => /'rankings\.[a-z_]+':.*·/.test(l))).toEqual([]);
 });

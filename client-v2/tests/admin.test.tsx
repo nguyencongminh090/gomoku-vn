@@ -46,7 +46,7 @@ vi.mock('../src/v1', async (orig) => {
 
 const { App } = await import('../src/app');
 const { navigate } = await import('../src/router');
-const { setLang } = await import('../src/i18n');
+const { setLang, t } = await import('../src/i18n');
 const { me } = await import('../src/socket');
 const { canAdmin, _resetShellForTest } = await import('../src/shell-store');
 
@@ -646,4 +646,34 @@ describe('#645 accuracy queue', () => {
     expect(document.querySelector('[data-tab=accuracy]')).toBeNull();
     expect(spy.mock.calls.some(([u]) => String(u).includes('/api/accuracy'))).toBe(false);
   });
+});
+
+// #672, v1 admin-integrity: the report names the friend context, and a refused report shows the server's reason.
+test.each([200, 403])('integrity tab: players, pairs and empty groups (%i)', async (status) => {
+  navigate('/admin#integrity', { replace: true });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const s = String(url);
+    if (s === '/api/admin/me') return jsonRes({ role: 'admin', permissions: ['admin.access', 'rating.integrity'] });
+    if (s === '/api/admin/rating-integrity') {
+      return status === 403 ? new Response(JSON.stringify({ code: 'CHEAT_FORBIDDEN' }), { status }) : jsonRes({
+        population: 12, activePlayers: 12, thresholds: { POP_MIN: 10, MIN_GAMES: 10 },
+        players: [{ displayName: 'Boost', games: 12, uniqueOpponents: 1, effectiveOpponents: 1, topOpponentName: 'Feeder', topGainShare: 1, flags: ['gain_from_one'], topOpponentFriend: true }],
+        pairs: [{ aName: 'Boost', bName: 'Feeder', games: 12, aWins: 12, bWins: 0, z: 3.5, weakerWins: true, sameClub: false }],
+        groups: [],
+      });
+    }
+    return jsonRes({});
+  });
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  await flush();
+  if (status === 403) {
+    expect(document.getElementById('ri-msg')!.textContent).toBe(t('err.cheat_forbidden'));
+    expect(document.getElementById('ri-list')).toBeNull();
+    return;
+  }
+  const text = document.getElementById('ri-list')!.textContent!;
+  for (const part of ['Boost', t('admin.i_flag_gain_from_one'), t('admin.i_friends'), t('admin.i_weaker'), t('admin.i_empty')]) expect(text).toContain(part);
+  expect(document.getElementById('ri-msg')).toBeNull();
+  expect(document.getElementById('ri-viz')!.hidden).toBe(true);
 });

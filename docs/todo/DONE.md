@@ -1,3 +1,4 @@
+- ✅ **#672.** Port the remaining v1 guards whose subject still ships `[Model: Sonnet]` — [detail](docs/todo/B672-port-remaining-guards.md)
 - ✅ **#681.** DM thread no longer shows whether the partner is online `[Model: Sonnet]` — [detail](docs/todo/B681-dm-presence-status.md)
 - ✅ **#682.** Online count drops to 0 on a non-numeric total `[Model: Sonnet]` — [detail](docs/todo/B682-online-count-non-numeric.md)
 - ✅ **#680.** Tournament undo toast button shows the raw i18n key `[Model: Sonnet]` — [detail](docs/todo/B680-tournament-undo-toast-raw-key.md)

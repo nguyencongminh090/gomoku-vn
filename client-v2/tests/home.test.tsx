@@ -864,3 +864,26 @@ test('create room: a prefs answer that arrives late leaves the player’s picks 
   expect(f.value('openRule')).toBe('none');
   expect((await f.submit()).openingRule).toBeNull();
 });
+
+// #672, v1 lobby-home (B225): home:subscribe follows the screen and the tab's visibility.
+test('the home screen subscribes to live stats once; a hidden tab leaves and rejoins; #rooms never subscribes', async () => {
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({}) } as any);
+  connect();
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  const sent = () => h.client.emit.mock.calls.map(([ev]) => ev as string).filter((ev) => ev.startsWith('home:'));
+  expect(sent()).toEqual(['home:subscribe']);
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(sent()).toEqual(['home:subscribe', 'home:unsubscribe', 'home:subscribe']);
+  navigate('/#rooms');
+  await flush();
+  expect(sent().at(-1)).toBe('home:unsubscribe');
+  const n = sent().length;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(sent()).toHaveLength(n);
+});

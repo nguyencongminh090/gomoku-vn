@@ -61,7 +61,7 @@ const { navigate, route } = await import('../src/router');
 const { elsewhere, notice, startRoomStore } = await import('../src/room-store');
 const { pendingMatch, tmatchElsewhere } = await import('../src/tmatch-store');
 const shell = await import('../src/shell-store');
-const { t } = await import('../src/i18n');
+const { setLang, t } = await import('../src/i18n');
 
 const MEMBER: User = { userId: 'u1', displayName: 'Alice', isGuest: false };
 const flush = () => new Promise((r) => setTimeout(r, 20));
@@ -569,4 +569,174 @@ test('#681 DM status is rechecked every 20 s only while the thread is on screen'
     await vi.advanceTimersByTimeAsync(60000);
     expect(queries()).toBe(first + 1);
   } finally { vi.useRealTimers(); }
+});
+
+// ── #672: v1 platform-shell + social-bell ───────────────────────────────────
+
+type Route_ = (url: string, init?: RequestInit) => Response | Promise<Response> | undefined;
+const routes = (r: Route_) => vi.mocked(fetch).mockImplementation(async (url: any, init?: RequestInit) =>
+  (await r(String(url), init)) ?? Response.json({ items: [], unread: 0, players: [], clubs: [], minGames: 5, pagination: { page: 1, total: 0, totalPages: 1 } }));
+const el = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
+const click = async (s: string | Element) => { (typeof s === 'string' ? el(s) : s as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); await flush(); };
+const mount = async () => { render(<App />, el('#app')); await flush(); };
+const panelRows = () => [...document.querySelectorAll('[data-testid=notif-panel] .pbell__item')];
+
+test('the account menu closes on an outside click and Escape; aria-expanded follows', async () => {
+  await mount();
+  const chip = () => el('[data-testid=me]');
+  const menu = () => el('.pnav__menu');
+  expect(menu().hidden).toBe(true);
+  await click(chip());
+  expect([menu().hidden, chip().getAttribute('aria-expanded')]).toEqual([false, 'true']);
+  await click(document.body);
+  expect(menu().hidden).toBe(true);
+  await click(chip());
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flush();
+  expect([menu().hidden, chip().getAttribute('aria-expanded')]).toEqual([true, 'false']);
+});
+
+test('the chip menu shows the most-played rating under the name, the chip itself stays name-only; staff get the admin entry', async () => {
+  shell._resetShellForTest();
+  routes((url) => (url === '/api/shell' || url === '/api/rankings/me'
+    ? Response.json(url === '/api/shell'
+      ? { me: { userId: 'u1', username: 'zed', ratings: { freestyle: { rating: 1700.4, games: 3 }, caro: { rating: 1612.2, games: 80 } } }, admin: { permissions: ['admin.access'] }, notifications: { items: [], unread: 0 } }
+      : { userId: 'u1', username: 'zed', ratings: { freestyle: { rating: 1700.4, games: 3 }, caro: { rating: 1612.2, games: 80 } } })
+    : url === '/api/admin/me' ? Response.json({ role: 'moderator', permissions: ['admin.access'] }) : undefined));
+  disconnect();
+  connect();
+  shell.startShellStore();
+  await mount();
+  await flush();
+  expect(el('.pnav__who small').textContent).toBe(`${t('rankings.cat_caro')} 1612`);
+  expect(el('.pnav__me small')).toBeNull();
+  expect(el('[data-testid=nav-admin]')).not.toBeNull();
+});
+
+test('nav right cluster is [mode][chat][bell][me]; the mode button flips the colour mode', async () => {
+  const set = vi.fn();
+  vi.stubGlobal('getColorMode', () => 'dark');
+  vi.stubGlobal('setColorMode', set);
+  await mount();
+  const kids = [...el('.pnav__right').children];
+  expect(kids).toHaveLength(4);
+  expect(kids.map((k) => k.getAttribute('data-testid') ?? k.querySelector('[data-testid]')?.getAttribute('data-testid') ?? k.className))
+    .toEqual(['pnav__mode', 'dm-toggle', 'notif-bell', 'me']);
+  expect(kids[0]!.querySelectorAll('svg line')).toHaveLength(8);
+  await click(kids[0]!);
+  expect(set).toHaveBeenCalledWith('light');
+});
+
+test('a guest gets a chip with Settings + Create account and no bell; a visitor gets a login link', async () => {
+  me.value = { userId: 'g', displayName: 'Guest', isGuest: true };
+  await mount();
+  expect(el('[data-testid=notif-bell]')).toBeNull();
+  expect([...document.querySelectorAll('.pnav__menu .pnav__item')].map((a) => a.getAttribute('data-testid'))).toEqual(['nav-settings', 'nav-signup']);
+  me.value = null;
+  await flush();
+  expect(el('.pnav__login').getAttribute('href')).toContain('/login');
+  expect(el('[data-testid=me]')).toBeNull();
+});
+
+test('the chat button carries the unread DM count', async () => {
+  await mount();
+  shell.dmUnread.value = 4;
+  await flush();
+  expect(el('[data-testid=dm-badge]').textContent).toBe('4');
+  expect(el('[data-testid=dm-toggle]').getAttribute('aria-label')).toContain('(4)');
+  shell.dmUnread.value = 0;
+  await flush();
+  expect(el('[data-testid=dm-badge]')).toBeNull();
+});
+
+test('the toast stack keeps at most five, as text, and each leaves after its time', () => {
+  vi.useFakeTimers();
+  try {
+    for (let i = 0; i < 7; i++) shell.pushToast({ kind: 'info', text: `t${i}` });
+    expect(shell.toasts.value.map((x) => x.text)).toEqual(['t2', 't3', 't4', 't5', 't6']);
+    vi.advanceTimersByTime(5001);
+    expect(shell.toasts.value).toEqual([]);
+  } finally { vi.useRealTimers(); }
+});
+
+test('notification text and target: clubs, club events, finished challenges and hostile names', async () => {
+  await setLang('vi');
+  const n = (type: string, payload: object = {}) => ({ id: 1, type, read: false, createdAt: '', payload: { club: { slug: 'a b', name: 'Caro' }, from: { username: 'x', displayName: '<b>Xi</b>' }, ...payload } });
+  expect(shell.notifText(n('club_invite'))).toBe(t('notif.club_invite', { name: '<b>Xi</b>', club: 'Caro' }));
+  expect([shell.notifTarget(n('club_invite')), shell.notifTarget(n('club_request')), shell.notifTarget(n('club_event'))])
+    .toEqual(['/c/a%20b', '/c/a%20b#ch=requests', '/c/a%20b#ch=events']);
+  for (const type of ['club_mention', 'club_all', 'club_pin']) expect(shell.notifTarget(n(type))).toBe('/c/a%20b#ch=chat');
+  const ev = n('club_event', { event: { title: 'Giao hữu', startsAt: '2026-12-01T13:00:00.000Z' } });
+  expect(shell.notifText(ev)).toContain('Giao hữu');
+  expect(shell.notifText(ev)).toMatch(/\d{1,2}:\d{2}/);
+  expect(shell.notifText(n('room_invite_declined', { roomName: '#ABC' }))).toContain('#ABC');
+  expect(shell.notifTarget(n('challenge_accepted', { roomId: 'r 1' }))).toContain('r%201');
+  expect(shell.notifTarget(n('friend_accepted'))).toBe('/u/x');
+});
+
+const INVITE = { id: 7, type: 'room_invite', read: false, createdAt: new Date().toISOString(),
+  payload: { inviteId: 'inv1', roomId: '#ABC', roomName: '<img src=x>', from: { username: 'alice', displayName: 'ALICE' } } };
+async function bellWithInvite(answer: () => Response | Promise<Response>) {
+  await setLang('vi');
+  const srv = fakeBellServer({ items: [INVITE] });
+  const base = vi.mocked(fetch).getMockImplementation()!;
+  const calls: Array<[string, string]> = [];
+  vi.mocked(fetch).mockImplementation(async (url: any, init?: RequestInit) => {
+    calls.push([init?.method ?? 'GET', String(url)]);
+    return String(url).startsWith('/api/room-invites/') ? answer() : base(url, init);
+  });
+  await mount();
+  await shell.refreshNotifications();
+  await click(bell());
+  return { srv, calls };
+}
+const inviteRow = () => el('[data-testid=notif-invite]');
+const inviteButtons = () => [...inviteRow().querySelectorAll('button')];
+
+test('bell invite: a non-link row, room name as text; Accept locks both buttons and 200 goes to the room', async () => {
+  let release!: (r: Response) => void;
+  const { calls } = await bellWithInvite(() => new Promise<Response>((r) => { release = r; }));
+  expect(inviteRow().tagName).toBe('DIV');
+  expect(inviteRow().querySelector('a, img')).toBeNull();
+  expect(inviteRow().textContent).toContain('<img src=x>');
+  await click(inviteButtons()[0]!);
+  expect(inviteButtons().map((b) => b.disabled)).toEqual([true, true]);
+  h.fire('notify:new', friendReq(9)); // a live push re-renders the panel: the lock stays
+  await flush();
+  expect(inviteButtons().map((b) => b.disabled)).toEqual([true, true]);
+  release(Response.json({ roomId: '#ABC' }));
+  await flush();
+  expect(calls).toContainEqual(['POST', '/api/room-invites/inv1/accept']);
+  expect([route.value.name, route.value.query.get('id')]).toEqual(['room', '#ABC']);
+});
+
+test('bell invite: 409 shows the server message and re-enables; Decline sends DELETE and refetches', async () => {
+  let status = 409;
+  const { calls } = await bellWithInvite(() => Response.json(status === 409 ? { error: 'Đang ở phòng khác.' } : {}, { status }));
+  await click(inviteButtons()[0]!);
+  expect(el('.pbell__err').textContent).toBe('Đang ở phòng khác.');
+  expect(inviteButtons().map((b) => b.disabled)).toEqual([false, false]);
+  expect(route.value.name).toBe('rankings');
+  status = 200;
+  const before = calls.filter((c) => c[1] === '/api/notifications').length;
+  await click(inviteButtons()[1]!);
+  expect(calls).toContainEqual(['DELETE', '/api/room-invites/inv1']);
+  expect(calls.filter((c) => c[1] === '/api/notifications').length).toBeGreaterThan(before);
+});
+
+test('bell invite: 404 swaps the buttons for the expired text and marks it read', async () => {
+  const { srv } = await bellWithInvite(() => Response.json({}, { status: 404 }));
+  const posts = srv.readPosts;
+  await click(inviteButtons()[0]!);
+  expect(inviteButtons()).toEqual([]);
+  expect(inviteRow().textContent).toContain(t('notif.room_gone'));
+  expect(srv.readPosts).toBeGreaterThan(posts);
+  expect(route.value.name).toBe('rankings');
+});
+
+test('"mark all" sends no id and keeps the request alive past a navigation (keepalive)', async () => {
+  const reads: RequestInit[] = [];
+  routes((url, init) => (url === '/api/notifications/read' ? (reads.push(init!), Response.json({ unread: 0 })) : undefined));
+  await shell.markNotifRead(null);
+  expect([reads[0]!.keepalive, reads[0]!.body]).toEqual([true, '{}']);
 });

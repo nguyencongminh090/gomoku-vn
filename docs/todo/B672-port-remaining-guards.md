@@ -1,5 +1,5 @@
 # B672 — Port the remaining v1 guards whose subject still ships
-**Status:** OPEN
+**Status:** ✅ DONE 2026-12-24 (tests only, branch fix/672-partly-covered-rest, not committed)
 **Area:** client-v2/tests   **From:** #670 inventory, 2026-12-22   **Depends:** #670
 
 ## Problem
@@ -15,7 +15,6 @@ docs/todo/B670-deleted-tests.md § Partly covered and § Keep. The sprite gap is
 - CSS imports are empty under Vitest: read files with `tests/css-sheets.ts`.
 
 ## Done when: each kept name ported or obsolete with a reason; each ported guard seen red once.
-
 ## Progress
 - 12-22 (29ef6497): socket-client/session (12) + board.js (8). Obsolete: tournament redirect (F642),
   socket-client.js's own toasts, private-chat `silent`, `room:control` (covered elsewhere).
@@ -34,6 +33,8 @@ docs/todo/B670-deleted-tests.md § Partly covered and § Keep. The sprite gap is
   markup/CSS-text cases, room.html middle-dot scan, unknown stored room settings (server stores only validated ones),
   engine file cache across leases (bytes dropped now), draft bracket notice (v1 hid the section in a draft), list
   fetch gated on the visible tab (a route now), signed-out `/api/home` (that view is the landing).
-Left: platform-shell, social-bell, lobby-home, user-card, page-title-server-meta, profile-page, settings-page,
-settings-tabs, rankings-page, admin-integrity, clubs-pages, phone-width pixels. #682 is on dev: none of
-these is blocked.
+- 12-24 last 11 names + phone-width pixels ported. Red (`test.fails`): #695–#706. Obsolete: social page panes,
+  polling, result cards, phone cover (shell DM drawer); `?return=` in nav; crown icon; presence beat; rankings
+  ticker/dock/flap/opening/LED/scope chips (redesign); v1 phone CSS-text for shell/home; lobby screens/tabs
+  script; club rail `/mine` order; native `<dialog>` calls (focus return noted in #699). Seen red by delete-line
+  and targeted mutants on a throwaway copy; e2e red with the #426 rule removed.
