@@ -56,6 +56,8 @@ export interface DmThread {
   loadedHistory: boolean;
   unread: number;
   online?: boolean;
+  /** Wire status, sent only for a friend (#497); wins over `online`. */
+  st?: { c?: string; a?: number; k?: string };
   lastAt: number;
   lastPreview: string;
 }
@@ -97,6 +99,7 @@ const MAX_TOASTS = 5;
 const INFO_TOAST_MS = 5000;
 const INTERACTIVE_TOAST_MS = 30000;
 const POLL_MS = 60000;
+const PRESENCE_TIMEOUT_MS = 5000;
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let toastSeq = 0;
@@ -414,6 +417,7 @@ export async function loadDmConversations(): Promise<void> {
         loadedHistory: cur?.loadedHistory ?? false,
         unread: dmOpen.value && dmActivePeer.value === uid ? 0 : (row.unread ?? cur?.unread ?? 0),
         online: cur?.online,
+        st: cur?.st,
         lastAt: Math.max(cur?.lastAt ?? 0, ts),
         lastPreview: preview || cur?.lastPreview || '',
       };
@@ -456,6 +460,7 @@ export async function openDm(userId: string, info?: { displayName?: string; user
       loadedHistory: cur?.loadedHistory ?? false,
       unread: 0,
       online: info?.online ?? cur?.online,
+      st: cur?.st,
       lastAt: cur?.lastAt ?? Date.now(),
       lastPreview: cur?.lastPreview ?? '',
     },
@@ -510,6 +515,17 @@ export async function openDm(userId: string, info?: { displayName?: string; user
     };
     if ((d.messages ?? []).some((m) => !m.mine && !m.read)) void markDmRead(userId);
   } catch { /* live-only fallback */ }
+}
+
+/** Ask the server for the partner's status: nothing pushes it, and a friend away from the page is not "online" (#681). */
+export function checkDmPresence(userId: string): void {
+  const c = getClient();
+  if (!c) return;
+  c.emitAck('lobby:online_query', { ids: [userId] }, PRESENCE_TIMEOUT_MS, (err, res) => {
+    const th = dmThreads.value[userId];
+    if (err || !Array.isArray(res?.online) || !th || c !== getClient()) return;
+    dmThreads.value = { ...dmThreads.value, [userId]: { ...th, online: res.online.includes(userId), st: res.st?.[userId] } };
+  });
 }
 
 export function toggleDmDrawer(open?: boolean): void {
@@ -574,6 +590,7 @@ function onPrivateMessage(msg: WireDm): void {
     loadedHistory: cur?.loadedHistory ?? false,
     unread: viewingThis ? 0 : (cur?.unread ?? 0) + unreadDelta,
     online: !self ? true : cur?.online,
+    st: !self && cur?.st?.c !== 'on' ? undefined : cur?.st,
     lastAt: ts,
     lastPreview: decoded,
   };
@@ -677,7 +694,7 @@ onClient((c) => {
   const markOffline = (d: { userId?: string }) => {
     const uid = d?.userId;
     if (!uid || !dmThreads.value[uid]) return;
-    dmThreads.value = { ...dmThreads.value, [uid]: { ...dmThreads.value[uid], online: false } };
+    dmThreads.value = { ...dmThreads.value, [uid]: { ...dmThreads.value[uid], online: false, st: undefined } };
   };
   c.on('user:status', (d: { userId?: string; status?: string }) => { if (d?.status === 'offline') markOffline(d); });
   c.on('user:disconnected', markOffline);

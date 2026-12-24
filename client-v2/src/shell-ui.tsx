@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n';
 import { href, navigate } from './router';
 import {
-  actionState, answerChallenge, answerRoomInvite, dismissToast, dmActivePeer, dmError, dmOpen, dmThreads, dmUnread,
+  actionState, answerChallenge, answerRoomInvite, dismissToast, checkDmPresence, dmActivePeer, dmError, dmOpen, dmThreads, dmUnread,
   markNotifRead, notifOpen, notifTarget, notifText, notifUnread, notifications, openDm, sendDm, toggleDmDrawer,
   toggleNotifPanel, toasts, warmDmProfanity, type NotifItem,
 } from './shell-store';
+import PresenceViewModule from '@shared/js/presence-view.js';
 import { me } from './socket';
 import { Avatar, Button, Icon } from './ui';
 
@@ -129,6 +130,11 @@ export function ShellNavActions() {
   );
 }
 
+const PRESENCE_RECHECK_MS = 20000;
+// UMD: CJS exports in a bundle, else window.PresenceView.
+type PresenceApi = { describe(st: unknown): { key: string; tone: string; glyph: string } };
+const PV = ((PresenceViewModule as unknown as PresenceApi | undefined)?.describe ? PresenceViewModule : (window as any).PresenceView) as PresenceApi;
+
 /** Persistent global DM drawer (slides over from the right, stays mounted across routes). */
 export function DmDrawer() {
   const [draft, setDraft] = useState('');
@@ -142,8 +148,21 @@ export function DmDrawer() {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [peerId, msgCount, dmOpen.value]);
 
+  const open = dmOpen.value;
+  useEffect(() => {
+    if (!open || !peerId) return;
+    const check = () => { if (!document.hidden) checkDmPresence(peerId); };
+    check();
+    const timer = setInterval(check, PRESENCE_RECHECK_MS);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, [open, peerId]);
+
   if (!dmOpen.value || !me.value) return null;
   const sorted = Object.values(threads).sort((a, b) => b.lastAt - a.lastAt);
+  // Unknown yet (no answer, no message) shows nothing rather than "offline".
+  const st = active?.st ?? (active?.online === undefined ? undefined : { c: active.online ? 'on' : 'off' });
+  const status = st && PV.describe(st);
 
   return (
     <div class="v2-dm" role="dialog" aria-label={t('v2.dm_title')} data-testid="dm-drawer">
@@ -151,7 +170,17 @@ export function DmDrawer() {
         {active
           ? <Button class="v2-dm__back" onClick={() => { dmActivePeer.value = null; dmError.value = ''; }} icon="arrow-left">{t('v2.dm_back')}</Button>
           : <b>{t('v2.dm_title')}</b>}
-        {active && <span class="v2-dm__peer">{active.displayName}</span>}
+        {active && (
+          <span class="v2-dm__who">
+            <span class="v2-dm__peer">{active.displayName}</span>
+            {status && (
+              <span class="v2-dm__status">
+                <span class={`pres-dot pres-dot--${status.tone} pres-dot--${status.glyph}`} aria-hidden="true" />
+                <span class="v2-dm__status-text">{t(status.key)}</span>
+              </span>
+            )}
+          </span>
+        )}
         <Button class="v2-dm__close" aria-label={t('common.close_x')} onClick={() => toggleDmDrawer(false)}>×</Button>
       </header>
       {!active ? (
