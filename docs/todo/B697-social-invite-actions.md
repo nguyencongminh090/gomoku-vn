@@ -1,5 +1,5 @@
 # B697 — Room invite on the social notifications view has no Accept / Decline
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — 6 vitest cases (#697), client-v2 build; real-browser pass pending
 **Area:** client-v2/src/pages/social.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

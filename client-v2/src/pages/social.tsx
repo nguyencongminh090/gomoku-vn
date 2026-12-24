@@ -12,6 +12,7 @@ import { openDmByUsername } from '../dm-open';
 import { serverMessage, t } from '../i18n';
 import { href, profilePath } from '../router';
 import { dmThreads, loadDmConversations, markNotifRead, notifications, notifPageOpen, notifText, notifTarget, openDm, refreshNotifications } from '../shell-store';
+import { RoomInviteRow } from '../shell-ui';
 import { me } from '../socket';
 import type { Coded } from '../types';
 import { Avatar, Button, Icon, Link } from '../ui';
@@ -337,6 +338,7 @@ function Notifs({ onBack }: { onBack: () => void }) {
       <div class="sc-log prows prows--tickets" aria-live="polite">
         {items.length === 0 && <p class="sc-status">{t('notif.empty')}</p>}
         {items.map((n) => {
+          if (n.type === 'room_invite' && n.payload?.inviteId) return <RoomInviteRow key={n.id} n={n} />;
           const target = notifTarget(n);
           return (
             <a key={n.id} class={`pbell__item${n.read ? '' : ' is-unread'}`} href={target.startsWith('/room?') ? href(target) : target}
