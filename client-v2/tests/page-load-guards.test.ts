@@ -14,8 +14,8 @@ describe('room entry overlay', () => {
     expect(game).toMatch(/\.game-overlay__icon svg\s*\{[^}]*overlay-spin/);
   });
 
-  // #683: v2 draws the overlay without the slow-network line and drops it with no fade.
-  test.fails('the overlay has the slow-network hint', () => {
+  // #683
+  test('the overlay has the slow-network hint', () => {
     expect(source('src/pages/room.tsx')).toContain('game-overlay__slow');
   });
 });

@@ -1386,6 +1386,25 @@ test('room:joined records the room on the socket auth for a later reconnect, kee
   expect(h.client.socket.auth).toMatchObject({ reconnect: true, roomId: ID });
 });
 
+// #683
+test('entry overlay: hint while waiting, then fades out on room:joined', async () => {
+  const app = document.getElementById('app')!;
+  render(null, app);
+  navigate('/');
+  await flush();
+  navigate(roomPath(ID));
+  render(<Room />, app);
+  await flush();
+  const overlay = () => document.getElementById('room-entry-overlay');
+  expect(overlay()!.querySelector('.game-overlay__slow')!.textContent).toBe(t('conn.lagging'));
+  expect(overlay()!.classList.contains('leaving')).toBe(false);
+  h.fire('room:joined', joined({ gameState: gameState() }));
+  await flush();
+  expect(overlay()!.classList.contains('leaving')).toBe(true);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(overlay()).toBeNull();
+});
+
 // room-score-table-sort
 test('score rows: points (draw = ½), then wins, then fewer losses', () => {
   const rows = (scoreTable: object) => store.scoreRows({ users: [], scoreTable } as never).map((e) => e.name);
