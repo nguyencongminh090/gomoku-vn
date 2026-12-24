@@ -978,18 +978,46 @@ describe('create form errors (#712)', () => {
     expect(document.activeElement!.id).toBe(id);
     expect(marked()).toEqual([id]);
     expect(emitted('tournament:create')).toEqual([]);
+    // #715: one message, in the field's row, described by that field only.
+    const messages = document.querySelectorAll('#modal-create-tournament [role=alert]');
+    expect(messages).toHaveLength(1);
+    const message = messages[0]!;
+    expect(message.closest('.setting-row')).toBe(field(id).closest('.setting-row'));
+    expect([...document.querySelectorAll(`[aria-describedby="${message.id}"]`)].map((e) => e.id)).toEqual([id]);
   });
 
-  test('editing the marked field clears the mark, editing another one does not', async () => {
+  // #715: the dialog is long; focusing alone can leave the message outside it or behind the sticky buttons.
+  test('every failed submit brings the rendered message into view', async () => {
+    const seen: Array<[string, string | null | undefined, unknown]> = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, how: unknown) {
+      seen.push([this.className, this.querySelector('[role=alert]')?.textContent, how]);
+    };
+    try {
+      await openForm();
+      await set('t-starts-at-time', '19:30');
+      await create();
+      await create();
+    } finally {
+      proto.scrollIntoView = before;
+    }
+    const call = ['setting-row', 'tournaments.start_date_required', { block: 'center' }];
+    expect(seen).toEqual([call, call]);
+  });
+
+  test('editing the marked field clears the mark and message, editing another one does not', async () => {
     await openForm();
     await set('t-starts-at-time', '19:30');
     await create();
     await set('tournament-name', 'Cup');
     await set('t-starts-at-time', '20:00');
     expect(marked()).toEqual(['t-starts-at']);
+    expect(alert()).toBe('tournaments.start_date_required');
     await set('t-starts-at', '2030-08-15');
     expect(marked()).toEqual([]);
-    expect(alert()).toBe('tournaments.start_date_required');
+    expect(alert()).toBeUndefined();
+    expect(field('t-starts-at').hasAttribute('aria-describedby')).toBe(false);
   });
 
   test('a resubmit focuses again, moves the mark to the new error, then creates', async () => {
@@ -1010,13 +1038,14 @@ describe('create form errors (#712)', () => {
     expect(field('modal-create-tournament')).toBeNull();
   });
 
-  test('reopening the dialog has no mark', async () => {
+  test('reopening the dialog has no mark or message', async () => {
     await openForm();
     await set('t-starts-at-time', '19:30');
     await create();
     await click('#modal-tournament-cancel');
     await click('#btn-create-tournament');
     expect(marked()).toEqual([]);
+    expect(alert()).toBeUndefined();
   });
 });
 

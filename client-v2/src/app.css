@@ -87,7 +87,6 @@ body.arena-room .v2-return { top: 2px; max-width: min(560px, calc(100vw - 24px))
 @media (max-width: 860px) {
   #app:has(.ptabbar--flow) .v2-dm { bottom: calc(var(--ptabbar-h) + env(safe-area-inset-bottom) + 4px); }
 }
-.v2-err { color: var(--c-danger-fill); }
 /* Preact wrappers that must not become a box of their own inside v1's flex and grid layouts (#604). */
 .v2-contents { display: contents; }
 #game-controls .v2-engine { flex: 1 1 100%; min-width: 0; }

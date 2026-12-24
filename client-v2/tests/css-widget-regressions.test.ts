@@ -37,6 +37,16 @@ describe('widget-system CSS regressions', () => {
     }
   });
 
+  test('#715: an invalid dialog input keeps the error border while focused', () => {
+    const at = (sel) => components.indexOf(sel);
+    const invalid = '.modal .timer-input input[aria-invalid="true"]';
+    // (0,3,1) like the two rules below, so it wins only by coming after them.
+    expect(at(invalid)).toBeGreaterThan(at('.modal .timer-input input:is('));
+    expect(at(invalid)).toBeGreaterThan(at('.modal .timer-input input:focus-visible'));
+    expect(rulesFor(components, /^\.modal \.timer-input input\[aria-invalid="true"\]$/).map((r) => r.body.trim()))
+      .toEqual(['border-color: var(--c-error);']);
+  });
+
   test('shared .pform input selector stays low-specificity so page/phone overrides win', () => {
     expect(components).not.toMatch(/\.pform input:not\(/);
     expect(components).toMatch(/\.pform input:where\(:not\(/);
