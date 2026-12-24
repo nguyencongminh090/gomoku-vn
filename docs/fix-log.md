@@ -612,3 +612,4 @@
 | 2026-12-24 15:34 | #691 My path shows "waiting for round n" and how the event ends again (swiss, round robin) | [detail](fix-log/2026-12-24-691-path-next-steps.md) |
 | 2026-12-24 15:35 | #701 a late club chat tick no longer repaints a poll over my vote or close | [detail](fix-log/2026-12-24-701-club-poll-stale-tick.md) |
 | 2026-12-24 15:34 | #704 the tab title follows a language switch on the page it happens on | [detail](fix-log/2026-12-24-704-title-language-switch.md) |
+| 2026-12-24 15:37 | #703 a club chat row is marked when @all or @officers reached me, not only my @username | [detail](fix-log/2026-12-24-703-club-group-mention-row.md) |

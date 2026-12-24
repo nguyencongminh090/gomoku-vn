@@ -26,5 +26,4 @@ in the detail file / fix-log).
 - **#698.** Challenge does not show the Elo stake or its other terms `[Model: Sonnet]` — [detail](docs/todo/B698-challenge-terms.md)
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#700.** Club poll sheet lost the v1 editing and validation `[Model: Sonnet]` — [detail](docs/todo/B700-club-poll-sheet.md)
-- **#703.** Club chat: @all / @officers does not mark the message row `[Model: Sonnet]` — [detail](docs/todo/B703-club-group-mention-row.md)
 - **#706.** Club invite suggestions show no @username `[Model: Sonnet]` — [detail](docs/todo/B706-club-invite-suggestion-username.md)

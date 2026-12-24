@@ -438,10 +438,22 @@ describe('chat stream', () => {
   });
 
   // The server delivers the words that reached me (ClubService recipients), for @all that is ['all', 'tatca'], not my name.
-  test.fails('#703: an @all or @officers message delivered to me marks the row', async () => {
-    await open(clubAs('member'), { msgs: [msg(1, { text: '@all họp', mentioned: ['all', 'tatca'] })] });
+  test.each([['@all họp', ['all', 'tatca']], ['@officers họp', ['officers']], ['@mem họp', ['mem']]])('#703: "%s" delivered to me marks the row', async (text, mentioned) => {
+    await open(clubAs('member'), { msgs: [msg(1, { text, mentioned })] });
     expect($('.cb-chat__at').classList.contains('is-me')).toBe(true);
     expect($('.cb-chat__msg').classList.contains('is-mentioned')).toBe(true);
+  });
+
+  test('#703: a group word not delivered to me does not mark the row', async () => {
+    await open(clubAs('member'), { msgs: [msg(1, { text: '@officers họp', mentioned: [] })] });
+    expect($('.cb-chat__at').classList.contains('is-me')).toBe(false);
+    expect($('.cb-chat__msg').classList.contains('is-mentioned')).toBe(false);
+  });
+
+  test('#703: my own messages and system rows are never marked', async () => {
+    const mentioned = ['all', 'tatca'];
+    await open(clubAs('member'), { msgs: [msg(1, { text: '@all họp', username: 'mem', mine: true, mentioned }), msg(2, { kind: 'pin', text: '@all họp', mentioned })] });
+    expect($$('.cb-chat__msg').map((r) => r.classList.contains('is-mentioned'))).toEqual([false, false]);
   });
 
   test('delete: staff only on rows they outrank; the dialog names the author; the row goes in place', async () => {

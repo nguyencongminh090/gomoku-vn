@@ -71,7 +71,7 @@ function Text({ raw, author, delivered, club }: { raw: string; author?: string; 
 const mentionsMe = (m: Msg, club: ClubData): boolean => {
   const me = club.leaderboard.find((x) => x.mine)?.username.toLowerCase();
   if (!me || m.mine) return false;
-  if (m.mentioned) return m.mentioned.includes(me);
+  if (m.mentioned) return m.mentioned.length > 0; // the words delivered to me: my name or a group I am in (#703)
   return [...decode(m.text).matchAll(MENTION_RE)].some((x) => x[2]!.toLowerCase() === me);
 };
 
