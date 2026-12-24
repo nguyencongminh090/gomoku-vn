@@ -1,3 +1,4 @@
+- ✅ **#709.** Club invite: the suggestion list reopens after a pick `[Model: Sonnet]` — [detail](docs/todo/B709-club-invite-suggest-reopens.md)
 - ✅ **#714.** Test "a schedule conflict is told…" fails when run alone `[Model: Sonnet]` — [detail](docs/todo/B714-schedule-conflict-test-order.md)
 - ✅ **#711.** Room rules opened from the ≡ menu by keyboard may drop the focus `[Model: Sonnet]` — [detail](docs/todo/B711-menu-rules-focus.md)
 - ✅ **#713.** Challenge toast shows no clock or rule toggles `[Model: Sonnet]` — [detail](docs/todo/B713-challenge-toast-terms.md)

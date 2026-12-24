@@ -1,5 +1,5 @@
 # B709 — Club invite: the suggestion list reopens after a pick
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — reproduced by test; a pick no longer searches. Real browser not checked.
 **Area:** client-v2/src/pages/club.tsx (`Requests`)
 **From:** agent note on #706, 2026-12-24   **Depends:** —
 

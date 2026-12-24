@@ -364,6 +364,72 @@ describe('club page', () => {
     expect(writes().at(-1)).toMatchObject({ method: 'POST', url: '/api/clubs/caro/invites/nguyen_b' });
   });
 
+  describe('#709: a pick does not search again', () => {
+    const results = [{ username: 'nguyen_a', displayName: 'Nguyễn A' }];
+    const searches = () => calls.filter((c) => c.url.startsWith('/api/friends/search')).map((c) => c.url.split('q=')[1]);
+    /** Types without advancing past the 250 ms debounce. */
+    const typeName = async (v: string, ms = 0) => { const i = $<HTMLInputElement>('#cb-invite-name'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); await vi.advanceTimersByTimeAsync(ms); };
+    const boot = (search: () => unknown = () => json({ results })) => open(clubAs('owner'), { hash: '#ch=requests', reply: (c) => (c.url.startsWith('/api/friends/search') ? search() : undefined) });
+
+    test('the list stays closed and no second request goes out; typing again searches, under 2 characters clears', async () => {
+      await boot();
+      await fill('#cb-invite-name', 'Ngu');
+      await click('#cb-invite-sugg button');
+      expect($<HTMLInputElement>('#cb-invite-name').value).toBe('nguyen_a');
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+      expect(searches()).toEqual(['Ngu']);
+      await fill('#cb-invite-name', 'nguyen');
+      expect(searches()).toEqual(['Ngu', 'nguyen']);
+      expect($$('#cb-invite-sugg button')).toHaveLength(1);
+      await fill('#cb-invite-name', 'n');
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+      expect(searches()).toEqual(['Ngu', 'nguyen']);
+    });
+
+    test('a pick cancels the search still waiting on the debounce', async () => {
+      await boot();
+      await fill('#cb-invite-name', 'Ng');
+      await typeName('Ngu', 100);
+      await click('#cb-invite-sugg button');
+      expect(searches()).toEqual(['Ng']);
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+    });
+
+    test('a response that arrives after the pick does not reopen the list', async () => {
+      let late: ((r: unknown) => void) | undefined;
+      let n = 0;
+      await boot(() => (++n === 1 ? json({ results }) : new Promise((r) => { late = r; })));
+      await fill('#cb-invite-name', 'Ng');
+      await fill('#cb-invite-name', 'Ngu');
+      await click('#cb-invite-sugg button');
+      late!(json({ results }));
+      await flush();
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+      expect(searches()).toEqual(['Ng', 'Ngu']);
+    });
+
+    test('a response whose body is still being read at the pick does not reopen the list', async () => {
+      let late: ((b: unknown) => void) | undefined;
+      let n = 0;
+      await boot(() => (++n === 1 ? json({ results }) : { ok: true, status: 200, json: () => new Promise((r) => { late = r; }) }));
+      await fill('#cb-invite-name', 'Ng');
+      await fill('#cb-invite-name', 'Ngu');
+      await click('#cb-invite-sugg button');
+      late!({ results });
+      await flush();
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+    });
+
+    test('a successful invite cancels the waiting search', async () => {
+      await boot();
+      await typeName('nguyen_a', 100);
+      await submit('#cb-invite-form');
+      expect($<HTMLInputElement>('#cb-invite-name').value).toBe('');
+      expect(searches()).toEqual([]);
+      expect($$('#cb-invite-sugg')).toHaveLength(0);
+    });
+  });
+
   test('images: a change button per image, remove only for an existing one; a cancelled crop uploads nothing', async () => {
     const open_ = vi.fn(async () => null);
     vi.stubGlobal('AvatarCrop', { open: open_ });

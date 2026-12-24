@@ -21,6 +21,5 @@ in the detail file / fix-log).
 - **#699.** Club chat: phones cannot edit, report or delete a message `[Model: Sonnet]` — [detail](docs/todo/B699-club-message-actions-phone.md)
 - **#707.** Tournament time dialog loses the typed time on a live update `[Model: Sonnet]` — [detail](docs/todo/B707-time-dialog-reset.md)
 - **#708.** Club chat: an edit to a message past the first 200 loaded can be lost `[Model: Sonnet]` — [detail](docs/todo/B708-club-chat-edit-past-200.md)
-- **#709.** Club invite: the suggestion list reopens after a pick `[Model: Sonnet]` — [detail](docs/todo/B709-club-invite-suggest-reopens.md)
 - **#710.** My path lost its closing rows (withdrawn, final rank, eliminated, grand final) `[Model: Sonnet]` — [detail](docs/todo/B710-path-end-rows.md)
 - **#712.** Create-tournament dialog errors do not move focus to the field `[Model: Sonnet]` — [detail](docs/todo/B712-create-tournament-error-focus.md)

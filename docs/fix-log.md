@@ -624,3 +624,4 @@
 | 2026-12-24 16:39 | #713 the challenge toast and bell row say every term (clock, wall, portal, swap2, opening, series), not just the stake | [detail](fix-log/2026-12-24-713-challenge-toast-terms.md) |
 | 2026-12-24 16:42 | #711 opening the room rules from the menu by keyboard keeps the focus, on the rules button, also after Escape | [detail](fix-log/2026-12-24-711-menu-rules-focus.md) |
 | 2026-12-24 16:43 | #714 the "schedule conflict is told" test loads its own dictionary, so it passes alone too | [detail](fix-log/2026-12-24-714-schedule-conflict-test-order.md) |
+| 2026-12-24 16:42 | #709 picking a club invite suggestion no longer searches again and reopens the list | [detail](fix-log/2026-12-24-709-club-invite-suggest-reopens.md) |
