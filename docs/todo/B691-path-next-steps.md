@@ -1,5 +1,5 @@
 # B691 — My path lost the "next round waits" and "last round" steps
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — wait step (no open match) and end step restored; not checked in a browser.
 **Area:** client-v2/src/pages/tournament.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
