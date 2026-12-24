@@ -5,7 +5,7 @@
 
 ## Problem
 In a swiss or round-robin event v1 showed, after my open match, "waiting for round n" and "last round". v2 ends at
-the open match (double elimination still announces the next one). `tdetail.next_round_wait` and
+the open match (double elimination still announces the next one). `tdetail.next_round_wait`, the open round robin's `tdetail.step_rr_open_end` and
 `tdetail.step_last_round` are unused. Found by test and code reading; not reproduced in a browser.
 
 ## Scope

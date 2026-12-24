@@ -20,3 +20,12 @@ test.each([['vi', /5×5/, /tâm bàn/], ['en', /5×5/, /centre point/]] as const
   expect(t('game.rx_place_zone', { color: 'X', size: 5 })).toMatch(zone);
   expect(t('game.rx_place_centre')).toMatch(centre);
 });
+
+// #672, tournament-detail-team: every team string has both languages.
+test('every tdetail.team_* key the pages use exists in vi and en', () => {
+  const src = ['src/pages/tournament.tsx', 'src/tournament-bracket.tsx'].map(raw).join('\n');
+  const keys = [...new Set([...src.matchAll(/'(tdetail\.team_[a-z_]+)'/g)].map((m) => m[1]!))];
+  expect(keys.length).toBeGreaterThan(30);
+  const dict = raw('src/shared/js/i18n.js');
+  expect(keys.filter((k) => dict.split(`'${k}':`).length - 1 !== 2)).toEqual([]);
+});

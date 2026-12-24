@@ -52,7 +52,8 @@ vi.mock('../src/v1', async (orig) => {
 const { default: TournamentPage } = await import('../src/pages/tournament');
 const { navigate, route, tournamentPath } = await import('../src/router');
 const { connect, disconnect, me } = await import('../src/socket');
-const { setLang } = await import('../src/i18n');
+const { setLang, t } = await import('../src/i18n');
+const shell = await import('../src/shell-store');
 const core = await import('../src/tournament-core');
 const flush = () => new Promise<void>((r) => setTimeout(r, 20));
 const INTENT = 'gvn_tournament_ready_intent';
@@ -68,6 +69,7 @@ beforeEach(() => {
   mountConfirmHost();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   render(null, host);
   await flush();
   host.remove();
@@ -746,4 +748,538 @@ test.each([
   expect(texts.slice(0, want.length)).toEqual(want);
   expect(texts).toHaveLength(reasons.length);
   expect(texts.at(-1)).not.toBe('resign');
+});
+
+// ── #672, tournament-detail-http-first (#564) ───────────────────────────────
+
+describe('detail: HTTP and socket snapshots race', () => {
+  async function openWithHttp(res: { ok?: boolean; status?: number } = {}) {
+    let answer!: (name: string, snapshotSeq: number) => Promise<void>;
+    vi.mocked(globalThis.fetch).mockImplementation((url) => new Promise((resolve) => {
+      if (String(url) !== '/api/tournaments/T1') return;
+      answer = async (name, snapshotSeq) => {
+        resolve({ ok: res.ok ?? true, status: res.status ?? 200, json: async () => ({ snapshotSeq, tournament: T({ name }), pairings: [] }) } as never);
+        await flush();
+      };
+    }));
+    await open('u1');
+    return (name: string, snapshotSeq: number) => answer(name, snapshotSeq);
+  }
+  const socket = async (name: string, snapshotSeq: number) => { h.fire('tournament:detail', { snapshotSeq, tournament: T({ name }), pairings: [] }); await flush(); };
+  const name = () => el<HTMLElement>('#detail-name')?.textContent;
+
+  test('HTTP renders before the socket answers; a newer socket snapshot then wins', async () => {
+    const http = await openWithHttp();
+    expect(emitted('tournament:get')).toEqual([{ tournamentId: 'T1' }]);
+    await http('over http', 10);
+    expect(name()).toBe('over http');
+    await socket('over socket', 11);
+    expect(name()).toBe('over socket');
+    await socket('older socket', 9);
+    expect(name()).toBe('over socket');
+  });
+
+  test('a late HTTP answer never overwrites socket state, older or numbered higher', async () => {
+    const http = await openWithHttp();
+    await socket('live', 10);
+    h.fire('tournament:updated', { tournamentId: 'T1', name: 'live, renamed' });
+    await flush();
+    await http('late http', 99);
+    expect(name()).toBe('live, renamed');
+  });
+
+  test('an older socket snapshot after a newer HTTP one does not regress the page', async () => {
+    const http = await openWithHttp();
+    await http('newer', 30);
+    await socket('older', 20);
+    expect(name()).toBe('newer');
+  });
+
+  test('a refused or failed HTTP request is silent and the socket still renders', async () => {
+    const http = await openWithHttp({ ok: false, status: 401 });
+    await http('ignored', 5);
+    expect(name()).not.toBe('ignored');
+    await socket('socket fallback', 5);
+    expect(name()).toBe('socket fallback');
+    expect(route.value.name).toBe('tournament');
+  });
+});
+
+// ── #672, tournament-detail-bracket ─────────────────────────────────────────
+
+describe('bracket views', () => {
+  const E4 = [E(1), E(2), E(3), E(4)];
+  const cards = () => [...host.querySelectorAll<HTMLElement>('.bm')];
+
+  test('double elimination draws the whole skeleton; winners advance, unplayed places are named by match number', async () => {
+    // The server's own generator, so the bracket has the real shape.
+    const { generateBracket } = await import('../../server/managers/tournament/pairing/doubleElim.js' as string);
+    const bracket = generateBracket(E4.map((e) => e.entryId));
+    const [a, b] = [bracket.winners[0]![0]!.slotA, bracket.winners[0]![0]!.slotB].map((s: any) => bracket.playersBySeed[s.seed - 1]);
+    await open('u9');
+    await detail(T({ format: 'double_elim', entries: E4, bracket }), [P({ bracketMatchId: 'W1M1', player1EntryId: a, player2EntryId: b, state: 'Completed', result: { winnerEntryId: a, reason: 'normal' } })]);
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[data-br-tab]')].map((b) => b.dataset.brTab!);
+    expect(tabs).toEqual(['w', 'l', 'f']); // one section on screen at a time
+    let drawn = 0;
+    let text = '';
+    for (const tab of tabs) {
+      await click(`[data-br-tab=${tab}]`);
+      drawn += cards().length;
+      text += host.querySelector('#standings-container')!.textContent;
+      if (tab === 'w') expect(host.querySelector<HTMLElement>('.bm__row.is-winner')!.dataset.entry).toBe(a);
+    }
+    expect(drawn).toBeGreaterThanOrEqual(5);
+    expect(text).toContain(t('tdetail.bracket_grand_final'));
+    expect(text).not.toContain('W1M2');
+    expect(text).toContain(t('tdetail.bracket_winner_of', { id: 2 })); // a number, not an engine id
+  });
+
+  test('a completed bracket shows champion and runner-up; a draft one shows no bracket', async () => {
+    await open('u9');
+    await detail(T({ format: 'double_elim', status: 'draft', entries: E4, bracket: null }));
+    expect(cards()).toHaveLength(0);
+    expect(el<HTMLElement>('#standings-container')).toBeNull(); // v2 M4 (= v1 since #539): a draft has the path, no bracket section
+    const entries = E4.map((e, i) => ({ ...e, finalRank: i < 2 ? i + 1 : 3 }));
+    const { generateBracket } = await import('../../server/managers/tournament/pairing/doubleElim.js' as string);
+    await detail(T({ format: 'double_elim', status: 'completed', entries, bracket: generateBracket(E4.map((e) => e.entryId)) }));
+    expect([...host.querySelectorAll('.podium__item')].map((p) => [p.className.split('--')[1], p.querySelector('strong')!.textContent]))
+      .toEqual([['champion', 'P1'], ['runner-up', 'P2']]);
+  });
+
+  test('swiss: one column per round, oldest first, the ranked table, and only real matches are focusable', async () => {
+    await open('u9');
+    await detail(T({ currentRoundIndex: 2, entries: E4 }), [
+      P({ pairingId: 'a1', state: 'Completed', result: { winnerEntryId: 'e1' } }),
+      P({ pairingId: 'bye', player1EntryId: 'e3', player2EntryId: null, state: 'Completed', result: { winnerEntryId: 'e3' } }),
+      P({ pairingId: 'b1', roundIndex: 2, player1EntryId: 'e1', player2EntryId: 'e4' }),
+    ]);
+    expect([...host.querySelectorAll('.bracket--swiss .bracket__col-title')].map((e) => e.textContent)).toEqual([`${t('tdetail.round_word')} 1`, `${t('tdetail.round_word')} 2`]);
+    expect(cards()).toHaveLength(3);
+    expect(host.querySelector('.standings-table')).not.toBeNull();
+    expect(cards().filter((c) => c.dataset.pairing).map((c) => [c.dataset.pairing, c.getAttribute('tabindex')])).toEqual([['a1', '0'], ['b1', '0']]);
+  });
+});
+
+// ── #672, tournament-detail-rr-open (#550) ──────────────────────────────────
+
+describe('open round robin', () => {
+  const match = (pairingId: string, p2: string, o: object = {}) => P({ pairingId, roundIndex: null, player2EntryId: p2, state: 'Negotiating', deadline: '2030-01-20T23:59:59.999Z', ...o });
+  const OPEN = [
+    match('neg', 'e5'),
+    match('late', 'e3', { state: 'Ready', agreedTime: '2030-01-05T10:00:00Z' }),
+    match('done', 'e2', { state: 'Completed', result: { winnerEntryId: 'e1', reason: 'normal' }, endedAt: '2026-12-02T00:00:00Z' }),
+    match('soon', 'e4', { state: 'Ready', agreedTime: '2030-01-03T10:00:00Z' }),
+  ];
+  const RR = (o: object = {}) => T({ format: 'round_robin', scheduleMode: 'open', organizerId: 'u9', totalRounds: null, currentRoundIndex: null, entries: [1, 2, 3, 4, 5].map((n) => E(n)), ...o }, { endsAt: '2030-01-20' });
+  const inList = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)].map((e) => e.dataset.pairingId);
+  const round = () => `${t('tdetail.round_word')} `;
+
+  test('the match list is one group without a round title, agreed first by time, finished last', async () => {
+    await open('u9');
+    await detail(RR(), OPEN);
+    expect(host.querySelectorAll('#pairings-container .round-group')).toHaveLength(1);
+    expect(host.querySelector('#pairings-container .round-group__title')).toBeNull();
+    expect(inList('#pairings-container .pairing-card[data-pairing-id]')).toEqual(['soon', 'late', 'neg', 'done']);
+  });
+
+  test('my path: done, then agreed by time, then unscheduled, no rounds; only the earliest check-in is filled', async () => {
+    await open('u1');
+    await detail(RR(), OPEN);
+    expect(inList('#path li[data-pairing-id]')).toEqual(['done', 'soon', 'late', 'neg']);
+    const path = host.querySelector('#path')!.textContent!;
+    expect(path).not.toContain(round());
+    const filled = [...host.querySelectorAll<HTMLElement>('#path .pbtn--primary')];
+    expect(filled.map((b) => b.dataset.pairingId)).toEqual(['soon']);
+  });
+
+  test('a draft says all matches open at once, with no round 1', async () => {
+    await open('u1');
+    await detail(RR({ status: 'draft', entries: [E(1), E(2)] }));
+    const path = host.querySelector('#path')!.textContent!;
+    expect(path).toContain(t('tdetail.step_rr_open_start'));
+    expect(path).not.toContain(round());
+  });
+
+  test('a schedule conflict is told with the window length', async () => {
+    const pushed = vi.spyOn(shell, 'pushToast');
+    await open('u1');
+    await detail(RR(), OPEN);
+    h.fire('tournament:error', { code: 'SCHEDULE_CONFLICT', message: 'x', windowMinutes: 60 });
+    expect(pushed).toHaveBeenCalledWith(expect.objectContaining({ text: t('err.schedule_conflict', { windowMinutes: 60 }) }));
+    expect(t('err.schedule_conflict', { windowMinutes: 60 })).toContain('60');
+  });
+
+  test('a round-mode round robin keeps its round groups', async () => {
+    await open('u9');
+    await detail(RR({ scheduleMode: 'rounds', totalRounds: 3, currentRoundIndex: 0 }), [match('r1', 'e2', { roundIndex: 0 })]);
+    expect(host.querySelector('#pairings-container .round-group__title')!.textContent).toContain(`${round()}1`);
+  });
+});
+
+// ── #672, tournament-detail-team (B460) ─────────────────────────────────────
+
+describe('team tournament', () => {
+  const team = (n: number, players: number[]) => ({ teamId: `tm${n}`, teamOrder: n, clubSlug: `c${n}`, clubName: `Club ${n}`, clubTag: `C${n}`, clubColor: 'blue',
+    roster: players.map((p, i) => ({ entryId: `e${p}`, userId: `u${p}`, displayName: `P${p}`, boardNumber: i + 1 })) });
+  const teamT = (o: object = {}) => T({ format: 'team', organizerId: 'u9', totalRounds: 1, currentRoundIndex: 1,
+    entries: [E(1, { teamId: 'tm1' }), E(2, { teamId: 'tm2' })], teams: [team(1, [1]), team(2, [2])], ...o }, { boardCount: 2 });
+
+  test('a captain picks a roster; the preview shows board order (rating, then username), the picks are sent as made', async () => {
+    vi.mocked(globalThis.fetch).mockImplementation(async (url) => {
+      const u = String(url);
+      const body = u === '/api/clubs/mine' ? { clubs: [{ slug: 'hn', name: 'CLB', role: 'owner' }] }
+        : u.startsWith('/api/clubs/hn') ? { leaderboard: [{ username: 'zara', displayName: 'Zara', rating: 1500 }, { username: 'anh', displayName: 'Anh', rating: 1500 }, { username: 'top', displayName: 'Top', rating: 1700 }] }
+          : null;
+      return { ok: !!body, json: async () => body } as never;
+    });
+    await open('u1');
+    await detail(teamT({ status: 'draft', entries: [], teams: [] }));
+    await flush();
+    const boxes = () => [...host.querySelectorAll<HTMLInputElement>('#team-member-list input')];
+    const picked = () => [...host.querySelectorAll('#team-board-preview .team-roster-row__name')].map((e) => e.textContent);
+    const submit = () => el('#btn-submit-team-roster')!;
+    expect(boxes()).toHaveLength(3);
+    expect(submit().disabled).toBe(true);
+    const pick = async (label: string) => { boxes().find((b) => b.closest('label')!.textContent!.includes(label))!.click(); await flush(); };
+    await pick('@zara');
+    await pick('@anh');
+    expect(picked()).toEqual(['Anh', 'Zara']);
+    expect(submit().disabled).toBe(false);
+    await click('#btn-submit-team-roster');
+    expect(emitted('tournament:register_team')).toEqual([{ tournamentId: 'T1', clubSlug: 'hn', usernames: ['zara', 'anh'] }]);
+  });
+
+  test('standings live in the standings section, tie on equal totals, and stay as the user left them across patches', async () => {
+    const boards = (s1: string, w1: string | null, w2: string | null) => [
+      P({ pairingId: 'p1', boardNumber: 1, player1EntryId: 'e1', player2EntryId: 'e2', state: s1, result: w1 ? { winnerEntryId: w1, reason: 'normal' } : null }),
+      P({ pairingId: 'p2', boardNumber: 2, player1EntryId: 'e2', player2EntryId: 'e1', state: s1, result: w2 ? { winnerEntryId: w2, reason: 'walkover' } : null }),
+    ];
+    await open('u3');
+    await detail(teamT(), boards('Negotiating', null, null));
+    const box = el<HTMLDetailsElement>('#bracket-more')!;
+    expect(box.contains(el<HTMLElement>('#team-standings-table'))).toBe(true);
+    const was = box.open;
+    box.open = !was;
+    box.dispatchEvent(new Event('toggle'));
+    await flush();
+    h.fire('tournament:pairings_patch', { tournamentId: 'T1', pairings: boards('Completed', 'e1', 'e2') });
+    h.fire('tournament:updated', { tournamentId: 'T1', status: 'completed', teams: [team(1, [1]), team(2, [2])].map((x) => ({ ...x, finalRank: 1 })) });
+    await flush();
+    expect(el<HTMLDetailsElement>('#bracket-more')!.open).toBe(!was);
+    expect([...host.querySelectorAll('#team-standings-table .rank-cell')].map((c) => c.textContent!.trim())).toEqual(['1', '1']);
+    expect(host.querySelector('#team-standings-table')!.textContent).toContain(t('tdetail.team_tied_first'));
+    expect(host.querySelector('#team-scoreboard')!.textContent).not.toContain('·');
+  });
+});
+
+// #691 (same missing tail as swiss): v1 ended an open round robin's live path with "ends when every match is done".
+test.fails('the open round robin path says when it ends', async () => {
+  await open('u1');
+  await detail(T({ format: 'round_robin', scheduleMode: 'open', totalRounds: null, organizerId: 'u9' }), [P({ roundIndex: null, state: 'Negotiating' })]);
+  expect(host.querySelector('#path')!.textContent).toContain(t('tdetail.step_rr_open_end'));
+});
+
+// ── #672, tournaments-list-m4 ───────────────────────────────────────────────
+
+describe('tournament list', () => {
+  const L = (id: string, o: object = {}) => ({
+    tournamentId: id, name: `Cup ${id}`, format: 'swiss', organizerId: 'o', organizerName: 'Org', playerCount: 2, maxPlayers: null,
+    registrationOpen: true, status: 'draft', entryUserIds: [] as string[], startsAt: null as string | null, endsAt: null as string | null,
+    timerMode: 'blitz', timerSeconds: 600, timerIncrementSeconds: 5, winningRule: 'caro', boardSize: 15, champion: null, ...o,
+  });
+  const match = (o: object = {}) => ({ tournamentId: 't9', tournamentName: 'Giải <i>X</i>', pairingId: 'p9', opponent: 'Lan', state: 'Negotiating', agreedTime: null, deadline: new Date(Date.now() + 5 * 3_600_000).toISOString(), ...o });
+  const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+
+  async function openList(list: object[] = [], { userId = 'u1' as string | null, isGuest = false, matches = [] as object[] } = {}) {
+    render(null, host);
+    await flush();
+    disconnect();
+    vi.mocked(globalThis.fetch).mockReset().mockImplementation(async () => ({ ok: true, json: async () => ({ myMatches: matches }) }) as never);
+    h.setUser(userId ? { userId, displayName: userId, isGuest } : null);
+    me.value = h.user;
+    h.resetClient();
+    navigate('/tournaments', { replace: true });
+    if (userId) connect();
+    render(<TournamentPage />, host);
+    await flush();
+    h.fire('tournament:list', { tournaments: list });
+    await flush();
+  }
+  const patch = async (...upserts: object[]) => { h.fire('tournament:list_patch', { upserts, removed: [] }); await flush(); };
+  const ids = (sel: string) => [...host.querySelectorAll<HTMLElement>(`${sel} .tm4-item`)].map((n) => n.dataset.tournamentId);
+  const item = (id: string) => host.querySelector<HTMLElement>(`.tm4-item[data-tournament-id="${id}"]`)!;
+  const register = (id: string) => item(id).querySelector<HTMLButtonElement>('[data-action=register]');
+  const registerClick = async (id: string) => { register(id)!.click(); await flush(); };
+  const toast = () => host.querySelector<HTMLElement>('.v2-tourn-toast');
+  const hero = () => host.querySelector<HTMLElement>('#t-next');
+  const primary = () => hero()!.querySelector<HTMLAnchorElement>('.pbtn--primary')!;
+
+  const LIST = [
+    L('reg', { entryUserIds: ['u1'], startsAt: '2030-12-10' }),
+    L('org', { organizerId: 'u1', startsAt: '2030-12-11' }),
+    L('b', { startsAt: '2030-12-14' }),
+    L('a', { startsAt: '2030-12-07' }),
+    L('a2', { name: 'Alpha', startsAt: '2030-12-07' }),
+    L('nodate'),
+    L('run', { status: 'active' }),
+    L('quiet', { status: 'active' }),
+    L('runme', { status: 'active', entryUserIds: ['u1'] }),
+    L('won', { status: 'completed', champion: { name: 'Huy <b>', userId: 'x' }, endsAt: '2026-11-20' }),
+    L('cx', { status: 'cancelled', endsAt: '2026-11-01' }),
+  ];
+
+  test('sections: mine, open by start day with undated last, running busiest first and closed, finished', async () => {
+    await openList(LIST);
+    expect(ids('#t-mine')).toEqual(['reg', 'org', 'runme']);
+    expect(ids('#t-open')).toEqual(['a2', 'a', 'b', 'nodate']);
+    expect(host.querySelectorAll('#t-open .tm4-day')).toHaveLength(3); // one row per day
+    expect(host.querySelectorAll('#t-open .tm4-day__d')[2]!.textContent).toBe(t('tournaments.no_date'));
+    expect(el<HTMLDetailsElement>('#t-running')!.open).toBe(false);
+    expect(ids('#t-done')).toEqual(['won', 'cx']);
+    h.fire('live_matches:list', { matches: [{ tournamentId: 'quiet' }, { tournamentId: 'quiet' }, { tournamentId: 'zzz' }] });
+    await flush();
+    expect(ids('#t-running')).toEqual(['quiet', 'run']);
+    expect(item('quiet').textContent).toContain(t('tournaments.live_count', { n: 2 }));
+    expect(item('run').querySelector('.tm4-live')).toBeNull();
+    expect(item('won').querySelector('.tm4-champ')!.textContent).toBe('Huy <b>');
+    expect(item('won').querySelector('.tm4-champ b')).toBeNull();
+    expect(item('cx').textContent).toContain(t('tournaments.status_cancelled'));
+    expect(item('org').textContent).toContain(t('tournaments.status_organizer_short'));
+    expect(item('org').querySelector('[data-action]')).toBeNull();
+  });
+
+  test('facts are separate spans (format, clock, players, local start time); an empty list says so', async () => {
+    const startsAt = new Date(2030, 7, 15, 19, 30).toISOString();
+    await openList([L('x', { playerCount: 3, maxPlayers: 8 }), L('timed', { startsAt })]);
+    const facts = item('x').querySelector('.tm4-facts')!;
+    expect(facts.children).toHaveLength(3);
+    expect(facts.textContent).toContain('3/8');
+    expect(facts.textContent).not.toContain(' · ');
+    expect(item('timed').querySelector('.tm4-facts')!.textContent).toContain('19:30');
+    await openList([]);
+    expect(host.querySelector('#tournament-list')!.textContent).toContain(t('tournaments.no_tournaments'));
+    for (const id of ['t-mine', 't-open', 't-running', 't-done']) expect(host.querySelector(`#${id}`)).toBeNull();
+  });
+
+  test('open rows: full, closed and team rows have no register; a guest is told to log in; signed out gets the landing, not the list', async () => {
+    await openList([L('open', { playerCount: 3, maxPlayers: 8 }), L('full', { playerCount: 4, maxPlayers: 4, registrationOpen: false }), L('late', { registrationOpen: false }), L('team', { format: 'team', teamCount: 1 })]);
+    expect(register('open')).not.toBeNull();
+    for (const id of ['full', 'late', 'team']) expect(register(id)).toBeNull();
+    expect(item('full').textContent).toContain(t('tournaments.status_full'));
+    expect(item('late').textContent).toContain(t('tournaments.status_reg_closed'));
+    expect(item('team').textContent).toContain(t('tournaments.btn_choose_roster'));
+    await openList([L('open')], { userId: 'g', isGuest: true, matches: [match({ state: 'InProgress' })] });
+    expect(item('open').textContent).toContain(t('tournaments.guest_login_to_register'));
+    expect([register('open'), hero(), host.querySelector('#t-nomatch')]).toEqual([null, null, null]);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    await openList([], { userId: null });
+    h.fire('tournament:list', { tournaments: [L('open')] });
+    await flush();
+    expect([hero(), host.querySelector('#t-nomatch'), host.querySelector('[data-action=register]')]).toEqual([null, null, null]);
+  });
+
+  test('one primary per view: the first open register, or the next match when there is one', async () => {
+    await openList([L('b', { startsAt: '2030-12-14' }), L('a', { startsAt: '2030-12-07' })]);
+    const filled = () => [...host.querySelectorAll('.tm4 .pbtn--primary')];
+    expect(filled()).toEqual([register('a')]);
+    expect(host.querySelector('#t-nomatch')).not.toBeNull();
+    await openList([L('a')], { matches: [match({ state: 'Ready', agreedTime: at(25) })] });
+    expect(filled()).toEqual([primary()]);
+  });
+
+  test('next match, Ready: time left, the name as text, and only the click carries the check-in intent (#542)', async () => {
+    sessionStorage.clear();
+    await openList([], { matches: [match({ state: 'Ready', agreedTime: at(25) })] });
+    expect(primary().textContent).toBe(t('tdetail.btn_ready'));
+    expect(primary().getAttribute('href')).toContain('ready=p9');
+    expect(hero()!.textContent).toContain(t('tournaments.left_minutes', { n: 25 }));
+    expect(hero()!.textContent).toContain('Giải <i>X</i>');
+    expect(hero()!.querySelector('i:not([class])')).toBeNull();
+    expect(sessionStorage.getItem(INTENT)).toBeNull();
+    primary().click();
+    expect(JSON.parse(sessionStorage.getItem(INTENT)!)).toMatchObject({ tournamentId: 't9', pairingId: 'p9' });
+    expect(emitted('tournament:ready')).toEqual([]);
+  });
+
+  test.each([
+    ['InProgress', 'tdetail.btn_enter_match', /tournament-match\?.*pairingId=p9/],
+    ['Negotiating', 'tdetail.btn_report', /report=p9/],
+    ['Paired', 'tdetail.btn_report', /report=p9/],
+    ['Reported', 'tournaments.next_view_time', /pairing=p9/],
+  ])('next match %s → %s', async (state, label, to) => {
+    await openList([], { matches: [match({ state })] });
+    expect(primary().textContent).toBe(t(label));
+    expect(primary().getAttribute('href')).toMatch(to);
+  });
+
+  test('next match picks live, then the earliest ready, then negotiating; finished ones never show; auto-queue offers no report', async () => {
+    await openList([], { matches: [match({ pairingId: 'neg' }), match({ pairingId: 'late', state: 'Ready', agreedTime: at(90) }), match({ pairingId: 'early', state: 'Ready', agreedTime: at(30) })] });
+    expect(primary().getAttribute('href')).toContain('ready=early');
+    await openList([], { matches: [match({ pairingId: 'neg' }), match({ pairingId: 'live', state: 'InProgress' })] });
+    expect(primary().getAttribute('href')).toContain('pairingId=live');
+    await openList([], { matches: [match({ pairingId: 'soon', state: 'Ready', agreedTime: at(5) }), match({ pairingId: 'live', state: 'InProgress' })] });
+    expect(primary().getAttribute('href')).toContain('pairingId=live');
+    await openList([], { matches: ['Walkover', 'DoubleNoShow', 'Cancelled', 'OrganizerAdjusted'].map((state) => match({ state })) });
+    expect(hero()).toBeNull();
+    await openList([], { matches: [match({ autoQueue: true })] });
+    expect(primary().textContent).toBe(t('tournaments.next_path'));
+    expect(primary().getAttribute('href')).not.toContain('report=');
+    expect(hero()!.querySelector('.tm4-quiet')).toBeNull(); // no second link to the same place
+  });
+
+  test('register: no toast until the list shows me in; Undo unregisters; a refusal gives the button back without alert', async () => {
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await openList([L('a')]);
+    await registerClick('a');
+    await registerClick('a'); // busy: not sent twice
+    expect(emitted('tournament:register')).toEqual([{ tournamentId: 'a' }]);
+    expect([register('a')!.getAttribute('aria-disabled'), toast()]).toEqual(['true', null]);
+    await patch(L('a', { entryUserIds: ['u1'] }));
+    expect(toast()!.textContent).toContain(t('tournaments.toast_registered', { name: 'Cup a' }));
+    toast()!.querySelector('button')!.click();
+    await flush();
+    expect(emitted('tournament:unregister')).toEqual([{ tournamentId: 'a' }]);
+    await patch(L('a'));
+    expect(toast()!.textContent).toBe(t('tournaments.toast_unregistered', { name: 'Cup a' }));
+    await registerClick('a');
+    h.fire('tournament:error', { code: 'NO_SUCH_CODE', message: 'Giải đã đủ người.' });
+    await flush();
+    expect(toast()!.textContent).toBe('Giải đã đủ người.');
+    expect(register('a')!.hasAttribute('aria-disabled')).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  test('the toast closes after 5 s', async () => {
+    await openList([L('a')]);
+    await registerClick('a');
+    vi.useFakeTimers();
+    h.fire('tournament:list_patch', { upserts: [L('a', { entryUserIds: ['u1'] })], removed: [] });
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(toast()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(toast()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // #693: v1 gave the button back after 10 s of silence. Turn into `test` with the fix.
+  test.fails('a register nobody answers gives the button back within 10 s', async () => {
+    await openList([L('a')]);
+    vi.useFakeTimers();
+    register('a')!.click();
+    await vi.advanceTimersByTimeAsync(10_100);
+    const busy = register('a')!.hasAttribute('aria-disabled');
+    vi.useRealTimers();
+    expect(busy).toBe(false);
+  });
+
+  // #694: v1 held the undo window while the pointer or focus was on the toast (WCAG 2.2.1).
+  test.fails('the undo toast waits while the pointer is on it', async () => {
+    await openList([L('a')]);
+    await registerClick('a');
+    vi.useFakeTimers();
+    h.fire('tournament:list_patch', { upserts: [L('a', { entryUserIds: ['u1'] })], removed: [] });
+    await vi.advanceTimersByTimeAsync(20);
+    for (const type of ['pointerenter', 'mouseenter', 'pointerover']) toast()!.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(8_000);
+    const shown = !!toast();
+    vi.useRealTimers();
+    expect(shown).toBe(true);
+  });
+
+  test('#561: registering for an auto-queue event asks first; a scheduled one does not', async () => {
+    await openList([L('a', { playMode: 'autoQueue' }), L('s', { playMode: 'scheduled' })]);
+    await registerClick('a');
+    expect(confirmOpen()).toBe(true);
+    await answerConfirm(flush, false);
+    expect(emitted('tournament:register')).toEqual([]);
+    await registerClick('a');
+    await answerConfirm(flush);
+    await registerClick('s');
+    expect(confirmOpen()).toBe(false);
+    expect(emitted('tournament:register')).toEqual([{ tournamentId: 'a' }, { tournamentId: 's' }]);
+  });
+
+  describe('create form', () => {
+    const field = <T extends HTMLElement = HTMLInputElement,>(id: string) => host.ownerDocument.getElementById(id) as unknown as T;
+    const set = async (id: string, v: string) => {
+      const input = field(id);
+      input.value = v;
+      input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      await flush();
+    };
+    const openForm = async () => { await openList([]); await click('#btn-create-tournament'); };
+    const create = async () => {
+      field('modal-create-tournament').querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+      return emitted('tournament:create')[0] as any;
+    };
+    const error = () => field('modal-create-tournament')?.querySelector('[role=alert]')?.textContent;
+
+    test('every choice is a labelled select; blanks go as null; limits and Renju selects are read into the rules', async () => {
+      await openForm();
+      const form = field('modal-create-tournament');
+      expect(form.querySelectorAll('input[type=radio]')).toHaveLength(0);
+      for (const select of form.querySelectorAll('select')) expect(form.querySelector(`label[for="${select.id}"]`)).not.toBeNull();
+      const taraguchi = () => field('tor-select').querySelector<HTMLOptionElement>('[value=taraguchi10]')!;
+      expect(taraguchi().disabled).toBe(true);
+      await set('twr-select', 'renju');
+      expect([field('tbs-select').value, taraguchi().disabled]).toEqual(['15', false]);
+      await set('tor-select', 'taraguchi10');
+      expect([field('t-rule-wall').disabled, field('t-timer-increment').disabled]).toEqual([true, true]);
+      await set('t-timer-mode', 'blitz');
+      await set('t-timer-increment', '2');
+      await set('t-max-players', '16');
+      await set('t-reg-closes-at', '2030-12-31');
+      expect((await create()).ruleSet).toMatchObject({ boardSize: 15, winningRule: 'renju', openingRule: 'taraguchi10', ruleWall: false, timerMode: 'blitz',
+        timerIncrementSeconds: 2, maxPlayers: 16, registrationClosesAt: '2030-12-31', playMode: 'scheduled', schedulingWindowMs: 48 * 3_600_000, startsAt: null });
+    });
+
+    test('a team event sends boards and rounds, is always scheduled and has no player limit', async () => {
+      await openForm();
+      await set('t-format-select', 'team');
+      expect([field('t-play-mode'), field('t-max-players')]).toEqual([null, null]);
+      await set('t-board-count', '4');
+      await set('t-team-rounds', '3');
+      expect(await create()).toMatchObject({ format: 'team', ruleSet: { boardCount: 4, teamRounds: 3, seriesMode: 'single', maxPlayers: null, playMode: 'scheduled' } });
+    });
+
+    test('#561: auto-queue shows the tradeoff, drops the end date and window, and needs no end date for round robin', async () => {
+      await openForm();
+      expect([field('t-play-mode-warning'), !!field('t-ends-at'), !!field('t-scheduling-hours')]).toEqual([null, true, true]);
+      await set('t-ends-at', '2030-12-31');
+      await set('t-play-mode', 'autoQueue');
+      expect([!!field('t-play-mode-warning'), field('t-ends-at'), field('t-scheduling-hours')]).toEqual([true, null, null]);
+      await set('t-format-select', 'team');
+      expect([!!field('t-ends-at'), !!field('t-scheduling-hours')]).toEqual([true, true]);
+      await set('t-format-select', 'round_robin');
+      expect(await create()).toMatchObject({ format: 'round_robin', ruleSet: { playMode: 'autoQueue', endsAt: null, schedulingWindowMs: null } });
+    });
+
+    test('a scheduled round robin needs an end date; a start time needs a date, in the future, sent as UTC', async () => {
+      await openForm();
+      await set('t-format-select', 'round_robin');
+      expect([await create(), error()]).toEqual([undefined, t('tournaments.rr_end_required')]);
+      await set('t-format-select', 'swiss');
+      await set('t-starts-at-time', '19:30');
+      expect([await create(), error()]).toEqual([undefined, t('tournaments.start_date_required')]);
+      await set('t-starts-at', '2020-01-01');
+      expect([await create(), error()]).toEqual([undefined, t('tournaments.start_time_past')]);
+      await set('t-starts-at', '2030-08-15');
+      expect((await create()).ruleSet.startsAt).toBe(new Date('2030-08-15T19:30').toISOString());
+    });
+  });
+});
+
+// #672, resubscribe-on-reconnect
+test('a reconnect asks the list and its live matches again, and the detail page asks for its tournament again', async () => {
+  const reconnect = async () => { h.fire('connect'); await flush(); };
+  await open('u1');
+  await reconnect();
+  expect(emitted('tournament:get')).toEqual([{ tournamentId: 'T1' }, { tournamentId: 'T1' }]);
+  navigate('/tournaments');
+  await flush();
+  const count = (ev: string) => emitted(ev).length;
+  const before = [count('tournament:subscribe'), count('live_matches:subscribe')];
+  await reconnect();
+  expect([count('tournament:subscribe'), count('live_matches:subscribe')]).toEqual([before[0]! + 1, before[1]! + 1]);
 });

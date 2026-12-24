@@ -90,6 +90,7 @@ const moved = (x: number, y: number, n: number) => h.fire('game:moved2', encode(
 const sent = (ev: string) => h.client.emit.mock.calls.filter(([e]) => e === ev).length;
 const board = () => (document.getElementById('game-canvas') as any).__gboard;
 const { isPhone } = await import('../src/room-extras');
+const { raw } = await import('./css-sheets');
 const { t, setLang } = await import('../src/i18n');
 const { setClickMode } = await import('../src/click-mode');
 const flush = () => vi.advanceTimersByTimeAsync(20);
@@ -1452,4 +1453,309 @@ test('the settings-changed line names what changed and falls back to the generic
   expect(named).toContain('tắt');
   expect(named).not.toContain('{detail}');
   expect(line([])).toBe(t('sys.room_settings_changed'));
+});
+
+// #672, room-chat-ack-retry
+const say = async (text: string) => {
+  const input = q('chat-input') as HTMLInputElement;
+  input.value = text; input.dispatchEvent(new Event('input'));
+  await flush();
+  await click('chat-send');
+};
+
+test('chat: an ack ends it; a miss while offline is resent on the next connect; each message has its own id', async () => {
+  const socket = h.client.socket;
+  const once: Array<() => void> = [];
+  socket.once = (ev: string, fn: () => void) => { if (ev === 'connect') once.push(fn); };
+  await say('a');
+  h.client.acks[0]!.cb(null, { ok: true });
+  expect(h.client.acks).toHaveLength(1);
+  await say('b');
+  expect(h.client.acks[1]!.data.cid).not.toBe(h.client.acks[0]!.data.cid);
+  socket.connected = false;
+  h.client.acks[1]!.cb(new Error('disconnected'));
+  expect(h.client.acks).toHaveLength(2); // nothing sent into a dead socket
+  socket.connected = true;
+  once.forEach((f) => f());
+  expect(h.client.acks).toHaveLength(3);
+  expect(h.client.acks[2]!.data).toEqual(h.client.acks[1]!.data);
+  h.client.acks[2]!.cb(null, { ok: true });
+  socket.connected = false; // the fake socket has no emit for the page effect
+});
+
+// #672, room-ui-card-clocks and room-start-modal-countdown-server-clock
+const waiting = async (o: object = {}) => {
+  h.fire('room:joined', joined({ state: 'waiting', gameState: null, timerSync: null, ...o }));
+  await flush();
+};
+const card = (where: 'top' | 'bottom') => document.getElementById(`seatcard-${where}`)!;
+
+test('seats: I am at the bottom; a watcher sees seat #1 there', async () => {
+  await waiting({ users: [user('opp', 1), user('me', 2)] });
+  expect([card('bottom').dataset.slot, card('top').dataset.slot]).toEqual(['2', '1']);
+  await waiting({ users: [user('p1', 1), user('p2', 2)] });
+  expect([card('bottom').dataset.slot, card('top').dataset.slot]).toEqual(['1', '2']);
+});
+
+test('seats: an empty one offers "take seat" to a standing viewer only, locked outside the creator’s clubs (F453)', async () => {
+  const watcher = (canSit: boolean) => ({ userId: 'me', displayName: 'me', slot: null, canSit });
+  await waiting({ users: [user('opp', 1), watcher(true)] });
+  expect(q('sit-2')).not.toBeNull();
+  await waiting({ users: [user('opp', 1), watcher(false)] });
+  expect(q('sit-2')).toBeNull();
+  expect((document.querySelector('.seatcard__sit--locked') as HTMLButtonElement).disabled).toBe(true);
+  await waiting({ users: [user('opp', 1), watcher(true)], state: 'playing' });
+  expect(q('sit-2')).toBeNull();
+  await waiting({ users: [user('me', 1)] });
+  expect(q('sit-2')).toBeNull(); // already seated
+});
+
+test('seat names are text, with the full name in the tooltip (#413)', async () => {
+  const long = '<img src=x> Nguyễn Hoàng Long Đại Việt 2026';
+  await waiting({ users: [{ ...user('me', 1), displayName: long }, user('opp', 2)] });
+  const name = card('bottom').querySelector('.seatcard__name')!;
+  expect(name.textContent).toBe(long);
+  expect(name.getAttribute('title')).toBe(long);
+  expect(name.querySelector('img')).toBeNull();
+});
+
+test.each([[11, false], [10, true]])('a clock at %i s marks the card low: %s', async (secs, low) => {
+  h.fire('timer:sync', { black: secs, white: 60, activeColor: 'black', running: true, deadline: Date.now() + secs * 1000, serverTime: Date.now() });
+  await flush();
+  expect(card('bottom').classList.contains('seatcard--low')).toBe(low);
+  expect(card('top').classList.contains('seatcard--low')).toBe(false);
+});
+
+test.each([-8400, 0, 5000])('#170: the ready countdown follows the server clock, device off by %i ms', async (skew) => {
+  const serverNow = () => Date.now() + skew;
+  await waiting({ serverTime: serverNow(), readyDeadline: serverNow() + 15_000 });
+  const left = () => document.querySelector('.start-modal__countdown span:last-of-type')!.textContent;
+  expect(left()).toBe('15');
+  await vi.advanceTimersByTimeAsync(2_500);
+  expect(left()).toBe('13'); // ceil
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(left()).toBe('0'); // never negative
+});
+
+test('#170: room:updated moves the server offset; a stamp that is no number leaves it', async () => {
+  await waiting();
+  h.fire('room:updated', { serverTime: Date.now() + 5000 });
+  expect(store.clock.serverNow()).toBe(Date.now() + 5000);
+  for (const serverTime of [undefined, NaN, 'soon']) h.fire('room:updated', { serverTime });
+  expect(store.clock.serverNow()).toBe(Date.now() + 5000);
+  h.fire('room:updated', { serverTime: Date.now() });
+});
+
+// #672, room-nav-rules
+test('nav popovers: one of menu and rules at a time; inside clicks keep it, outside and Escape close it', async () => {
+  const menu = () => document.getElementById('room-menu')!.hidden;
+  const rules = () => document.getElementById('rules-pop')!.hidden;
+  await click('room-menu');
+  expect([menu(), rules()]).toEqual([false, true]);
+  await click('rules-open');
+  expect([menu(), rules()]).toEqual([true, false]);
+  document.getElementById('rules-pop-title')!.click();
+  await flush();
+  expect(rules()).toBe(false);
+  await click('rules-open');
+  expect(rules()).toBe(true);
+  await click('room-menu');
+  document.getElementById('btn-menu-rules')!.click();
+  await flush();
+  expect([menu(), rules()]).toEqual([true, false]);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flush();
+  expect(rules()).toBe(true);
+  await click('rules-open');
+  document.getElementById('stage')!.click();
+  await flush();
+  expect(rules()).toBe(true);
+});
+
+// #692: v1 put the focus back on the button that opened the popover. Turn into `test` with the fix.
+test.fails('Escape on the rules popover puts the focus back on its opener', async () => {
+  await click('rules-open');
+  document.querySelector<HTMLElement>('.rules-pop__more a')!.focus();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flush();
+  expect(document.activeElement).toBe(q('rules-open'));
+});
+
+test.each([
+  ['a ranked room, two members', { ranked: true }, false, 'room.mode_rated'],
+  ['an unranked room', { ranked: false }, false, 'room.mode_friendly'],
+  ['a ranked room with a guest seated', { ranked: true }, true, 'room.mode_friendly'],
+])('before a game the badge says what the server will do: %s', async (_n, settings, isGuest, mode) => {
+  await waiting({ settings: { boardSize: 15, ...settings }, users: [user('me', 1), { ...user('opp', 2), isGuest }] });
+  expect(q('mode')!.textContent).toBe(t(mode));
+});
+
+// #672, room-stage
+const chatLine = async (from: string, text = 'x') => { h.fire('chat:message', { from, fromId: from, text }); await flush(); };
+
+test('phone: lines count up while the sheet is closed (9+ cap); opening lands on Chat and clears; the scrim and Escape close', async () => {
+  isPhone.value = true;
+  await flush();
+  await click('tab-moves');
+  await chatLine('opp');
+  expect(q('unread')!.textContent).toBe('1');
+  for (let i = 0; i < 9; i++) await chatLine('opp');
+  expect(q('unread')!.textContent).toBe('9+');
+  await click('sheet-open');
+  expect([q('sheet')!.dataset.open, q('unread'), q('tab-chat')!.getAttribute('aria-selected')]).toEqual(['true', null, 'true']);
+  await chatLine('opp');
+  expect(q('unread')).toBeNull(); // read as it arrives
+  await click('sheet-scrim');
+  expect(q('sheet')!.dataset.open).toBe('false');
+  await click('sheet-open');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flush();
+  expect(q('sheet')!.dataset.open).toBe('false');
+  isPhone.value = false;
+});
+
+test('passing lines: at most 3, text only; a newer bubble replaces the old one', async () => {
+  await click('tab-moves');
+  for (const n of [1, 2, 3, 4]) await chatLine('zed', n === 4 ? '<b>4</b>' : String(n));
+  const fly = [...q('passing')!.querySelectorAll('.fly__text')].map((e) => e.textContent);
+  expect(fly).toEqual(['zed 2', 'zed 3', 'zed <b>4</b>']);
+  expect(q('passing')!.querySelector('.fly__text b b')).toBeNull();
+  await chatLine('opp', 'first');
+  await chatLine('opp', 'second');
+  expect([...document.querySelectorAll('[data-testid=bubble]')].map((b) => b.textContent)).toEqual(['second']);
+});
+
+test('reactions on screen are capped at 25', () => {
+  for (let i = 0; i < 8; i++) h.fire('room:react', { kind: 'clap', fromId: 'opp' });
+  expect(q('reacts')!.children).toHaveLength(25);
+});
+
+test('audience: hidden when nobody watches; 3 faces + "+N"; tap lists names; Escape and an outside press close', async () => {
+  const stack = () => document.getElementById('aud-stack')!;
+  const pop = () => document.getElementById('aud-pop')!;
+  expect(stack().hidden).toBe(true);
+  h.fire('room:updated', { state: 'waiting', users: { upserts: ['a', 'b', 'c', 'd', '<i>e'].map((n) => ({ ...user(n, 1), slot: null })) } });
+  await flush();
+  expect(stack().querySelectorAll('.aud__av')).toHaveLength(3);
+  expect(stack().querySelector('.aud__more')!.textContent).toBe('+2');
+  const tap = async () => { stack().click(); await flush(); };
+  await tap();
+  expect(pop().hidden).toBe(false);
+  expect([...pop().querySelectorAll('.aud-pop__name')].map((e) => e.textContent)).toEqual(['a', 'b', 'c', 'd', '<i>e']);
+  expect(pop().querySelectorAll('.btn-kick')).toHaveLength(5); // host, between games
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await flush();
+  expect(pop().hidden).toBe(true);
+  await tap();
+  document.getElementById('stage')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  await flush();
+  expect(pop().hidden).toBe(true);
+});
+
+// #672, ranked-toggle-rating-ui
+test('the ranked toggle defaults on, is sent as chosen, and only a seated guest locks it', async () => {
+  const box = async (o: object = {}) => {
+    await waiting({ settings: { boardSize: 15, ...o }, users: [user('me', 1), user('opp', 2)] });
+    await click('tab-settings');
+    return [...q('settings-form')!.querySelectorAll('.toggle-row')].find((l) => l.textContent!.includes(t('room.ranked')))!.querySelector<HTMLInputElement>('input, [role=switch]')!;
+  };
+  expect((await box({ ranked: false })).checked).toBe(false);
+  const input = await box();
+  expect([input.checked, input.disabled]).toEqual([true, false]);
+  input.click();
+  await flush();
+  expect(h.client.emit).toHaveBeenLastCalledWith('room:settings', { settings: expect.objectContaining({ ranked: false }) });
+  h.fire('room:updated', { users: { upserts: [{ ...user('w', 1), slot: null, isGuest: true }] } });
+  await flush();
+  expect(input.disabled).toBe(false);
+  h.fire('room:updated', { users: { upserts: [{ ...user('opp', 2), isGuest: true }] } });
+  await flush();
+  expect(input.disabled).toBe(true);
+});
+
+test('rating and series lines say my own delta, the score, the end and the Elo swap; junk adds nothing', async () => {
+  await setLang('en');
+  const last = (n: number) => store.chat.value.slice(-n).map((l) => l.text);
+  h.fire('rating:update', { category: 'caro', players: [{ userId: 'opp', before: 1000, after: 1010, delta: 10 }, { userId: 'me', before: 1500, after: 1488, delta: -12, provisional: true }] });
+  expect(last(1)[0]).toContain('1500');
+  expect(last(1)[0]).toContain('−12');
+  expect(last(1)[0]).not.toContain('1010');
+  expect(last(1)[0]).toContain(t('sys.rating_provisional'));
+  h.fire('series:end', { total: 3, score: { me: 2, opp: 1 }, winnerId: 'me', rating: { swap: { winnerId: 'me', winnerAfter: 1520 } } });
+  const [end, swap] = last(2);
+  expect(end).not.toContain('series.');
+  expect(swap).toContain('1520');
+  h.fire('series:end', { total: 2, score: { me: 1, opp: 1 }, winnerId: null });
+  expect(last(1)[0]).not.toBe(end);
+  const count = store.chat.value.length;
+  for (const [ev, d] of [['series:update', {}], ['series:end', undefined], ['rating:update', { category: 'caro' }]] as const) h.fire(ev, d);
+  expect(store.chat.value).toHaveLength(count);
+  await setLang('vi');
+});
+
+test('no room, chat, rules or series text is joined with "·" (vi and en)', () => {
+  const strings = raw('src/shared/js/i18n.js').split('\n').filter((l) => /^\s*'(room|chat|rules|series|sys|start_modal)\./.test(l));
+  expect(strings.length).toBeGreaterThan(100);
+  expect(strings.filter((l) => l.includes('·'))).toEqual([]);
+  const code = ['src/pages/room.tsx', 'src/room-extras.tsx', 'src/room-store.ts'].map(raw).join('\n')
+    .replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*/gm, '');
+  expect(code).not.toContain('·');
+});
+
+// #672, room-nav-rules: the ≡ menu and the ticket
+test('the ticket names the table in its title; Leave stays on the bar; invite copies the link; settings closes the menu', async () => {
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  await waiting({ roomName: 'Bàn của Long' });
+  const ticket = document.getElementById('room-id-nav')!;
+  expect(ticket.querySelector('.rnav__code-text')!.textContent).toBe(ID);
+  expect(ticket.title).toContain('Bàn của Long');
+  const menu = () => document.getElementById('room-menu')!;
+  expect(menu().contains(q('leave'))).toBe(false);
+  await click('room-menu');
+  expect(menu().querySelector('.rmenu__title')!.textContent).not.toContain('·');
+  await click('copy-link');
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('AAA'));
+  await click('room-settings');
+  expect(menu().hidden).toBe(true);
+});
+
+// #672, room-stage: the remaining sheet, bubble and score-hero cases
+test('phone sheet: out of the tab order while closed; the grab bar and the sheet button close it too', async () => {
+  isPhone.value = true;
+  await flush();
+  const sheet = () => q('sheet')!;
+  expect(sheet().hasAttribute('inert')).toBe(true);
+  for (const close of [() => document.getElementById('rsheet-grab')!.click(), () => q('sheet-open')!.click()]) {
+    await click('sheet-open');
+    expect([sheet().dataset.open, sheet().hasAttribute('inert')]).toEqual(['true', false]);
+    close();
+    await flush();
+    expect(sheet().dataset.open).toBe('false');
+  }
+  isPhone.value = false;
+});
+
+test('a bubble points from my card in my colour; the opponent’s does not', async () => {
+  await click('tab-moves');
+  await chatLine('me', 'mine');
+  await chatLine('opp', 'theirs');
+  const cls = (id: string) => document.querySelector(`[data-testid=bubble][data-user=${id}]`)!.classList.contains('speech--mine');
+  expect([cls('me'), cls('opp')]).toEqual([true, false]);
+});
+
+test('score hero with one player left, or nobody seated: 0–0, no doubled name, the crosstable stays', async () => {
+  const entry = (userId: string, win: number) => ({ userId, name: userId, win, loss: 0, draw: 0 });
+  await waiting({ users: [user('me', 1)], scoreTable: { me: entry('me', 2), gone: entry('gone', 1) } });
+  await click('tab-people');
+  isPhone.value = true;
+  await flush();
+  const hero = () => document.querySelector('#score-hero')!;
+  const names = () => [...hero().querySelectorAll('.score-hero__name')].map((e) => e.textContent).sort();
+  const rows = () => hero().querySelectorAll('[data-testid=crosstable] tbody tr').length;
+  expect([hero().querySelector('.score-hero__num')!.textContent, names(), rows()]).toEqual(['0–0', ['me', '—'], 2]);
+  h.fire('room:updated', { users: { removed: ['me'] } });
+  await flush();
+  expect([hero().querySelector('.score-hero__num')!.textContent, names(), rows()]).toEqual(['0–0', ['—', '—'], 2]);
+  isPhone.value = false;
 });
