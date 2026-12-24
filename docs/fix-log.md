@@ -590,3 +590,5 @@
 | 2026-12-22 17:34 | #671 css-syntax test parsed empty strings and could never fail | [detail](fix-log/2026-12-22-671-css-syntax-vacuous.md) |
 | 2026-12-22 17:34 | #673 v2 sprite URL now carries ?v= (assets are cached for a year) | [detail](fix-log/2026-12-22-673-sprite-url-version.md) |
 | 2026-12-22 17:59 | #675 SEO guide pages version the sprite URL | [detail](fix-log/2026-12-22-675-guides-sprite-url.md) |
+| 2026-12-24 11:54 | #678 tournament undo toast button no longer wraps | [detail](fix-log/2026-12-24-678-tournament-undo-toast-wrap.md) |
+| 2026-12-24 12:07 | #680 tournament undo toast button shows the translated label, not the raw key | [detail](fix-log/2026-12-24-680-tournament-undo-toast-raw-key.md) |

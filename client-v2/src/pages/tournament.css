@@ -18,6 +18,8 @@
   font-weight: 700;
   cursor: pointer;
   padding: 2px 6px;
+  flex: none;
+  white-space: nowrap;
 }
 
 :is(#panel-tournaments, .tm4-detail) .modal-overlay {

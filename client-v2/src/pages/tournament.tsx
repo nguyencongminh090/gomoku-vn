@@ -446,7 +446,7 @@ function TournamentListView() {
       {toast && (
         <div class="v2-tourn-toast" role="status" aria-live="polite">
           <span>{toast.text}</span>
-          {toast.undoId && <button type="button" onClick={() => doUndoRegister(toast.undoId!)}>{t('tournaments.toast_undo')}</button>}
+          {toast.undoId && <button type="button" onClick={() => doUndoRegister(toast.undoId!)}>{t('tournaments.undo')}</button>}
         </div>
       )}
 

@@ -172,6 +172,16 @@ describe('Tournament List page (/tournaments)', () => {
     regBtn.click();
     expect(h.client.emit).toHaveBeenCalledWith('tournament:register', { tournamentId: 'T2' });
 
+    // #680: the undo toast button shows a translated label, not a raw key
+    await flush();
+    h.fire('tournament:list', {
+      tournaments: [
+        { tournamentId: 'T2', name: 'Open Swiss', format: 'swiss', status: 'draft', organizerId: 'u9', playerCount: 3, maxPlayers: 16, entryUserIds: ['u9', 'u1'] },
+      ],
+    });
+    await flush();
+    expect(host.querySelector('.v2-tourn-toast button')?.textContent).toBe('Undo');
+
     // Open create modal and submit
     (host.querySelector('[data-testid="btn-create-tournament"]') as HTMLButtonElement).click();
     await flush();
