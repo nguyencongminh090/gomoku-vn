@@ -8,6 +8,7 @@
  *   - Only the ONE server-chosen preferred tab (or the tab where the user clicked Accept) auto-redirects to a room.
  */
 import { batch, effect, signal } from '@preact/signals';
+import { challengeTerms } from './challenge-terms';
 import { askDmNotifyPermission, showDmNotification } from './dm-notify';
 import { serverMessage, t } from './i18n';
 import { expectRoom } from './room-store';
@@ -356,15 +357,6 @@ export async function answerChallenge(challengeId: string, accept: boolean, noti
   }
 }
 
-function challengeSummary(p: NotifPayload): string {
-  const parts: string[] = [];
-  if (p.rule) parts.push(t(`rankings.cat_${p.rule}`));
-  if (p.time) parts.push(p.time.startsWith('m') ? t('home.per_move', { s: p.time.slice(1) }) : p.time);
-  if (typeof p.rated === 'boolean') parts.push(t(p.rated ? 'room.mode_rated' : 'room.mode_friendly'));
-  if (p.stake === 'swap') parts.push(t('challenge.stake_swap'));
-  return parts.join(', ');
-}
-
 function onNotify(n: NotifItem): void {
   if (!n) return;
   pushedDuringFetch.push(n);
@@ -378,7 +370,7 @@ function onNotify(n: NotifItem): void {
     pushToast({ kind: 'room_invite', text: notifText(n), inviteId: p.inviteId, notifId: n.id });
     if (!n.silent) playMessageChime();
   } else if (n.type === 'challenge' && p.challengeId) {
-    pushToast({ kind: 'challenge', text: notifText(n), sub: challengeSummary(p), challengeId: p.challengeId, notifId: n.id });
+    pushToast({ kind: 'challenge', text: notifText(n), sub: challengeTerms(p), challengeId: p.challengeId, notifId: n.id });
     if (!n.silent) playMessageChime();
   } else if (n.type === 'room_invite_declined') {
     pushToast({ kind: 'info', text: notifText(n) });

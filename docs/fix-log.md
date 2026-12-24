@@ -621,3 +621,4 @@
 | 2026-12-24 15:45 | #706 club invite suggestions show Name (@username), so two players with one name can be told apart | [detail](fix-log/2026-12-24-706-club-invite-suggestion-username.md) |
 | 2026-12-24 15:44 | #696 the settings back-to-room button can be dragged again and keeps its place for the session | [detail](fix-log/2026-12-24-696-settings-back-drag.md) |
 | 2026-12-24 16:03 | #695 a private message shows a desktop notification again, and Message or the first send asks for permission | [detail](fix-log/2026-12-24-695-dm-desktop-notification.md) |
+| 2026-12-24 16:39 | #713 the challenge toast and bell row say every term (clock, wall, portal, swap2, opening, series), not just the stake | [detail](fix-log/2026-12-24-713-challenge-toast-terms.md) |

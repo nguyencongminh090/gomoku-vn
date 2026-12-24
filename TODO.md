@@ -25,5 +25,4 @@ in the detail file / fix-log).
 - **#710.** My path lost its closing rows (withdrawn, final rank, eliminated, grand final) `[Model: Sonnet]` — [detail](docs/todo/B710-path-end-rows.md)
 - **#711.** Room rules opened from the ≡ menu by keyboard may drop the focus `[Model: Sonnet]` — [detail](docs/todo/B711-menu-rules-focus.md)
 - **#712.** Create-tournament dialog errors do not move focus to the field `[Model: Sonnet]` — [detail](docs/todo/B712-create-tournament-error-focus.md)
-- **#713.** Challenge toast shows no clock or rule toggles `[Model: Sonnet]` — [detail](docs/todo/B713-challenge-toast-terms.md)
 - **#714.** Test "a schedule conflict is told…" fails when run alone `[Model: Sonnet]` — [detail](docs/todo/B714-schedule-conflict-test-order.md)

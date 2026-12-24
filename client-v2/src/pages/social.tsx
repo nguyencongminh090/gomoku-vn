@@ -8,6 +8,7 @@ import '@shared/css/social.css';
 import PresenceViewModule from '@shared/js/presence-view.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChallengeDialog } from '../challenge-dialog';
+import { describeChallenge } from '../challenge-terms';
 import { openDmByUsername } from '../dm-open';
 import { serverMessage, t } from '../i18n';
 import { href, profilePath } from '../router';
@@ -61,30 +62,6 @@ function PersonRow({ p, friend, sub, facts, cls, children }: { p: Person; friend
 /** Row buttons are small; the header and back buttons (`lg`) are not. */
 function IconBtn({ icon, label, pri, lg, onClick, disabled }: { icon: string; label: string; pri?: boolean; lg?: boolean; onClick: () => void; disabled?: boolean }) {
   return <button type="button" class={`sc-ibtn${lg ? '' : ' sc-ibtn--sm'}${pri ? ' sc-ibtn--pri' : ''}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>{ic(icon)}</button>;
-}
-
-/** The clock of a challenge as v1 worded it: 5'+3s, or seconds per move / per game. */
-function challengeClock(s: RoomSettings): string {
-  const sec = s.timerSeconds ?? 60;
-  if (s.timerMode === 'blitz') return `${sec % 60 === 0 ? `${sec / 60}'` : `${sec}s`}+${s.timerIncrementSeconds ?? 0}s`;
-  return t(s.timerMode === 'per_game' ? 'challenge.clock_game' : 'challenge.clock_move', { s: sec });
-}
-
-/** Everything the recipient agrees to by accepting (#222); the Elo stake comes first. */
-function describeChallenge(c: Challenge): string[] {
-  const s = c.settings;
-  const parts = c.stake === 'swap' ? [t('challenge.stake_swap')] : [];
-  if (s) {
-    parts.push(t(`rankings.cat_${s.winningRule}`), `${s.boardSize}×${s.boardSize}`);
-    if (s.ruleSwap2) parts.push('Swap2');
-    if (s.openingRule) parts.push(t(`rule.opening_${s.openingRule}`));
-    if (s.ruleWall) parts.push(t('modal.rule_wall'));
-    if (s.rulePortal) parts.push(t('modal.rule_portal'));
-    parts.push(challengeClock(s));
-  } else parts.push(c.rule ? t(`rankings.cat_${c.rule}`) : '', c.time ?? '');
-  if ((c.games ?? 1) > 1) parts.push(t('challenge.best_of', { n: c.games ?? 1 }));
-  parts.push((s ? s.ranked : c.rated) ? t('challenge.rated') : t('room.mode_friendly'));
-  return parts.filter(Boolean);
 }
 
 export function Social() {
