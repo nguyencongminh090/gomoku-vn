@@ -1,5 +1,5 @@
 # B712 — Create-tournament dialog errors do not move focus to the field
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (real-browser pass not done; see docs/fix-log/2026-12-24-712-create-tournament-error-focus.md)
 **Area:** client-v2/src/tournament-modals.tsx (`CreateTournamentModal`)
 **From:** agent note on #690, 2026-12-24   **Depends:** —
 
