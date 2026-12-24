@@ -1,5 +1,5 @@
 # B702 — Club chat: edit mode survives when the edited message is deleted
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — edit mode ends when a tick removes the edited row
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

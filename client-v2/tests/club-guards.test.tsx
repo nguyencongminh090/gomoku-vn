@@ -525,7 +525,7 @@ describe('chat stream', () => {
     expect(app().querySelector('[data-id="60"]')).toBeNull();
   });
 
-  test.fails('#702: the row I am editing is removed by a tick, so edit mode ends', async () => {
+  test('#702: the row I am editing is removed by a tick, so edit mode ends', async () => {
     await open(clubAs('member'), {
       reply: (c) => {
         if (c.url.includes('after=')) return json({ messages: [], removed: [1] });
@@ -534,10 +534,29 @@ describe('chat stream', () => {
       },
     });
     await key('ArrowUp');
+    await type('sửa dở');
     expect($('#cb-editbar')).not.toBeNull();
     await tick();
     expect(app().querySelector('[data-id="1"]')).toBeNull();
     expect(app().querySelector('#cb-editbar')).toBeNull();
+    expect(input().value).toBe('');
+    expect($('#cb-chat-send').getAttribute('aria-label')).toBe(t('clubs.chat_send'));
+  });
+
+  test('#702: a tick that removes another row leaves my edit and its unsaved text', async () => {
+    await open(clubAs('member'), {
+      reply: (c) => {
+        if (c.url.includes('after=')) return json({ messages: [], removed: [2] });
+        if (c.url.includes('/messages')) return json({ messages: [msg(1, { username: 'mem', mine: true }), msg(2)] });
+        return undefined;
+      },
+    });
+    await key('ArrowUp');
+    await type('sửa dở');
+    await tick();
+    expect(app().querySelector('[data-id="2"]')).toBeNull();
+    expect($('#cb-editbar')).not.toBeNull();
+    expect(input().value).toBe('sửa dở');
   });
 
   test('a tick that left before my PATCH cannot repaint the row with the older text', async () => {

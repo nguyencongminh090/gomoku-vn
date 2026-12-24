@@ -209,8 +209,9 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
   const reportBox = useRef<HTMLDialogElement>(null);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hint, setHint] = useState(0);
-  const cur = useRef({ msgs, busy: false, rev: undefined as number | undefined, ver: new Map<number, number>() });
+  const cur = useRef({ msgs, busy: false, rev: undefined as number | undefined, ver: new Map<number, number>(), editing: null as Msg | null });
   cur.current.msgs = msgs;
+  cur.current.editing = editing; // the interval keeps the first render's fetchChat
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
@@ -257,7 +258,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
         else next = d.messages;
         return next;
       });
-      if (d.removed?.length && editing && d.removed.includes(editing.id)) endEdit();
+      if (c.editing && d.removed?.includes(c.editing.id)) endEdit();
       if (mode === 'newest') { setLoaded(true); stick.current = true; }
       if (mode !== 'newer') setOlder(d.messages.length >= CHAT_PAGE);
       const last = d.messages[d.messages.length - 1]?.id;
