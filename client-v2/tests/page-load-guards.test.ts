@@ -21,6 +21,11 @@ describe('room entry overlay', () => {
 });
 
 // #684: v1 preloaded the body font (#123, #263); v2's document does not.
-test.fails('the document preloads the Nunito font', () => {
-  expect(raw('index.html')).toMatch(/<link rel="preload"[^>]*as="font"[^>]*nunito[^>]*crossorigin/i);
+// The URL must be the one style.css asks for, or the file is downloaded twice.
+test('the document preloads the Nunito font', () => {
+  const links = raw('index.html').match(/<link rel="preload"[^>]*as="font"[^>]*>/g) ?? [];
+  expect(links).toHaveLength(1);
+  expect(links[0]).toMatch(/\scrossorigin[\s/>]/);
+  expect(links[0]).toContain('href="/vendor/fonts/nunito/nunito-latin.woff2"');
+  expect(raw('../public/vendor/fonts/nunito/style.css')).toContain("url('./nunito-latin.woff2')");
 });

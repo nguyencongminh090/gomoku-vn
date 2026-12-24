@@ -22,7 +22,6 @@ in the detail file / fix-log).
 - **#676.** `home.test` "Create room modal…" fails under full-suite load `[Model: Sonnet]` — [detail](docs/todo/B676-home-create-modal-test-flaky.md)
 - **#679.** Rooms "Xem thêm" stays disabled after a tab switch `[Model: Sonnet]` — [detail](docs/todo/B679-rooms-load-more-stuck.md)
 - **#683.** Room entry overlay lost the slow-network hint and the fade-out `[Model: Sonnet]` — [detail](docs/todo/B683-entry-overlay-slow-hint.md)
-- **#684.** v2 does not preload the Nunito font `[Model: Sonnet]` — [detail](docs/todo/B684-nunito-preload.md)
 - **#685.** Tournament Manage menu does not close on an outside tap `[Model: Sonnet]` — [detail](docs/todo/B685-manage-menu-outside-tap.md)
 - **#686.** A bare `?ready=` link no longer focuses the check-in button `[Model: Sonnet]` — [detail](docs/todo/B686-ready-link-focus.md)
 - **#687.** Tournament games pages: no gap for long runs, unnamed step buttons `[Model: Sonnet]` — [detail](docs/todo/B687-games-pagination.md)

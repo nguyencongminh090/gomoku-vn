@@ -14,6 +14,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Play3CR" />
   <script src="/js/skin-preload.js" vite-ignore></script>
+  <!-- #684: body font fetched with the CSS, not after style.css parses. No ?v=: must equal style.css's URL. server/v2/shell.js adds the vietnamese file on vi pages. -->
+  <link rel="preload" as="font" type="font/woff2" href="/vendor/fonts/nunito/nunito-latin.woff2" crossorigin vite-ignore />
   <link rel="stylesheet" href="/vendor/fonts/nunito/style.css" vite-ignore />
 </head>
 <body class="pl pshell">

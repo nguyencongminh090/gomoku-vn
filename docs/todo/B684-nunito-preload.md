@@ -1,5 +1,5 @@
 # B684 — v2 does not preload the Nunito font
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (fix/684-nunito-preload; not deployed)
 **Area:** client-v2/index.html, server/v2/shell.js
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

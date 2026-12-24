@@ -352,3 +352,10 @@ describe('canonical form is the clean path', () => {
     expect(xml).not.toMatch(/\.html|\/login/);
   });
 });
+
+test('only Vietnamese pages preload the vietnamese font subset (#684; latin is in index.html)', () => {
+  const href = '/vendor/fonts/nunito/nunito-vietnamese.woff2';
+  expect(renderShell(INDEX, MANIFEST, 'rankings', 'vi')).toContain(`<link rel="preload" as="font" type="font/woff2" href="${href}" crossorigin>`);
+  expect(renderShell(INDEX, MANIFEST, 'rankings', 'en')).not.toContain(href);
+  expect(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'vendor', 'fonts', 'nunito', 'style.css'), 'utf8')).toContain("url('./nunito-vietnamese.woff2')");
+});
