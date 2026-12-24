@@ -860,6 +860,47 @@ describe('time picker', () => {
     expect(document.querySelector('.sched__main--error')).toBeNull();
     focused.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   });
+
+  // #707: the page passes an inline onClose, so every live update re-ran the reset.
+  const liveUpdate = async () => {
+    h.fire('tournament:updated', { tournamentId: 'T1', name: 'Cup, renamed' });
+    await flush();
+    expect(host.textContent).toContain('Cup, renamed');
+  };
+  const fields = () => [d<HTMLInputElement>('[data-sched-date]').value, d<HTMLInputElement>('[data-sched-time]').value];
+
+  test('a live update keeps the typed date, time and focus', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await type('date', '2026-12-06');
+    await type('time', '21:15');
+    d('[data-sched-time]').focus();
+    await liveUpdate();
+    expect(fields()).toEqual(['2026-12-06', '21:15']);
+    expect(document.activeElement).toBe(d('[data-sched-time]'));
+  });
+
+  test('a live update keeps the missing-time error', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await type('date', '2026-12-06');
+    await type('time', '');
+    await submit();
+    await liveUpdate();
+    expect(fields()).toEqual(['2026-12-06', '']);
+    expect(d('.sched__preview').textContent).toBe('tdetail.err_missing_time');
+    expect(document.activeElement).toBe(d('[data-sched-time]'));
+  });
+
+  test('reopening the dialog starts empty, with no error', async () => {
+    await openReport(new Date(2026, 11, 5, 14, 0));
+    await type('date', '2026-12-06');
+    await type('time', '');
+    await submit();
+    document.querySelector<HTMLElement>('.modal__actions .btn-cancel')!.click();
+    await flush();
+    await click('[data-action=report]');
+    expect(fields()).toEqual(['', '']);
+    expect(document.querySelector('.sched__main--error')).toBeNull();
+  });
 });
 
 // #471, was client/tests/tournament-history-reason. Last: setLang keeps its dictionary loaded.
