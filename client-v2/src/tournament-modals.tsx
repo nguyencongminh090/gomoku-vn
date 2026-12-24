@@ -254,7 +254,7 @@ export function TimePickerModal({
     setDate('');
     setTime('');
     setMissingErr(false);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

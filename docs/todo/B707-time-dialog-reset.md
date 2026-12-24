@@ -1,5 +1,5 @@
 # B707 — Tournament time dialog loses the typed time on a live update
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (reproduced in jsdom; reset now runs only when the dialog opens)
 **Area:** client-v2/src/tournament-modals.tsx (`TimePickerModal`)
 **From:** agent note on #690, 2026-12-24   **Depends:** —
 
