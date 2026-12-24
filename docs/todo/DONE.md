@@ -1,3 +1,4 @@
+- ✅ **#711.** Room rules opened from the ≡ menu by keyboard may drop the focus `[Model: Sonnet]` — [detail](docs/todo/B711-menu-rules-focus.md)
 - ✅ **#713.** Challenge toast shows no clock or rule toggles `[Model: Sonnet]` — [detail](docs/todo/B713-challenge-toast-terms.md)
 - ✅ **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - ✅ **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)

@@ -1611,6 +1611,31 @@ test('rules opened from the menu: Escape focuses the nav rules button, not the i
   expect(document.activeElement).toBe(q('rules-open'));
 });
 
+// #711: the menu closes over its own rules item; jsdom keeps focus on a hidden element, so check where it is.
+const openRulesFromMenu = async () => {
+  await click('room-menu');
+  el('#btn-menu-rules').focus();
+  el('#btn-menu-rules').click();
+  await flush();
+};
+
+test('rules opened from the menu move the focus to the nav rules button, and Escape leaves it there', async () => {
+  await openRulesFromMenu();
+  expect(document.getElementById('rules-pop')!.hidden).toBe(false);
+  expect(document.activeElement).toBe(q('rules-open'));
+  await pressEsc();
+  expect(document.getElementById('rules-pop')!.hidden).toBe(true);
+  expect(document.activeElement).toBe(q('rules-open'));
+});
+
+test('rules opened from the menu: Escape with focus moved elsewhere does not steal it', async () => {
+  await openRulesFromMenu();
+  q('leave')!.focus();
+  await pressEsc();
+  expect(document.getElementById('rules-pop')!.hidden).toBe(true);
+  expect(document.activeElement).toBe(q('leave'));
+});
+
 test('Escape with focus inside the menu puts it back on the menu button', async () => {
   await click('room-menu');
   el('#btn-room-settings').focus();

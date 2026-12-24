@@ -587,6 +587,11 @@ function TopBar({ r, rated, locked, canInvite, url, onLeave, onInvite, onSetting
     if (what === 'rules') nav.current?.querySelector<HTMLElement>('#rules-pop')?.style.setProperty('--rules-x', `${Math.max(8, (nav.current.querySelector<HTMLElement>('#btn-room-rules')?.offsetLeft ?? 0) - 8)}px`);
     setPop(pop === what ? null : what);
   };
+  // #711: opening the rules hides the menu, so focus inside it moves to the nav rules button first.
+  const rulesFromMenu = () => {
+    if (nav.current!.querySelector('#room-menu')!.contains(document.activeElement)) nav.current!.querySelector<HTMLElement>('#btn-room-rules')!.focus();
+    toggle('rules');
+  };
   const item = (id: string, testid: string, icon: string, label: string, on: () => void) => (
     <button id={id} class="rmenu__item" type="button" data-testid={testid} onClick={on}><Icon name={`ph-regular-${icon}`} /><span>{label}</span></button>
   );
@@ -623,7 +628,7 @@ function TopBar({ r, rated, locked, canInvite, url, onLeave, onInvite, onSetting
           <div id="room-menu-title" class="rmenu__title">
             {r && <><span class="rmenu__code">{t('room.table_label', { code: r.roomId })}</span><span class="rsr">, </span><span class={`rpill rpill--${rated ? 'rated' : 'friendly'}`}>{mode}</span></>}
           </div>
-          <button id="btn-menu-rules" class="rmenu__item rmenu__item--rules" type="button" onClick={() => toggle('rules')}>
+          <button id="btn-menu-rules" class="rmenu__item rmenu__item--rules" type="button" onClick={rulesFromMenu}>
             <Icon name="ph-regular-info" /><span>{t('rules.title')}</span>
             <span id="room-menu-rules" class="rmenu__sub">{r && <Pills names={list.length > 1 ? [list[0]!.name, `+${list.length - 1}`] : [list[0]!.name]} />}</span>
           </button>

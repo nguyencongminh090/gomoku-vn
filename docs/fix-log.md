@@ -622,3 +622,4 @@
 | 2026-12-24 15:44 | #696 the settings back-to-room button can be dragged again and keeps its place for the session | [detail](fix-log/2026-12-24-696-settings-back-drag.md) |
 | 2026-12-24 16:03 | #695 a private message shows a desktop notification again, and Message or the first send asks for permission | [detail](fix-log/2026-12-24-695-dm-desktop-notification.md) |
 | 2026-12-24 16:39 | #713 the challenge toast and bell row say every term (clock, wall, portal, swap2, opening, series), not just the stake | [detail](fix-log/2026-12-24-713-challenge-toast-terms.md) |
+| 2026-12-24 16:42 | #711 opening the room rules from the menu by keyboard keeps the focus, on the rules button, also after Escape | [detail](fix-log/2026-12-24-711-menu-rules-focus.md) |
