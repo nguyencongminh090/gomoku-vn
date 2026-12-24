@@ -22,7 +22,6 @@ in the detail file / fix-log).
 - **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)
 - **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
 - **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
-- **#692.** Escape on the room rules popover loses keyboard focus `[Model: Sonnet]` — [detail](docs/todo/B692-rules-popover-focus.md)
 - **#695.** v2 never asks for desktop-notification permission `[Model: Sonnet]` — [detail](docs/todo/B695-notification-permission.md)
 - **#696.** Settings floating back button cannot be dragged `[Model: Sonnet]` — [detail](docs/todo/B696-settings-back-drag.md)
 - **#697.** Room invite on the social notifications view has no Accept / Decline `[Model: Sonnet]` — [detail](docs/todo/B697-social-invite-actions.md)
