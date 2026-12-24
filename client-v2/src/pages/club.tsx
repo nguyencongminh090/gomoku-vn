@@ -121,12 +121,14 @@ export function Club() {
   const show = (name: string) => { if (channelFromHash(staff) !== name) history.replaceState(null, '', `${location.pathname}${location.search}#ch=${name}`); setCh(name); setMsg(''); };
 
   /** v1 act(): one call, the error text beside the page. Resolves to the reply body or null. */
-  const act = async (method: string, path: string, body?: unknown, confirmKey?: string): Promise<Record<string, any> | null> => {
+  const act = async (method: string, path: string, body?: unknown, confirmKey?: string, onError?: (text: string) => void): Promise<Record<string, any> | null> => {
     if (confirmKey && !(await confirmDialog({ message: t(confirmKey) }))) return null;
     const res = await fetch(base + path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     if (res.status === 401) { navigate('/login'); return null; }
     const data = await res.json().catch(() => null);
-    setMsg(res.ok ? '' : clubError(data));
+    const error = res.ok ? '' : clubError(data);
+    setMsg(error);
+    if (error) onError?.(error); // for a modal that covers the page message
     return res.ok ? (data ?? {}) : null;
   };
   const actLoad = async (...args: Parameters<typeof act>) => { const r = await act(...args); if (r) { await load(); reloadMine(); } return r; };

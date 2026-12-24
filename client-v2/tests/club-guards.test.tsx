@@ -1099,17 +1099,226 @@ describe('polls', () => {
     for (let i = 0; i < 4; i += 1) await click('#cb-add-option');
     expect($$('#cb-poll-form input[aria-label]')).toHaveLength(6);
     expect(app().querySelector('#cb-add-option')).toBeNull();
+    for (let i = 1; i < 6; i += 1) await fill(`#cb-poll-form input[aria-label$=" ${i + 1}"]`, `${20 + i}h`);
     await submit('#cb-poll-form');
     expect($('#cb-msg').textContent).toBe(t('clubs.err_CLUB_POLL_LIMIT') === 'clubs.err_CLUB_POLL_LIMIT' ? 'Đã đủ 3' : t('clubs.err_CLUB_POLL_LIMIT'));
     expect($('#cb-poll-form')).not.toBeNull();
   });
 
-  test.fails('#700: "/binhchon Q | A | B" opens the sheet with the question and options split', async () => {
+  test('#700: "/binhchon Q | A | B" opens the sheet with the question and options split', async () => {
     await open(clubAs('member'));
     await type('/binhchon Q | A | B');
     await submit();
     expect($<HTMLInputElement>('#cb-question').value).toBe('Q');
     expect($$('#cb-poll-form input[aria-label]').map((i) => (i as HTMLInputElement).value)).toEqual(['A', 'B']);
+  });
+});
+
+describe('#700 poll sheet editing and validation (v1 B479)', () => {
+  const opts = () => $$('#cb-poll-form input[aria-label]') as HTMLInputElement[];
+  const values = () => opts().map((i) => i.value);
+  const btn = (row: number, move: string) => $$('.cb-opt')[row]!.querySelector<HTMLButtonElement>(`[data-move="${move}"]`)!;
+  const disabled = (move: string) => opts().map((_, i) => btn(i, move).disabled);
+  const errs = () => texts('#cb-options .cb-opt__err'); // the question error shares the class
+  const summary = () => $('#cb-poll-summary');
+  const links = () => $$('#cb-poll-summary a');
+  const polls = () => writes().filter((c) => c.url.endsWith('/polls'));
+  const publish = () => submit('#cb-poll-form');
+  const sheet = async (reply?: Reply) => { await open(clubAs('member'), { reply }); await click('#cb-poll-new'); };
+  const fillAll = async (q: string, ...o: string[]) => {
+    await fill('#cb-question', q);
+    for (const [i, v] of o.entries()) {
+      if (!opts()[i]) await click('#cb-add-option');
+      await fill(`#cb-opt-${i}`, v);
+    }
+  };
+  const enter = async (i: number, init: KeyboardEventInit = {}) => {
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+    opts()[i]!.dispatchEvent(ev);
+    await flush();
+    return ev;
+  };
+
+  test.each([
+    ['/binhchon  Ăn   gì ', 'Ăn gì', ['', '']],
+    ['/binhchon Q | | A |  ', 'Q', ['A', '']],
+    ['/binhchon | A | B', '', ['A', 'B']],
+    ['/binhchon', '', ['', '']],
+    ['/poll Q|a|b|c', 'Q', ['a', 'b', 'c']],
+  ])('slash form %j fills the sheet and posts nothing', async (text, question, options) => {
+    await open(clubAs('member'));
+    await type(text);
+    await submit();
+    expect($<HTMLInputElement>('#cb-question').value).toBe(question);
+    expect(values()).toEqual(options);
+    expect(document.activeElement).toBe($('#cb-question'));
+    expect(writes()).toEqual([]);
+  });
+
+  test('a slash form past the limits keeps every part and flags it at once', async () => {
+    await open(clubAs('member'));
+    await type(`/binhchon Q | ${'a'.repeat(51)} | b | c | d | e | f | g`);
+    await submit();
+    expect(values()).toEqual(['a'.repeat(51), 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(errs()[0]).toBe(t('clubs.poll_err_long_option', { max: 50 }));
+    expect(errs()[6]).toBe(t('clubs.poll_err_too_many', { max: 6 }));
+    expect(btn(6, 'remove').disabled).toBe(false);
+    await fill('#cb-question', 'q'.repeat(141));
+    expect($('#cb-question-err').textContent).toBe(t('clubs.poll_err_long_question', { max: 140 }));
+  });
+
+  test('a seventh option blocks the publish until it is removed', async () => {
+    await open(clubAs('member'));
+    await type('/binhchon Q | 1 | 2 | 3 | 4 | 5 | 6 | 7');
+    await submit();
+    await publish();
+    expect(polls()).toEqual([]);
+    expect(document.activeElement).toBe(opts()[6]);
+    await click(btn(6, 'remove'));
+    await publish();
+    expect(polls().map((c) => c.body.options)).toEqual([['1', '2', '3', '4', '5', '6']]);
+  });
+
+  test('options reorder and remove by button; the ends and the two-option floor are disabled; focus follows', async () => {
+    await sheet();
+    expect(disabled('up')).toEqual([true, false]);
+    expect(disabled('down')).toEqual([false, true]);
+    expect(disabled('remove')).toEqual([true, true]);
+    await fillAll('Q', 'A', 'B', 'C');
+    expect(disabled('remove')).toEqual([false, false, false]);
+    expect(btn(0, 'up').getAttribute('aria-label')).toBe(t('clubs.move_up'));
+    expect(btn(0, 'down').getAttribute('aria-label')).toBe(t('clubs.move_down'));
+    expect(btn(0, 'remove').getAttribute('aria-label')).toBe(t('clubs.remove_option'));
+    await click(btn(2, 'up'));
+    expect(values()).toEqual(['A', 'C', 'B']);
+    expect(document.activeElement).toBe(btn(1, 'up'));
+    await click(btn(1, 'up'));
+    expect(values()).toEqual(['C', 'A', 'B']);
+    expect(document.activeElement).toBe(opts()[0]); // "up" is disabled at the top
+    await click(btn(0, 'down'));
+    expect(values()).toEqual(['A', 'C', 'B']);
+    expect(document.activeElement).toBe(btn(1, 'down'));
+    await click(btn(1, 'down'));
+    expect(values()).toEqual(['A', 'B', 'C']);
+    expect(document.activeElement).toBe(opts()[2]);
+    expect(texts('.cb-opt__n')).toEqual(['1', '2', '3']);
+    await click(btn(1, 'remove'));
+    expect(values()).toEqual(['A', 'C']);
+    expect(document.activeElement).toBe(opts()[1]); // the row that moved up
+    expect(disabled('remove')).toEqual([true, true]);
+    await click('#cb-add-option');
+    expect(document.activeElement).toBe(opts()[2]);
+    await click(btn(2, 'remove'));
+    expect(document.activeElement).toBe(opts()[1]); // the last row gone: the one before
+  });
+
+  test('Enter in an option moves on or adds one, and never submits', async () => {
+    await sheet();
+    expect((await enter(0)).defaultPrevented).toBe(true);
+    expect(opts()).toHaveLength(2);
+    expect(document.activeElement).toBe(opts()[1]);
+    await enter(1);
+    expect(opts()).toHaveLength(3);
+    expect(document.activeElement).toBe(opts()[2]);
+    expect((await enter(2, { isComposing: true })).defaultPrevented).toBe(false); // IME commit is not ours
+    expect(opts()).toHaveLength(3);
+    for (let i = 2; i < 5; i += 1) await enter(i);
+    expect((await enter(5)).defaultPrevented).toBe(true);
+    expect(opts()).toHaveLength(6);
+    expect(polls()).toEqual([]);
+  });
+
+  test('a failed submit marks each field, links them in a summary and focuses the first', async () => {
+    await sheet();
+    expect(summary().hidden).toBe(true);
+    expect(errs()).toEqual(['', '']);
+    expect($<HTMLFormElement>('#cb-poll-form').noValidate).toBe(true);
+    await publish();
+    expect(polls()).toEqual([]);
+    expect(summary().hidden).toBe(false);
+    expect(summary().getAttribute('role')).toBe('alert');
+    expect(summary().textContent).toContain(t('clubs.poll_err_summary', { n: 3 }));
+    expect(links().map((a) => a.textContent)).toEqual([t('clubs.poll_err_ref_question'), t('clubs.poll_err_ref_option', { n: 1 }), t('clubs.poll_err_ref_option', { n: 2 })]);
+    expect($('#cb-question-err').textContent).toBe(t('clubs.poll_err_usage_question', { max: 140 }));
+    expect($('#cb-question').getAttribute('aria-describedby')).toBe('cb-question-err');
+    expect(errs()).toEqual([t('clubs.poll_err_usage_option'), t('clubs.poll_err_usage_option')]);
+    expect(opts()[0]!.getAttribute('aria-describedby')).toBe($$('#cb-options .cb-opt__err')[0]!.id);
+    expect(opts()[0]!.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe($('#cb-question'));
+    await click(links()[2]!);
+    expect(document.activeElement).toBe(opts()[1]);
+    await fill('#cb-question', 'Q');
+    await publish();
+    expect(document.activeElement).toBe(opts()[0]); // a second attempt focuses the first field still wrong
+    await fillAll('Q', 'A', 'B');
+    expect(summary().hidden).toBe(true);
+    expect(opts()[0]!.hasAttribute('aria-describedby')).toBe(false);
+    expect($('#cb-question').getAttribute('aria-invalid')).toBe('false');
+  });
+
+  test('a duplicate (folded like the server) shows while typing and marks both rows', async () => {
+    await sheet();
+    await fillAll('Q', 'Tự do', 'x', ' tự DO ');
+    expect(opts().map((i) => i.getAttribute('aria-invalid'))).toEqual(['true', 'false', 'true']);
+    expect(errs()).toEqual(['', '', t('clubs.poll_err_duplicate', { n: 1 })]);
+    await fill('#cb-opt-2', 'Tu do'); // diacritics are not stripped
+    expect(errs()).toEqual(['', '', '']);
+  });
+
+  test('the client blocks exactly what server validatePoll refuses', async () => {
+    const { validatePoll } = await import('../../server/managers/ClubChatCommands.js' as string);
+    const cases = [['Q', 'A', 'B'], ['', 'A', 'B'], ['  ', 'A', 'B'], ['Q', 'A', ' '], ['Q', 'A', ' a'], ['Q', 'Đỏ', 'đỎ'], ['Q', 'a  b', 'a b'],
+      ['Q', 'a'.repeat(50), 'B'], ['Q', 'a'.repeat(51), 'B'], ['q'.repeat(140), 'A', 'B'], ['q'.repeat(141), 'A', 'B'], ['Q', '1', '2', '3', '4', '5', '6']];
+    for (const [q = '', ...o] of cases) {
+      await sheet();
+      await fillAll(q, ...o);
+      await publish();
+      expect([q, o, polls().length]).toEqual([q, o, validatePoll(q, o).error ? 0 : 1]);
+    }
+  });
+
+  test('question, option and list counters follow the inputs', async () => {
+    await sheet();
+    expect([$('#cb-question-n').textContent, $('#cb-options-n').textContent]).toEqual(['0/140', '2/6']);
+    await fillAll('Mấy giờ', '20h', '21h', '22h');
+    expect([$('#cb-question-n').textContent, $('#cb-options-n').textContent]).toEqual(['7/140', '3/6']);
+    expect(texts('.cb-opt__count')).toEqual(['3/50', '3/50', '3/50']);
+  });
+
+  test('the server error also lands in the sheet and clears on the next edit', async () => {
+    await sheet((c) => (c.url.endsWith('/polls') ? json({ code: 'CLUB_POLL_LIMIT', error: 'Đã đủ 3' }, 409) : undefined));
+    await fillAll('Q', 'A', 'B');
+    await publish();
+    expect(summary().hidden).toBe(false);
+    expect(summary().textContent).toBe($('#cb-msg').textContent);
+    expect(summary().textContent).not.toBe('');
+    await fill('#cb-opt-0', 'C');
+    expect(summary().hidden).toBe(true);
+  });
+
+  test('it is a modal dialog: a publish goes once and closes it, Cancel and close return focus to the opener', async () => {
+    let answer = () => {};
+    await sheet((c) => (c.url.endsWith('/polls') ? new Promise((r) => { answer = () => r(json({})); }) : undefined));
+    expect($('#cb-poll-form').closest('dialog')!.hasAttribute('open')).toBe(true);
+    await fillAll('Q', ' A ', 'B');
+    await publish();
+    await publish(); // still in flight
+    expect(polls().map((c) => c.body)).toEqual([{ question: 'Q', options: [' A ', 'B'] }]);
+    answer();
+    await flush();
+    expect(app().querySelector('#cb-poll-form')).toBeNull();
+    expect(document.activeElement).toBe($('#cb-poll-new'));
+    for (const close of ['#cb-poll-cancel', '#cb-poll-x']) {
+      await click('#cb-poll-new');
+      expect(values()).toEqual(['', '']); // a fresh sheet each time
+      await click(close);
+      expect(app().querySelector('#cb-poll-form')).toBeNull();
+      expect(document.activeElement).toBe($('#cb-poll-new'));
+    }
+    await type('/binhchon Q | A | B');
+    await submit();
+    await click('#cb-poll-cancel');
+    expect(document.activeElement).toBe(input());
   });
 });
 

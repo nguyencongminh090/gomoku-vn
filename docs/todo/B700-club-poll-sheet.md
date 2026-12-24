@@ -1,5 +1,5 @@
 # B700 — Club poll sheet lost the v1 editing and validation
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 (poll sheet restored in client-v2/src/club-poll-sheet.tsx; real-browser pass not done)
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

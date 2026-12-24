@@ -106,7 +106,7 @@ export function shut(dlg: HTMLDialogElement | null): boolean {
 }
 
 /** A modal .cb-sheet, mounted only while open. Esc, Android back, a backdrop tap and box.close() all end in onDismiss. */
-export function Sheet({ id, labelledBy, box, focus, onShown, onDismiss, children }: { id: string; labelledBy: string; box: Ref<HTMLDialogElement>; focus?: string; onShown?: (dlg: HTMLDialogElement) => void; onDismiss: () => void; children: ComponentChildren }) {
+export function Sheet({ id, cls, labelledBy, box, focus, onShown, onDismiss, children }: { id: string; cls?: string; labelledBy: string; box: Ref<HTMLDialogElement>; focus?: string; onShown?: (dlg: HTMLDialogElement) => void; onDismiss: () => void; children: ComponentChildren }) {
   // A backdrop tap closes, but only one that also started there: lifting the finger after the hold clicks the backdrop too.
   const downOnBackdrop = useRef(false);
   useLayoutEffect(() => {
@@ -116,7 +116,7 @@ export function Sheet({ id, labelledBy, box, focus, onShown, onDismiss, children
     ((focus && dlg.querySelector<HTMLElement>(focus)) || dlg).focus();
   }, []);
   return (
-    <dialog ref={box} id={id} class="cb-sheet" tabIndex={-1} aria-labelledby={labelledBy}
+    <dialog ref={box} id={id} class={cls ? `cb-sheet ${cls}` : 'cb-sheet'} tabIndex={-1} aria-labelledby={labelledBy}
       onClose={(e) => { if (!e.currentTarget.dataset.taken) onDismiss(); }}
       onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) e.currentTarget.close(); downOnBackdrop.current = false; }}>
