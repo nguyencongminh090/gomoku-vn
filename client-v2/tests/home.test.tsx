@@ -329,6 +329,8 @@ test('Create room modal enforces Renju/opening/blitz interlocks and submits room
   render(<Home />, document.getElementById('app')!);
   await flush();
 
+  // #676: a loaded machine can spend longer than flush() between click and commit; stall it on purpose (must stay > 25 ms).
+  queueMicrotask(() => { const until = Date.now() + 40; while (Date.now() < until); });
   (document.querySelector('[data-testid=open-create-modal]') as HTMLButtonElement).click();
   await flush();
 

@@ -1,3 +1,4 @@
+- ✅ **#676.** `home.test` "Create room modal…" fails under full-suite load `[Model: Sonnet]` — [detail](docs/todo/B676-home-create-modal-test-flaky.md)
 - ✅ **#694.** Tournament undo toast does not wait for pointer or focus `[Model: Sonnet]` — [detail](docs/todo/B694-undo-toast-pause.md)
 - ✅ **#693.** Tournament register button stays busy when the server never answers `[Model: Sonnet]` — [detail](docs/todo/B693-register-stays-busy.md)
 - ✅ **#705.** Club chat: deleting my own message uses the "someone else" title `[Model: Sonnet]` — [detail](docs/todo/B705-club-own-delete-title.md)

@@ -602,3 +602,4 @@
 | 2026-12-24 15:18 | #705 deleting my own club chat message asks "delete this message?" instead of naming me as someone else | [detail](fix-log/2026-12-24-705-club-own-delete-title.md) |
 | 2026-12-24 15:19 | #693 the tournament list gives the register button back after 10 s without a server answer | [detail](fix-log/2026-12-24-693-register-stays-busy.md) |
 | 2026-12-24 15:23 | #694 the tournament undo toast waits while pointer or focus is on it; a keyboard registration focuses Undo | [detail](fix-log/2026-12-24-694-undo-toast-pause.md) |
+| 2026-12-24 15:20 | #676 client-v2 tests run Preact effects as a microtask, so a slow render cannot lose to flush() (home create modal flake) | [detail](fix-log/2026-12-24-676-home-create-modal-flaky.md) |
