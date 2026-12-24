@@ -54,3 +54,72 @@ test('not iOS: no lift, the field is scrolled into view (#218)', () => {
   expect(document.body.classList.contains('kb-up')).toBe(false);
   expect(bar.scrollIntoView).toHaveBeenCalled();
 });
+
+// #672, room-stage #485: the cases past the happy path.
+const IOS26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/26.0 Mobile/15E148 Safari';
+let dockBase = 800;
+function ios(ua = IOS26, clientHeight = 800) {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+  vi.spyOn(root, 'clientHeight', 'get').mockReturnValue(clientHeight);
+  dockBase = 800;
+  root.removeAttribute('style');
+  // The dock sits at the bottom of the room, so it rises by exactly --kb.
+  document.getElementById('rdock')!.getBoundingClientRect = () => ({ bottom: dockBase - (parseFloat(root.style.getPropertyValue('--kb')) || 0) }) as DOMRect;
+  unbind = bindRoomKeyboard();
+}
+const lift = () => root.style.getPropertyValue('--kb');
+function keyboard(height = 470, offsetTop = 0) {
+  input().focus();
+  Object.assign(vv, { height, offsetTop });
+  vv.dispatchEvent(new Event('resize'));
+}
+
+test('iOS 26 clears the floating bar; a panned viewport counts and repeated events never stack', () => {
+  ios();
+  keyboard();
+  expect(lift()).toBe('426px'); // 800 - (470 - 96)
+  vv.offsetTop = 330;
+  vv.dispatchEvent(new Event('scroll'));
+  vv.dispatchEvent(new Event('resize'));
+  expect(lift()).toBe('96px');
+  vv.offsetTop = 0;
+  vv.dispatchEvent(new Event('scroll'));
+  expect(lift()).toBe('426px');
+  vv.height = 800; // keyboard dismissed without a blur
+  vv.dispatchEvent(new Event('resize'));
+  expect(lift()).toBe('');
+});
+
+test('innerHeight shrinking with the keyboard is still detected from clientHeight', () => {
+  ios();
+  window.innerHeight = 470;
+  keyboard();
+  expect(lift()).toBe('426px');
+});
+
+test('iOS 18’s opaque bar is already outside the viewport', () => {
+  ios(IOS26.replace('Version/26.0', 'Version/18.5'));
+  keyboard();
+  expect(lift()).toBe('330px');
+});
+
+test.each([
+  ['pinch zoom', () => { vv.scale = 2; keyboard(400); }],
+  ['a layout resized with the keyboard', () => { vi.spyOn(root, 'clientHeight', 'get').mockReturnValue(470); window.innerHeight = 470; dockBase = 470; keyboard(); }],
+  ['a toolbar-sized change', () => keyboard(700)],
+  ['the desktop layout', () => { window.matchMedia = (() => ({ matches: false })) as any; keyboard(); }],
+])('no lift for %s', (_n, act) => {
+  ios();
+  act();
+  expect(document.body.classList.contains('kb-up')).toBe(false);
+  expect(lift()).toBe('');
+});
+
+test('a resize without the chat field focused scrolls nothing (rotation, toolbar)', () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android Chrome');
+  const bar = document.querySelector('.chat-input') as HTMLElement;
+  bar.scrollIntoView = vi.fn();
+  unbind = bindRoomKeyboard();
+  vv.dispatchEvent(new Event('resize'));
+  expect(bar.scrollIntoView).not.toHaveBeenCalled();
+});

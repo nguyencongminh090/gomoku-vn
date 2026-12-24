@@ -785,3 +785,83 @@ describe('#656 phone rooms lobby', () => {
     expect(asks()).toHaveLength(0); // the (hidden here) rail is desktop's only roster
   });
 });
+
+// #672, create-room-modal-mode
+async function openCreate(user: User, prefs: object, local?: object) {
+  h.setStoredUser(user);
+  me.value = user;
+  if (local) localStorage.setItem('gvn_room_last_settings', JSON.stringify(local));
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => prefs } as any);
+  connect();
+  startRoomStore();
+  navigate('/#rooms');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=open-create-modal]') as HTMLButtonElement).click();
+  await flush();
+  const modal = document.querySelector<HTMLElement>('[data-testid=modal-create-room]')!;
+  return {
+    modal,
+    value: (name: string) => modal.querySelector<HTMLSelectElement>(`select[name=${name}]`)!.value,
+    clubs: () => modal.querySelector<HTMLOptionElement>('select[name=playerScope] option[value=clubs]')!,
+    hint: () => modal.querySelector('#ps-hint')!.textContent,
+    async submit() {
+      modal.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flush();
+      return (h.client.emit.mock.calls.filter(([ev]) => ev === 'room:create').at(-1)![1] as any).settings;
+    },
+  };
+}
+const SAVED = { boardSize: 19, winningRule: 'caro', ranked: false, playerScope: 'clubs', ruleWall: false, rulePortal: false, ruleSwap2: true, openingRule: null, timerMode: 'blitz', timerSeconds: 180, timerIncrementSeconds: 2 };
+
+test('create room: a club member’s remembered settings come back and are sent as they were (F402, F453)', async () => {
+  const f = await openCreate(MEMBER, { hasClubs: true, roomDefaults: SAVED });
+  expect([f.value('roomMode'), f.value('playerScope'), f.value('openRule'), f.clubs().disabled]).toEqual(['friendly', 'clubs', 'swap2', false]);
+  expect(f.hint()).toBe(t('modal.scope_clubs_desc'));
+  expect(f.modal.querySelectorAll('input[type=radio]')).toHaveLength(0);
+  expect(await f.submit()).toMatchObject({ ...SAVED, winningRule: 'freestyle' }); // the win rule follows the rooms tab (#382)
+});
+
+test('create room: with nothing remembered the preset is 19 with walls; without a club the club option is locked with why', async () => {
+  const f = await openCreate(MEMBER, { hasClubs: false, roomDefaults: { ...SAVED, playerScope: 'clubs' } });
+  expect([f.value('playerScope'), f.clubs().disabled, f.hint()]).toEqual(['all', true, t('modal.scope_need_club')]);
+  render(null, document.getElementById('app')!);
+  disconnect();
+  const fresh = await openCreate(MEMBER, { hasClubs: false, roomDefaults: null });
+  expect(await fresh.submit()).toMatchObject({ boardSize: 19, ruleWall: true, ranked: true, playerScope: 'all', winningRule: 'freestyle', timerMode: 'per_move' });
+});
+
+test('create room: a guest gets this browser’s settings, always friendly and open to all', async () => {
+  const f = await openCreate({ ...MEMBER, isGuest: true }, { hasClubs: true }, { boardSize: 15, ranked: true, playerScope: 'clubs', timerMode: 'per_game', timerSeconds: 300 });
+  expect([f.value('roomMode'), f.value('playerScope'), f.clubs().disabled, f.hint()]).toEqual(['friendly', 'all', true, t('modal.scope_need_account')]);
+  expect(await f.submit()).toMatchObject({ boardSize: 15, timerMode: 'per_game', timerSeconds: 300, ranked: false, playerScope: 'all' });
+});
+
+test('create room: a prefs answer that arrives late leaves the player’s picks alone; a saved Renju opening needs Renju (#427)', async () => {
+  let answer!: (v: object) => void;
+  h.setStoredUser(MEMBER);
+  me.value = MEMBER;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((url) => new Promise((resolve) => {
+    if (String(url) === '/api/profile/prefs') answer = (body) => resolve({ ok: true, json: async () => body } as never);
+  }));
+  connect();
+  startRoomStore();
+  navigate('/#rooms');
+  render(<Home />, document.getElementById('app')!);
+  await flush();
+  (document.querySelector('[data-testid=open-create-modal]') as HTMLButtonElement).click();
+  await flush();
+  const pick = () => document.querySelector<HTMLSelectElement>('#modal-create select[name=boardSize]')!;
+  pick().value = '17';
+  pick().dispatchEvent(new Event('change', { bubbles: true }));
+  await flush();
+  answer({ hasClubs: true, roomDefaults: { ...SAVED, boardSize: 20 } });
+  await flush();
+  expect(pick().value).toBe('17');
+  expect(document.querySelector<HTMLOptionElement>('#modal-create option[value=clubs]')!.disabled).toBe(false);
+  render(null, document.getElementById('app')!);
+  disconnect();
+  const f = await openCreate(MEMBER, { roomDefaults: { ...SAVED, ruleSwap2: false, openingRule: 'yamaguchi', winningRule: 'freestyle' } });
+  expect(f.value('openRule')).toBe('none');
+  expect((await f.submit()).openingRule).toBeNull();
+});

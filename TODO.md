@@ -32,3 +32,6 @@ in the detail file / fix-log).
 - **#689.** Live-game rows lost the round, board and game number `[Model: Sonnet]` — [detail](docs/todo/B689-live-row-meta.md)
 - **#690.** Time dialog error does not move focus to the empty field `[Model: Sonnet]` — [detail](docs/todo/B690-time-error-focus.md)
 - **#691.** My path lost the "next round waits" and "last round" steps `[Model: Sonnet]` — [detail](docs/todo/B691-path-next-steps.md)
+- **#692.** Escape on the room rules popover loses keyboard focus `[Model: Sonnet]` — [detail](docs/todo/B692-rules-popover-focus.md)
+- **#693.** Tournament register button stays busy when the server never answers `[Model: Sonnet]` — [detail](docs/todo/B693-register-stays-busy.md)
+- **#694.** Tournament undo toast does not wait for pointer or focus `[Model: Sonnet]` — [detail](docs/todo/B694-undo-toast-pause.md)

@@ -80,7 +80,7 @@ vi.mock('../src/v1', async (orig) => {
   };
 });
 
-const { setLang } = await import('../src/i18n');
+const { setLang, t } = await import('../src/i18n');
 const { navigate, parse, route, tournamentMatchPath, tournamentPath } = await import('../src/router');
 const { connect, disconnect, me, pageForRoute } = await import('../src/socket');
 const { BoardRenderer, MovedCodec } = await import('../src/v1');
@@ -925,5 +925,192 @@ describe('a Renju opening to normal play', () => {
     for (const [x, y] of [[0, 0], [0, 2], [0, 4], [0, 6]]) board[y!]![x!] = 2;
     await colours(board, 'u1');
     expect(last().forbidden).toContainEqual({ x: 7, y: 7 });
+  });
+});
+
+// #672, tournament-match-move2
+describe('move2: one stone at a time, resend once, refusals stay in the chat', () => {
+  const lines = () => [...document.querySelectorAll('#chat-messages .chat-msg--system')].map((e) => e.textContent);
+  const stone = vi.fn();
+  const start = async (over: Record<string, any> = {}) => {
+    stone.mockClear();
+    vi.spyOn(BoardRenderer.prototype as any, 'setOptimisticStone').mockImplementation(function (this: any, s: any) { this.optimisticStone = s; stone(s); });
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit(over));
+    await flush();
+    h.client.emit.mockClear();
+    h.sounds.length = 0;
+  };
+  const resubscribed = () => h.client.emit.mock.calls.filter(([e]) => e === 'tmatch:subscribe').length;
+  const move = (x: number, y: number, moveCount: number, color = 'BLACK', over: object = {}) =>
+    h.fire('tmatch:moved2', encode({ x, y, color, nextTurn: color === 'BLACK' ? 'u2' : 'u1', moveCount, gameOver: false, result: null, ...over }));
+
+  test('the stone shows at once and goes out as [x, y, moveId, pairingId]; a second click waits', async () => {
+    await start();
+    store.play(7, 8);
+    expect(stone).toHaveBeenCalledWith({ x: 7, y: 8, color: 'BLACK' });
+    expect(h.sounds).toEqual(['move-own']);
+    store.play(9, 9);
+    expect(h.client.acks).toHaveLength(1);
+    const { ev, data } = h.client.acks[0]!;
+    expect(ev).toBe('tmatch:move2');
+    expect(data).toEqual([7, 8, expect.stringMatching(/^[0-9a-z]{8}$/), 'P1']);
+  });
+
+  test('a missed ack resends the SAME move id; the second miss re-subscribes; both are said in the chat', async () => {
+    await start();
+    store.play(7, 8);
+    h.client.acks[0]!.cb(new Error('timeout'));
+    expect(h.client.acks[1]!.data).toEqual(h.client.acks[0]!.data);
+    expect(resubscribed()).toBe(0);
+    h.client.acks[1]!.cb(new Error('timeout'));
+    await flush();
+    expect(h.client.acks).toHaveLength(2);
+    expect(resubscribed()).toBe(1);
+    expect(lines()).toEqual([t('room.move_retrying'), t('room.move_failed')]);
+  });
+
+  test('a refused move takes the stone back with one chat line, never a retry or an alert', async () => {
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await start();
+    store.play(7, 8);
+    h.client.acks[0]!.cb(null, { error: 'x', code: 'FORBIDDEN_ZONE' });
+    await flush();
+    expect(lines()).toHaveLength(1);
+    expect(h.client.acks).toHaveLength(1);
+    expect(alert).not.toHaveBeenCalled();
+    store.play(9, 9); // the overlay is gone: a new move goes out
+    expect(h.client.acks).toHaveLength(2);
+  });
+
+  test.each([
+    ['an occupied cell', { board: (() => { const b = blankBoard(); b[2]![2] = 1; return b; })() }, 'u1'],
+    ['the opponent’s turn', { currentTurn: 'u2' }, 'u1'],
+    ['a spectator', {}, 'spec'],
+  ])('a click on %s sends nothing and sounds nothing', async (_n, over, who) => {
+    h.setUser({ userId: who, displayName: who, isGuest: false });
+    me.value = h.user;
+    await start(over);
+    store.play(2, 2);
+    expect(h.client.acks).toHaveLength(0);
+    expect(stone).not.toHaveBeenCalled();
+    expect(h.sounds).toEqual([]);
+  });
+
+  test('no retry once the game is over (the move itself may have won)', async () => {
+    await start();
+    store.play(7, 8);
+    move(7, 8, 1, 'BLACK', { gameOver: true, result: { winner: 'u1' } });
+    h.client.acks[0]!.cb(new Error('timeout'));
+    expect(h.client.acks).toHaveLength(1);
+  });
+
+  test('moved2 applies the move and flips the turn; only the opponent’s move sounds; a replay is ignored', async () => {
+    await start();
+    store.play(3, 4);
+    move(3, 4, 1);
+    expect(h.sounds).toEqual(['move-own']);
+    move(5, 5, 2, 'WHITE');
+    expect(store.currentMatchState()).toMatchObject({ moveCount: 2, currentTurn: 'u1' });
+    expect(store.currentMatchState()!.board[5]![5]).toBe(2);
+    expect(h.sounds).toEqual(['move-own', 'move-opp']);
+    move(5, 5, 2, 'WHITE');
+    expect(store.currentMatchState()!.moveHistory).toHaveLength(2);
+    expect(resubscribed()).toBe(0);
+    move(6, 6, 4, 'WHITE'); // a gap: ask again, apply nothing
+    expect(resubscribed()).toBe(1);
+    expect(store.currentMatchState()!.board[6]![6]).toBe(0);
+  });
+
+  test('tmatch:init (resync) clears a stuck optimistic stone', async () => {
+    await start();
+    store.play(1, 1);
+    h.fire('tmatch:init', makeInit());
+    store.play(2, 2);
+    expect(h.client.acks).toHaveLength(2);
+  });
+
+  test('appending moves one by one equals a full rebuild', async () => {
+    await start();
+    const moves = [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([x, y], i) => ({ x: x!, y: y!, color: i % 2 ? 'WHITE' : 'BLACK' }));
+    moves.forEach((m, i) => move(m.x, m.y, i + 1, m.color));
+    await flush();
+    const html = () => ['moves-grid', 'moves-list'].map((id) => document.getElementById(id)!.innerHTML.replace(/ class=""/g, ''));
+    const appended = html();
+    expect(document.querySelectorAll('#moves-grid li')).toHaveLength(5);
+    h.fire('tmatch:init', makeInit({ moveHistory: moves, moveCount: 5, currentTurn: 'u2' }));
+    await flush();
+    expect(html()).toEqual(appended);
+  });
+});
+
+// #672, tournament-match-arena
+describe('match arena: seats, score card, controls', () => {
+  const photo = '/api/profile/avatar/u1.webp?v=7';
+  const players = [
+    { userId: 'u1', displayName: 'Alice', color: 'BLACK', avatarUrl: photo },
+    { userId: 'u2', displayName: 'Bob', color: 'WHITE', avatarUrl: 'https://evil.example/x.png' },
+  ];
+  const show = async (over: Record<string, any> = {}) => {
+    navigate(tournamentMatchPath('T1', 'P1'));
+    render(<TournamentMatchPage />, host);
+    h.fire('tmatch:init', makeInit(over));
+    await flush();
+  };
+  const src = (sel: string) => [...document.querySelectorAll(`${sel} img`)].map((i) => i.getAttribute('src'));
+
+  test('me at the bottom; the clock, turn and low-time marks sit on the right cards; no score card for one game', async () => {
+    h.setUser({ userId: 'u2', displayName: 'Bob', isGuest: false });
+    me.value = h.user;
+    await show({ timer: { black: 65, white: 9 }, timerSync: { black: 65, white: 9, activeColor: 'black', deadline: null, running: false, serverTime: Date.now() } });
+    const [top, bottom] = ['seatcard-top', 'seatcard-bottom'].map((id) => document.getElementById(id)!);
+    expect([top!.textContent, bottom!.textContent]).toEqual([expect.stringContaining('Alice'), expect.stringContaining('Bob')]);
+    expect(top!.textContent).toContain('1:05');
+    expect(top!.classList.contains('seatcard--turn')).toBe(true);
+    expect(bottom!.classList.contains('seatcard--low')).toBe(true);
+    expect(document.querySelector('[data-testid=tmatch-scorecard]')).toBeNull();
+  });
+
+  test('phones: the series score sits in the third tab, which is labelled as score', async () => {
+    const roomExtras = await import('../src/room-extras');
+    roomExtras.isPhone.value = true;
+    await show({ series: { seriesMode: 'fixedCount', gameIndex: 0, seriesGameCount: 2, scores: null } });
+    const tab = [...document.querySelectorAll<HTMLButtonElement>('.tab-btn')].find((b) => b.textContent!.includes(t('room.tab_scores')))!;
+    tab.click();
+    await flush();
+    expect(document.querySelector('.tab-content--active [data-testid=tmatch-scorecard] .score-hero__num')!.textContent).toBe('0 – 0');
+    roomExtras.isPhone.value = false;
+  });
+
+  test('a series shows the score; before the first result it is 0 – 0 with the players’ photos (#473)', async () => {
+    const series = { seriesMode: 'fixedCount', gameIndex: 0, seriesGameCount: 3, scores: null };
+    await show({ players, series });
+    const card = () => document.querySelector('[data-testid=tmatch-scorecard]')!;
+    expect(card().querySelector('.score-hero__num')!.textContent).toBe('0 – 0');
+    expect(src('.score-hero__av')[0]).toBe(photo);
+    h.fire('tmatch:init', makeInit({ players, series: { ...series, scores: [{ displayName: 'Alice', score: 1, avatarUrl: photo }, { displayName: 'Bob', score: 0 }] } }));
+    await flush();
+    expect(card().querySelector('.score-hero__num')!.textContent).toBe('1 – 0');
+    expect(src('.score-hero__av')[0]).toBe(photo);
+  });
+
+  test('#473: the seat photo is the player’s; a URL from elsewhere is not loaded, a broken photo gets the stand-in', async () => {
+    await show({ players });
+    expect(src('#seatcard-bottom .seatcard__av')).toContain(photo);
+    expect(src('.seatcard__av')).not.toContain('https://evil.example/x.png');
+    const img = document.querySelector<HTMLImageElement>('#seatcard-bottom img.seatcard__img')!;
+    img.dispatchEvent(new Event('error'));
+    await flush();
+    expect(src('#seatcard-bottom .seatcard__av')).not.toContain(photo);
+  });
+
+  test('F569: draw and resign only — a tournament match has no add-time', async () => {
+    await show();
+    expect([...document.querySelectorAll('#match-actions button.act')].map((b) => b.getAttribute('data-testid'))).toEqual(['tmatch-act-draw', 'tmatch-act-resign']);
+    expect(document.querySelector('#time-prompt-area')).toBeNull();
+    h.fire('tmatch:time_offered', { pairingId: 'P1', from: 'u2' });
+    await flush();
+    expect(document.querySelector('#game-toasts .gtoast')).toBeNull();
   });
 });
