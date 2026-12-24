@@ -1,5 +1,5 @@
 # B698 — Challenge does not show the Elo stake or its other terms
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — row shows every term, bell and toast show the stake; browser pass pending
 **Area:** client-v2/src/pages/social.tsx, src/shell-store.ts
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

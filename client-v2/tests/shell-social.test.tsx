@@ -179,6 +179,26 @@ test('notify:new room_invite and challenge show interactive toasts; F573 plays s
   expect(chimes).toHaveBeenCalledTimes(1);
 });
 
+test.each([['swap', true], ['none', false]])('#698: the challenge toast and bell row with stake %s', async (stake, shown) => {
+  render(<App />, document.getElementById('app')!);
+  await flush();
+  const settings = { boardSize: 19, winningRule: 'caro', ranked: true, ruleWall: false, rulePortal: false, ruleSwap2: false, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
+  const item = {
+    id: 12, type: 'challenge', read: false, createdAt: new Date().toISOString(), unread: 1,
+    payload: { challengeId: 'ch2', rule: 'caro', time: null, rated: true, settings, games: 1, stake, from: { displayName: 'Carol' } },
+  };
+  vi.mocked(fetch).mockImplementation(async () => Response.json({ items: [item], unread: 1, dmUnread: 0 }));
+  h.fire('notify:new', item);
+  await flush();
+  const label = t('challenge.stake_swap');
+  const sub = document.querySelector('[data-testid=toast-challenge] .v2-toast__sub')!.textContent!;
+  expect(sub).toBe([t('rankings.cat_caro'), t('room.mode_rated'), ...(shown ? [label] : [])].join(', '));
+  (document.querySelector('[data-testid=notif-bell]') as HTMLButtonElement).click();
+  await flush();
+  const row = document.querySelector('[data-testid=notif-challenge]')!;
+  expect(row.textContent!.includes(label)).toBe(shown);
+});
+
 test('accepting a challenge toast POSTs accept and navigates to the room; 404 marks gone', async () => {
   const goneInvite = {
     id: 21, type: 'room_invite', read: false, createdAt: new Date().toISOString(), unread: 1,

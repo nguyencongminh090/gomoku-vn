@@ -767,11 +767,44 @@ test('#697: only the room invite gets buttons; challenge and DM rows stay links'
   expect(inviteButtons()).toHaveLength(0);
 });
 
-test.fails('#698: a challenge row says when it is played for an Elo stake', async () => {
-  const settings = { boardSize: 19, winningRule: 'standard', ranked: true, rulePortal: true, ruleWall: false, ruleSwap2: false, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
-  await openSocial((url) => (url === '/api/challenges'
-    ? json({ incoming: [{ id: 'c3', rule: 'standard', rated: true, settings, games: 3, stake: 'swap', from: P('cat') }], outgoing: [] }) : undefined));
-  expect($('[data-challenge="c3"]').closest('.sc-ci')!.textContent).toContain(vi_['challenge.stake_swap']);
+const chSettings = { boardSize: 19, winningRule: 'standard', ranked: true, rulePortal: true, ruleWall: false, ruleSwap2: false, openingRule: null, timerMode: 'blitz', timerSeconds: 300, timerIncrementSeconds: 3 };
+const chFacts = (id: string) => [...$(`[data-challenge="${id}"]`).closest('.sc-ci')!.querySelectorAll('.prow__meta > span')].map((n) => n.textContent);
+const openChallenges = (incoming: object[], outgoing: object[] = []) => openSocial((url) => (url === '/api/challenges' ? json({ incoming, outgoing }) : undefined));
+const chRow = (id: string, over: object, settings: object = {}) =>
+  ({ id, rule: 'standard', time: null, rated: true, games: 1, stake: 'none', settings: { ...chSettings, ...settings }, from: P('cat'), to: P('dan'), ...over });
+
+test('#698: a challenge row says when it is played for an Elo stake, with its clock and rules, in and out', async () => {
+  await openChallenges([chRow('c3', { games: 3, stake: 'swap' })], [chRow('c4', { stake: 'swap' })]);
+  const stake = vi_['challenge.stake_swap'];
+  const rules = [vi_['rankings.cat_standard'], '19×19', vi_['modal.rule_portal'], "5'+3s"];
+  expect(chFacts('c3')).toEqual([vi_['social.ch_in'], stake, ...rules, vi_['challenge.best_of']!.replace('{n}', '3'), vi_['challenge.rated']]);
+  expect(chFacts('c4')).toEqual([vi_['social.ch_out'], stake, ...rules, vi_['challenge.rated']]);
+  expect([...app().querySelectorAll('.sc-ci--stake [data-challenge]')].map((n) => n.getAttribute('data-challenge'))).toEqual(['c3', 'c4']);
+});
+
+test.each([
+  ['wall', { ruleWall: true }, 'modal.rule_wall'],
+  ['Swap2', { ruleSwap2: true }, 'Swap2'],
+  ['Taraguchi-10', { openingRule: 'taraguchi10' }, 'rule.opening_taraguchi10'],
+  ['Yamaguchi', { openingRule: 'yamaguchi' }, 'rule.opening_yamaguchi'],
+])('#698: the row names the %s toggle', async (_name, over, key) => {
+  await openChallenges([chRow('c5', {}, { rulePortal: false, ...over })]);
+  expect(chFacts('c5')).toContain(vi_[key] ?? key);
+});
+
+test.each([
+  [{ timerMode: 'per_move', timerSeconds: 45, timerIncrementSeconds: 0 }, () => vi_['challenge.clock_move']!.replace('{s}', '45')],
+  [{ timerMode: 'per_game', timerSeconds: 600, timerIncrementSeconds: 0 }, () => vi_['challenge.clock_game']!.replace('{s}', '600')],
+  [{ timerMode: 'blitz', timerSeconds: 90, timerIncrementSeconds: 1 }, () => '90s+1s'],
+])('#698: the row shows the time control %o', async (over, expected) => {
+  await openChallenges([chRow('c6', {}, over)]);
+  expect(chFacts('c6')).toContain(expected());
+});
+
+test('#698: without a stake or toggles the row adds neither', async () => {
+  await openChallenges([chRow('c7', { rated: false }, { rulePortal: false, ranked: false })]);
+  expect(chFacts('c7')).toEqual([vi_['social.ch_in'], vi_['rankings.cat_standard'], '19×19', "5'+3s", vi_['room.mode_friendly']]);
+  expect(app().querySelector('.sc-ci--stake')).toBeNull();
 });
 
 // ── #672: v1 profile-page ───────────────────────────────────────────────────
