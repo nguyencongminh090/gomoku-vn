@@ -566,7 +566,13 @@ function TopBar({ r, rated, locked, canInvite, url, onLeave, onInvite, onSetting
   useEffect(() => {
     if (!pop) return undefined;
     const out = (e: Event) => { if (!(e.target as Element).closest('#room-menu, #rules-pop, #btn-room-menu, #btn-room-rules, #btn-menu-rules')) setPop(null); };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setPop(null); };
+    // #692: closing hides the focused element, so hand the focus back first. Rules opened from the menu go to the nav button too.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const [panel, opener] = pop === 'menu' ? ['#room-menu', '#btn-room-menu'] : ['#rules-pop', '#btn-room-rules'];
+      if (nav.current!.querySelector(panel)!.contains(document.activeElement)) nav.current!.querySelector<HTMLElement>(opener)!.focus();
+      setPop(null);
+    };
     document.addEventListener('click', out);
     document.addEventListener('keydown', key);
     return () => { document.removeEventListener('click', out); document.removeEventListener('keydown', key); };

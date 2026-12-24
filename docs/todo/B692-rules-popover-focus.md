@@ -1,5 +1,5 @@
 # B692 — Closing the room rules popover with Escape loses the keyboard focus
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — Escape returns focus to the nav button of the open popover when focus was inside it.
 **Area:** client-v2/src/pages/room.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

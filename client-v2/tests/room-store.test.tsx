@@ -1591,14 +1591,50 @@ test('nav popovers: one of menu and rules at a time; inside clicks keep it, outs
   expect(rules()).toBe(true);
 });
 
-// #692: v1 put the focus back on the button that opened the popover. Turn into `test` with the fix.
-test.fails('Escape on the rules popover puts the focus back on its opener', async () => {
+// #692: v1 put the focus back on the button that opened the popover.
+const el = (sel: string) => document.querySelector<HTMLElement>(sel)!;
+const pressEsc = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await flush(); };
+
+test('Escape on the rules popover puts the focus back on its opener', async () => {
   await click('rules-open');
-  document.querySelector<HTMLElement>('.rules-pop__more a')!.focus();
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  await flush();
+  el('.rules-pop__more a').focus();
+  await pressEsc();
   expect(document.activeElement).toBe(q('rules-open'));
 });
+
+test('rules opened from the menu: Escape focuses the nav rules button, not the item hidden in the menu', async () => {
+  await click('room-menu');
+  el('#btn-menu-rules').click();
+  await flush();
+  el('.rules-pop__more a').focus();
+  await pressEsc();
+  expect(document.activeElement).toBe(q('rules-open'));
+});
+
+test('Escape with focus inside the menu puts it back on the menu button', async () => {
+  await click('room-menu');
+  el('#btn-room-settings').focus();
+  await pressEsc();
+  expect(document.getElementById('room-menu')!.hidden).toBe(true);
+  expect(document.activeElement).toBe(q('room-menu'));
+});
+
+test.each([['rules-open', 'rules-pop', '.rules-pop__more a'], ['room-menu', 'room-menu', '#btn-room-settings']])(
+  'focus is not stolen (%s): Escape with focus elsewhere, or a click outside', async (opener, pop, inside) => {
+    await click(opener);
+    q('leave')!.focus();
+    await pressEsc();
+    expect(document.getElementById(pop)!.hidden).toBe(true);
+    expect(document.activeElement).toBe(q('leave'));
+    for (const from of ['[data-testid=leave]', inside]) {
+      await click(opener);
+      el(from).focus();
+      el('#stage').click();
+      await flush();
+      expect(document.getElementById(pop)!.hidden).toBe(true);
+      expect(document.activeElement).not.toBe(q(opener));
+    }
+  });
 
 test.each([
   ['a ranked room, two members', { ranked: true }, false, 'room.mode_rated'],
