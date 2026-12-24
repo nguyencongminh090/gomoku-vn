@@ -1,6 +1,6 @@
 /** F592: persistent shell DM drawer, notification bell/panel, challenge/invite toasts, F573 single-tab sound/redirect, F586 page:set. */
 import { render } from 'preact';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { User } from '../src/types';
 
 const h = vi.hoisted(() => {
@@ -759,4 +759,82 @@ test('"mark all" sends no id and keeps the request alive past a navigation (keep
   routes((url, init) => (url === '/api/notifications/read' ? (reads.push(init!), Response.json({ unread: 0 })) : undefined));
   await shell.markNotifRead(null);
   expect([reads[0]!.keepalive, reads[0]!.body]).toEqual([true, '{}']);
+});
+
+// ── #695: v1 private-chat.js desktop notifications (B159) ───────────────────
+describe('#695 desktop notification for a private message', () => {
+  type Shown = { title: string; body?: string; tag?: string; onclick?: () => void; close: ReturnType<typeof vi.fn> };
+  const setup = async (permission: string, focused = false) => {
+    const shown: Shown[] = [];
+    const request = vi.fn(async () => 'granted');
+    vi.stubGlobal('Notification', Object.assign(function (this: Shown, title: string, o: NotificationOptions) {
+      Object.assign(this, { title, body: o.body, tag: o.tag, close: vi.fn() });
+      shown.push(this);
+    }, { permission, requestPermission: request }));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
+    shell.setShellSoundPlayer(() => {});
+    connect();
+    await flush();
+    return { shown, request };
+  };
+  const incoming = (extra: object = {}) => h.fire('private_message:receive', {
+    messageId: `n${Math.random()}`, fromUserId: 'u2', fromUsername: 'Bob', conversationWith: 'u2', text: 'a &lt; b', timestamp: Date.now(), ...extra,
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  test('shows sender and decoded text in the background; a click focuses the page and opens that thread', async () => {
+    const { shown, request } = await setup('granted');
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});
+    incoming();
+    expect(shown.map(({ title, body, tag }) => ({ title, body, tag }))).toEqual([{ title: `${t('private_chat.notif_from')} Bob`, body: 'a < b', tag: 'pm-u2' }]);
+    expect(request).not.toHaveBeenCalled();
+    shown[0]!.onclick!();
+    expect(focus).toHaveBeenCalled();
+    expect([shell.dmOpen.value, shell.dmActivePeer.value]).toEqual([true, 'u2']);
+    expect(shown[0]!.close).toHaveBeenCalled();
+  });
+
+  test('also shows for the open thread when the window lost focus or the tab is hidden', async () => {
+    const { shown } = await setup('granted');
+    await shell.openDm('u2', { displayName: 'Bob' });
+    incoming();
+    expect(shown).toHaveLength(1);
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    incoming();
+    expect(shown).toHaveLength(2);
+  });
+
+  test.each([
+    ['the page has focus', 'granted', true, {}],
+    ['a sibling tab was chosen', 'granted', false, { silent: true }],
+    ['the message is my own', 'granted', false, { fromUserId: 'u1' }],
+    ['permission was denied', 'denied', false, {}],
+    ['permission was never given', 'default', false, {}],
+  ])('shows nothing when %s, and receiving never asks', async (_, permission, focused, extra) => {
+    const { shown, request } = await setup(permission, focused);
+    incoming(extra);
+    expect(shown).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+    expect(shell.dmThreads.value.u2!.messages).toHaveLength(1);
+  });
+
+  test('a browser without the API, or whose constructor throws (Android Chrome), still gets the message', async () => {
+    await setup('granted');
+    vi.stubGlobal('Notification', Object.assign(function () { throw new TypeError('Illegal constructor'); }, { permission: 'granted' }));
+    incoming();
+    vi.stubGlobal('Notification', undefined);
+    incoming();
+    expect(shell.sendDm('u2', 'hi')).toBe(true);
+    expect(shell.dmThreads.value.u2!.messages).toHaveLength(2);
+  });
+
+  test.each([['default', 1], ['granted', 0], ['denied', 0]])('sending with permission "%s" asks %i time(s); an empty message never asks', async (permission, asked) => {
+    const { request } = await setup(permission);
+    shell.sendDm('u2', '  ');
+    expect(request).not.toHaveBeenCalled();
+    shell.sendDm('u2', 'hi');
+    expect(request).toHaveBeenCalledTimes(asked);
+    expect(h.client.emit).toHaveBeenCalledWith('private_message:send', { toUserId: 'u2', text: 'hi' });
+  });
 });

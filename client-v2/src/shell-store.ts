@@ -4,10 +4,11 @@
  * Wired to the tab's one socket via onClient/onDisconnect so everything survives route changes and resets cleanly on
  * logout/account switch. Multi-tab F573 rules:
  *   - All tabs receive DMs and notifications (bell, drawer, toasts stay in sync).
- *   - Only the ONE server-chosen preferred tab (without `silent: true`) plays a sound.
+ *   - Only the ONE server-chosen preferred tab (without `silent: true`) plays a sound or shows a desktop notification.
  *   - Only the ONE server-chosen preferred tab (or the tab where the user clicked Accept) auto-redirects to a room.
  */
 import { batch, effect, signal } from '@preact/signals';
+import { askDmNotifyPermission, showDmNotification } from './dm-notify';
 import { serverMessage, t } from './i18n';
 import { expectRoom } from './room-store';
 import { navigate, replayPath, roomPath } from './router';
@@ -556,6 +557,7 @@ export function sendDm(toUserId: string, raw: string): boolean {
   if (!text || !toUserId || !c) return false;
   dmError.value = '';
   const filtered = profanity ? profanity.filterMessage(text) : text;
+  askDmNotifyPermission();
   c.emit('private_message:send', { toUserId, text: filtered });
   return true;
 }
@@ -603,9 +605,10 @@ function onPrivateMessage(msg: WireDm): void {
 
   if (!self) {
     if (viewingThis) void markDmRead(peerId);
-    // F573: only the ONE preferred tab (no `silent: true`) chimes; all tabs update state & show unread.
+    // F573: only the ONE preferred tab (no `silent: true`) chimes and notifies; all tabs update state & show unread.
     if (!msg.silent) {
       playMessageChime();
+      showDmNotification(peerId, displayName, decoded, () => { void openDm(peerId, { displayName }); });
       if (!viewingThis) {
         pushToast({ kind: 'dm', text: `${displayName}: ${decoded.slice(0, 60)}`, peerId, peerName: displayName });
       }

@@ -1,5 +1,5 @@
 # B695 — v2 never asks for desktop-notification permission
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-24 — owner chose to restore the ask AND the notification itself (client-v2/src/dm-notify.ts; real browser not checked)
 **Area:** client-v2/src (social, DM drawer)
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 

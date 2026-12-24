@@ -620,3 +620,4 @@
 | 2026-12-24 15:42 | #700 the club poll sheet splits /binhchon Q | A | B and has reorder, remove, field errors and counters again | [detail](fix-log/2026-12-24-700-club-poll-sheet.md) |
 | 2026-12-24 15:45 | #706 club invite suggestions show Name (@username), so two players with one name can be told apart | [detail](fix-log/2026-12-24-706-club-invite-suggestion-username.md) |
 | 2026-12-24 15:44 | #696 the settings back-to-room button can be dragged again and keeps its place for the session | [detail](fix-log/2026-12-24-696-settings-back-drag.md) |
+| 2026-12-24 16:03 | #695 a private message shows a desktop notification again, and Message or the first send asks for permission | [detail](fix-log/2026-12-24-695-dm-desktop-notification.md) |

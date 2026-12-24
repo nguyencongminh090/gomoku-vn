@@ -99,14 +99,16 @@ test('Message closes the card and opens that player’s thread', async () => {
 });
 
 // v1 asked for desktop-notification permission here and on the first send (B159/B220).
-test.fails('#695: Message asks for desktop-notification permission while it is still "default"', async () => {
+test.each([['default', 1], ['granted', 0], ['denied', 0]])('#695: Message asks for desktop-notification permission only while it is still "default" (%s)', async (permission, asked) => {
   const request = vi.fn(async () => 'granted');
-  vi.stubGlobal('Notification', Object.assign(function N() {}, { permission: 'default', requestPermission: request }));
+  vi.stubGlobal('Notification', Object.assign(function N() {}, { permission, requestPermission: request }));
   vi.stubGlobal('fetch', answer(BOB));
   const openDm = vi.spyOn(shell, 'openDm').mockResolvedValue(undefined as never);
   show();
   await vi.waitFor(() => expect(document.querySelector('[data-testid=ucard-dm]')).not.toBeNull());
+  expect(request).not.toHaveBeenCalled(); // never on load
   (document.querySelector('[data-testid=ucard-dm]') as HTMLButtonElement).click();
+  expect(openDm).toHaveBeenCalledTimes(1);
   openDm.mockRestore();
-  expect(request).toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(asked);
 });

@@ -1,6 +1,7 @@
 /** home-user-card.tsx — the roster's profile card: v1 private-chat.js renderCard (#604 mimic (b)). */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
+import { askDmNotifyPermission } from '../dm-notify';
 import { openDm } from '../shell-store';
 import { me } from '../socket';
 import { frameClass, PlayerPhoto } from '../player-avatar';
@@ -94,6 +95,7 @@ export function UserCardModal({ userId, fallbackName, onClose }: { userId: strin
             {!card || !card.can || card.can.dm
               ? (
                 <button type="button" class="ucard__btn ucard__btn--primary" data-testid="ucard-dm" onClick={() => {
+                  askDmNotifyPermission();
                   onClose();
                   void openDm(userId, { displayName: name, username: card?.username, frameTier: card?.frameTier, avatarUrl: card?.avatarUrl ?? null, online: true });
                 }}>{t('dm.btn')}</button>
