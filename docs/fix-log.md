@@ -605,3 +605,4 @@
 | 2026-12-24 15:20 | #676 client-v2 tests run Preact effects as a microtask, so a slow render cannot lose to flush() (home create modal flake) | [detail](fix-log/2026-12-24-676-home-create-modal-flaky.md) |
 | 2026-12-24 15:26 | #687 tournament games pager collapses long runs into a gap and names its previous / next buttons | [detail](fix-log/2026-12-24-687-games-pagination.md) |
 | 2026-12-24 15:28 | #679 "Xem thêm" on the rooms page works again after a rule tab switch while a page was loading | [detail](fix-log/2026-12-24-679-rooms-load-more-stuck.md) |
+| 2026-12-24 15:26 | #699 club chat message menu, phone long-press sheet and focus rules are back (phone browser pass pending) | [detail](fix-log/2026-12-24-699-club-message-actions-phone.md) |

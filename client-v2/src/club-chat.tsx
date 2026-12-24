@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
+import { ActionSheet, Menu, Quote, Sheet, Tools, actionsFor, coarse, copyText, shut, useHold } from './club-msg-actions';
 import type { ClubData, Msg, Person, Poll } from './club-util';
 import { P, dayKey, dayLabel, decode, fmtWhen, ic } from './club-util';
 import { lang, t } from './i18n';
@@ -199,6 +200,13 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
   const [why, setWhy] = useState('abuse');
   const [more, setMore] = useState('');
   const [repErr, setRepErr] = useState('');
+  const [menu, setMenu] = useState(0); // message id of the open ⋯ menu
+  const [sheet, setSheet] = useState<{ id: number; byKeyboard: boolean } | null>(null);
+  const [selecting, setSelecting] = useState(0);
+  const log = useRef<HTMLDivElement>(null);
+  const sheetBox = useRef<HTMLDialogElement>(null);
+  const delBox = useRef<HTMLDialogElement>(null);
+  const reportBox = useRef<HTMLDialogElement>(null);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hint, setHint] = useState(0);
   const cur = useRef({ msgs, busy: false, rev: undefined as number | undefined, ver: new Map<number, number>() });
@@ -279,6 +287,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     setEditing(m);
     setText(decode(m.text));
     setHints([]);
+    input.current?.focus(); // inside the tap, so a phone opens its keyboard
     setTimeout(() => { const i = input.current; if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0);
   };
   const saveEdit = async (v: string) => {
@@ -366,11 +375,39 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     stick.current = true;
     await fetchChat('newer');
   };
+  const rowOf = (id: number) => log.current?.querySelector<HTMLElement>(`.cb-chat__msg[data-id="${id}"]`);
+  const focusMore = (id: number) => rowOf(id)?.querySelector<HTMLElement>('.cb-tools__more')?.focus();
+  const openReport = (m: Msg) => { setReport(m); setWhy('abuse'); setMore(''); setRepErr(''); };
+  const doAct = (name: string, m: Msg) => {
+    if (name === 'edit') startEdit(m);
+    else if (name === 'delete') setDelMsg(m);
+    else if (name === 'report') openReport(m);
+    else if (name === 'select') setSelecting(m.id);
+    else {
+      focusMore(m.id);
+      void navigator.clipboard?.writeText(copyText(m)).then(() => setMsg(t('clubs.copied')), () => {});
+    }
+  };
+  const openMenu = (id: number) => setMenu(id);
+  const closeMenu = (id: number, focusBack: boolean) => { if (focusBack) focusMore(id); setMenu((v) => (v === id ? 0 : v)); };
+  const openSheet = (id: number, byKeyboard = false) => { setMenu(0); setSheet({ id, byKeyboard }); };
+  useHold(log, scroller, openSheet, openMenu);
+  useLayoutEffect(() => {
+    if (!selecting) return;
+    const text = rowOf(selecting)?.querySelector('.cb-chat__text');
+    if (text) window.getSelection()?.selectAllChildren(text);
+    const off = (e: Event) => { if (!rowOf(selecting)?.contains(e.target as Node)) setSelecting(0); };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  }, [selecting]);
+
   const del = async (m: Msg) => {
+    shut(delBox.current);
     setDelMsg(null);
-    if (!(await act('DELETE', `/messages/${m.id}`))) return;
+    if (!(await act('DELETE', `/messages/${m.id}`))) { focusMore(m.id); return; }
     setMsgs((p) => p.filter((x) => x.id !== m.id));
     if (editing?.id === m.id) endEdit();
+    input.current?.focus(); // the row and its ⋯ are gone
     if (m.kind === 'pin') void load();
   };
   const sendReport = async (e: Event) => {
@@ -380,8 +417,10 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     if (!reason) { setRepErr(t('clubs.report_need_text')); return; }
     const res = await fetch(`${base}/messages/${m.id}/report`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
     if (!res.ok) { const b = await res.json().catch(() => null) as { error?: string } | null; setRepErr(b?.error ?? t('clubs.error')); return; }
+    shut(reportBox.current);
     setReport(null);
     setMsg(t('clubs.report_sent'));
+    focusMore(m.id);
   };
   const canDelete = (m: Msg) => !!m.mine || P.canModerate(club.myRole, roleOf(m.username));
 
@@ -392,15 +431,8 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
     if (dk !== prevDay) { prevDay = dk; out.push(<div key={`d${m.id}`} class="cl-day" role="separator">{dayLabel(m.createdAt)}</div>); }
     const sys = m.kind === 'pin' || m.kind === 'challenge' || m.kind === 'poll';
     const time = <time class="cb-chat__time" dateTime={m.createdAt} title={fmtWhen(m.createdAt)}>{new Date(m.createdAt).toLocaleTimeString(lang.value, { hour: '2-digit', minute: '2-digit' })}</time>;
-    const tools = (
-      <div class="cb-tools" role="toolbar" aria-label={t('clubs.msg_actions_of', { name: m.displayName })}>
-        {m.mine && m.kind === 'text' && <button type="button" class="cl-ib" data-act="edit" aria-label={t('clubs.act_edit')} title={t('clubs.act_edit')} onClick={() => startEdit(m)}>{ic('pencil-simple')}</button>}
-        {!m.mine && <button type="button" class="cl-ib" data-act="report" aria-label={t('clubs.act_report')} title={t('clubs.act_report')} onClick={() => { setReport(m); setWhy('abuse'); setMore(''); setRepErr(''); }}>{ic('flag')}</button>}
-        {canDelete(m) && <button type="button" class="cl-ib cl-ib--danger" data-act="delete" aria-label={t('clubs.act_delete')} title={t('clubs.act_delete')} onClick={() => setDelMsg(m)}>{ic('trash')}</button>}
-      </div>
-    );
     out.push(
-      <div key={m.id} class={`cb-chat__msg${sys ? ' cb-chat__msg--sys' : ''}${editing?.id === m.id ? ' is-editing' : ''}${!sys && mentionsMe(m, club) ? ' is-mentioned' : ''}`} data-id={m.id}>
+      <div key={m.id} class={`cb-chat__msg${sys ? ' cb-chat__msg--sys' : ''}${editing?.id === m.id ? ' is-editing' : ''}${!sys && mentionsMe(m, club) ? ' is-mentioned' : ''}${menu === m.id ? ' is-hover' : ''}${sheet?.id === m.id ? ' is-selected' : ''}${selecting === m.id ? ' is-selecting' : ''}`} data-id={m.id}>
         {sys ? (
           <>
             <span class="cb-chat__tile">{ic({ pin: 'megaphone', challenge: 'handshake', poll: 'check-square' }[m.kind!]!)}</span>
@@ -426,11 +458,15 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
             </div>
           </>
         )}
-        {tools}
+        <Tools m={m} canDelete={canDelete(m)} menuOpen={menu === m.id} onAct={(name) => doAct(name, m)}
+          onMore={() => (coarse() ? openSheet(m.id, true) : menu === m.id ? closeMenu(m.id, true) : openMenu(m.id))} />
+        {menu === m.id && <Menu key="menu" items={actionsFor(m, canDelete(m))} stream={scroller} onClose={(back) => closeMenu(m.id, back)} onAct={(name) => { setMenu(0); doAct(name, m); }} />}
       </div>,
     );
     return out;
   });
+
+  const sheetMsg = sheet && msgs.find((m) => m.id === sheet.id);
 
   return (
     <section class="cl-panel cl-panel--chat" id="cb-panel-chat">
@@ -438,7 +474,7 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
         <div class="cl-stream" id="cb-stream" ref={scroller}>
           {club.announcement && <div class="cl-pinned" id="cb-announce">{ic('megaphone')}<div><b>{t('clubs.pinned')}</b><p id="cb-announce-text">{club.announcement}</p></div></div>}
           {older && <Button small class="cl-older" id="cb-chat-older" onClick={() => void fetchChat('older')}>{t('clubs.chat_older')}</Button>}
-          <div id="cb-chat-log" class="cl-log" role="log" aria-live="polite">{rows}</div>
+          <div id="cb-chat-log" ref={log} class="cl-log" role="log" aria-live="polite">{rows}</div>
           {loaded && !msgs.length && <p id="cb-chat-empty" class="pnote cl-empty">{t('clubs.chat_empty')}</p>}
         </div>
         {pollOpen && (
@@ -459,25 +495,35 @@ export function Chat({ club, slug, base, act, load, setMsg, onEvents, onNewest, 
           </form>
         )}
         {delMsg && (
-          <div class="ppanel" id="cb-dlg-delete" role="alertdialog" aria-labelledby="cb-dlg-delete-h">
-            <h3 id="cb-dlg-delete-h" class="ph2">{delMsg.mine ? t('clubs.confirm_delete_message') : t('clubs.delete_title_other', { name: delMsg.displayName })}</h3>
-            <div class="cb-quote">{decode(delMsg.text)}</div>
-            <p class="cb-warn">{t(delMsg.mine ? 'clubs.delete_warn_own' : 'clubs.delete_warn_staff')}</p>
-            <div class="pform__row"><Button variant="danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</Button><Button onClick={() => setDelMsg(null)}>{t('clubs.cancel_draft')}</Button></div>
-          </div>
+          <Sheet key={delMsg.id} id="cb-dlg-delete" labelledBy="cb-dlg-delete-h" box={delBox} focus="#cb-dlg-delete-cancel" onDismiss={() => { setDelMsg(null); focusMore(delMsg.id); }}>
+            <div class="cb-sheet__in">
+              <div class="cb-sheet__grip" />
+              <div class="cb-sheet__head"><h3 id="cb-dlg-delete-h">{delMsg.mine ? t('clubs.confirm_delete_message') : t('clubs.delete_title_other', { name: delMsg.displayName })}</h3></div>
+              <Quote m={delMsg} />
+              <p class="cb-warn">{t(delMsg.mine ? 'clubs.delete_warn_own' : 'clubs.delete_warn_staff')}</p>
+              <div class="cb-sheet__foot"><Button variant="danger" id="cb-dlg-delete-ok" onClick={() => void del(delMsg)}>{t('clubs.delete_ok')}</Button><Button id="cb-dlg-delete-cancel" onClick={() => delBox.current?.close()}>{t('clubs.cancel_draft')}</Button></div>
+            </div>
+          </Sheet>
         )}
         {report && (
-          <form class="ppanel pform" id="cb-report-form" aria-labelledby="cb-dlg-report-h" onSubmit={sendReport}>
-            <h3 id="cb-dlg-report-h" class="ph2">{t('clubs.report_title')}</h3>
-            <div class="cb-quote">{decode(report.text)}</div>
-            <fieldset class="cb-radios"><legend>{t('clubs.report_why')}</legend>
-              {REASONS.map((r) => <label key={r} class="cb-radio"><input type="radio" name="why" value={r} checked={why === r} onChange={() => setWhy(r)} /><span>{t(`clubs.report_${r}`)}</span></label>)}
-            </fieldset>
-            {why === 'other' && <label class="cb-field" id="cb-report-more"><span class="cb-field__top"><span>{t('clubs.report_more')}</span> <small id="cb-report-count">{more.length}/200</small></span><textarea class="cb-in" id="cb-report-text" maxLength={200} value={more} onInput={(e) => setMore(e.currentTarget.value)} /></label>}
-            <p class="cb-err" id="cb-report-error" role="alert">{repErr}</p>
-            <p class="cb-warn">{t('clubs.report_note')}</p>
-            <div class="pform__row"><Button type="submit" variant="primary">{t('clubs.report_send')}</Button><Button onClick={() => setReport(null)}>{t('clubs.cancel_draft')}</Button></div>
-          </form>
+          <Sheet key={report.id} id="cb-dlg-report" labelledBy="cb-dlg-report-h" box={reportBox} focus="input:checked" onDismiss={() => { setReport(null); focusMore(report.id); }}>
+            <form class="cb-sheet__in" id="cb-report-form" onSubmit={sendReport}>
+              <div class="cb-sheet__grip" />
+              <div class="cb-sheet__head"><h3 id="cb-dlg-report-h">{t('clubs.report_title')}</h3><button type="button" class="cl-ib" id="cb-dlg-report-x" aria-label={t('clubs.close')} title={t('clubs.close')} onClick={() => reportBox.current?.close()}>{ic('x')}</button></div>
+              <Quote m={report} />
+              <fieldset class="cb-radios"><legend>{t('clubs.report_why')}</legend>
+                {REASONS.map((r) => <label key={r} class="cb-radio"><input type="radio" name="why" value={r} checked={why === r} onChange={() => setWhy(r)} /><span>{t(`clubs.report_${r}`)}</span></label>)}
+              </fieldset>
+              {why === 'other' && <label class="cb-field" id="cb-report-more"><span class="cb-field__top"><span>{t('clubs.report_more')}</span> <small id="cb-report-count">{more.length}/200</small></span><textarea class="cb-in" id="cb-report-text" maxLength={200} value={more} onInput={(e) => setMore(e.currentTarget.value)} /></label>}
+              <p class="cb-err" id="cb-report-error" role="alert">{repErr}</p>
+              <p class="cb-warn">{t('clubs.report_note')}</p>
+              <div class="cb-sheet__foot"><Button type="submit" variant="primary">{t('clubs.report_send')}</Button><Button id="cb-dlg-report-cancel" onClick={() => reportBox.current?.close()}>{t('clubs.cancel_draft')}</Button></div>
+            </form>
+          </Sheet>
+        )}
+        {sheetMsg && (
+          <ActionSheet key={sheetMsg.id} m={sheetMsg} items={actionsFor(sheetMsg, canDelete(sheetMsg))} byKeyboard={sheet.byKeyboard} box={sheetBox} stream={scroller}
+            onDismiss={() => { setSheet(null); focusMore(sheetMsg.id); }} onAct={(name) => { if (shut(sheetBox.current)) { setSheet(null); doAct(name, sheetMsg); } }} />
         )}
         <form id="cb-chat-form" class="cl-compose" onSubmit={send}>
           {hints.length > 0 && (
