@@ -1,5 +1,5 @@
 # F621 — GSC keyword review (split from F616)
-**Status:** OPEN — wait until ≈2026-12-19
+**Status:** ✅ CLOSED 2026-12-25: no title change, too little query data; numbers in `docs/knowledge/seo-public-pages.md`, indexing problems → #721
 **Area:** `docs/knowledge/seo-public-pages.md`, `server/seo/{page-meta,meta-en}.js`
 **From:** F616 scope 1, 2026-12-11   **Depends:** ~2 weeks of GSC Performance data
 

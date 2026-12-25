@@ -2,6 +2,9 @@ import { test, expect, Page } from './helpers/fixtures';
 import { authAsGuest, authAsMember, seedSession } from './helpers/auth';
 import { createRoom, joinRoom, HOME_URL, LOGIN_URL, sitBoth } from './helpers/room';
 
+/** session.js sends the tab to index.html, which the server 301s to / (#721). */
+const LOBBY = /^https?:\/\/[^/]+\/(en\/)?(#.*)?$/;
+
 /**
  * TEST-MATRIX.md row 20 — single-session-per-user eviction (#68) & same-session
  * multi-tab support (F573):
@@ -41,7 +44,7 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await expect(pageA.locator('#alert-banner')).toContainText('thiết bị khác', { timeout: 10000 });
 
     await pageB.waitForTimeout(1000);
-    expect(pageB.url()).toContain('index.html');
+    expect(pageB.url()).toMatch(LOBBY);
     await expect(pageB.locator('#btn-create')).toBeVisible();
 
     await ctxA.close();
@@ -65,8 +68,8 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await tab1.waitForTimeout(1500);
 
     // Neither tab kicked the other.
-    expect(tab1.url()).toContain('index.html');
-    expect(tab2.url()).toContain('index.html');
+    expect(tab1.url()).toMatch(LOBBY);
+    expect(tab2.url()).toMatch(LOBBY);
 
     // Second device login evicts BOTH tabs of ctxA.
     const ctxB = await browser.newContext();
@@ -94,8 +97,8 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await g2.goto('/index.html#rooms');
     await expect(g2.locator('#btn-create')).toBeVisible({ timeout: 15000 });
     await g1.waitForTimeout(1200);
-    expect(g1.url()).toContain('index.html');
-    expect(g2.url()).toContain('index.html');
+    expect(g1.url()).toMatch(LOBBY);
+    expect(g2.url()).toMatch(LOBBY);
 
     await ctxA.close();
     await ctxB.close();
@@ -154,7 +157,7 @@ test.describe('Session eviction & multi-tab (F573)', () => {
     await tab3.goto('/index.html#rooms');
     await expect(tab3.locator('#btn-create')).toBeVisible({ timeout: 15000 });
     await tab3.waitForTimeout(1500);
-    expect(tab3.url()).toContain('index.html');
+    expect(tab3.url()).toMatch(LOBBY);
 
     // Tab 1 loses its connection: Tab 2 stands in, then Tab 1 reconnects and gets control back.
     await tab1.evaluate(() => (window as any).RoomClient.socket.io.engine.close());

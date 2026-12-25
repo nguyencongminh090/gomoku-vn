@@ -35,10 +35,18 @@ function hostOf(req) {
   return String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
 }
 
+/**
+ * The logged-out reads the indexable pages render from (#721). Blocked, Google's renderer got only the load error
+ * (soft 404). A new public page that reads another API needs its entry here. The JSON itself stays out of the
+ * index through the X-Robots-Tag in seoRouter.
+ */
+const RENDER_API = ['/api/home', '/api/rankings', '/api/puzzles', '/api/clubs', '/api/profile/', '/api/tournaments/*/public'];
+
 function buildRobotsTxt(origin = SITE_ORIGIN) {
   return [
     'User-agent: *',
     'Disallow: /api/',
+    ...RENDER_API.map((p) => `Allow: ${p}`),
     'Disallow: /socket.io/',
     'Disallow: /engine/',
     'Allow: /',
@@ -103,6 +111,8 @@ function seoRouter({ entities = null, ttlMs = 60 * 60 * 1000 } = {}) {
     return cached;
   };
   return (req, res, next) => {
+    // Never over the test-host value set by noindexHosts.
+    if (req.path.startsWith('/api/') && !res.getHeader('X-Robots-Tag')) res.setHeader('X-Robots-Tag', 'noindex');
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     let body; let type;
     if (req.path === '/robots.txt') { body = robots; type = 'text/plain; charset=utf-8'; }
