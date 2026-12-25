@@ -106,8 +106,11 @@ export function shut(dlg: HTMLDialogElement | null): boolean {
 }
 
 /** A modal .cb-sheet, mounted only while open. Esc, Android back, a backdrop tap and box.close() all end in onDismiss. */
-export function Sheet({ id, cls, labelledBy, box, focus, onShown, onDismiss, children }: { id: string; cls?: string; labelledBy: string; box: Ref<HTMLDialogElement>; focus?: string; onShown?: (dlg: HTMLDialogElement) => void; onDismiss: () => void; children: ComponentChildren }) {
-  // A backdrop tap closes, but only one that also started there: lifting the finger after the hold clicks the backdrop too.
+export function Sheet({ id, cls, labelledBy, box, focus, held, onShown, onDismiss, children }: { id: string; cls?: string; labelledBy: string; box: Ref<HTMLDialogElement>; focus?: string; held?: boolean; onShown?: (dlg: HTMLDialogElement) => void; onDismiss: () => void; children: ComponentChildren }) {
+  // `held`: the finger that held a row is still down when the sheet appears under it, and its lifting may click here: until
+  // a press starts inside the sheet, a pointer click is that one (keyboard activation has detail 0). A backdrop tap closes
+  // only when it also started on the backdrop.
+  const pressed = useRef(!held);
   const downOnBackdrop = useRef(false);
   useLayoutEffect(() => {
     const dlg = box.current!;
@@ -118,7 +121,8 @@ export function Sheet({ id, cls, labelledBy, box, focus, onShown, onDismiss, chi
   return (
     <dialog ref={box} id={id} class={cls ? `cb-sheet ${cls}` : 'cb-sheet'} tabIndex={-1} aria-labelledby={labelledBy}
       onClose={(e) => { if (!e.currentTarget.dataset.taken) onDismiss(); }}
-      onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget; }}
+      onPointerDown={(e) => { pressed.current = true; downOnBackdrop.current = e.target === e.currentTarget; }}
+      onClickCapture={(e) => { if (!pressed.current && e.detail > 0) { e.preventDefault(); e.stopPropagation(); } }}
       onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) e.currentTarget.close(); downOnBackdrop.current = false; }}>
       {children}
     </dialog>
@@ -134,7 +138,7 @@ export function ActionSheet({ m, items, byKeyboard, box, stream, onAct, onDismis
   };
   return (
     // touch: focus the sheet itself (no ring on an item); keyboard / screen reader: the first item
-    <Sheet id="cb-sheet-actions" labelledBy="cb-sheet-actions-h" box={box} focus={byKeyboard ? '.cb-act' : undefined} onShown={keepRowInView} onDismiss={onDismiss}>
+    <Sheet id="cb-sheet-actions" labelledBy="cb-sheet-actions-h" box={box} focus={byKeyboard ? '.cb-act' : undefined} held={!byKeyboard} onShown={keepRowInView} onDismiss={onDismiss}>
       <div class="cb-sheet__in">
         <div class="cb-sheet__grip" />
         <h3 class="cl-sr" id="cb-sheet-actions-h">{t('clubs.msg_actions')}</h3>

@@ -794,6 +794,27 @@ describe('#699 message actions (menu, phone sheet, keyboard, focus)', () => {
     expect(focused()).toBe(more(1));
   });
 
+  test('phone: the click from lifting the finger that opened the sheet never fires an item under it', async () => {
+    touch();
+    await open(clubAs('member'), { msgs: [mine(1)] });
+    const lift = async (el: Element) => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); await flush(); };
+    ptr('pointerdown', textOf(1)); // pressed on the row, outside the sheet
+    await vi.advanceTimersByTimeAsync(450);
+    await flush();
+    await lift($('#cb-sheet-list [data-act=delete]'));
+    expect(app().querySelector('#cb-dlg-delete')).toBeNull();
+    expect(sheet()!.open).toBe(true);
+    ptr('pointerdown', $('#cb-sheet-list [data-act=delete]')); // a real tap on the item
+    await lift($('#cb-sheet-list [data-act=delete]'));
+    expect($<HTMLDialogElement>('#cb-dlg-delete').open).toBe(true);
+    // Opened by ⋯ no finger is down, so a click with no press (assistive tech) works at once.
+    $<HTMLDialogElement>('#cb-dlg-delete').close();
+    await flush();
+    await click(more(1));
+    await lift($('#cb-sheet-list [data-act=delete]'));
+    expect($<HTMLDialogElement>('#cb-dlg-delete').open).toBe(true);
+  });
+
   test('phone: contextmenu opens the same sheet; Esc closes it; "select text" gives the row back its native menu until a tap elsewhere', async () => {
     touch();
     await open(clubAs('member'), { msgs: [mine(1), msg(2)] });
