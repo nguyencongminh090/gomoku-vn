@@ -28,7 +28,7 @@
 - Sitemap status Success; both `/en` pages indexed or the reason recorded.
 
 ## Left
-- Now, independent of the deploy: resubmit `sitemap.xml` (owner's go). Its URL Inspection live test passed 2026-12-25 (not the sitemap fetcher).
+- `sitemap.xml` resubmitted 2026-12-25 (accepted; still "Couldn't fetch" minutes later). Recheck status and last-read after the deploy.
 - After deploy, in order: curl live `robots.txt` for the `Allow: /api/…` lines (Cloudflare serves it with max-age=14400; purge that URL if old);
   GSC → Settings → robots.txt report → request recrawl; then live test `/en/rankings`, `/en/clubs` (both Soft 404 before, 12-25) and request indexing.
 - `/clubs` renders only two clubs: if it stays soft 404 after that, it is thin content, not blocking.
