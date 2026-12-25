@@ -8,6 +8,7 @@ const express = require('express');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { once } = require('events');
 const { createHealthRouter, metricsHandler, startMetricsServer } = require('../routes/health');
 const { createMetrics, percentile } = require('../utils/metrics');
 
@@ -99,13 +100,25 @@ describe('metrics listener', () => {
     } finally { s.close(); }
   });
 
-  test('startMetricsServer listens on loopback', async () => {
-    const m = createMetrics({ loopDelay: false });
-    const srv = startMetricsServer({ port: 39464 + (process.pid % 1000), metrics: m });
-    await new Promise((r) => srv.once('listening', r));
+  // #722: a fixed port can be taken on a CI runner, so the bind goes to an OS-picked one.
+  test('startMetricsServer listens on loopback, even when the configured port is taken', async () => {
+    const taken = http.createServer();
+    await new Promise((r) => taken.listen(0, '127.0.0.1', r));
+    const { port } = taken.address();
+    const realListen = http.Server.prototype.listen;
+    const listen = jest.spyOn(http.Server.prototype, 'listen')
+      .mockImplementation(function (_port, ...args) { return realListen.call(this, 0, ...args); });
+    let srv;
     try {
+      srv = startMetricsServer({ port, metrics: createMetrics({ loopDelay: false }) });
+      expect(listen).toHaveBeenCalledWith(port, '127.0.0.1', expect.any(Function));
+      await once(srv, 'listening'); // rejects on 'error' instead of timing out
       expect(srv.address().address).toBe('127.0.0.1');
-    } finally { srv.close(); }
+    } finally {
+      listen.mockRestore();
+      if (srv) srv.close();
+      taken.close();
+    }
   });
 });
 
