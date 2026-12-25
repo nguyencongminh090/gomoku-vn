@@ -56,6 +56,28 @@ describe('robots.txt / sitemap.xml content', () => {
   });
 });
 
+// #721: Google applies the most specific (longest) matching rule; Allow wins a tie.
+function allowed(txt, url) {
+  const best = txt.split('\n').map((l) => /^(Allow|Disallow): (.+)$/.exec(l)).filter(Boolean)
+    .filter(([, , p]) => new RegExp('^' + p.replace(/[.?+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')).test(url))
+    .sort((a, b) => b[2].length - a[2].length || (a[1] === 'Allow' ? -1 : 1))[0];
+  return !best || best[1] === 'Allow';
+}
+
+describe('#721: a renderer obeying robots.txt can load what the public pages show', () => {
+  // Recorded from production, signed out, page by page.
+  test.each([
+    '/api/home', '/api/rankings?category=freestyle&context=1', '/api/puzzles?level=easy', '/api/puzzles/progress',
+    '/api/puzzles/abc', '/api/puzzles/abc/solvers', '/api/clubs?page=1&q=', '/api/clubs/some-club?category=freestyle',
+    '/api/clubs/some-club/avatar?v=1', '/api/profile/ana', '/api/profile/ana/rating-history?category=freestyle&days=90',
+    '/api/profile/avatar/abc.webp?v=1', '/api/tournaments/abc/public',
+  ])('%s is crawlable', (url) => expect(allowed(buildRobotsTxt(), url)).toBe(true));
+  test.each([
+    '/api/auth/google', '/api/admin/me', '/api/shell', '/api/friends', '/api/dm', '/api/notifications', '/api/games/abc',
+    '/api/tournaments/abc', '/socket.io/?EIO=4', '/engine/x.wasm',
+  ])('%s stays blocked', (url) => expect(allowed(buildRobotsTxt(), url)).toBe(false));
+});
+
 describe('isFileLikePath', () => {
   test.each(['/robots2.txt', '/nope.txt', '/feed.xml', '/x.png', '/js/old.js', '/.env', '/wp-login.php', '/a/b.JSON'])(
     '%s → file', (p) => expect(isFileLikePath(p)).toBe(true));
@@ -97,6 +119,12 @@ describe('seo middleware over HTTP', () => {
     const page = await get(server, '/old-forum');
     expect(page.status).toBe(200);
     expect(page.headers['content-type']).toMatch(/^text\/html/);
+  });
+
+  test('#721: API answers are crawlable but never indexed; the test-host value wins', async () => {
+    expect((await get(server, '/api/rankings')).headers['x-robots-tag']).toBe('noindex');
+    expect((await get(server, '/api/rankings', { Host: 'dev.play3cr.win' })).headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect((await get(server, '/rankings')).headers['x-robots-tag']).toBeUndefined();
   });
 
   test.each([

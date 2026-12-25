@@ -8,7 +8,7 @@
 
 /** v1 file URL → clean path, redirected (server/v2/serve.js). */
 const HTML_TO_CLEAN = {
-  '/login.html': '/login', '/rankings.html': '/rankings', '/clubs.html': '/clubs',
+  '/index.html': '/', '/login.html': '/login', '/rankings.html': '/rankings', '/clubs.html': '/clubs',
   '/puzzles.html': '/puzzles', '/tournament.html': '/tournament',
 };
 

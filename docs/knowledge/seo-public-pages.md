@@ -17,6 +17,8 @@ Adding or changing `<title>`/`og:*`/canonical/robots/JSON-LD, sitemap entries, o
 - A missing or logged-out-hidden entity answers 404; a DB error does not.
 - Escape every injected value; test with `"><script>` names.
 - Two replay sources (`games`, tournament games via `?source=tournament`) — key everything by (source, id).
+- #721: `robots.txt` blocks `/api/` except the reads public pages render from (`RENDER_API`, `server/middleware/seo.js`).
+  A new public read goes there, or Google sees only the load error (soft 404). Check: URL Inspection → live test → page resources.
 - Index only pages a logged-out visitor can actually see: check with a logged-out real browser, not
   just the API (tournament page redirects to login → noindex until #547).
 - OG card text: measure real width (Pango via `sharp`) before rendering; char-count estimates overflow.
@@ -41,7 +43,23 @@ static `server/seo/templates/*.html`, i18n keys `*.title` / `seo.title_*`. The s
 | tournament | giải đấu cờ caro (giải caro online) | gomoku tournament |
 | `/u/<name>` | `<name>` kỳ thủ cờ caro | `<name>` gomoku player |
 | replay (noindex) | ván cờ caro, xem lại ván | gomoku game replay |
-Chosen from common query forms, **no volume data**: re-rank with GSC Performance ≈ 2026-12-19 (#616 refined vi `/` title to include `Gomoku, Elo` ≤ 60 chars and added the 4 static bilingual guide pages; GSC Performance review remains pending ≈ 2026-12-19).
+Chosen from common query forms, **no volume data**. #616 refined the vi `/` title (`Gomoku, Elo`) and added the 4 bilingual guides.
+**GSC review 2026-12-25 (#621; 3-month view, data from 12-04, read 2026-12-25): no title change.** 109 impressions, 49 clicks, CTR 45 %, position 8.6.
+Visible queries: `play3cr` 35 impr / 30 clicks, `link truy cập` 1 / 1, `gomoku` 1 / 0 (position 54); Google hides the rest,
+so non-brand demand is not measurable yet. Vietnam 70 impr / 43 clicks, US 13 / 0.
+
+| Page | impr | clicks | position |
+|---|---|---|---|
+| `/` · `/en/` | 53 · 12 | 40 · 5 | 1.6 · 5.7 |
+| `/en/guides/renju` | 33 | 0 | 19.8 (ranking, not title) |
+| `/en/guides/caro-rules` · `/en/guides/wall-portal` | 3 · 2 | 0 | 32.7 · 3.5 |
+| `/rules` · `/en/rules` | 5 · 2 | 0 | 6.6 · 4.5 |
+| `/rankings` | 8 | 0 | 3.5 |
+| `/puzzles` · `/en/puzzles` | 4 · 4 | 0 | 3.5 · 2.0 |
+
+Old login URLs take many impressions with 0 clicks: `/en/login.html` 16, `/login.html` 12, `/en/login` 5, `/login` 5.
+Per-page impressions add up to more than 109 (GSC counts pages separately from the property).
+All guide and rules pages are indexed, both languages; the vi guides had no impressions. Next review: after #721 (sitemap).
 Don't promise "chơi với máy" until the engine flag is on. English text only lives on vi URLs today
 (localStorage language) → Google saw vi only; `features/seo-i18n/` adds per-language URLs:
 - Every page also at `/en/…` (`server/seo/lang.js` `enPrefix()` strips it first, sets `req.lang`).

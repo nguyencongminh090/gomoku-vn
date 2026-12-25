@@ -100,7 +100,7 @@ const get = (s, p, headers = {}) => fetch(s.base + p, { redirect: 'manual', head
 
 describe('SEO head = v1 for the same URL', () => {
   test.each([
-    '/', '/en/', '/index.html', '/login.html', '/en/login.html', '/rankings.html', '/clubs.html', '/en/clubs.html', '/puzzles', '/en/puzzles',
+    '/', '/en/', '/login.html', '/en/login.html', '/rankings.html', '/clubs.html', '/en/clubs.html', '/puzzles', '/en/puzzles',
     '/u/ana', '/en/u/ana',
     '/room.html', '/settings.html', '/social.html', '/admin.html', '/puzzles-mine.html', '/puzzle-editor.html', '/tournament-match.html',
   ].map((p) => [p, 200]).concat(['/c/some-club', '/u/nobody', '/replay/nope', '/puzzle/nope', '/tournament.html?id=999',
@@ -171,8 +171,12 @@ describe('#602: the landing is in the HTML of / for visitors without a session',
     expect(html).toContain('data-testid="public-landing"');
     expect(html).not.toContain('<h1>Play3CR v2</h1>');
   });
-  test.each([['root', () => v2, '/'], ['/index.html', () => v2, '/index.html']])('a session cookie gets no landing (%s)', async (_n, s, p) => {
-    const res = await get(s(), p, { cookie });
+  test.each([['/index.html', '/'], ['/en/index.html?source=x', '/en/?source=x']])('#721: %s → 301 %s', async (from, to) => {
+    const r = await get(v2, from);
+    expect([r.status, r.headers.get('location')]).toEqual([301, to]);
+  });
+  test('a session cookie gets no landing', async () => {
+    const res = await get(v2, '/', { cookie });
     expect(res.headers.get('vary')).toContain('Cookie');
     const html = await res.text();
     expect(html).not.toContain('public-landing');
