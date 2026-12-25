@@ -637,3 +637,4 @@
 | 2026-12-24 23:57 | #720 the room-update burst test waits for all 40 rooms and leaves no drain behind (test only) | [detail](fix-log/2026-12-24-720-room-update-burst-test.md) |
 | 2026-12-25 05:46 | #699 phone browser pass: lifting the finger after a hold no longer fires the sheet item under it | [detail](fix-log/2026-12-25-699-hold-release-click.md) |
 | 2026-12-25 08:35 | #721 robots.txt no longer blocks the data public pages render from (soft 404 in Search Console); /index.html 301s to / | [detail](fix-log/2026-12-25-721-robots-blocks-render-api.md) |
+| 2026-12-25 19:44 | #722 health-metrics loopback test no longer depends on a free fixed port | [detail](fix-log/2026-12-25-722-metrics-port-flake.md) |
