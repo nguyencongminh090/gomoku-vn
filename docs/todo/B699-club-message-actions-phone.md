@@ -1,5 +1,5 @@
 # B699 — Club chat: phones cannot edit, report or delete a message
-**Status:** OPEN: code fixed and merged to dev 2026-12-24 (see fix-log); the real-browser pass at phone width is still to do
+**Status:** ✅ FIXED 2026-12-25 (menu + sheets on dev 2026-12-24; phone-width browser pass + hold-release fix, see fix-log)
 **Area:** client-v2/src/club-chat.tsx
 **From:** #672 guard port, 2026-12-24   **Depends:** —
 
