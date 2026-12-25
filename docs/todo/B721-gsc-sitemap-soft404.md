@@ -1,5 +1,5 @@
 # B721 — GSC: sitemap never read, `/en/clubs` and `/en/rankings` are soft 404
-**Status:** OPEN: scope 3-5 merged to `dev` 2026-12-25 (not deployed); 2 and 6 wait on deploy
+**Status:** ✅ CLOSED 2026-12-25: fix on prod, `/en/clubs` indexed; `/en/rankings` and sitemap Success NOT met, moved to #723
 **Area:** Search Console, `robots.txt` (`server/middleware/seo.js`), the v2 shell for public pages
 **From:** #621 GSC review, 2026-12-25   **Depends:** —
 
@@ -28,7 +28,15 @@
 - Sitemap status Success; both `/en` pages indexed or the reason recorded.
 
 ## Left
-- `sitemap.xml` resubmitted 2026-12-25 (accepted; still "Couldn't fetch" minutes later). Recheck status and last-read after the deploy.
-- After deploy, in order: curl live `robots.txt` for the `Allow: /api/…` lines (Cloudflare serves it with max-age=14400; purge that URL if old);
-  GSC → Settings → robots.txt report → request recrawl; then live test `/en/rankings`, `/en/clubs` (both Soft 404 before, 12-25) and request indexing.
-- `/clubs` renders only two clubs: if it stays soft 404 after that, it is thin content, not blocking.
+- Done 2026-12-25: purged `/robots.txt` at Cloudflare; GSC fetched it (252 bytes, 09:04); `/en/rankings`, `/en/clubs` live tests
+  "available to Google" with data rendered; indexing requested for both.
+- Recheck in a few days: both pages indexed; sitemap status and last-read (still "Couldn't fetch" after the 12-25 resubmit;
+  URL Inspection of `/en/rankings` said Sitemaps: "Temporary processing error").
+- Sitemap still failing with no last-read: check whether Google ever requested `/sitemap.xml` (GSC → Settings → Crawl stats, or CF/origin
+  logs) before touching code. No request = Google side; non-200 or challenge = a lead at Cloudflare/origin.
+- GSC 2026-12-25 ~20:10: `/en/clubs` indexed. `/en/rankings` still Soft 404 from the 11:35 crawl (after the 09:00 deploy), but
+  its live test renders the full table with all resources loaded (a live test does not judge soft 404). Recheck after a later crawl.
+- Live test of `sitemap.xml` passes, so Google's IPs reach it. Crawl stats (data to 12-23) show no XML file type. Sitemap still
+  "Couldn't fetch". Prod has no `LOG_HTTP`. If it stays so, try submitting a new sitemap URL (owner's go).
+- Then scope 6 (keyword review).
+- ~20:15, owner's go: indexing requested again for `/en/rankings`; submitted `sitemap.xml?v=2`. Rest is #723.
