@@ -2,8 +2,10 @@
  * shared/js/socket-client.js + session.js — guards ported from v1's client/tests (B672, deleted by ba638961):
  * #131 connect options, #415 direct route, #631 ticket, F572 enter/detach, #435 liveness, #472 onReconnect,
  * #367/F525 banner, #434 re-upgrade, #227 server disconnect, F573/B576 tabs, #206 kick, #102 completeLogin.
+ * #728 quick reconnect, #731 first ticket from the page's head.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { raw } from './css-sheets';
 import { fakeSocket, loadShared, stubLocation, type FakeSocket } from './fake-socket';
 
 const w = window as any;
@@ -39,6 +41,7 @@ beforeEach(async () => {
 afterEach(() => {
   for (const c of clients) c.destroy();
   w.__gvnSharedClient = null;
+  w.__gvnTicket = null;
   document.cookie = 'gvn_sock=; Max-Age=0; path=/';
   document.body.innerHTML = '';
   vi.clearAllTimers();
@@ -290,6 +293,91 @@ describe('#631 ticket', () => {
   });
 });
 
+describe("#731 the page's head asks for the first ticket (public/js/early-ticket.js)", () => {
+  const HEAD = raw('../public/js/early-ticket.js');
+  const ok = (ticket: string) => ({ ok: true, status: 200, json: async () => ({ ticket }) });
+  const make = () => { const c = new SC(); clients.push(c); return c; };
+  const DIRECT = `gvn_sock=${encodeURIComponent(JSON.stringify({ u: 'https://direct.example.test', n: 'nonce' }))}; path=/`;
+  let fetch: ReturnType<typeof vi.fn>;
+  beforeEach(() => { fetch = vi.fn(async () => ok('own')); vi.stubGlobal('fetch', fetch); });
+  const head = () => (0, eval)(HEAD);
+  const routes = () => fetch.mock.calls.map(([, o]: any) => JSON.parse(o.body).route);
+
+  test('one request per page load: the socket opens with the answer the head got', async () => {
+    fetch.mockResolvedValueOnce(ok('early'));
+    head();
+    expect(fetch.mock.calls[0]).toMatchObject(['/api/socket-ticket', { method: 'POST', credentials: 'same-origin' }]);
+    make();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    expect(sock.io.opts.query.gvn_t).toBe('early');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('it is good for one connection: the next one asks for its own', async () => {
+    fetch.mockResolvedValueOnce(ok('early'));
+    head();
+    make();
+    await vi.advanceTimersByTimeAsync(0);
+    sock.fire('connect_error', new Error('timeout'));
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(sock.io.opts.query.gvn_t).toBe('own');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ['is for the other route', { route: 'direct', age: 0, res: async () => ok('early') }],
+    ['may expire before the socket arrives', { route: 'cf', age: 20_000, res: async () => ok('early') }],
+    ['was lost on the way', { route: 'cf', age: 0, res: async () => { throw new TypeError('Failed to fetch'); } }],
+  ])('the app asks by itself, at once, when the early answer %s', async (_n, { route, age, res }) => {
+    w.__gvnTicket = { route, at: Date.now() - age, res: res() };
+    make();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sock.io.opts.query.gvn_t).toBe('own');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('a challenge sent to the head is shown by the app', async () => {
+    const turnstile = { render: vi.fn((..._a: any[]) => 'widget'), remove: vi.fn() };
+    vi.stubGlobal('turnstile', turnstile);
+    fetch.mockResolvedValueOnce({ status: 403, json: async () => ({ sitekey: 'public', action: 'socket_ticket' }) });
+    head();
+    make();
+    await vi.advanceTimersByTimeAsync(0);
+    turnstile.render.mock.calls[0]![1].callback('proof');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual({ route: 'cf', response: 'proof' });
+    expect(sock.io.opts.query.gvn_t).toBe('own');
+  });
+
+  test.each([
+    ['no direct route', () => {}, 'cf'],
+    ['direct route', () => { document.cookie = DIRECT; }, 'direct'],
+    ['direct route that failed in this tab a moment ago', () => { document.cookie = DIRECT; sessionStorage.setItem(SC.DIRECT_OFF_KEY, String(Date.now() - 1000)); }, 'cf'],
+    ['direct route that failed long ago', () => { document.cookie = DIRECT; sessionStorage.setItem(SC.DIRECT_OFF_KEY, String(Date.now() - SC.DIRECT_OFF_MS - 1)); }, 'direct'],
+  ])('it asks for the route the app will take: %s', async (_n, given, route) => {
+    given();
+    head();
+    make();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(routes()).toEqual([route]); // the app took it, so it chose the same route
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['signed out', () => localStorage.clear()],
+    ['an old token has to be exchanged first', () => localStorage.setItem('gvn_token', 'x.y.z')],
+    ['kicked: the page shows the notice and opens no socket', () => sessionStorage.setItem('gvn_kicked_notice', '1')],
+    ['the app was faster', () => { w.__gvnSharedClient = {}; }],
+    ['storage is blocked', () => { vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('denied', 'SecurityError'); }); }],
+  ])('no request: %s', (_n, given) => {
+    given();
+    expect(head).not.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(w.__gvnTicket ?? null).toBeNull();
+  });
+});
+
 describe('F572 enter / detach', () => {
   const on = (auth: Record<string, unknown>, connected = true) => {
     const client = open();
@@ -348,6 +436,18 @@ describe('#435 liveness probe', () => {
     // the server's wrappedOn turns a bare ack fn into {}: a payload is required
     expect(sock.pings[0]).toMatchObject({ ev: 'net:ping', ms: SC.LIVENESS_ACK_MS, data: {} });
     expect(SC.LIVENESS_EVERY_MS + SC.LIVENESS_ACK_MS).toBeLessThanOrEqual(10000);
+  });
+
+  test('#728 direct route: a shorter deadline, until the tab falls back to Cloudflare', () => {
+    document.cookie = `gvn_sock=${encodeURIComponent(JSON.stringify({ u: 'https://direct.example', n: 'N1' }))}; path=/`;
+    const { client } = live();
+    every();
+    expect(sock.pings[0]!.ms).toBe(SC.LIVENESS_ACK_DIRECT_MS);
+    expect(SC.LIVENESS_ACK_DIRECT_MS).toBeGreaterThan(1400); // three TCP retransmissions: 0.2 + 0.4 + 0.8 s
+    sock.pings[0]!.cb(null);
+    client._fallbackToCf(true);
+    every();
+    expect(sock.pings[1]!.ms).toBe(SC.LIVENESS_ACK_MS);
   });
 
   test('acked: engine stays open and the next probe goes out', () => {
@@ -628,6 +728,261 @@ describe('#227 reconnect after a drop', () => {
     sock.connected = true;
     tick(10000);
     expect(sock.connect).not.toHaveBeenCalled();
+  });
+});
+
+describe('#728 quick attempt with the leftover ticket', () => {
+  const quick = () => SC.RESUME_DELAY_MS + SC.RESUME_JITTER_MS;
+  let fetch: ReturnType<typeof vi.fn>;
+  /** Connected and admitted, holding the ticket the server hands out; the ticket request itself is not stubbed. */
+  async function admitted(leftover: unknown = { ticket: 'left', ttl: 120_000 }) {
+    fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ticket: 'posted' }) });
+    vi.stubGlobal('fetch', fetch);
+    const client = new SC();
+    clients.push(client);
+    await vi.advanceTimersByTimeAsync(0);
+    sock.fire('connect');
+    if (leftover) sock.fire('session:ticket', leftover);
+    fetch.mockClear();
+    sock.connect.mockClear();
+    return client;
+  }
+  const drop = (reason = 'transport close') => sock.fire('disconnect', reason);
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const ping = () => sock.io.on.mock.calls.find((c: any[]) => c[0] === 'ping')![1]();
+
+  test('a drop: back within the jitter window, flagged as a reconnect, no ticket request', async () => {
+    await admitted();
+    drop();
+    await wait(SC.RESUME_DELAY_MS - 1);
+    expect(sock.connect).not.toHaveBeenCalled(); // never a synchronous stampede
+    await wait(SC.RESUME_JITTER_MS + 1);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    expect(sock.io.opts.query.gvn_t).toBe('left');
+    expect(sock.auth.reconnect).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(quick()).toBeLessThan(1000); // the point of it: ahead of the old first wait
+  });
+
+  test.each(['websocket error', 'timeout', 'AUTH_TICKET'])('it is refused at once (%s): the usual loop from its first step, with a requested ticket', async (why) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await admitted();
+    drop();
+    await wait(SC.RESUME_DELAY_MS);
+    sock.fire('connect_error', new Error(why));
+    await wait(999);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    await wait(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sock.connect).toHaveBeenCalledTimes(2);
+    expect(sock.io.opts.query.gvn_t).toBe('posted');
+    // and only once: the next failure goes on with the loop, not with another quick attempt
+    sock.fire('connect_error', new Error(why));
+    await wait(1999);
+    expect(sock.connect).toHaveBeenCalledTimes(2);
+    await wait(1);
+    expect(sock.connect).toHaveBeenCalledTimes(3);
+  });
+
+  test.each([['direct', true], ['cf', false]])('the quick attempt on %s: short timeout %s, and only for that attempt', async (route, short) => {
+    if (route === 'direct') document.cookie = `gvn_sock=${encodeURIComponent(JSON.stringify({ u: 'https://direct.example', n: 'N1' }))}; path=/`;
+    await admitted();
+    sock.io.timeout.mockClear();
+    let during: unknown = 'untouched';
+    sock.connect.mockImplementation(() => { during = sock.io.timeout.mock.lastCall?.[0] ?? 'untouched'; });
+    drop();
+    await wait(quick());
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    expect(during).toBe(short ? SC.RESUME_DIRECT_TIMEOUT_MS : 'untouched');
+    expect(sock.io.timeout.mock.lastCall?.[0]).toBe(short ? SC.DIRECT_TIMEOUT_MS : undefined);
+    expect(SC.RESUME_DIRECT_TIMEOUT_MS).toBeGreaterThan(1000); // one lost connection request is repeated after 1 s: let that one land
+    expect(SC.RESUME_DIRECT_TIMEOUT_MS).toBeLessThan(3000); // and do not sit out the next one
+  });
+
+  // The second step is 2000 ms, counted from the start of the attempt that failed.
+  test.each([
+    ['is refused at once', 0, 2000],
+    ['takes part of the step', 700, 1300],
+    ['hangs until the direct timeout', 4000, 50],
+    ['hangs until the Cloudflare timeout', 12_000, 50],
+    ['fails after the clock was set back an hour', -3_600_000, 2000],
+  ])('an attempt that %s: the next one follows after what is left of the step', async (_, took, left) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await admitted(null);
+    drop();
+    await wait(1000);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(Date.now() + took);
+    sock.fire('connect_error', new Error('timeout'));
+    await wait(left - 1);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    await wait(1);
+    expect(sock.connect).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([['transport close', 1000], ['io server disconnect', 1000]])('%s after an hour online: the first step is not shortened by the time spent connected', async (why, first) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await admitted(null);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    drop(why);
+    await wait(first - 1);
+    expect(sock.connect).not.toHaveBeenCalled();
+    await wait(1);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+  });
+
+  test('a second drop without a fresh ticket uses the usual loop', async () => {
+    await admitted();
+    drop();
+    await wait(quick());
+    sock.fire('connect');
+    drop();
+    await wait(999);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    await wait(501);
+    expect(sock.io.opts.query.gvn_t).toBe('posted');
+  });
+
+  test.each<[string, () => void]>([
+    ['the server closed the socket', () => drop('io server disconnect')],
+    ['the server is restarting', () => { sock.fire('server:restarting', {}); drop(); }],
+  ])('not used when %s: the leftover ticket died with that process', async (_n, act) => {
+    await admitted();
+    act();
+    await wait(999);
+    expect(sock.connect).not.toHaveBeenCalled();
+    await wait(4001);
+    expect(sock.connect).toHaveBeenCalledTimes(1);
+    expect(sock.io.opts.query.gvn_t).toBe('posted');
+  });
+
+  test.each([[120_000, 'left'], [120_001, 'posted']])('last heard from the server %i ms before the drop → %s', async (silent, used) => {
+    await admitted();
+    await wait(3600_000);
+    ping(); // an engine ping: the socket was alive on the server at this moment
+    vi.setSystemTime(Date.now() + silent);
+    drop('ping timeout');
+    await wait(1500);
+    expect(sock.io.opts.query.gvn_t).toBe(used);
+  });
+
+  describe('the browser reports being offline, then online', () => {
+    const online = (v: boolean) => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(v);
+      window.dispatchEvent(new Event(v ? 'online' : 'offline'));
+    };
+
+    const failLocally = () => sock.fire('connect_error', new Error('websocket error'));
+
+    test.each([[7000, 'left'], [121_000, 'posted']])('offline for %i ms: back at once with the %s ticket', async (gone, used) => {
+      await admitted();
+      fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+      online(false);
+      drop();
+      await wait(quick());
+      expect(sock.connect).toHaveBeenCalledTimes(1); // onLine can be wrong, so it is tried
+      failLocally();
+      await wait(gone);
+      expect(sock.connect).toHaveBeenCalledTimes(1); // the loop cannot even fetch a ticket
+      sock.connect.mockClear();
+      fetch.mockResolvedValue({ ok: true, json: async () => ({ ticket: 'posted' }) });
+      online(true);
+      await wait(used === 'left' ? quick() : 1500);
+      expect(sock.connect).toHaveBeenCalledTimes(1);
+      expect(sock.io.opts.query.gvn_t).toBe(used);
+      // failing now goes on from the loop's first steps, not with the long waits it had reached
+      failLocally();
+      await wait(used === 'left' ? 1500 : 2500);
+      expect(sock.connect).toHaveBeenCalledTimes(2);
+      expect(sock.io.opts.query.gvn_t).toBe('posted'); // the leftover one was spent
+    });
+
+    test('a kept ticket is dropped once the usual loop got through, or the server closed the socket', async () => {
+      await admitted();
+      online(false);
+      drop();
+      await wait(quick());
+      failLocally();
+      await wait(1500);
+      expect(sock.io.opts.query.gvn_t).toBe('posted');
+      sock.fire('connect');
+      sock.connect.mockClear();
+      drop();
+      online(true);
+      await wait(quick());
+      expect(sock.connect).not.toHaveBeenCalled();
+      await wait(1500);
+      sock.fire('connect');
+      sock.fire('session:ticket', { ticket: 'left2', ttl: 120_000 });
+      sock.connect.mockClear();
+      sock.fire('disconnect', 'io server disconnect');
+      online(true);
+      await wait(quick());
+      expect(sock.connect).not.toHaveBeenCalled();
+    });
+
+    test('an online event inside the jitter window does not cancel the quick attempt', async () => {
+      await admitted();
+      drop(); // the OS killed the socket first, the events come after it
+      await wait(SC.RESUME_DELAY_MS - 1);
+      online(true);
+      await wait(quick());
+      expect(sock.connect).toHaveBeenCalledTimes(1);
+      expect(sock.io.opts.query.gvn_t).toBe('left');
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    test('a socket that still looks connected is probed at once; an attempt under way is left alone', async () => {
+      await admitted();
+      sock.connected = true;
+      sock.io.engine = { close: vi.fn() };
+      online(true);
+      expect(sock.pings).toHaveLength(1);
+      sock.connected = false;
+      drop();
+      await wait(quick());
+      online(true);
+      await wait(quick());
+      expect(sock.connect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test('a tab-limit notice, a sign-out and destroy() leave no quick attempt behind', async () => {
+    await admitted();
+    sock.fire('session:tab_limit', { limit: 5 });
+    drop('io server disconnect');
+    await wait(5000);
+    expect(sock.connect).not.toHaveBeenCalled();
+
+    const client = await admitted();
+    const socket = sock;
+    drop();
+    client.destroy();
+    await wait(5000);
+    expect(socket.connect).not.toHaveBeenCalled();
+  });
+
+  test('a session that ended meanwhile goes to login', async () => {
+    await admitted();
+    drop();
+    await wait(quick());
+    sock.fire('connect_error', new Error('AUTH_INVALID'));
+    expect(loc.replace).toHaveBeenCalledWith('login.html');
+  });
+
+  test('direct route: its failure neither counts against the route nor leaves it; the next refusal does', async () => {
+    document.cookie = `gvn_sock=${encodeURIComponent(JSON.stringify({ u: 'https://direct.example', n: 'N1' }))}; path=/`;
+    await admitted();
+    drop();
+    await wait(quick());
+    sock.fire('connect_error', new Error('AUTH_TICKET')); // the leftover ticket was too old
+    expect(sock.io.uri).toBeNull();
+    await wait(1500);
+    expect(JSON.parse(fetch.mock.calls[0]![1].body).route).toBe('direct');
+    for (let i = 1; i < SC.DIRECT_MAX_FAILS; i++) sock.fire('connect_error', new Error('websocket error'));
+    expect(sock.io.uri).toBeNull();
+    sock.fire('connect_error', new Error('websocket error'));
+    expect(sock.io.uri).toBe('http://localhost');
   });
 });
 

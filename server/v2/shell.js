@@ -232,6 +232,9 @@ function renderShell(indexHtml, manifest, name, lang, { base = '/v2/', app = '/v
     html = html.replace(/<script type="module"(?=\s)(?![^>]*\bfetchpriority=)/, () => '<script type="module" fetchpriority="low"');
     if (heroLink && hasHeadScript) html = html.replace(/<script\b/, (m) => `${heroLink}\n  ${m}`);
   }
+  // #731: a signed-in page opens a socket, so its first script asks for the ticket while the app is still loading. Not async: that ran
+  // it after the stylesheets and the first layout, 140 ms later on a slow phone.
+  if (signedIn) html = html.replace(/<script\b/, (m) => `<script src="/js/early-ticket.js?v=4f0c8b40"></script>\n  ${m}`);
   // v1's lobby has its own body class; the platform class `pl` is not on it (client-v2/src/pages/home.tsx).
   // Signed out, v1's tournament list is index.html's landing (#604 E3); the client renders Home there (pages/tournament.tsx).
   const look = name === 'tournament' && list && !signedIn ? 'home' : name;

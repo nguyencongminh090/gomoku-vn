@@ -180,6 +180,9 @@ class SocketClient {
       clearTimeout(this._retryTimer);
       this._retryTimer = null;
       this._attempt = 0;
+      this._triedAt = 0;
+      this._resuming = false;
+      this._resumeTicket = null; // of the previous connection; this one's own is on its way
       this._wasConnected = true;
       // B576: during a tab_limit retry, wait for `session:me` before clearing the banner
       // or treating the socket as admitted (server emits `session:tab_limit` right after connect).
@@ -211,6 +214,11 @@ class SocketClient {
       window.GvnSession.applyServerIdentity(me);
     });
 
+    // #728: the ticket for this tab's next connection (_resume). The server counts its ttl from the moment it sees
+    // this socket close, so every engine ping proves the ticket is still good.
+    this.socket.on('session:ticket', (m) => { this._resumeTicket = m; this._heardAt = Date.now(); });
+    this.socket.io.on('ping', () => { this._heardAt = Date.now(); });
+
     this.socket.on('disconnect', (reason) => {
       // B576: while waiting on bounded tab_limit retries, keep the too_many_tabs banner
       // and do NOT fall into the #227 1-5s io-server-disconnect reconnect loop.
@@ -221,7 +229,10 @@ class SocketClient {
         return;
       }
       this._setStatus('disconnected', reason);
-      if (reason !== 'io client disconnect') this._retry(reason === 'io server disconnect');
+      if (reason === 'io client disconnect') return;
+      const restart = reason === 'io server disconnect';
+      if (restart) this._resumeTicket = null; // the process that issued it is going away
+      if (!this._resume()) this._retry(restart);
     });
 
     // F525: a deploy restart that keeps live games (graceful drain). Show the banner at once, not after
@@ -245,6 +256,7 @@ class SocketClient {
     // defence); it is not a session problem, so it is not treated as one.
     this.socket.on('connect_error', (err) => {
       const msg = err && err.message;
+      this._resuming = false;
       if (msg === 'AUTH_REQUIRED' || msg === 'AUTH_INVALID') {
         window.GvnSession.clearUser();
         window.location.replace('login.html');
@@ -372,7 +384,11 @@ class SocketClient {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ route, response }), signal: AbortSignal.timeout?.(12000),
     });
-    let res = await post();
+    // #731: the page's head may have asked already (public/js/early-ticket.js). One connection, on that route only.
+    const early = window.__gvnTicket;
+    window.__gvnTicket = null;
+    const usable = early && early.route === route && Date.now() - early.at < SocketClient.EARLY_TICKET_MS;
+    let res = (usable && await early.res.catch(() => null)) || await post();
     if (res.status === 403) res = await post(await SocketClient._challenge(await res.json()));
     if (res.status === 401) throw new Error('AUTH_REQUIRED');
     if (!res.ok) throw new Error('Ticket unavailable');
@@ -385,12 +401,11 @@ class SocketClient {
     const sock = this.socket;
     if (!sock || sock.connected || this._issuing) return;
     this._issuing = true;
+    this._triedAt = Date.now();
     try {
       const ticket = await SocketClient._ticket(this._route || 'cf');
       if (this.socket !== sock) return;
-      const opts = sock.io.opts;
-      opts.query = { ...opts.query, gvn_t: ticket };
-      sock.connect();
+      this._dial(ticket);
     } catch (err) {
       if (this.socket !== sock) return;
       if (err.message === 'AUTH_REQUIRED') {
@@ -403,12 +418,60 @@ class SocketClient {
     }
   }
 
+  _dial(ticket) {
+    const opts = this.socket.io.opts;
+    opts.query = { ...opts.query, gvn_t: ticket };
+    this.socket.connect();
+  }
+
+  /**
+   * #728: one quick attempt in front of _retry's backoff, with the ticket the lost connection left behind, so a short
+   * drop costs neither the first 1 s wait nor the ticket request (a full round trip through Cloudflare). If it fails
+   * for any reason, _retry runs from its first step as if this had not happened.
+   * False = no usable ticket.
+   */
+  _resume() {
+    const left = this._resumeTicket;
+    if (!left || !left.ticket || this._restarting || this._retryTimer) return false;
+    if (Date.now() - this._heardAt > left.ttl) return false; // a phone back from a long sleep
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      if (!this.socket || this.socket.connected || this._tabLimit) return;
+      // Offline this attempt fails inside the browser and the server never sees the ticket: keep it for _backOnline.
+      // Try all the same, because onLine can be false on a machine whose network works.
+      if (navigator.onLine !== false) this._resumeTicket = null;
+      this._resuming = true;
+      this._triedAt = Date.now();
+      this.socket.auth.reconnect = true;
+      const direct = this._route === 'direct';
+      if (direct) this.socket.io.timeout(SocketClient.RESUME_DIRECT_TIMEOUT_MS);
+      this._dial(left.ticket); // reads the timeout now
+      if (direct) this.socket.io.timeout(SocketClient.DIRECT_TIMEOUT_MS);
+    }, SocketClient.RESUME_DELAY_MS + Math.random() * SocketClient.RESUME_JITTER_MS);
+    return true;
+  }
+
+  /** #728: the network is back. Do not sit out the rest of a backoff step (up to 5 s), and check a socket that looks alive. */
+  _backOnline() {
+    if (!this.socket || this._tabLimit) return;
+    if (this.socket.connected) { this._probeLiveness(); return; }
+    if (!this._retryTimer) return; // an attempt is already under way
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._attempt = 0;
+    if (!this._resume()) this._retry();
+  }
+
   // Manager reconnect_attempt is synchronous. Own the backoff so that every
   // transport opens only after issuance, with the same Socket and send buffer.
   _retry(restart = false) {
     if (!this.socket || this._retryTimer || this._tabLimit) return;
     const attempt = this._attempt = (this._attempt || 0) + 1;
-    const delay = restart ? 1000 + Math.random() * 4000 : Math.min(5000, 1000 * 2 ** (attempt - 1) + Math.random() * 500);
+    const step = restart ? 1000 + Math.random() * 4000 : Math.min(5000, 1000 * 2 ** (attempt - 1) + Math.random() * 500);
+    // #728: a step counts from the start of the attempt that failed, as in gRPC. One that hung until its timeout (4 s direct,
+    // 12 s on Cloudflare) has waited long enough; one that was refused at once still sits out the step.
+    const spent = this._triedAt ? Math.max(0, Date.now() - this._triedAt) : 0;
+    const delay = Math.max(step - spent, SocketClient.RESUME_DELAY_MS + Math.random() * SocketClient.RESUME_JITTER_MS);
     this._retryTimer = setTimeout(() => {
       this._retryTimer = null;
       if (!this.socket || this.socket.connected || this._tabLimit) return;
@@ -544,7 +607,7 @@ class SocketClient {
     let fails = 0;
     this.socket.on('connect', () => { everConnected = true; fails = 0; });
     this.socket.on('connect_error', (err) => {
-      if (this._route === 'cf') return;
+      if (this._route === 'cf' || this._resuming) return; // #728: an unused leftover ticket says nothing about the route
       const ticketRefused = err && err.message === 'AUTH_TICKET';
       fails++;
       if (!ticketRefused && everConnected && fails < SocketClient.DIRECT_MAX_FAILS) return;
@@ -818,12 +881,14 @@ class SocketClient {
    * while the tab is visible; no ack within LIVENESS_ACK_MS → close the engine, which makes the SAME
    * Manager reconnect (no second socket, #145) and room-socket's silent rejoin resyncs the room.
    * Hidden tabs skip the probe (timers are throttled there); becoming visible probes at once.
+   * #728: the direct route gets a shorter ack deadline, see LIVENESS_ACK_DIRECT_MS.
    */
   _bindLiveness() {
     if (this._livenessBound) return;
     this._livenessBound = true;
     this._livenessTimer = setInterval(() => this._probeLiveness(), SocketClient.LIVENESS_EVERY_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this._probeLiveness(); });
+    window.addEventListener('online', () => this._backOnline());
   }
 
   _probeLiveness() {
@@ -833,7 +898,8 @@ class SocketClient {
     if (!engine || typeof sock.timeout !== 'function') return;
     this._probing = true;
     // `{}` payload is required: the server's wrappedOn turns a bare first-arg ack fn into {} (lost ack).
-    sock.timeout(SocketClient.LIVENESS_ACK_MS).emit('net:ping', {}, (err) => {
+    const deadline = this._route === 'direct' ? SocketClient.LIVENESS_ACK_DIRECT_MS : SocketClient.LIVENESS_ACK_MS;
+    sock.timeout(deadline).emit('net:ping', {}, (err) => {
       this._probing = false;
       // A disconnect also fails the ack early (socket.io clears acks) — then the Manager is already on it.
       if (!err || this.socket !== sock || !sock.connected || sock.io.engine !== engine) return;
@@ -951,9 +1017,20 @@ SocketClient.DIRECT_OFF_KEY = 'gvn_sock_off';
 SocketClient.DIRECT_TIMEOUT_MS = 4000;
 SocketClient.DIRECT_MAX_FAILS = 5;
 SocketClient.DIRECT_OFF_MS = 15 * 60 * 1000;
+/** #731: a ticket lives 30 s from its issue; leave time for a slow handshake to bring it back. */
+SocketClient.EARLY_TICKET_MS = 20 * 1000;
+/** #728: the quick attempt after a drop; the jitter spreads the tabs that one proxy hiccup drops together. */
+SocketClient.RESUME_DELAY_MS = 50;
+SocketClient.RESUME_JITTER_MS = 350;
+/** #728: on the direct route the quick attempt gives up early. A lost connection request is repeated after 1, 3 and 7 s, so one that
+ *  fell into a short outage is slower than a fresh attempt. Not on Cloudflare, where a good handshake can take seconds. */
+SocketClient.RESUME_DIRECT_TIMEOUT_MS = 1500;
 /** #435: liveness probe cadence and ack deadline → a dead path is dropped within ~10 s, not ~45 s. */
 SocketClient.LIVENESS_EVERY_MS = 4000;
 SocketClient.LIVENESS_ACK_MS = 6000;
+/** #728: on the direct route an ack takes tens of ms, so 2.5 s already covers three TCP retransmissions (after 0.2, 0.6
+ *  and 1.4 s). Not on Cloudflare: at peak its slowest acks took 2.3-4.5 s on a path that was alive. */
+SocketClient.LIVENESS_ACK_DIRECT_MS = 2500;
 /** #434: wait before each attempt to leave a stuck polling transport (one per polling connect); then give up. */
 SocketClient.REUPGRADE_DELAYS_MS = [30 * 1000, 2 * 60 * 1000, 10 * 60 * 1000];
 /** #434: recheck cadence while the moment isn't quiet (hidden tab, own game running). */

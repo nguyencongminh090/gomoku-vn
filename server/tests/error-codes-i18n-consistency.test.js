@@ -45,6 +45,7 @@ const SERVER_FILES = [
   'server/middleware/auth.js',
   'server/middleware/errorHandler.js',
   'server/middleware/origin-guard.js',
+  'server/middleware/live-first.js',
   'server/index.js',
 ];
 

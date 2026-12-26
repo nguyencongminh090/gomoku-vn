@@ -43,6 +43,7 @@ const dmRouter = require('./routes/dm');
 const tournamentGamesRouter = require('./routes/tournamentGames');
 const { verifySocketToken } = require('./middleware/auth');
 const { accessLog } = require('./middleware/accessLog');
+const { liveFirst } = require('./middleware/live-first');
 const { errorHandler } = require('./middleware/errorHandler');
 const { originGuard } = require('./middleware/origin-guard');
 const { legacyHostRedirect } = require('./middleware/legacy-host-redirect');
@@ -122,6 +123,9 @@ app.use(createHealthRouter({ db }));
 // Cloudflare-resolved client IP + geo. Mounted before static/routes so it
 // covers every response. No-op with zero overhead when disabled.
 app.use(accessLog);
+
+// #730: page reads take turns so that live moves go first when the CPU is busy. After the probes, which never wait.
+if (config.LIVE_FIRST) app.use(liveFirst({ onRefuse: () => metrics.readRefused() }));
 
 // Old public hostname → canonical one for page navigations (no-op unless LEGACY_HOSTS + CANONICAL_ORIGIN are set).
 app.use(legacyHostRedirect({ hosts: process.env.LEGACY_HOSTS, canonical: process.env.CANONICAL_ORIGIN }));
@@ -258,7 +262,7 @@ app.use(errorHandler);
 // ---------------------------------------------------------------------------
 // HTTP Server
 // ---------------------------------------------------------------------------
-const server = http.createServer(app);
+const server = http.createServer({ keepAliveTimeout: config.HTTP_KEEP_ALIVE_MS }, app); // both listeners (#415)
 
 // ---------------------------------------------------------------------------
 // Socket.io

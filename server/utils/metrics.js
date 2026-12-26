@@ -37,6 +37,7 @@ function createMetrics({ now = Date.now, window = WINDOW, loopDelay = true } = {
     socketHandlerErrors: 0,
     socketRateLimited: 0, // #528 events dropped by a per-socket token bucket
     http5xx: 0,
+    readsRefused: 0, // #730 page reads answered 503 because the line was too long
     uncaught: 0,
   };
   // moves/min: per-minute buckets of the last 5 minutes (index = minute % 5).
@@ -63,6 +64,7 @@ function createMetrics({ now = Date.now, window = WINDOW, loopDelay = true } = {
     socketHandlerError() { counters.socketHandlerErrors++; },
     socketRateLimited() { counters.socketRateLimited++; },
     http5xx() { counters.http5xx++; },
+    readRefused() { counters.readsRefused++; },
     uncaught() { counters.uncaught++; },
 
     /** Stop the loop-delay sampler (tests). */

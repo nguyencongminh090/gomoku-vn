@@ -5,7 +5,7 @@ domain: gomoku-vn
 tags: auth,session,httponly-cookie,oauth,csrf,socket-io,guest
 apply_when: "Editing server/routes/auth.js, SessionManager, session-cookie.js, verifySocketToken, SocketHandler.js session:kicked logic, client session.js/login.js, or any OAuth or guest login behaviour."
 sources: "2026-08-08-todo-66-auth-cache-control-no-store, 2026-08-08-todo-68-server-side-sessions-httponly-cookie, 2026-08-10-todo-95-oauth-state-cookie-collision, 2026-08-10-todo-96-oauth-callback-idempotent, 2026-08-10-todo-97-oauth-display-name-sanitize, 2026-08-10-todo-101-oauth-state-cookie-reuse-helper, 2026-08-14-todo-119-guest-create-account-bounce, 2026-08-06-session-kicked-false-positive-on-reconnect, 2026-08-21-todo-136-tab-activation-vs-drawer-toggle, TODO #66 #68 #95 #96 #97 #101 #119 #136"
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-26
 confidence: medium
 ---
 # Auth, sessions and OAuth
@@ -26,7 +26,7 @@ A "logged in on another device" logout appeared with a single tab (socket.io int
 10. OAuth display names go through `sanitizeOAuthDisplayName()` (strip forbidden chars, re-check 2-24 length, else `generateGuestName()`); the register form keeps reject-and-tell via `isValidDisplayName()` (#97).
 11. Guests must not be bounced off the login page: `bouncesToLobby()` in `client-v2/src/pages/login.tsx` returns false when the cached user has `isGuest` (#119), a kicked notice is pending or OAuth failed.
 12. The legacy `POST /upgrade-session` and JWT dual-read were meant to be removed after at least 7 days (#68 entry). `POST /upgrade-session` is still present in `server/routes/auth.js` (marked time-boxed) as of 2026-12-22.
-13. A live session is not enough to open a socket: each connect needs a single-use ticket (`POST /api/socket-ticket`, 30 s; Turnstile challenge when enabled, #631). `localStorage.gvn_user` is a display cache, never a credential.
+13. A live session is not enough to open a socket: each connect needs a single-use ticket (`POST /api/socket-ticket`, 30 s; Turnstile challenge when enabled, #631). An admitted socket is handed the ticket for its next connection (`session:ticket`, #728): same session and route binding, 2 min after the socket closed, 20 per session and minute, no new challenge. `localStorage.gvn_user` is a display cache, never a credential.
 
 ## Symptom -> real cause -> fix
 | Symptom | Real cause | Fix |

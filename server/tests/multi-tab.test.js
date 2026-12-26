@@ -61,6 +61,7 @@ const PrivateChatHandler = require('../socket/handlers/PrivateChatHandler');
 const LobbyHandler = require('../socket/handlers/LobbyHandler');
 const { init } = require('../socket/SocketHandler');
 const { BUCKETS } = require('../socket/event-rate-limit');
+const tickets = require('../socket/socket-ticket');
 const tournamentManager = require('../managers/tournament/TournamentManager');
 const tournamentState = require('../socket/tournamentState');
 const TournamentMatchHandler = require('../socket/handlers/TournamentMatchHandler');
@@ -208,6 +209,35 @@ describe('session admission, cap & eviction', () => {
     expect(got(reconnected1, 'session:tab_limit')).toHaveLength(0);
     expect(tabs.slice(1).every((t) => t.connected)).toBe(true);
     expect(state.getActiveSockets('a')).toHaveLength(5);
+  });
+
+  test('#728 every admitted tab gets its own resume ticket, bound to its route; a refused tab gets none', async () => {
+    const ticketOf = (c) => got(c, 'session:ticket').map((e) => e.data)[0];
+    const [cf, direct] = [await openTab('a', { sid: 'sess-rt', clientId: 'rt-1' }), await openTab('a', { sid: 'sess-rt', clientId: 'rt-2', route: 'direct' })];
+    await sync(cf); await sync(direct);
+    expect(ticketOf(cf)).toEqual({ ticket: expect.any(String), ttl: tickets.RESUME_MS });
+    expect(JSON.stringify(got(cf, 'session:me'))).not.toContain(ticketOf(cf).ticket); // the client caches that payload in localStorage
+    expect(tickets.consume(ticketOf(cf).ticket, 'sess-rt', 'cf')).toBe(true);
+    expect(tickets.consume(ticketOf(direct).ticket, 'sess-rt', 'cf')).toBe(false);
+    expect(tickets.consume(ticketOf(direct).ticket, 'sess-rt', 'direct')).toBe(true);
+
+    for (let i = 3; i <= config.MAX_SOCKETS_PER_SESSION; i++) await sync(await openTab('a', { sid: 'sess-rt', clientId: `rt-${i}` }));
+    const refused = await openTab('a', { sid: 'sess-rt', clientId: 'rt-6' });
+    await until(() => !refused.connected);
+    expect(got(refused, 'session:tab_limit')).toHaveLength(1);
+    expect(got(refused, 'session:ticket')).toHaveLength(0);
+  });
+
+  test('#728 the countdown of a resume ticket starts when its socket closes', async () => {
+    const expire = jest.spyOn(tickets, 'expireResume');
+    try {
+      const tab = await openTab('a', { sid: 'sess-rc', clientId: 'rc-1' });
+      await sync(tab);
+      expect(expire).not.toHaveBeenCalled();
+      tab.disconnect();
+      await until(() => expire.mock.calls.length > 0);
+      expect(expire).toHaveBeenCalledWith(got(tab, 'session:ticket')[0].data.ticket);
+    } finally { expire.mockRestore(); }
   });
 
   test('different sessionId revokes old session and kicks ALL sockets of old session (even if foreign forges auth.reconnect)', async () => {

@@ -123,6 +123,22 @@ describe('verifySocketToken — session cookie decision table', () => {
     expect(res.code).toBe('AUTH_INVALID');
   });
 
+  test('#728 a leftover resume ticket opens one connection, and none once the session is revoked or expired', () => {
+    const tickets = require('../socket/socket-ticket');
+    const resume = (ticket, over) => {
+      db.getSessionById.mockReturnValue(liveRow(over));
+      const socket = mockSocket({ cookie: `gvn_session=${SESSION_ID}` });
+      socket.handshake.query = { gvn_t: ticket };
+      return run(socket).code;
+    };
+    const ticket = tickets.issueResume(SESSION_ID, 'cf');
+    tickets.expireResume(ticket);
+    expect(resume(ticket, { revoked_at: new Date().toISOString() })).toBe('AUTH_INVALID');
+    expect(resume(ticket, { expires_at: new Date(Date.now() - 1000).toISOString() })).toBe('AUTH_INVALID');
+    expect(resume(ticket)).toBeNull();
+    expect(resume(ticket)).toBe('AUTH_TICKET');
+  });
+
   test('when both are present and the cookie is valid, the cookie wins', () => {
     db.getSessionById.mockReturnValue(liveRow());
     const legacy = jwt.sign({ userId: 'someone-else', displayName: 'Mallory' }, config.JWT_SECRET, { expiresIn: '1h' });

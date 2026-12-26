@@ -315,6 +315,16 @@ test('the signed-out landing preloads the phone hero photo first and deprioritis
   expect(renderShell(INDEX, { ...manifest, hero: undefined }, 'home', 'vi')).not.toContain('as="image"'); // pre-#606 build
 });
 
+test('#731 the first script of a signed-in page asks for its socket ticket; signed out there is no socket to open', () => {
+  const manifest = { routes: {}, i18n: {}, text: { vi: {}, en: {} } };
+  for (const name of ['home', 'room', 'rankings']) {
+    const html = renderShell(INDEX, manifest, name, 'vi', { signedIn: true });
+    expect(html.match(/<script[^>]*>/)[0]).toMatch(/^<script src="\/js\/early-ticket\.js\?v=[0-9a-f]{8}">$/); // the first script, and not async
+    expect(html.match(/early-ticket/g)).toHaveLength(1);
+    expect(renderShell(INDEX, manifest, name, 'vi')).not.toContain('early-ticket');
+  }
+});
+
 test('a signed-in shell marks <html> gvn-session, so v1 sheets do not paint the guest background (B608)', () => {
   const manifest = { routes: {}, i18n: {}, text: { vi: {}, en: {} } };
   for (const name of ['home', 'tournament']) {

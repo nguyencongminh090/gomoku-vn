@@ -174,6 +174,7 @@ function ProfileTab({ setStatus }: { setStatus: (s: string) => void }) {
     try {
       const who = await fetch('/api/rankings/me', { credentials: 'same-origin' });
       if (who.status === 401 || who.status === 403) { navigate('/login', { replace: true }); return; }
+      if (who.status >= 500) throw new Error(`HTTP ${who.status}`); // #730: a busy server says nothing about the account
       const m = who.ok ? await who.json() as { username?: string } : null;
       if (!m?.username) { setStatus(t('settings.members_only')); return; }
       const res = await fetch(`/api/profile/${encodeURIComponent(m.username)}`, { credentials: 'same-origin' });
