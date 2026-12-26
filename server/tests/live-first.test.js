@@ -10,7 +10,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const path = require('path');
-const { liveFirst, SLICE_MS, BURST_MS, STANDING_MS } = require('../middleware/live-first');
+const { liveFirst, SLICE_MS, BURST_MS, STANDING_MS, MAX_WAITING_PER_CLIENT } = require('../middleware/live-first');
 
 /** The middleware plus a log of what ran and in which turn of the event loop. `cost` = how long one read takes. */
 function setup() {
@@ -159,6 +159,43 @@ describe('more reads than the server can clear', () => {
     expect(t.names()).not.toContain('script');
     await cleared();
     expect(t.names()).toContain('script');
+  });
+
+  // #733: "it ends in .something" used to be enough to never be refused.
+  test.each([
+    '/api/home/x.y', '/API/x.y', '/api/profile/avatar/7.webp', '/anything.x', '/u/a.b', '/og/u/x.png', '/sitemap.xml',
+    '/history.html', '/jsx/a.js', '/js/a', '/u/x/js/a.js',
+  ])('a file-looking URL is refused like any other: %s', (p) => {
+    crowd(200);
+    expect(t.ask('x', { path: p, ip: '198.51.100.1' }).code).toBe(503);
+  });
+
+  test.each([
+    '/v2/assets/index-COAeloZh.js', '/assets/brand/favicon.svg', '/js/skin-preload.js', '/js/engine/engine.worker.js',
+    '/css/diag.css', '/shared/js/i18n.js', '/vendor/fonts/nunito/style.css', '/engine/p5/b1/rapfi.wasm',
+    '/manifest.webmanifest', '/sw.js', '/robots.txt', '/offline.html', '/oauth-complete.html', '/diagnostic.html',
+  ])('a static file is never refused for being late: %s', (p) => {
+    crowd(200);
+    expect(t.ask('x', { path: p, ip: '198.51.100.1' }).code).toBe(200);
+  });
+
+  // A new file or folder under public/ or standalone/ must not become refusable by accident.
+  test('every file the two static roots serve is exempt', () => {
+    crowd(200);
+    const urls = ['public', 'standalone'].flatMap((root) => fs.readdirSync(path.join(__dirname, '..', '..', root), { withFileTypes: true })
+      .filter((e) => e.name !== 'tests')
+      .map((e) => (e.isDirectory() ? `/${e.name}/x.js` : `/${e.name}`)));
+    expect(urls.length).toBeGreaterThan(5);
+    expect(urls.filter((p) => t.ask('x', { path: p, ip: '198.51.100.1' }).code !== 200)).toEqual([]);
+  });
+
+  test('one client cannot make the line endless, not even with static files; others are not affected', () => {
+    t.ask('first', { ip: '198.51.100.1' }); // takes the free turn, so every read below has to wait
+    const codes = Array.from({ length: MAX_WAITING_PER_CLIENT + 20 }, () => t.ask('flood', { path: '/js/x.js' }).code);
+    expect(codes.filter((c) => c === 200)).toHaveLength(MAX_WAITING_PER_CLIENT);
+    expect(codes.filter((c) => c === 503)).toHaveLength(20);
+    expect(t.onRefuse).toHaveBeenCalledTimes(20);
+    expect(t.ask('other', { path: '/js/x.js', ip: '203.0.113.2' }).code).toBe(200);
   });
 
   test('writes still go in while reads are refused', () => {

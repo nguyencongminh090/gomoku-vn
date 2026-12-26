@@ -11,7 +11,7 @@ One thread runs everything. All page reads that have arrived run to the end befo
 1. GET and HEAD run in slices of 2 ms per turn of the event loop; sockets are served in between.
 2. Waiting reads rotate between clients (by IP).
 3. A read that would wait longer than 3 s gets 503 + `Retry-After`; in a line that never empties a new page already after 0.5 s. `/api` data of an open page
-   keeps the 3 s; files are never refused.
+   keeps the 3 s; static files (by folder, not by extension, #733) are never refused for being late. 300 waiting reads per client at most.
 4. Not in the line: writes, `/api/auth*`, `/api/socket-ticket`, health probes. `readsRefused` in the metrics.
 
 ## Don't
