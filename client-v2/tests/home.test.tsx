@@ -104,6 +104,7 @@ test('signed-out Home shows public landing with guest CTA and login link', async
   // #613: the home screen itself, with exactly one heading (the indexed one)
   expect(document.querySelector('#screen-home [data-testid=home-play]')).not.toBeNull();
   expect([...document.querySelectorAll('h1')].map((e) => e.id)).toEqual(['pland-title']);
+  expect(document.querySelector('#pland-title')?.textContent).toBe('Cộng đồng cờ Caro trực tuyến');
 });
 
 // The landing also shows at /tournaments and /#rooms; the action must survive the page changing with the login.
@@ -433,6 +434,9 @@ describe('#724 desktop Home', () => {
 
   test('the footer links the platform, legal pages and contacts (#725); Phòng chơi signs in a guest first', async () => {
     const fetcher = await open();
+    expect(document.querySelector('.hs-foot > span')?.textContent).toBe(
+      `© ${new Date().getFullYear()} Play3CR · Phát triển bởi Nguyễn Minh`,
+    );
     expect([...document.querySelectorAll('.hs-col a')].map(a => a.getAttribute('href'))).toEqual([
       '/#rooms', '/puzzles', '/rankings', '/tournaments', '/clubs',
       '/rules', '/guides/caro-rules', '/guides/renju', '/guides/wall-portal',
@@ -478,7 +482,7 @@ describe('#724 desktop Home', () => {
     const rows = [...document.querySelectorAll('.hs-resume a')];
     expect(rows.map(a => a.getAttribute('href'))).toEqual(['/room?id=%23MY1', '/tournament-match?tournamentId=t0&pairingId=p0', '/tournament?id=t1']);
     expect(rows.map(a => a.querySelector('.hs-go')!.textContent)).toEqual(['Tiếp tục ván đấu', 'Vào trận', 'Xem giải đấu']);
-    expect(rows[0]!.textContent).toContain('Ván đấu chưa kết thúc với Bob');
+    expect(rows[0]!.textContent).toContain('Ván cờ với Bob');
   });
 
   test('a room that is only waiting is not called an unfinished game', async () => {
