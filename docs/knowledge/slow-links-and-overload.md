@@ -69,7 +69,7 @@ that was traced: an attempt over Cloudflare kept losing its handshake and sat ou
    On the direct route the quick attempt gives up after 1.5 s: a lost connection request is repeated after 1, 3 and 7 s, so one that fell into a short outage
    is slower than a new attempt (4 s: p50 3356 ms, 2 s: 3191, 1.5 s: 2624, before #728: 3001).
 3. A deadline belongs to a route. Cloudflare answers took up to 4.5 s at peak on a live path, direct ones 9-19 ms; never share one number.
-4. In `live-first.js`: writes, tickets and sign-ins never wait; files wait but are never refused; `/api` reads are refused only past 3 s. A page that was let
+4. In `live-first.js`: writes, tickets and sign-ins never wait; static files wait but are never refused for being late (named folders and files, never "ends in an extension", #733); one client has at most 300 reads waiting; `/api` reads are refused only past 3 s. A page that was let
    in and then lacks its script or data is lost work (DAGOR's "subsequent overload"): turn away the page, not its parts. A new kind of GET that must not wait goes to the first line of the middleware.
 5. TLS early data is on, so a GET, HEAD or OPTIONS can be replayed by an attacker: never give one a side effect. A POST never travels as early data, which is
    why the ticket request always costs a full round trip after the handshake (#731).

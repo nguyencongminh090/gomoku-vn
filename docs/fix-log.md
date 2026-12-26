@@ -641,3 +641,4 @@
 | 2026-12-26 12:58 | #726 admin delete-user now works for rated accounts: the row is anonymised, personal data removed | [detail](fix-log/2026-12-26-726-delete-user-fk.md) |
 | 2026-12-26 13:11 | #727 delete-user: a locked member no longer inherits a club over an active one, and tournament name copies are anonymised | [detail](fix-log/2026-12-26-727-delete-user-follow-ups.md) |
 | 2026-12-26 20:30 | #729 Node keeps idle HTTP connections longer than the proxies in front of it: a POST could be lost in the race and end as a 502 | [detail](fix-log/2026-12-26-729-http-keep-alive.md) |
+| 2026-12-26 22:58 | #733 live-first: a URL ending in an extension was never refused under overload; static files are now named, 300 waiting reads per client | [detail](fix-log/2026-12-26-733-live-first-extension-bypass.md) |

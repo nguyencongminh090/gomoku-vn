@@ -16,7 +16,9 @@
  * only makes it longer for everybody. How long is too long depends on the line: a burst may take BURST_MS to clear, but
  * a line that has not been empty for that long is no burst, and then STANDING_MS is the limit (otherwise every read of a
  * long overload would wait the full burst time). That shorter limit is for new pages only. What a page that was let in
- * still needs is work already begun: its data (/api) may always wait BURST_MS, its scripts and styles are never refused.
+ * still needs is work already begun: its data (/api) may always wait BURST_MS, its static files are never refused for
+ * being late. Static means a folder or file named in STATIC, never "ends in an extension": any URL can do that (#733).
+ * Whatever the path, one client may have at most MAX_WAITING_PER_CLIENT reads in the line, so it cannot grow it forever.
  *
  * Known solutions behind this, with sources and measurements: docs/knowledge/slow-links-and-overload.md.
  */
@@ -28,6 +30,8 @@ const SLICE_MS = 2;
 const BURST_MS = 3000;
 const STANDING_MS = 500;
 const RETRY_AFTER_S = 3;
+// Several visitors behind one address loading a page from nothing stay below this; one client asking without end does not.
+const MAX_WAITING_PER_CLIENT = 300;
 const BUSY_PAGE = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="refresh" content="${RETRY_AFTER_S}"><title>Play3CR</title>
 <p>Máy chủ đang bận. Trang sẽ tự tải lại sau ${RETRY_AFTER_S} giây.</p>
@@ -39,7 +43,9 @@ function refuse(req, res) {
   return res.type('html').send(BUSY_PAGE);
 }
 
-const FILE = /\.\w+$/;
+// What express.static serves: client-v2/dist/assets, public/, standalone/, shared/ and the engine files. Nothing under
+// /api, /og (cards are drawn on demand) or a page URL. Case-sensitive on purpose: anything else is merely refusable.
+const STATIC = /^\/(?:(?:v2\/assets|assets|css|js|vendor|shared|engine)\/.*\.\w+|(?:diagnostic|oauth-complete|offline)\.html|manifest\.webmanifest|sw\.js|robots\.txt)$/;
 const DATA = /^\/api\//;
 const clientOf = (req) => ipKeyGenerator(getClientIpFromReq(req) || '');
 
@@ -91,7 +97,8 @@ function liveFirst({ onRefuse = () => {}, now = () => performance.now() } = {}) 
     const ahead = Math.min(((mine ? mine.length : 0) + 1) * waiting.size, total);
     if (!total) since = t;
     const limit = t - since > BURST_MS && !DATA.test(req.path) ? STANDING_MS : BURST_MS;
-    if ((ahead + 1) * perRead > limit && !FILE.test(req.path)) {
+    const tooLate = (ahead + 1) * perRead > limit && !STATIC.test(req.path);
+    if (tooLate || (mine && mine.length >= MAX_WAITING_PER_CLIENT)) {
       onRefuse();
       return refuse(req, res);
     }
@@ -101,4 +108,4 @@ function liveFirst({ onRefuse = () => {}, now = () => performance.now() } = {}) 
   };
 }
 
-module.exports = { liveFirst, SLICE_MS, BURST_MS, STANDING_MS };
+module.exports = { liveFirst, SLICE_MS, BURST_MS, STANDING_MS, MAX_WAITING_PER_CLIENT };
