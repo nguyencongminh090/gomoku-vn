@@ -444,9 +444,9 @@ describe('#724 desktop Home', () => {
   });
 
   test.each([
-    [0, 5392, '5.392 ván đã hoàn thành'],
-    [1, 5392, '5.392 ván đã hoàn thành1 người đang trực tuyến'],
-    [2, 5392, '5.392 ván đã hoàn thành2 người đang trực tuyến'],
+    [0, 5392, '5.392 ván cờ đã kết thúc'],
+    [1, 5392, '5.392 ván cờ đã kết thúc1 người đang trực tuyến'],
+    [2, 5392, '5.392 ván cờ đã kết thúc2 người đang trực tuyến'],
     [3, 5392, '3 người đang trực tuyến'],
     [2, 0, '2 người đang trực tuyến'],
     [0, 0, ''],
