@@ -1,5 +1,5 @@
 # B727 — delete-user: locked heir for a club, names kept in tournament data
-**Status:** OPEN
+**Status:** ✅ FIXED 2026-12-26 (owner: rename all three names; locked heir only when no active member is left).
 **Area:** `server/db/delete-user.js`, `server/scripts/admin.js` (preview), `server/tests/admin-delete-user.test.js`
 **From:** security review of #726, 2026-12-26   **Depends:** #726
 

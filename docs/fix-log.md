@@ -639,3 +639,4 @@
 | 2026-12-25 08:35 | #721 robots.txt no longer blocks the data public pages render from (soft 404 in Search Console); /index.html 301s to / | [detail](fix-log/2026-12-25-721-robots-blocks-render-api.md) |
 | 2026-12-25 19:44 | #722 health-metrics loopback test no longer depends on a free fixed port | [detail](fix-log/2026-12-25-722-metrics-port-flake.md) |
 | 2026-12-26 12:58 | #726 admin delete-user now works for rated accounts: the row is anonymised, personal data removed | [detail](fix-log/2026-12-26-726-delete-user-fk.md) |
+| 2026-12-26 13:11 | #727 delete-user: a locked member no longer inherits a club over an active one, and tournament name copies are anonymised | [detail](fix-log/2026-12-26-727-delete-user-follow-ups.md) |

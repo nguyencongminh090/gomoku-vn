@@ -106,6 +106,8 @@ test('deletes a rated account, keeps other people’s history, hands on owned cl
   const plan = previewDeletion('u');
   expect(plan.clubs.map((c) => [c.id, c.heir?.username]).sort()).toEqual([['shared', 'opponent'], ['solo', undefined]]);
   expect(plan.unfinishedTournaments).toBe(1);
+  expect(plan.tournamentNames).toBe(3);
+  insert('tournament_players', { entry_id: 'en-o', tournament_id: 't', player_id: 'o', display_name: 'opponent', registered_at: T });
 
   deleteUser('u');
 
@@ -125,6 +127,40 @@ test('deletes a rated account, keeps other people’s history, hands on owned cl
   expect(db.prepare("SELECT owner_id FROM clubs WHERE id = 'shared'").get().owner_id).toBe('o');
   expect(db.prepare("SELECT role FROM club_members WHERE club_id = 'shared' AND user_id = 'o'").get().role).toBe('owner');
   expect(rows('clubs', 'id', 'solo')).toBe(0);
+  // #727: tournament name copies; other people’s are untouched.
+  expect(db.prepare("SELECT organizer_name FROM tournaments WHERE id = 't'").get().organizer_name).toBe('Đã xoá');
+  expect(db.prepare("SELECT captain_name FROM tournament_teams WHERE id = 'tm'").get().captain_name).toBe('Đã xoá');
+  expect(db.prepare("SELECT display_name FROM tournament_players WHERE entry_id = 'en'").get().display_name).toBe('Đã xoá');
+  expect(db.prepare("SELECT display_name FROM tournament_players WHERE entry_id = 'en-o'").get().display_name).toBe('opponent');
   expect(fs.existsSync(path.join(process.env.AVATAR_DIR, 'u.webp'))).toBe(false);
   expect(userSearch.matchUserIds('victim')).not.toContain('u');
+});
+
+// #727: a locked account must not inherit a club while an active member can.
+describe('club heir and locked accounts', () => {
+  const lock = (id) => db.prepare('UPDATE users SET locked_at = ? WHERE id = ?').run(T, id);
+  const heirOf = (clubId) => previewDeletion('boss').clubs.find((c) => c.id === clubId).heir;
+
+  beforeAll(() => {
+    ['boss', 'locked-officer', 'locked-member', 'active-member'].forEach((id) => user(id, id));
+    lock('locked-officer'); lock('locked-member');
+    ['mixed', 'all-locked', 'pending-only'].forEach((id) => { club(id, 'boss'); member(id, 'boss', 'owner'); });
+    member('mixed', 'locked-officer', 'officer', '2025-01-01');
+    member('mixed', 'active-member', 'member');
+    member('all-locked', 'locked-member', 'member', '2025-01-01');
+    member('all-locked', 'locked-officer', 'officer');
+    member('pending-only', 'active-member', 'pending');
+  });
+
+  test('preview: active member beats an older locked officer; locked heir is flagged; pending is nobody', () => {
+    expect(heirOf('mixed')).toMatchObject({ user_id: 'active-member', locked: 0 });
+    expect(heirOf('all-locked')).toMatchObject({ user_id: 'locked-officer', locked: 1 });
+    expect(heirOf('pending-only')).toBeUndefined();
+  });
+
+  test('delete: a club with only locked members is kept', () => {
+    deleteUser('boss');
+    const owner = (id) => db.prepare('SELECT owner_id FROM clubs WHERE id = ?').get(id)?.owner_id;
+    expect([owner('mixed'), owner('all-locked'), owner('pending-only')]).toEqual(['active-member', 'locked-officer', undefined]);
+  });
 });

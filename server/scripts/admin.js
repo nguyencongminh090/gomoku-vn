@@ -152,8 +152,9 @@ async function handleDeleteUser(flags) {
     '  - account anonymised (row kept, sign-in and profile data wiped)',
     `  - games to be updated (player_id nulled, record kept): ${plan.games}`,
     `  - personal rows to remove: ${plan.rows}`,
+    `  - tournament name copies to rename: ${plan.tournamentNames}`,
     ...plan.clubs.map((c) => (c.heir
-      ? `  - club "${c.name}": ownership goes to ${c.heir.username}`
+      ? `  - club "${c.name}": ownership goes to ${c.heir.username}${c.heir.locked ? ' (LOCKED: no active member left)' : ''}`
       : `  - club "${c.name}": DELETED (no other member)`)),
     plan.unfinishedTournaments
       ? `  - WARNING: in ${plan.unfinishedTournaments} draft/active tournament(s); those entries stay, withdraw them there`
@@ -169,10 +170,10 @@ async function handleDeleteUser(flags) {
   deleteUser(user.id);
 
   // The id only: the audit log must not keep the username of a deleted account.
-  logAction({ command: 'delete-user', flags: { id: user.id }, rowsAffected: 1 + plan.games + plan.rows, backupPath });
+  logAction({ command: 'delete-user', flags: { id: user.id }, rowsAffected: 1 + plan.games + plan.rows + plan.tournamentNames, backupPath });
   console.log(`Deleted user ${user.username}. Games updated: ${plan.games}. Personal rows removed: ${plan.rows}.`);
   console.log(`Backup: ${backupPath}`);
-  console.log('A connection already open keeps acting as this user: restart the server if they were online.');
+  console.log('A connection already open keeps acting as this user: restart the server if they were online or are in a tournament.');
 }
 
 async function handleDeleteGame(flags) {
