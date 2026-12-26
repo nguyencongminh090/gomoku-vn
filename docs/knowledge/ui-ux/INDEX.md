@@ -53,6 +53,8 @@ Generic notes: `CLAUDE.md`, `.claude/rules/*` and the `design-workflow` skill wi
 ## Choosing a style
 | Note | What it decides |
 |---|---|
+| [design-history-for-home](design-history-for-home.md) | **Project research (2026-12-25):** 19 works from Arts and Crafts to Memphis, Japan and Vietnam: principle and what it does for a Caro page, plus citable colour sources |
+| [hero-writing-and-staging](hero-writing-and-staging.md) | **Project research (2026-12-26):** how 11 large sites word, prove and stage a home hero, how they introduce features, and what a quiet site can use instead of a small online count |
 | [vpick-brand-attributes](vpick-brand-attributes.md) | Turning brand words (trustworthy, playful, premium) into visual levers, and checking that a chosen… |
 | [vpick-choosing-style](vpick-choosing-style.md) | How to turn a website request into two or three fitting visual style directions with reasons and… |
 | [vpick-style-by-site-type](vpick-style-by-site-type.md) | Matrix from website type (SaaS, shop, bank, portfolio, government, blog, game, kids and more) to safe… |
