@@ -5,9 +5,9 @@ import { authAsGuest } from './auth';
  * Wait until the server has no rooms left (TODO.md #183).
  *
  * For specs that need the per-IP room quota (MAX_ROOMS_PER_IP = 3) completely
- * free: a room left "interrupted" by an earlier spec that simulated a
- * disconnect (kick-blocked-interrupted.spec.ts) lingers for the server's
- * DISCONNECT_GRACE_MS (60 s) and would otherwise eat one of the slots.
+ * free: a room left "interrupted" by an earlier spec (one that failed before its
+ * cleanup, or that drops a connection and does not come back) lingers for the
+ * server's DISCONNECT_GRACE_MS (60 s) and would otherwise eat one of the slots.
  * Reads the lobby as a throwaway guest, so it needs no server access beyond
  * what a browser has.
  */
