@@ -59,6 +59,7 @@ test.describe('Kick blocked during interrupted state', () => {
     // A disconnects mid-game (closing the context drops the socket) —
     // DisconnectHandler.startDisconnectGrace flips room.state to
     // 'interrupted' and starts the grace-period clock.
+    const aState = await A.ctx.storageState();
     await dropConnection(A.ctx);
 
     // The server sets room.state = 'interrupted' immediately but only pushes
@@ -98,6 +99,13 @@ test.describe('Kick blocked during interrupted state', () => {
     );
     expect(stillMember, 'the disconnected player must remain seated in the room, not removed by the rejected kick').toBe(true);
 
+    // A comes back so that both can leave: a room left 'interrupted' holds a per-IP slot for DISCONNECT_GRACE_MS,
+    // which the next spec that needs an empty lobby would sit out.
+    const aBack = await browser.newContext({ storageState: aState });
+    await (await aBack.newPage()).goto(`/room.html?id=${encodeURIComponent(roomId!)}`);
+    await B.page.waitForFunction(() => (window as any).RoomState?.gameState?.status === 'ongoing', null, { timeout: 15000 });
+
     await B.ctx.close();
+    await aBack.close();
   });
 });
