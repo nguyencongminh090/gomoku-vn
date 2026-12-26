@@ -1,3 +1,4 @@
+- ✅ **#734.** Resume tickets let a session reconnect forever on one Turnstile pass `[Model: Opus]` — [detail](docs/todo/B734-resume-ticket-challenge-age.md)
 - ✅ **#733.** Any URL ending in `.something` was never refused under overload `[Model: Opus]` — [detail](docs/todo/B733-live-first-extension-bypass.md)
 - ✅ **#731.** The page's first script asks for the socket ticket `[Model: Opus]` — [detail](docs/todo/F731-early-ticket.md)
 - ✅ **#730.** Page reads take turns behind live play, fair per client, refused when the line is hopeless `[Model: Opus]` — [detail](docs/todo/F730-live-first-reads.md)

@@ -642,3 +642,4 @@
 | 2026-12-26 13:11 | #727 delete-user: a locked member no longer inherits a club over an active one, and tournament name copies are anonymised | [detail](fix-log/2026-12-26-727-delete-user-follow-ups.md) |
 | 2026-12-26 20:30 | #729 Node keeps idle HTTP connections longer than the proxies in front of it: a POST could be lost in the race and end as a 502 | [detail](fix-log/2026-12-26-729-http-keep-alive.md) |
 | 2026-12-26 22:58 | #733 live-first: a URL ending in an extension was never refused under overload; static files are now named, 300 waiting reads per client | [detail](fix-log/2026-12-26-733-live-first-extension-bypass.md) |
+| 2026-12-26 23:22 | #734 resume tickets chained for ever on one Turnstile pass; none is issued from 1 h after the last pass | [detail](fix-log/2026-12-26-734-resume-challenge-age.md) |

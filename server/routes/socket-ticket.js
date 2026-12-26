@@ -10,10 +10,6 @@ const tickets = require('../socket/socket-ticket');
 const ACTION = 'socket_ticket';
 const COOKIE = 'gvn_socket_grant';
 
-function turnstileEnabled() {
-  return process.env.TURNSTILE_ENABLED === '1' || process.env.TURNSTILE_ENABLED === 'true';
-}
-
 async function verify(response, secret, hostname) {
   if (typeof response !== 'string' || !response || response.length > 2048) return false;
   const result = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
@@ -37,7 +33,7 @@ router.post('/', (req, res, next) => {
   const { route, response } = req.body || {};
   if (route !== 'cf' && route !== 'direct') return res.sendStatus(400);
   const { sessionId } = req.user;
-  if (turnstileEnabled()) {
+  if (tickets.turnstileEnabled()) {
     const grant = parseCookies(req.headers.cookie)[COOKIE];
     if (!tickets.hasGrant(grant, sessionId)) {
       const { TURNSTILE_SITE_KEY: sitekey, TURNSTILE_SECRET_KEY: secret, TURNSTILE_HOSTNAME: hostname } = process.env;

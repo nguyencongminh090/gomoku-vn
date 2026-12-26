@@ -1,5 +1,5 @@
 # B734 — Resume tickets let a session reconnect forever on one Turnstile pass
-**Status:** OPEN (do before Turnstile is turned back on in production)
+**Status:** ✅ FIXED 2026-12-26 — `fix/734-resume-challenge-age` off `dev`; maximum age 1 hour (`RESUME_MAX_AGE_MS`), no per-IP limit
 **Area:** `server/socket/socket-ticket.js` `issueResume`, `server/routes/socket-ticket.js`, `server/socket/SocketHandler.js`
 **From:** commit security review of 97ca2663, 2026-12-26   **Depends:** #728
 
