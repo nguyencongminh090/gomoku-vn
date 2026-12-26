@@ -38,7 +38,7 @@ says otherwise. Nothing here was measured in production.
 | Problem | Known solution | Here |
 |---|---|---|
 | Notice a dead path | Own probe, deadline from the path's own round trip ([RFC 6298](https://www.rfc-editor.org/rfc/rfc6298) for the idea; [Tencent Mars](https://github.com/Tencent/mars) keeps its own heartbeat) | #435, and 2.5 s on the direct route since #728: see the table below |
-| Come back after a short drop | Resume with what the last connection left behind ([Discord](https://docs.discord.com/developers/events/gateway) session id + sequence number) | #728: leftover ticket, then full state; see the table below |
+| Come back after a short drop | Resume with what the last connection left behind ([Discord](https://docs.discord.com/developers/events/gateway) session id + sequence number) | #728: leftover ticket, then full state; see the table below. With Turnstile on, none is issued from 1 h after the last passed challenge (#734) |
 | An attempt that hangs | The backoff counts from the start of the attempt ([gRPC](https://github.com/grpc/grpc/blob/master/doc/connection-backoff.md)) | #728: direct route blocked, page live 5.8 s after its socket was created instead of 7.1 (p50, n=8; without loss 4.9 instead of 5.7) |
 | Lost or doubled actions | Idempotency key + ack + retry | Exists: `moveId`, ack gap check (`realtime-reliability-resync`) |
 | Two paths, one is bad | Start the second after a short delay ([RFC 8305](https://www.rfc-editor.org/rfc/rfc8305) 250 ms; hedged requests, [The Tail at Scale](https://www.barroso.org/publications/TheTailAtScale.pdf)) | One after the other (#415). In parallel is not built: engine.io has no hook for it |

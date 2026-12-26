@@ -26,7 +26,7 @@ A "logged in on another device" logout appeared with a single tab (socket.io int
 10. OAuth display names go through `sanitizeOAuthDisplayName()` (strip forbidden chars, re-check 2-24 length, else `generateGuestName()`); the register form keeps reject-and-tell via `isValidDisplayName()` (#97).
 11. Guests must not be bounced off the login page: `bouncesToLobby()` in `client-v2/src/pages/login.tsx` returns false when the cached user has `isGuest` (#119), a kicked notice is pending or OAuth failed.
 12. The legacy `POST /upgrade-session` and JWT dual-read were meant to be removed after at least 7 days (#68 entry). `POST /upgrade-session` is still present in `server/routes/auth.js` (marked time-boxed) as of 2026-12-22.
-13. A live session is not enough to open a socket: each connect needs a single-use ticket (`POST /api/socket-ticket`, 30 s; Turnstile challenge when enabled, #631). An admitted socket is handed the ticket for its next connection (`session:ticket`, #728): same session and route binding, 2 min after the socket closed, 20 per session and minute, no new challenge. `localStorage.gvn_user` is a display cache, never a credential.
+13. A live session is not enough to open a socket: each connect needs a single-use ticket (`POST /api/socket-ticket`, 30 s; Turnstile challenge when enabled, #631). An admitted socket is handed the ticket for its next connection (`session:ticket`, #728): same session and route binding, 2 min after the socket closed, 20 per session and minute, no new challenge; with Turnstile on none is issued from 1 h after the last passed challenge (#734). `localStorage.gvn_user` is a display cache, never a credential.
 
 ## Symptom -> real cause -> fix
 | Symptom | Real cause | Fix |

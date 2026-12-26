@@ -98,7 +98,10 @@ test('grant and unused ticket expire at their respective deadlines', () => {
 
 describe('#728 resume ticket', () => {
   let now;
-  beforeEach(() => { now = jest.spyOn(Date, 'now').mockReturnValue(0); });
+  beforeEach(() => {
+    now = jest.spyOn(Date, 'now').mockReturnValue(0);
+    ['r1', 'r2', 'r3', 'r4'].forEach(id => tickets.issueGrant(id)); // #734: passed Turnstile just now
+  });
   afterEach(() => { now.mockRestore(); });
 
   test('good for as long as its socket lives, then RESUME_MS after the close', () => {
@@ -130,6 +133,57 @@ describe('#728 resume ticket', () => {
       jest.advanceTimersByTime(60_000);
       expect(tickets.issueResume('r3', 'cf')).toEqual(expect.any(String));
     } finally { jest.useRealTimers(); }
+  });
+});
+
+describe('#734 one Turnstile pass does not last for ever', () => {
+  const MAX = tickets.RESUME_MAX_AGE_MS;
+
+  test('a chain of resumes ends RESUME_MAX_AGE_MS after the pass; reusing the grant does not extend it', async () => {
+    const t0 = Date.now();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(t0);
+    try {
+      const first = await post({ route: 'cf', response: 'proof' }, 'chain');
+      const grant = first.headers.get('set-cookie').split(';')[0];
+      let { ticket } = await first.json();
+      const reconnect = age => { // the new socket uses the ticket, then is handed the next one
+        now.mockReturnValue(t0 + age);
+        expect(tickets.consume(ticket, 'chain', 'cf')).toBe(true);
+        ticket = tickets.issueResume('chain', 'cf');
+        return ticket;
+      };
+      expect(reconnect(0)).toEqual(expect.any(String));
+      now.mockReturnValue(t0 + tickets.GRANT_MS - 1);
+      expect((await post({ route: 'cf' }, 'chain', grant)).status).toBe(200);
+      expect(reconnect(MAX - 1)).toEqual(expect.any(String));
+      now.mockReturnValue(t0 + MAX);
+      expect(tickets.issueResume('chain', 'cf')).toBeNull();
+      expect(reconnect(6 * MAX)).toBeNull(); // the ticket in hand still opened that connection (#728)
+
+      expect((await post({ route: 'cf', response: 'proof' }, 'chain')).status).toBe(200);
+      expect(tickets.issueResume('chain', 'cf')).toEqual(expect.any(String));
+    } finally { now.mockRestore(); }
+  });
+
+  test('the clean-up of an earlier pass leaves a later one alone', () => {
+    jest.useFakeTimers();
+    try {
+      tickets.issueGrant('twice');
+      jest.advanceTimersByTime(MAX / 2);
+      tickets.issueGrant('twice');
+      jest.advanceTimersByTime(MAX / 2);
+      expect(tickets.issueResume('twice', 'cf')).toEqual(expect.any(String));
+      jest.advanceTimersByTime(MAX / 2);
+      expect(tickets.issueResume('twice', 'cf')).toBeNull();
+    } finally { jest.useRealTimers(); }
+  });
+
+  test('a session that never passed gets none with Turnstile on, and one with it off', () => {
+    expect(tickets.issueResume('never', 'cf')).toBeNull();
+    const prev = process.env.TURNSTILE_ENABLED;
+    delete process.env.TURNSTILE_ENABLED;
+    try { expect(tickets.issueResume('never', 'cf')).toEqual(expect.any(String)); }
+    finally { process.env.TURNSTILE_ENABLED = prev; }
   });
 });
 
