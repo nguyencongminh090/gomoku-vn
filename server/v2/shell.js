@@ -23,7 +23,8 @@ const SHELL_KEYS = [
   'landing.f_puzzles_t', 'landing.f_puzzles_d', 'landing.f_clubs_t', 'landing.f_clubs_d',
   'landing.guides_nav', 'landing.guides_all', 'landing.guides_caro', 'landing.guides_renju', 'landing.guides_wp',
   'home.slogan',
-  'home2.lead_out', 'home2.play', 'home2.online', 'home2.sample', 'home2.pause', 'home2.board_alt', 'home2.scroll',
+  'home2.play', 'hs.h1_a', 'hs.h1_b', 'hs.lead', 'hs.guest', 'hs.h2',
+  ...['learn', 'rank', 'tour', 'club'].flatMap((id) => [`hs.${id}_t`, `hs.${id}_d`, `hs.${id}_go`]),
   'clubs.dir_title', 'clubs.dir_lead', 'clubs.rail', 'clubs.discover', 'puzzles.back', 'history.loading',
 ];
 
@@ -84,10 +85,14 @@ function seedHtml({ path, title, text }) {
   return `<div class="seed" data-seed="${esc(path)}"><h1>${esc(title)}</h1><p>${esc(text)}</p></div>`;
 }
 
+/** Same as the <Panel>s of client-v2/src/pages/home-still.tsx: [text id, app path, nav text, wide]. */
+const PANELS = [['learn', '/puzzles', 'shell.learn', true], ['rank', '/rankings', 'lobby.rankings', false],
+  ['tour', '/tournaments', 'tabs.tournaments', false], ['club', '/clubs', 'lobby.clubs', true]];
+
 /**
- * The home page of a visitor without a session (#549, #602, #613, #623): an empty frame of the phone home screen, slide 1
- * of the desktop home (client-v2/src/pages/home-c2.tsx: eyebrow, the page's one h1, lead, Vào chơi), then the text
- * crawlers read. CSS shows one of the two frames per width (home.css, home-c2.css). client-v2/src/pages/home.tsx renders
+ * The home page of a visitor without a session (#549, #602, #613, #724): an empty frame of the phone home screen, the desktop
+ * home (client-v2/src/pages/home-still.tsx: the page's one h1, lead, Vào chơi, four panels without their live data), then the
+ * text crawlers read. CSS shows one of the two frames per width (home.css, home-still.css). client-v2/src/pages/home.tsx renders
  * over all of it; the frame is a viewport tall (home.css .lp-first) so the text does not move, and the phone's hero
  * photo (#606) paints from it.
  */
@@ -100,29 +105,24 @@ function landingHtml(t, pre, alt, langPre = '') {
     ['/guides/renju', 'landing.guides_renju'],
     ['/guides/wall-portal', 'landing.guides_wp'],
   ].map(([to, k]) => `<a href="${langPre}${to}">${t(k)}</a>`).join('');
-  // Desktop slide 1, the same elements as home-c2.tsx; the board face stays empty until the client mounts BoardRenderer.
-  const arrow = (n) => `<svg class="icon" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg?v=1d6d0a18#${n}"></use></svg>`;
-  const slide1 = '<div class="c2-ssr c2-root"><section class="c2-s c2-s1" aria-labelledby="c2-h1"><div class="c2-copy">'
-    + `<p class="hr-eyebrow"><span>${t('landing.eyebrow')}</span></p>`
-    + `<div><h1 class="hr-h1 c2-h1" id="c2-h1">${t('landing.title')}</h1>`
-    + '<svg class="hr-stroke" viewBox="0 0 220 14" aria-hidden="true"><path d="M3 9 C 40 3, 70 12, 110 7 S 180 3, 217 8"></path></svg></div>'
-    + `<p class="hr-lead">${t('home2.lead_out')}</p>`
-    + `<div class="c2-cta"><a class="hr-play" id="c2-play" data-testid="c2-play" href="${pre}/#rooms">${arrow('ph-regular-door-open')}<span>${t('home2.play')}</span></a></div>`
-    + `<ul class="hr-stats" data-testid="home-stats"><li class="hr-stat"><span class="hr-dot" aria-hidden="true"></span><b>–</b><span>${t('home2.online')}</span></li></ul>`
-    + '</div>'
-    + `<figure class="c2-stage"><div class="c2-fly" role="img" aria-label="${t('home2.board_alt')}"><div class="c2-tilt">`
-    + '<span class="c2-slab c2-slab--front" aria-hidden="true"></span><span class="c2-slab c2-slab--right" aria-hidden="true"></span><div class="c2-face" inert></div></div></div>'
-    + `<figcaption class="c2-cap"><span class="hr-pill">${t('home2.sample')}</span><span class="c2-mv"></span><button type="button" class="hr-link">${t('home2.pause')}</button></figcaption></figure>`
-    + `<a class="c2-cue" href="#c2-s2">${t('home2.scroll')}${arrow('ph-regular-arrow-down')}</a>`
-    + '</section></div>';
+  // The desktop home, the same elements as home-still.tsx before any data: Preact keeps these nodes.
+  const arrow = '<svg class="icon" aria-hidden="true"><use href="/assets/icons/phosphor-sprite.svg?v=1d6d0a18#ph-regular-arrow-right"></use></svg>';
+  const panels = PANELS.map(([id, to, nav, wide]) => `<article class="hs-panel${wide ? ' hs-wide' : ''} hs-${id}"><div class="hs-txt"><div><p class="hs-k">${t(nav)}</p>`
+    + `<h3><a href="${pre}${to}">${t(`hs.${id}_t`)}</a></h3><p>${t(`hs.${id}_d`)}</p></div>`
+    + `<span class="hs-go" aria-hidden="true"><span>${t(`hs.${id}_go`)}</span>${arrow}</span></div><div class="hs-spec"></div></article>`).join('');
+  const desktop = '<div class="hs"><section class="hs-banner" aria-labelledby="hs-h1"><div class="hs-pic" aria-hidden="true"></div><div class="hs-words">'
+    + `<h1 id="hs-h1">${t('hs.h1_a')} <br>${t('hs.h1_b')}</h1><p class="hs-lead">${t('hs.lead')}</p>`
+    + `<div class="hs-enter"><a class="hs-play" data-testid="home-play" href="${pre}/#rooms"><span>${t('home2.play')}</span>${arrow}</a><p class="hs-pulse" data-testid="home-stats"></p></div>`
+    + `<p class="hs-note">${t('hs.guest')}</p></div></section>`
+    + `<section class="hs-content" aria-labelledby="hs-h2"><h2 id="hs-h2">${t('hs.h2')}</h2><div class="hs-panels">${panels}</div></section></div>`;
   // The empty divs keep Preact's node order, so the .hq-main that already shows the photo is the one it keeps.
-  const first = '<div class="lobby-layout lobby-layout--single lp-first c2-layout"><main class="lobby c2-main" role="main">'
+  const first = '<div class="lobby-layout lobby-layout--single lp-first hs-layout"><main class="lobby hs-main" role="main">'
     + '<section class="lobby-home hq" id="screen-home" aria-labelledby="home-brand">'
     + `<div class="hq-hello"><span class="hq-hi" id="home-hello">${t('landing.eyebrow')}</span></div>`
     + '<div class="hnews" hidden></div><div class="ppanel hp-mine" hidden></div>'
     + `<div class="hq-main"><p class="hh-title" id="home-brand">Play<b>3CR</b></p><p class="hh-sub">${t('home.slogan')}</p></div>`
-    + `</section>${slide1}</main></div>`;
-  // The h1 is slide 1's; the phone's client render (home.tsx LandingIntro) makes this title its h1 again.
+    + `</section>${desktop}</main></div>`;
+  // The h1 is the desktop banner's; the phone's client render (home.tsx LandingIntro) makes this title its h1 again.
   return `${first}<section id="public-landing" class="lp-about" aria-labelledby="pland-title" data-testid="public-landing">`
     + `<h2 class="lp-title" id="pland-title">${t('landing.title')}</h2>`
     + `<p class="lp-pitch">${t('landing.pitch')}</p>`

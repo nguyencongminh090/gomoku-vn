@@ -2,26 +2,19 @@
 import '@shared/css/club.css';
 import '@shared/css/platform.css';
 import { useEffect, useState } from 'preact/hooks';
+import { Crest, type ClubRef } from './club-crest';
 import { t } from './i18n';
 import { clubPath } from './router';
 import { me } from './socket';
 import { Icon, Link } from './ui';
 
+export { Crest, type ClubRef } from './club-crest';
+
 const COLORS = ['blue', 'green', 'red', 'orange', 'purple', 'teal', 'pink', 'gray'];
 export const colorKey = (c: string | null | undefined): string => (c && COLORS.includes(c) ? c : 'blue');
 export const COLOR_KEYS = COLORS;
 
-export interface ClubRef { slug: string; name: string; color?: string | null; tag?: string | null; avatarUrl?: string | null }
 export interface MineClub extends ClubRef { members: number; role: string }
-
-/** Same markup as PlatformShell.avatar(url, name, 'pav cl-crest', {color, tag}): the club's own consistency rule (consistency.md). */
-export function Crest({ c, cls }: { c: ClubRef; cls?: string }) {
-  const url = c.avatarUrl || null;
-  const text = url ? '' : (c.tag || c.name.trim().slice(0, 2).toUpperCase());
-  return (
-    <span class={`pav cl-crest${cls ? ` ${cls}` : ''}${!url && c.color ? ` pav--c-${c.color}` : ''}`} aria-hidden="true" style={url ? { backgroundImage: `url("${url}")` } : undefined}>{text}</span>
-  );
-}
 
 /** Seeded PRNG (mulberry32): a club's banner is the same on every visit. */
 function rng(seed: number): () => number {

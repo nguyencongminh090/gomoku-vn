@@ -1,0 +1,32 @@
+/* Shared by both directions: reset, nav, buttons, resume line. Site values from lib/tokens.css; each page may override colour roles in its own token block. */
+*, *::before, *::after { box-sizing: border-box; margin: 0 }
+:root { --nav: 56px; --pad: clamp(32px, 6.4vw, 136px); --ease: cubic-bezier(.2,.7,.2,1) }
+html { background: var(--c-bg); scroll-padding-top: 72px }
+body { font: 500 17px/1.55 Nunito, system-ui, sans-serif; color: var(--c-ink); background: var(--c-bg); overflow-x: clip; -webkit-font-smoothing: antialiased; font-variant-numeric: lining-nums }
+a { color: inherit; text-decoration: none } button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer }
+ul, ol, dl, dd { list-style: none; padding: 0 } h1, h2, h3 { text-wrap: balance } p { text-wrap: pretty } b { font-weight: 700 }
+:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; border-radius: 6px }
+.ic { width: 1.15em; height: 1.15em; fill: currentColor; flex: none }
+.num { font-variant-numeric: tabular-nums lining-nums }
+.nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 60; background: var(--c-surface); padding: 10px 18px; border-radius: 99px } .skip:focus { top: 8px }
+
+.nav { position: sticky; top: 0; z-index: 40; height: var(--nav); display: flex; align-items: center; gap: 28px; padding: 0 24px; background: var(--c-surface); border-bottom: 1px solid var(--c-border) }
+.nav .brand { font-size: 26px; font-weight: 600; letter-spacing: -.02em } .nav .brand b { font-weight: 600; color: var(--c-brand-text) }
+.nav nav { flex: 1; min-width: 0 } .nav ul { display: flex; gap: 4px } .nav li a { display: block; padding: 8px 12px; border-radius: 6px; font-size: 16px; color: var(--c-ink-2); white-space: nowrap }
+.nav li a:hover { color: var(--c-ink) } .nav li a[aria-current] { color: var(--c-ink); font-weight: 700; background: var(--c-fill) }
+.nav .right { display: flex; align-items: center; gap: 10px } .nav .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--c-ink-2) } .nav .round:hover { background: var(--c-fill); color: var(--c-ink) }
+.nav .login { font-size: 16px; font-weight: 700; color: var(--c-brand-text); padding: 8px 12px; border-radius: 99px; white-space: nowrap } .nav .login:hover { background: var(--c-brand-light) }
+.nav .me { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; min-height: 40px } .nav .me i { width: 32px; height: 32px; border-radius: 50%; background: var(--c-brand); color: var(--c-on-brand); font: 700 15px/32px Nunito; text-align: center }
+@media (max-width: 980px) { .nav { gap: 14px; padding: 0 16px } .nav li a { padding: 8px; font-size: 15px } .nav .me span { display: none } }
+
+.resume { display: grid; border-bottom: 1px solid var(--c-border); background: var(--c-surface) }
+.resume a { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 48px; padding: 0 var(--pad) } .resume a + a { border-top: 1px solid var(--c-border-light) } .resume a:hover { background: var(--c-brand-light) }
+
+.play { display: inline-flex; align-items: center; justify-content: center; gap: 14px; height: 64px; padding: 0 32px 0 36px; border-radius: 999px; background: var(--c-brand); color: var(--c-on-brand); font-size: 21px; font-weight: 700; white-space: nowrap; transition: background-color 140ms, transform 140ms var(--ease) }
+.play:hover { background: var(--c-brand-dark) } .play:active { transform: scale(.98) }
+.go { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--c-brand-text); white-space: nowrap } .ic { transition: transform 140ms var(--ease) }
+@media (hover: hover) and (pointer: fine) { a:hover > .go .ic, .play:hover .ic { transform: translateX(4px) } }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-state-playing); flex: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-state-playing) 20%, transparent) }
+.toast { position: fixed; left: 50%; bottom: 26px; translate: -50% 0; z-index: 70; background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; padding: 12px 22px; border-radius: 99px; opacity: 0; pointer-events: none; transition: opacity 240ms } .toast.on { opacity: 1 }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }

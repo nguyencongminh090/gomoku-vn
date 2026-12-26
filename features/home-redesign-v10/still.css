@@ -1,0 +1,40 @@
+/* Direction A, "Tĩnh vật". One ground, one ink, one accent.
+   PANTONE 11-4201 Cloud Dancer (ground), 19-5230 Forest Biome (accent). Screen approximations; the rest is mixed from these two. */
+:root[data-mode=light] { --c-bg: #f0eee9; --c-surface: #f0eee9; --c-ink: #1a2321; --c-ink-2: #4d5754; --c-ink-3: #5d6663; --c-border: #d3d1ca; --c-border-light: #e0ded7; --c-fill: rgba(26,35,33,.06); --c-on-ink: #f0eee9;
+  --c-brand: #194b46; --c-brand-dark: #103733; --c-brand-text: #194b46; --c-on-brand: #f6f4ef; --c-brand-light: rgba(25,75,70,.08); --c-focus: #194b46; --c-state-playing: #2f7d6b;
+  --panel: #e6e4dd; --band: #194b46; --band-ink: #f0eee9; --band-2: #bfd0cb; --band-line: rgba(240,238,233,.22); --st-b: #1c2120; --st-w: #fbfaf7; --st-line: rgba(26,35,33,.24); --grid: #b9b7af }
+:root[data-mode=dark] { --c-bg: #101b19; --c-surface: #101b19; --c-ink: #f0eee9; --c-ink-2: #b3bfbb; --c-ink-3: #98a5a1; --c-border: #2a3835; --c-border-light: #1f2c29; --c-fill: rgba(240,238,233,.08); --c-on-ink: #101b19;
+  --c-brand: #8fcabd; --c-brand-dark: #a9dace; --c-brand-text: #8fcabd; --c-on-brand: #0c1614; --c-brand-light: rgba(143,202,189,.1); --c-focus: #8fcabd; --c-state-playing: #8fcabd;
+  --panel: #172523; --band: #173f3b; --band-ink: #f0eee9; --band-2: #b9cfc9; --band-line: rgba(240,238,233,.18); --st-b: #070b0a; --st-w: #eceae4; --st-line: rgba(240,238,233,.34); --grid: #3d4e4a }
+h1, h2, h3 { font-family: 'Source Serif 4', Georgia, serif; font-weight: 420; letter-spacing: -.018em; line-height: 1.14 }
+
+/* banner: the picture lies on the same ground as the page, so it needs no frame */
+.banner { position: relative; display: flex; align-items: center; min-height: min(calc(100svh - var(--nav) - 112px), 880px); padding: 48px var(--pad) 64px; isolation: isolate }
+.banner img { position: absolute; z-index: -1; right: 0; top: 50%; translate: 0 -50%; width: 100%; max-width: 2000px; height: auto; animation: arrive 600ms var(--ease) backwards; -webkit-mask: linear-gradient(transparent, #000 10%, #000 80%, transparent), linear-gradient(90deg, transparent 36%, #000 56%); -webkit-mask-composite: source-in; mask: linear-gradient(transparent, #000 10%, #000 80%, transparent), linear-gradient(90deg, transparent 36%, #000 56%); mask-composite: intersect }
+.for-dark, [data-mode=dark] .for-light { display: none } [data-mode=dark] .for-dark { display: block }
+@keyframes arrive { from { opacity: 0 } }
+.words { max-width: min(50%, 800px) } h1 { white-space: nowrap }
+h1 { font-size: clamp(42px, 4.9vw, 84px) } .lead { margin-top: 24px; max-width: 30em; font-size: clamp(18px, 1.4vw, 22px); color: var(--c-ink-2) }
+.enter { display: flex; align-items: center; gap: 32px; margin-top: 40px } .live { display: flex; align-items: center; gap: 14px; line-height: 1.2 } .live b { font-size: 30px; font-weight: 700; letter-spacing: -.02em } .live span:last-child { color: var(--c-ink-2) }
+.live .n { display: flex; align-items: center; gap: 14px } .note { margin-top: 20px; font-size: 16px; color: var(--c-ink-2) }
+
+/* content: two wide and two narrow panels, crossed */
+.content { padding: 40px var(--pad) 112px } .content > h2 { font-size: clamp(34px, 2.9vw, 48px); max-width: 16em; margin-bottom: 40px }
+.panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px }
+.panel { display: grid; gap: 32px; padding: 36px 40px; border-radius: 12px; background: var(--panel); grid-column: span 5; align-content: space-between; min-height: 372px; transition: background-color 140ms } .panel.wide { grid-column: span 7; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-content: stretch; gap: 40px }
+.panel:hover { background: color-mix(in srgb, var(--panel) 94%, var(--c-ink)) } .txt { display: flex; flex-direction: column; align-items: flex-start } .panel:not(.wide) .txt { display: contents }
+.panel h3 { font-size: 30px; margin-bottom: 10px } .panel .k { display: block; margin-bottom: 6px; font-size: 16px; color: var(--c-brand-text); font-weight: 600 } .txt p { color: var(--c-ink-2); max-width: 26em } .wide .go { margin-top: auto; padding-top: 24px }
+.spec { align-self: center; width: 100% } .cap { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 16px } .cap span + span { color: var(--c-ink-2); white-space: nowrap }
+.pos { display: block; width: 100%; height: auto } .pos path { stroke: var(--grid); stroke-width: .7; fill: none } .pos .b { fill: var(--st-b); stroke: var(--st-line); stroke-width: .5 } .pos .w { fill: var(--st-w); stroke: var(--st-line); stroke-width: .5 }
+.rows li { display: flex; align-items: center; gap: 16px; min-height: 46px; border-top: 1px solid var(--c-border) } .rows li:first-child { border-top: 0 } .rows .nm { flex: 1 } .rows i { font-style: normal; width: 1.6em; color: var(--c-ink-2) } .rows b { font-weight: 700 } .rows .self { color: var(--c-brand-text); font-weight: 700 } .rows .self i { color: inherit }
+.rows small { font-size: 16px; color: var(--c-ink-2); white-space: nowrap } .two { flex: 1; min-width: 0; padding: 10px 0; line-height: 1.35 } .two .nm { display: block } .two small { display: block }
+.tag { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--c-brand-text); color: var(--c-brand-text); display: grid; place-items: center; font-size: 14px; font-weight: 700; flex: none } .clubs li { min-height: 64px } .panel.wide:has(.clubs) { grid-template-columns: minmax(0, .82fr) minmax(0, 1.1fr) }
+
+/* about: the accent becomes the ground once, at the end */
+.about { background: var(--band); color: var(--band-ink); padding: 96px var(--pad) 40px; --c-focus: #f0eee9 } .about .cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px }
+.about h2 { font-size: clamp(34px, 2.9vw, 48px); margin-bottom: 20px } .what { grid-column: span 7; max-width: 40em } .what p { font-size: 19px; color: var(--band-2) } .about nav { grid-column: 9 / -1 } .about nav h3 { font-size: 24px; margin: 12px 0 14px } .about nav a { display: inline-block; padding: 7px 0; text-decoration: underline; text-decoration-color: var(--band-line); text-underline-offset: 6px } .about nav a:hover, .lang:hover { text-decoration-color: currentColor }
+.facts { display: flex; gap: 64px; margin-top: 44px } .facts dt { color: var(--band-2); order: 2 } .facts div { display: flex; flex-direction: column } .facts dd { font: 420 44px/1.1 'Source Serif 4', serif; letter-spacing: -.02em }
+.foot { display: flex; justify-content: space-between; margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--band-line); color: var(--band-2) } .lang { color: var(--band-ink); text-decoration: underline; text-decoration-color: var(--band-line); text-underline-offset: 6px }
+@media (max-width: 1120px) { .panel, .panel.wide, .panel.wide:has(.clubs) { grid-column: span 6; grid-template-columns: none; padding: 28px; align-content: space-between; gap: 28px } .panel.wide .txt { display: contents } .wide .go { margin: 0; padding: 0 } .what { grid-column: span 7 } .about nav { grid-column: span 5 } .words { max-width: 54% } .enter { gap: 24px } .banner img { width: 108% } .facts { gap: 40px } }
+@media (max-width: 1320px) { .panel, .panel.wide { padding: 32px 28px } .panel.wide { gap: 28px } .rows li { gap: 12px } }
+@media (max-width: 1120px) { .panel, .panel.wide { padding: 28px 24px } .panel .go { order: 3 } .rows small { font-size: 15px } }
