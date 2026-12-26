@@ -1,3 +1,4 @@
+- ✅ **#726.** `admin.js delete-user` fails on foreign keys for any rated account (privacy page promises deletion) `[Model: Sonnet]` — [detail](docs/todo/B726-delete-user-fk.md)
 - ✅ **#725.** Formal Home footer + terms, privacy and fair-play pages `[Model: Sonnet]` — [detail](docs/todo/F725-footer-legal-pages.md)
 - ✅ **#724.** Desktop Home "Tĩnh vật": banner, four feature panels, About `[Model: Opus]` — [detail](docs/todo/U724-home-desktop-still.md)
 - ✅ **#721.** GSC: sitemap never read, `/en/clubs` and `/en/rankings` soft 404 `[Model: Sonnet]` — [detail](docs/todo/B721-gsc-sitemap-soft404.md)
