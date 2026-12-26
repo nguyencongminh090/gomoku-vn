@@ -1,3 +1,4 @@
+- ✅ **#724.** Desktop Home "Tĩnh vật": banner, four feature panels, About `[Model: Opus]` — [detail](docs/todo/U724-home-desktop-still.md)
 - ✅ **#721.** GSC: sitemap never read, `/en/clubs` and `/en/rankings` soft 404 `[Model: Sonnet]` — [detail](docs/todo/B721-gsc-sitemap-soft404.md)
 - ✅ **#722.** `health-metrics` loopback test times out on CI when its port is taken `[Model: Sonnet]` — [detail](docs/todo/B722-health-metrics-port-flake.md)
 - ✅ **#621.** GSC keyword review after ≈2026-12-19 (split from #616) `[Model: Sonnet]` — [detail](docs/todo/F621-gsc-keyword-review.md)

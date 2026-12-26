@@ -35,28 +35,40 @@ test.describe('homepage', () => {
   });
 });
 
-test('K1 starts at 861px and the only play action signs in a guest', async ({ page }) => {
+test('#724 desktop Home starts at 861px; phones get none of its picture, font or colours', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', r => { if (/still-(light|dark)|source-serif/.test(r.url())) asked.push(r.url()); });
   await page.setViewportSize({ width: 860, height: 720 });
   await page.goto('/');
   await expect(page.locator('#screen-home')).toBeVisible();
-  await expect(page.locator('.k1')).toHaveCount(0);
+  await expect(page.locator('.hs')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
   await page.setViewportSize({ width: 861, height: 720 });
-  await expect(page.locator('.k1 .sheet svg')).toBeVisible();
-  await expect(page.locator('.k1 .broadcast')).toBeVisible();
+  await expect(page.locator('.hs h1')).toBeVisible();
+  await expect.poll(() => asked.filter(u => /still-/.test(u)).length).toBe(1);
   await page.getByTestId('home-play').click();
   await expect(page.locator('#btn-create')).toBeVisible();
   await expect(page).toHaveURL(/#rooms$/);
 });
 
-test('K1 spectators can open a live game and the player can return', async ({ browser, page }) => {
+test('#724 signed out, the Tournaments panel reaches the tournament list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.locator('.hs-tour a').click();
+  await expect(page).toHaveURL(/\/tournaments$/);
+  await expect(page.locator('.hs')).toHaveCount(0);
+  await expect(page.locator('#panel-tournaments')).toBeVisible();
+});
+
+test('#724 a player returns to a running game from Home', async ({ browser }) => {
   const a = await browser.newContext();
   const b = await browser.newContext();
   const first = await a.newPage();
   const second = await b.newPage();
-  const player = await authAsMember(a, first, 'first');
-  await authAsMember(b, second, 'second');
+  await authAsMember(a, first, 'first');
+  const rival = await authAsMember(b, second, 'second');
   await first.goto('/');
-  await expect(first.getByTestId('me')).toContainText(player.displayName);
   await first.getByTestId('me').click();
   await expect(first.getByTestId('nav-logout')).toBeVisible();
   const room = await createRoom(first);
@@ -64,24 +76,17 @@ test('K1 spectators can open a live game and the player can return', async ({ br
   await sitBoth(first, second);
   await first.click('#start-modal-btn');
   await second.click('#start-modal-btn');
-  await expect.poll(async () => (await (await page.request.get('/api/home')).json()).live.length).toBeGreaterThan(0);
-  await page.goto('/');
-  await expect(page.locator('.featured')).toContainText(player.displayName);
-  const toggle = page.locator('.k1 .toggle');
-  await toggle.press('Enter');
-  await expect(page.locator('#k1-games .game').first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(toggle).toBeFocused();
-  await page.locator('.featured').click();
-  await expect(page).toHaveURL(room);
-  await expect(page.locator('#room-id-nav')).not.toHaveText('');
+  await expect.poll(async () => (await (await first.request.get('/api/home')).json()).myGame?.state).toBe('playing');
   await first.goto('/');
+  await expect(first.getByTestId('active-game-banner')).toContainText(rival.displayName);
   await first.getByTestId('resume-my-game').click();
   await expect(first).toHaveURL(room);
   await expect(first.locator('#room-id-nav')).not.toHaveText('');
+  await a.close();
+  await b.close();
 });
 
-test('K1 keeps tournament and room returns accessible together on a narrow desktop', async ({ page, context }) => {
+test('#724 room and tournament returns stay usable together on a narrow desktop', async ({ page, context }) => {
   await authAsMember(context, page, 'player');
   await page.setViewportSize({ width: 861, height: 640 });
   await page.route('**/api/home', route => route.fulfill({ json: {
@@ -91,11 +96,11 @@ test('K1 keeps tournament and room returns accessible together on a narrow deskt
   } }));
   await page.goto('/');
   const room = page.getByTestId('resume-my-game');
-  const match = page.locator('.k1 aside a').last();
+  const match = page.locator('.hs-resume a').last();
   await expect(room).toHaveAttribute('href', '/room?id=%23ABC');
   await expect(match).toHaveAttribute('href', '/tournament-match?tournamentId=t1&pairingId=p1');
   await room.click({ trial: true });
   await match.click({ trial: true });
-  await expect(page.locator('.k1 .broadcast')).toBeVisible();
+  await page.getByTestId('home-play').click({ trial: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(861);
 });

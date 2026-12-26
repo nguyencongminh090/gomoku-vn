@@ -1,0 +1,175 @@
+/* home-still.css — desktop Trang chủ (#724). One ground, one ink, one accent.
+   PANTONE 11-4201 Cloud Dancer (ground) and 19-5230 Forest Biome (accent), screen approximations; every other tone is mixed from these.
+   The picture's bare plane IS the ground colour: change --c-bg and both pictures must be rendered again (features/home-redesign-v10/tools/render.cjs).
+   Everything sits inside the ≥861px query: the server sends .hs to phones too (hidden, home.css) and nothing here may reach them. */
+@font-face { font-family: 'Source Serif 4'; font-weight: 200 900; font-display: swap; src: url('../assets/fonts/source-serif-4-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: 'Source Serif 4'; font-weight: 200 900; font-display: swap; src: url('../assets/fonts/source-serif-4-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+
+@media (min-width: 861px) {
+  /* ── Tokens. On body, so the nav, its menus and the install banner follow; the same in all three skins. ── */
+  body.zen-lobby:has(.hs) {
+    --c-bg: #101b19; --c-surface: #101b19; --c-surface-2: #1d2d2a; --c-ink: #f0eee9; --c-ink-2: #b3bfbb; --c-ink-3: #98a5a1; --c-strong: #f0eee9;
+    --c-border: #2a3835; --c-border-light: #1f2c29; --c-border-strong: #74827d; --c-fill: rgba(240, 238, 233, .08); --c-hover: rgba(240, 238, 233, .05);
+    --c-brand: #8fcabd; --c-brand-dark: #a9dace; --c-brand-text: #8fcabd; --c-on-brand: #0c1614; --c-brand-light: rgba(143, 202, 189, .1); --c-focus: #8fcabd; --c-state-playing: #8fcabd;
+    --hs-panel: #172523; --hs-band: #173f3b; --hs-band-ink: #f0eee9; --hs-band-2: #b9cfc9; --hs-band-line: rgba(240, 238, 233, .3);
+    --hs-stone-b: #070b0a; --hs-stone-w: #eceae4; --hs-stone-line: rgba(240, 238, 233, .34); --hs-grid: #3d4e4a;
+    --hs-pad: clamp(32px, 6.4vw, 136px); --hs-ease: cubic-bezier(.2, .7, .2, 1); --hs-serif: 'Source Serif 4', Georgia, serif;
+    background: var(--c-bg); color: var(--c-ink);
+  }
+  [data-mode="light"] body.zen-lobby:has(.hs) {
+    --c-bg: #f0eee9; --c-surface: #f0eee9; --c-surface-2: #e0ded7; --c-ink: #1a2321; --c-ink-2: #4d5754; --c-ink-3: #5d6663; --c-strong: #1a2321;
+    --c-border: #d3d1ca; --c-border-light: #e0ded7; --c-border-strong: #747b77; --c-fill: rgba(26, 35, 33, .06); --c-hover: rgba(26, 35, 33, .04);
+    --c-brand: #194b46; --c-brand-dark: #103733; --c-brand-text: #194b46; --c-on-brand: #f6f4ef; --c-brand-light: rgba(25, 75, 70, .08); --c-focus: #194b46; --c-state-playing: #2f7d6b;
+    --hs-panel: #e6e4dd; --hs-band: #194b46; --hs-band-ink: #f0eee9; --hs-band-2: #bfd0cb; --hs-band-line: rgba(240, 238, 233, .3);
+    --hs-stone-b: #1c2120; --hs-stone-w: #fbfaf7; --hs-stone-line: rgba(26, 35, 33, .24); --hs-grid: #b9b7af;
+  }
+
+  /* ── Nav: sign-in is a text link, so Vào chơi stays the only filled button. ── */
+  body.zen-lobby:has(.hs) .pnav__brand { font-size: 26px; }
+  body.zen-lobby:has(.hs) .pnav__links a { font-size: 16px; white-space: nowrap; }
+  body.zen-lobby:has(.hs) .pnav__login { background: none; color: var(--c-brand-text) !important; font-size: 16px; font-weight: 700; white-space: nowrap; border-radius: 999px; }
+  body.zen-lobby:has(.hs) .pnav__login:hover { background: var(--c-brand-light); }
+  body.zen-lobby:has(.hs) .pnav__name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Frame ── */
+  body.zen-lobby :is(.lobby-layout.hs-layout, .lobby.hs-main) { max-width: none; width: 100%; min-height: 0; margin: 0; padding: 0; }
+  .hs-main #screen-home { display: none; }
+  .hs, .hs-about { font: 500 17px/1.55 Nunito, system-ui, sans-serif; font-variant-numeric: lining-nums; color: var(--c-ink); }
+  :is(.hs, .hs-about) :is(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; }
+  :is(.hs, .hs-about) p { text-wrap: pretty; }
+  :is(.hs, .hs-about) :is(h1, h2, h3) { font-family: var(--hs-serif); font-weight: 420; letter-spacing: -.018em; line-height: 1.14; color: inherit; text-wrap: balance; }
+  :is(.hs, .hs-about) a { color: inherit; text-decoration: none; }
+  :is(.hs, .hs-about) :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; border-radius: 6px; }
+  .hs b { font-weight: 700; }
+  .hs .icon { width: 1.15em; height: 1.15em; flex: none; fill: currentColor; transition: transform 140ms var(--hs-ease); }
+  .hs-nm { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hs-go { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--c-brand-text); white-space: nowrap; }
+
+  /* ── Your unfinished game and due matches ── */
+  .hs-resume { position: relative; z-index: 1; display: grid; background: var(--c-bg); border-bottom: 1px solid var(--c-border); }
+  .hs-resume a { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; min-height: 48px; padding: 0 var(--hs-pad); }
+  .hs-resume a + a { border-top: 1px solid var(--c-border-light); }
+  .hs-resume a:hover { background: var(--c-brand-light); }
+  .hs-resume a:focus-visible { outline-offset: -3px !important; } /* full-width rows: a ring outside would be cut */
+
+  /* ── Banner: the picture lies on the page's own ground, so it needs no frame ── */
+  .hs-banner { position: relative; isolation: isolate; box-sizing: border-box; display: flex; align-items: center; min-height: min(calc(100svh - 56px - 112px), 880px); padding: 48px var(--hs-pad) 64px; overflow-x: clip; }
+  .hs-pic {
+    position: absolute; z-index: -1; right: 0; top: 50%; translate: 0 -50%; width: 100%; max-width: 2000px; aspect-ratio: 16 / 9;
+    background: url('../assets/home/still-dark-1600.webp') center / 100% 100% no-repeat; animation: hs-arrive 600ms var(--hs-ease) backwards;
+    mask: linear-gradient(transparent, #000 10%, #000 80%, transparent), linear-gradient(90deg, transparent 36%, #000 56%); mask-composite: intersect;
+  }
+  [data-mode="light"] .hs-pic { background-image: url('../assets/home/still-light-1600.webp'); }
+  @media (min-width: 1601px), (min-resolution: 1.25dppx) {
+    .hs-pic { background-image: url('../assets/home/still-dark-2880.webp'); }
+    [data-mode="light"] .hs-pic { background-image: url('../assets/home/still-light-2880.webp'); }
+  }
+  @keyframes hs-arrive { from { opacity: 0; } }
+  .hs-words { max-width: min(50%, 800px); }
+  .hs h1 { font-size: clamp(42px, 4.9vw, 84px); white-space: nowrap; }
+  .hs .hs-lead { margin-top: 24px; max-width: 30em; font-size: clamp(18px, 1.4vw, 22px); color: var(--c-ink-2); }
+  .hs-enter { display: flex; align-items: center; gap: 32px; margin-top: 40px; }
+  .hs a.hs-play { display: inline-flex; align-items: center; justify-content: center; gap: 14px; flex: none; box-sizing: border-box; height: 64px; padding: 0 32px 0 36px; border-radius: 999px; background: var(--c-brand); color: var(--c-on-brand); font-size: 21px; font-weight: 700; white-space: nowrap; transition: background-color 140ms, transform 140ms var(--hs-ease); }
+  .hs a.hs-play:hover { background: var(--c-brand-dark); }
+  .hs a.hs-play:active { transform: scale(.98); }
+  .hs a.hs-play:focus-visible { border-radius: 999px; }
+  .hs a.hs-play[aria-disabled] { opacity: .6; cursor: default; }
+  .hs-pulse { display: flex; align-items: center; gap: 14px; line-height: 1.2; }
+  .hs-pulse b { display: inline-flex; align-items: center; gap: 14px; font-size: 30px; letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; }
+  .hs-pulse span { color: var(--c-ink-2); white-space: nowrap; }
+  .hs-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--c-state-playing); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-state-playing) 20%, transparent); }
+  .hs .hs-note { margin-top: 20px; font-size: 16px; color: var(--c-ink-2); }
+  .hs .hs-err { margin-top: 12px; font-size: 16px; font-weight: 600; color: var(--c-error); }
+
+  /* ── Content: two wide and two narrow panels, crossed ── */
+  .hs-content { padding: 40px var(--hs-pad) 112px; }
+  .hs-content > h2 { max-width: 16em; margin-bottom: 40px; font-size: clamp(34px, 2.9vw, 48px); }
+  .hs-panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+  .hs-panel { position: relative; display: grid; align-content: space-between; gap: 32px; grid-column: span 5; min-width: 0; min-height: 300px; padding: 36px 40px; border-radius: 12px; background: var(--hs-panel); transition: background-color 140ms; }
+  .hs-wide { grid-column: span 7; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-content: stretch; gap: 40px; }
+  .hs-club { grid-template-columns: minmax(0, .82fr) minmax(0, 1.1fr); }
+  .hs-panel:hover { background: color-mix(in srgb, var(--hs-panel) 94%, var(--c-ink)); }
+  .hs-panel h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .hs .hs-panel h3 a:focus-visible { outline: none !important; } /* main.css sets it !important; the ring is on ::after */
+  .hs-panel h3 a:focus-visible::after { outline: 3px solid var(--c-focus); outline-offset: 3px; }
+  .hs-txt { display: contents; }
+  .hs-wide .hs-txt { display: flex; flex-direction: column; align-items: flex-start; }
+  .hs-panel .hs-go { order: 3; }
+  .hs-wide .hs-go { margin-top: auto; padding-top: 24px; }
+  .hs .hs-k { margin-bottom: 6px; font-size: 16px; font-weight: 600; color: var(--c-brand-text); }
+  .hs-panel h3 { margin-bottom: 10px; font-size: 30px; }
+  .hs-txt h3 + p { max-width: 26em; color: var(--c-ink-2); }
+  .hs-spec { align-self: center; min-width: 0; }
+  .hs-spec:empty { display: none; }
+  .hs-learn .hs-spec:empty { display: block; aspect-ratio: 9 / 8; } /* the server's page: the drawing comes with the script */
+  .hs-panel:has(.hs-spec:empty):not(.hs-learn) { grid-template-columns: none; }
+  .hs-cap { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; }
+  .hs-pos + .hs-cap { margin-top: 14px; }
+  .hs-cap span { color: var(--c-ink-2); white-space: nowrap; }
+  .hs-pos { display: block; width: 100%; height: auto; }
+  .hs-pos path { fill: none; stroke: var(--hs-grid); stroke-width: .7; }
+  .hs-pos circle { stroke: var(--hs-stone-line); stroke-width: .5; }
+  .hs-b { fill: var(--hs-stone-b); }
+  .hs-w { fill: var(--hs-stone-w); }
+  .hs-rows li { display: flex; align-items: center; gap: 16px; min-height: 46px; border-top: 1px solid var(--c-border); }
+  .hs-rows li:first-child { border-top: 0; }
+  .hs-rows li > .hs-nm, .hs-rows li > b:has(.hs-nm) { flex: 1; min-width: 0; }
+  .hs-rows i { min-width: 1.6em; font-style: normal; color: var(--c-ink-2); }
+  .hs-rows :is(i, li > b) { font-variant-numeric: tabular-nums lining-nums; }
+  .hs-rows .hs-self, .hs-rows .hs-self i { color: var(--c-brand-text); font-weight: 700; }
+  .hs-rows small { font-size: 16px; color: var(--c-ink-2); white-space: nowrap; }
+  .hs-two { flex: 1; min-width: 0; padding: 10px 0; line-height: 1.35; }
+  .hs-two small { display: block; }
+  .hs-end { text-align: right; line-height: 1.35; }
+  .hs-club .hs-rows li { min-height: 64px; }
+  .hs .cl-crest { width: 40px; height: 40px; border-radius: 50%; font-size: 12px; font-weight: 900; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .22); }
+
+  /* ── About: the accent becomes the ground once, at the end ── */
+  html body .hs-about { --c-focus: #f0eee9; display: block; box-sizing: border-box; max-width: none; margin: 0; padding: 96px var(--hs-pad) 40px; border: 0; background: var(--hs-band); color: var(--hs-band-ink); }
+  .hs-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+  .hs-about h2 { margin-bottom: 20px; font-size: clamp(34px, 2.9vw, 48px); }
+  .hs-what { grid-column: span 7; max-width: 40em; }
+  .hs-what p { font-size: 19px; color: var(--hs-band-2); }
+  .hs-guides { grid-column: 9 / -1; }
+  .hs-guides h3 { margin: 12px 0 14px; font-size: 24px; }
+  .hs-about :is(.hs-guides a, .lang-alt a) { display: inline-block; padding: 7px 0; text-decoration: underline; text-decoration-color: var(--hs-band-line); text-underline-offset: 6px; }
+  .hs-about :is(.hs-guides a, .lang-alt a):hover { text-decoration-color: currentColor; }
+  .hs-about .hs-facts { display: flex; gap: 64px; margin-top: 44px; }
+  .hs-facts div { display: flex; flex-direction: column; }
+  .hs-facts dt { order: 2; color: var(--hs-band-2); }
+  .hs-facts dd { font: 420 44px/1.1 var(--hs-serif); letter-spacing: -.02em; }
+  .hs-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--hs-band-line); color: var(--hs-band-2); }
+  .hs-foot .lang-alt { font-size: inherit; color: var(--hs-band-ink); }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.hs-resume a, .hs-panel):hover .hs-go .icon, .hs-play:hover .icon { transform: translateX(4px); }
+  }
+  @media (max-width: 1320px) {
+    .hs-panel { padding: 32px 28px; }
+    .hs-wide { gap: 28px; }
+    .hs-rows li { gap: 12px; }
+  }
+  @media (max-width: 1120px) {
+    .hs-panel, .hs-wide { grid-column: span 6; grid-template-columns: none; align-content: space-between; gap: 28px; padding: 28px 24px; }
+    .hs-wide .hs-txt { display: contents; }
+    .hs-wide .hs-go { margin: 0; padding: 0; }
+    .hs-rows small { font-size: 15px; }
+    .hs-guides { grid-column: span 5; }
+    .hs-words { max-width: 54%; }
+    .hs .hs-lead { max-width: 24em; } /* clear of the nearest stone */
+    .hs-enter { gap: 24px; }
+    .hs-pulse { flex-direction: column; align-items: flex-start; gap: 2px; } /* beside it the words would run into the stones */
+    .hs-pic { width: 108%; }
+    .hs-about .hs-facts { gap: 40px; }
+  }
+  @media (max-width: 980px) {
+    body.zen-lobby:has(.hs) .pnav { gap: 14px; padding: 0 16px; }
+    body.zen-lobby:has(.hs) .pnav__links a { padding: 8px; font-size: 15px; }
+    body.zen-lobby:has(.hs) .pnav__name { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hs *, .hs *::before, .hs *::after { animation: none !important; transition: none !important; }
+  }
+}

@@ -77,15 +77,15 @@ test('Flow uses the dark glass surface and the light house clears 3:1', async ({
   expect(contrast).toBeGreaterThanOrEqual(3);
 });
 
-test('K1 keeps the paper inert and respects reduced motion in both themes', async ({ page }) => {
+test('#724 desktop Home changes its picture with the theme and respects reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const photo = page.locator('.k1 .photo[inert]');
-  await expect(photo).toBeVisible();
-  const image = () => photo.evaluate(el => getComputedStyle(el).backgroundImage);
+  const picture = page.locator('.hs-pic');
+  const image = () => picture.evaluate(el => getComputedStyle(el).backgroundImage);
   const initial = await image();
-  expect(initial).toMatch(/summer-(light|dark)/);
+  expect(initial).toMatch(/still-(light|dark)/);
+  await expect(picture).toHaveCSS('animation-name', 'none');
   await page.locator('.pnav__mode').click();
   await expect.poll(image).not.toBe(initial);
   await expect(page.getByTestId('home-play')).toHaveCSS('transition-duration', '0s');

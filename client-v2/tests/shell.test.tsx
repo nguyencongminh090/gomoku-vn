@@ -96,7 +96,7 @@ const homeShell = (l: 'vi' | 'en', signedIn: boolean) => {
 };
 const LANDING = '#public-landing, #public-landing *';
 
-// Phones (no matchMedia here = phone). #623: the server's h1 is desktop slide 1's, so the intro title is an h2 in the
+// Phones (no matchMedia here = phone). #724: the server's h1 is the desktop banner's, so the intro title is an h2 in the
 // shell and the phone's render makes it the h1 (below the fold); every other landing node is kept.
 test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App renders, node for node (%s)', async (l) => {
   const app = homeShell(l, false);
@@ -108,7 +108,7 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
   const photo = app.querySelector('.hq-main'); // #606: the node that painted the hero is kept
   history.replaceState(null, '', l === 'en' ? '/en/' : '/');
   const href = signIn();
-  expect(app.querySelector('h1')!.textContent).toBe(title);
+  expect(app.querySelector('h1')!.id).toBe('hs-h1');
   expect(app.querySelector('h2.lp-title')!.textContent).toBe(title);
   navigate('/', { replace: true }); // keeps the /en prefix set above
   await Promise.all([setLang(l), preloadPage('home')]);
@@ -126,26 +126,33 @@ test.each(['vi', 'en'] as const)('#602: signed-out home shell is the landing App
     .toEqual([`${pre}/rules`, `${pre}/guides/caro-rules`, `${pre}/guides/renju`, `${pre}/guides/wall-portal`]);
 });
 
-test.each(['vi', 'en'] as const)('#665: desktop keeps the shell frame and replaces the fallback (%s)', async (l) => {
+test.each(['vi', 'en'] as const)('#724: desktop keeps every node of the server page: banner, panels, intro frame (%s)', async (l) => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width: 861px/.test(q), addEventListener() {}, removeEventListener() {} }));
   try {
-  const app = homeShell(l, false);
-  const slide = () => [...app.querySelectorAll('.c2-s1, .c2-s1 *')];
-  const before = { slide: slide(), nav: app.querySelector('header'), main: app.querySelector('main.lobby'), intro: app.querySelector('#public-landing') };
-  expect(before.slide.length).toBeGreaterThan(20);
-  expect(app.querySelectorAll('h1')).toHaveLength(1);
-  history.replaceState(null, '', l === 'en' ? '/en/' : '/');
-  navigate('/', { replace: true });
-  await Promise.all([setLang(l), preloadPage('home')]);
-  render(<App />, app);
-  expect(slide()).toHaveLength(0);
-  expect(app.querySelector('header')).toBe(before.nav);
-  expect(app.querySelector('main.lobby')).toBe(before.main);
-  expect(app.querySelector('#public-landing')).toBe(before.intro);
-  expect(app.querySelectorAll('#public-landing')).toHaveLength(1);
-  expect(app.querySelector('#screen-home')).toBeNull();
-  expect([...app.querySelectorAll('h1')].map((h) => h.id)).toEqual(['invitation']);
-  expect(app.querySelector('h1')!.textContent).toBe(l === 'vi' ? 'Làm ván Caro nhé?' : 'Up for Gomoku?');
+    const app = homeShell(l, false);
+    // The puzzle drawing and the live rows arrive with the script, inside the empty .hs-spec boxes.
+    const own = () => [...app.querySelectorAll('.hs, .hs *')].filter((e) => !e.parentElement!.closest('.hs-spec'));
+    const before = { own: own(), nav: app.querySelector('header'), main: app.querySelector('main.lobby'), intro: app.querySelector('#public-landing') };
+    const words = before.own.map((e) => (e.matches('.hs-spec, .hs-spec *') || e.querySelector('.hs-spec') ? '' : e.textContent));
+    const links = () => [...app.querySelectorAll('.hs a')].map((a) => a.getAttribute('href'));
+    history.replaceState(null, '', l === 'en' ? '/en/' : '/');
+    const hrefs = links();
+    expect(before.own.length).toBeGreaterThan(50);
+    expect(app.querySelectorAll('h1')).toHaveLength(1);
+    navigate('/', { replace: true });
+    await Promise.all([setLang(l), preloadPage('home')]);
+    render(<App />, app);
+    const after = own();
+    expect(after).toHaveLength(before.own.length);
+    after.forEach((el, i) => expect(el).toBe(before.own[i]));
+    expect(after.map((e) => (e.matches('.hs-spec, .hs-spec *') || e.querySelector('.hs-spec') ? '' : e.textContent))).toEqual(words);
+    expect(links()).toEqual(hrefs);
+    expect(app.querySelector('header')).toBe(before.nav);
+    expect(app.querySelector('main.lobby')).toBe(before.main);
+    expect(app.querySelector('#public-landing')).toBe(before.intro);
+    expect(app.querySelectorAll('#public-landing')).toHaveLength(1);
+    expect(app.querySelector('#screen-home')).toBeNull();
+    expect([...app.querySelectorAll('h1')].map((e) => [e.id, e.textContent])).toEqual([['hs-h1', l === 'vi' ? 'Cộng đồng cờ Caro trực tuyến' : 'The online Gomoku community']]);
   } finally { vi.unstubAllGlobals(); }
 });
 

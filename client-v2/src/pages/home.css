@@ -26,8 +26,8 @@ html body #public-landing.lp-about { display: block; box-sizing: border-box; } /
 .lp-about .lp-guides a { color: inherit; text-decoration: underline; text-underline-offset: 3px; opacity: .88; }
 .lp-about .lp-guides a:hover { opacity: 1; }
 
-/* ≥861px the client renders the K1 design (home-k1.tsx). Before it does, the server's page (server/v2/shell.js
-   landingHtml) shows slide 1 (.c2-ssr) instead of the phone frame, and the intro below it in the slides' light look. */
+/* ≥861px the client renders home-still.tsx. Before it does, the server's page (server/v2/shell.js landingHtml) shows the
+   same banner and panels (.hs) instead of the phone frame; the intro below them keeps the page's colours until then. */
 @media (min-width: 861px) {
   html body #public-landing.lp-about { max-width: 1280px; margin: 0 auto; padding: 56px clamp(24px, 1rem + 2.4vw, 64px) 72px; border-top: 1px solid var(--c-border-light); color: var(--c-ink); }
   .lp-about .lp-title { font-size: clamp(26px, 1vw + 16px, 34px); font-weight: 900; line-height: 1.2; color: var(--c-ink); }
@@ -40,7 +40,7 @@ html body #public-landing.lp-about { display: block; box-sizing: border-box; } /
   .lp-about :is(.pland__guest, .pland__signin):focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; }
 }
 @media (max-width: 860px) {
-  .c2-ssr { display: none; }
+  .hs { display: none; }
 }
 @media (max-width: 860px) {
   html body #public-landing.lp-about { padding: 28px 16px calc(96px + env(safe-area-inset-bottom, 0px)); color: var(--hh-on-photo); }

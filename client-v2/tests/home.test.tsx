@@ -383,74 +383,144 @@ test('html.gvn-session follows the signed-in user', () => {
   expect(cls()).toBe(false);
 });
 
-describe('#665 desktop Home', () => {
+describe('#724 desktop Home', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  async function open(member: boolean) {
+  type Case = { member?: boolean; home?: object; games?: number; players?: object[]; nearby?: object[]; clubs?: object[] };
+  const player = (rank: number, userId = `r${rank}`) => ({ rank, userId, displayName: `P${rank}`, rating: 1500 - rank });
+
+  async function open({ member = false, home = {}, games = 5392, players = [], nearby = [], clubs = [] }: Case = {}) {
     vi.stubGlobal('matchMedia', (q: string) => ({
       matches: q.includes('min-width: 861px'), addEventListener() {}, removeEventListener() {},
     }));
     h.setStoredUser(member ? MEMBER : null);
     me.value = member ? MEMBER : null;
-    const home = {
-      stats: { online: 12, playing: 0 }, live: [],
-      myGame: member ? { roomId: '#MY1', state: 'playing', opponent: 'Bob' } : null,
-      myMatches: member ? ['InProgress', 'Ready'].map((state, i) => ({
-        state, tournamentId: 't' + i, pairingId: 'p' + i, tournamentName: 'Cup', opponent: 'Ana',
-      })) : [],
+    const answer = (url: string) => {
+      if (url === '/api/home') return { stats: { online: 12, playing: 0 }, live: [], myGame: null, myMatches: [], tournaments: [], ...home };
+      if (url === '/api/auth/guest') return { user: { userId: 'g1', displayName: 'guest1', isGuest: true } };
+      if (url.startsWith('/api/games')) return { games: [], pagination: { total: games } };
+      if (url.startsWith('/api/rankings')) return { players, nearby, pagination: { total: players.length } };
+      if (url.startsWith('/api/clubs')) return { clubs };
+      return {};
     };
-    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
-      ok: true, json: async () => url === '/api/home' ? home :
-        url === '/api/auth/guest' ? { user: { userId: 'g1', displayName: 'guest1', isGuest: true } } : {},
-    }) as Response);
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => ({ ok: true, json: async () => answer(String(url)) }) as Response);
     if (member) connect();
     render(<Home />, document.getElementById('app')!);
     await flush();
+    await flush();
     return fetcher;
   }
+  const pulse = () => document.querySelector('[data-testid=home-stats]')!.textContent;
+  const click = async (sel: string) => { document.querySelector<HTMLElement>(sel)!.click(); await flush(); await flush(); };
 
-  test('empty landing still enters rooms through guest login', async () => {
-    const fetcher = await open(false);
-    expect(document.querySelector('h1')?.textContent).toBe('Làm ván Caro nhé?');
-    expect(document.querySelector('.broadcast')?.textContent).toBe('Chưa có ván công khai');
-    expect(document.querySelector('.toggle')).toBeNull();
-    expect(document.querySelector('#public-landing .k1-guides')).not.toBeNull();
-    document.querySelector<HTMLElement>('[data-testid=home-play]')!.click();
-    await flush();
-    await flush();
+  test('signed out: one h1 with a space between its lines, and Vào chơi enters the rooms as a guest', async () => {
+    const fetcher = await open();
+    expect([...document.querySelectorAll('h1')].map(e => e.textContent)).toEqual(['Cộng đồng cờ Caro trực tuyến']);
+    expect(document.querySelectorAll('#public-landing.hs-about .hs-guides a')).toHaveLength(4);
+    await click('[data-testid=home-play]');
     expect(fetcher.mock.calls.map(a => a[0])).toContain('/api/auth/guest');
     expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
   });
 
-  test('room and both match states have independent destinations', async () => {
-    await open(true);
-    expect([...document.querySelectorAll('aside a')].map(a => a.getAttribute('href'))).toEqual([
-      '/room?id=%23MY1', '/tournament-match?tournamentId=t0&pairingId=p0', '/tournament?id=t1',
-    ]);
+  // Signed out, /tournaments is this same page (#604): a plain link would look dead.
+  test('signed out, Tournaments signs in a guest first; the other panels are plain links', async () => {
+    const fetcher = await open();
+    expect([...document.querySelectorAll('.hs-panel a')].map(a => a.getAttribute('href'))).toEqual(['/puzzles', '/rankings', '/tournaments', '/clubs']);
+    await click('.hs-tour a');
+    expect(fetcher.mock.calls.map(a => a[0])).toContain('/api/auth/guest');
+    expect(route.value.name).toBe('tournament');
   });
 
-  test('socket updates change the featured game and list independently of the sheet', async () => {
-    await open(true);
-    const sheet = document.querySelector('.sheet svg');
-    expect(sheet).not.toBeNull();
-    const games = ['Ana', 'Mai', 'Bao'].map((black, i) => ({ roomId: '#LV' + i, black, white: 'Ben', viewers: i }));
-    h.fire('home:stats', { online: 0, playing: 3 });
-    h.fire('home:live', games);
+  test.each([
+    [0, 5392, '5.392 ván đã hoàn thành'],
+    [1, 5392, '5.392 ván đã hoàn thành1 người đang trực tuyến'],
+    [2, 5392, '5.392 ván đã hoàn thành2 người đang trực tuyến'],
+    [3, 5392, '3 người đang trực tuyến'],
+    [2, 0, '2 người đang trực tuyến'],
+    [0, 0, ''],
+  ])('%i online and %i finished games read "%s"', async (online, games, text) => {
+    await open({ games, home: { stats: { online, playing: 0 } } });
+    expect(pulse()).toBe(text);
+    expect(!!document.querySelector('.hs-dot')).toBe(online >= 3);
+  });
+
+  test('the online count follows the socket', async () => {
+    await open({ member: true });
+    h.fire('home:stats', { online: 41, playing: 3 });
     await flush();
-    expect(document.querySelector('.online b')?.textContent).toBe('0');
-    expect(document.querySelector('.featured')?.textContent).toContain('Ana — Ben');
-    expect(document.querySelector('.game')).toBeNull();
-    document.querySelector<HTMLElement>('.toggle')!.click();
-    await flush();
-    expect(document.querySelectorAll('.game')).toHaveLength(3);
-    expect(document.querySelector('.featured')).toBeNull();
-    h.fire('home:live', games.slice(1));
-    await flush();
-    expect(document.querySelector('.game')?.getAttribute('href')).toBe('/room?id=%23LV1');
-    h.fire('home:live', []);
-    await flush();
-    expect(document.querySelector('.toggle')).toBeNull();
-    expect(document.querySelector('.sheet svg')).toBe(sheet);
+    expect(pulse()).toBe('41 người đang trực tuyến');
+  });
+
+  test('a member sees About without the landing id, and no guest note', async () => {
+    await open({ member: true });
+    expect(document.querySelector('.hs-about')).not.toBeNull();
+    expect(document.querySelector('#public-landing, [data-testid=public-landing], .hs-note')).toBeNull();
+    expect(document.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  test('the game and every match state have their own destination; at most two matches show', async () => {
+    const match = (state: string, i: number) => ({ state, tournamentId: 't' + i, pairingId: 'p' + i, tournamentName: 'Cup', opponent: 'Ana' });
+    await open({ member: true, home: {
+      myGame: { roomId: '#MY1', state: 'playing', opponent: 'Bob' }, myMatches: ['InProgress', 'Ready', 'Paired'].map(match),
+    } });
+    const rows = [...document.querySelectorAll('.hs-resume a')];
+    expect(rows.map(a => a.getAttribute('href'))).toEqual(['/room?id=%23MY1', '/tournament-match?tournamentId=t0&pairingId=p0', '/tournament?id=t1']);
+    expect(rows.map(a => a.querySelector('.hs-go')!.textContent)).toEqual(['Tiếp tục ván đấu', 'Vào trận', 'Xem giải đấu']);
+    expect(rows[0]!.textContent).toContain('Ván đấu chưa kết thúc với Bob');
+  });
+
+  test('a room that is only waiting is not called an unfinished game', async () => {
+    await open({ member: true, home: { myGame: { roomId: '#MY1', roomName: 'Bàn 1', state: 'waiting', opponent: null } } });
+    expect(document.querySelector('.hs-resume')!.textContent).toBe('Phòng của bạn: Bàn 1Trở lại phòng');
+  });
+
+  test('ladder: top four; a member outside it replaces the fourth row, one inside it is not repeated', async () => {
+    const names = () => [...document.querySelectorAll('.hs-rank li')].map(e => e.querySelector('i')!.textContent + (e.classList.contains('hs-self') ? '*' : ''));
+    const players = [1, 2, 3, 4].map(n => player(n));
+    await open({ players });
+    expect(names()).toEqual(['1', '2', '3', '4']);
+    expect(document.querySelector('.hs-rank .hs-cap')!.textContent).toBe('Bảng Luật 1');
+    render(null, document.getElementById('app')!);
+    await open({ member: true, players, nearby: [player(20), player(21, MEMBER.userId), player(22)] });
+    expect(names()).toEqual(['1', '2', '3', '21*']);
+    render(null, document.getElementById('app')!);
+    // Two JSON lists: the same person is never the same object.
+    const top = [player(1), player(2, MEMBER.userId), player(3), player(4)];
+    await open({ member: true, players: top, nearby: structuredClone(top.slice(0, 3)) });
+    expect(names()).toEqual(['1', '2*', '3', '4']);
+    render(null, document.getElementById('app')!);
+    await open({ member: true, players: top.slice(0, 3), nearby: structuredClone(top.slice(0, 3)) });
+    expect(names()).toEqual(['1', '2*', '3']);
+  });
+
+  test('tournaments use the list page\'s words; clubs use the shared crest', async () => {
+    await open({
+      home: { tournaments: [
+        { tournamentId: 'a', name: 'Cup A', format: 'round_robin', status: 'draft', playerCount: 4 },
+        { tournamentId: 'b', name: 'Cup B', format: 'swiss', status: 'active', playerCount: 8 },
+      ] },
+      clubs: [{ slug: 'x', name: 'Xe', color: 'red', tag: 'XEE', avatarUrl: null, members: 5 }, { slug: 'y', name: 'Yen', avatarUrl: '/api/clubs/y/avatar?v=1', members: 1 }],
+    });
+    expect([...document.querySelectorAll('.hs-tour li')].map(e => e.textContent)).toEqual([
+      expect.stringMatching(/Cup ARound robin4 kỳ thủ\s*Sắp diễn ra/), expect.stringMatching(/Cup BSwiss system8 kỳ thủ\s*Đang diễn ra/)]);
+    const crests = [...document.querySelectorAll<HTMLElement>('.hs-club .cl-crest')];
+    expect(crests.map(e => e.textContent)).toEqual(['XEE', '']);
+    expect(crests[0]!.className).toContain('pav--c-red');
+    expect(crests[1]!.style.backgroundImage).toContain('/api/clubs/y/avatar?v=1');
+  });
+
+  test('no zero and no player count for a team event', async () => {
+    await open({ home: { tournaments: [
+      { tournamentId: 'a', name: 'Cup A', format: 'swiss', status: 'draft', playerCount: 0 },
+      { tournamentId: 'b', name: 'Cup B', format: 'team', status: 'draft', playerCount: 6 },
+    ] } });
+    expect([...document.querySelectorAll('.hs-tour .hs-end')].map(e => e.textContent!.trim())).toEqual(['Sắp diễn ra', 'Sắp diễn ra']);
+  });
+
+  test('nothing to show: every panel keeps its words and link, no zero is printed', async () => {
+    await open({ games: 0 });
+    expect(document.querySelectorAll('.hs-panel h3 a')).toHaveLength(4);
+    expect(document.querySelectorAll('.hs-rows, .hs-facts')).toHaveLength(0);
   });
 });
 

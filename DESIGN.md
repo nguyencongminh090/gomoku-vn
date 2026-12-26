@@ -19,12 +19,12 @@ Reason: user picked M4 (2026-11-12); screens with their own style name it in the
 ## Tokens
 - Color roles: `client-v2/src/shared/css/tokens.css` only (dark default / light): background --c-bg, surface --c-surface, text --c-ink, muted --c-ink-2, primary --c-brand with --c-on-brand text, brand text --c-brand-text, blank fill --c-brand-light, inverted fill --c-ink with --c-on-ink text, danger --c-error. Pairs and cascade traps: `docs/knowledge/ui-ux/theme-contrast-cascade.md`.
 - Skins: zen sets `--c-brand` to neutral ink (deliberate, ui-audit F7), bento to indigo; success/playing stay green.
-- Type scale: Nunito 200–1000; body 16px; labels 12–14px, sentence case. Max three sizes per section.
+- Type scale: Nunito 200–1000 (titles of desktop Home: Source Serif 4); body 16px; labels 12–14px, sentence case. Max three sizes per section.
 - Spacing unit: 4px base; scale 8/12/16/24/32/44.
 - Radius: cards 16px, buttons and pills 999px, dialogs `--ctl-r-modal`.
 - Controls: kit components (`client-v2/src/kit.tsx`, live at `/lab`), heights `--ctl-h-*`; see Widgets below.
 - Motion: subtle; fast 140ms / base 240ms / slow 600ms, ease cubic-bezier(.2,.7,.2,1); movement uses transform and opacity only, state feedback may fade colour or shadow; prefers-reduced-motion → no movement.
-- Imagery: only where a section below names it (phone Home photo #418, desktop Home illustration #665, club banners). Decorative stones and boards never imitate a live position.
+- Imagery: only where a section below names it (phone Home photo #418, desktop Home render #724, club banners). Decorative stones and boards never imitate a live position.
 - Copy: Vietnamese first, every string also in English; sentence case; product terms as in `client-v2/src/shared/js/i18n.js`.
 
 ## Layout
@@ -36,16 +36,19 @@ Reason: user picked M4 (2026-11-12); screens with their own style name it in the
 - Uppercase labels or headings, and wide letter-spacing (`docs/knowledge/ui-ux/letter-case.md`, user 2026-12-02). Uppercase in a mockup is not an exception.
 - More than one filled button per view; a ghost button as the primary action; filled destructive buttons.
 - Names on two lines: one line, ellipsis, full name in `title`, `min-width: 0` on every flex/grid ancestor.
-- Emoji as icons; status by colour alone; a literal colour inside a rule: declare it in `tokens.css`, or in a token block at the top of the page sheet (`--hh-*`, `--led-*`, K1).
-- Animating stones or the board; animation that delays data; sample players, counts or positions from a mockup in the live page.
+- Emoji as icons; status by colour alone; a literal colour inside a rule: declare it in `tokens.css`, or in a token block at the top of the page sheet (`--hh-*`, `--led-*`, `--hs-*`).
+- Animating stones or the board; animation that delays data; sample players, counts or positions from a mockup in the live page (one exception: the desktop Home drawing of a position, captioned "Thế cờ mẫu", #724).
 
-## Home desktop (#665, K1 "Mùa phượng", ≥861px)
-Picked by the user 2026-12-22. Code: `client-v2/src/pages/home-k1.{tsx,css}`; detail: `docs/todo/U665-home-desktop-k1.md`. It replaced the lamp (#424) and the C2 slides (#623); neither exists in the code any more.
-- Nearest style note: vstyle-handmade-organic. A school notebook on warm paper under summer light, ink on paper, one invitation: "Làm ván Caro nhé?" / "Up for Gomoku?".
-- Colour: page-scoped `--ink --accent --mark --paper --shade --pair`, light and dark exposures of the same photo (`src/assets/home/summer-{light,dark}.webp`).
-- Layout: online count, h1, one filled "Vào chơi" pill (→ Phòng) with a one-line note under it; resume/next-match strip top right only when it applies; live pairings along the bottom, up to 3, expandable. No public game = one line of text.
-- Motion: subtle; list reveal 300–420ms, press and arrow feedback; reduced motion → none.
-- Forbidden: a second filled action; sample players or hourly curves; moving the illustration to match live positions.
+## Home desktop (#724, "Tĩnh vật", ≥861px)
+Picked by the owner 2026-12-26. Code: `client-v2/src/pages/home-still.{tsx,css}` + the same markup in `server/v2/shell.js`; detail: `docs/todo/U724-home-desktop-still.md`. It replaced K1 (#665).
+- Formal and minimalist: one ground, one ink, one accent. Order: banner → four crossed panels → About band in the accent.
+- Colour: token block at the top of the sheet, set on `body:has(.hs)` so the nav follows; the same in all three skins. Ground PANTONE 11-4201 Cloud Dancer `#f0eee9`, accent 19-5230 Forest Biome `#194b46` (screen approximations); dark `#101b19` / `#8fcabd`.
+- Type: Source Serif 4 (420) for titles, on this page only; Nunito for everything else.
+- Picture: own render of nine stones on a plane that has the ground colour, so it has no frame; the fifth stone of the row has the colour of Vào chơi. A new ground colour needs a new render.
+- Online figure: from 3 people the count leads (owner, 2026-12-26); below it the finished games do. Nothing is drawn until known, and no zero is printed.
+- Resume lines above the banner only when they apply. Sign-in is a text link: "Vào chơi" is the only filled button.
+- Motion: the picture fades in once (600ms), arrows move 4px on hover; reduced motion → none.
+- Forbidden: a second filled action; casual wording; sample players or counts; showing the sample position as a puzzle from the database.
 
 ## Home phone (#418, ≤860px)
 Code: `client-v2/src/pages/home-screen.tsx` + `shared/css/home-hero.css` (`--hh-*`).
