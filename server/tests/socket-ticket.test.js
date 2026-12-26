@@ -96,6 +96,43 @@ test('grant and unused ticket expire at their respective deadlines', () => {
   } finally { now.mockRestore(); }
 });
 
+describe('#728 resume ticket', () => {
+  let now;
+  beforeEach(() => { now = jest.spyOn(Date, 'now').mockReturnValue(0); });
+  afterEach(() => { now.mockRestore(); });
+
+  test('good for as long as its socket lives, then RESUME_MS after the close', () => {
+    const [kept, late] = [tickets.issueResume('r1', 'cf'), tickets.issueResume('r1', 'cf')];
+    now.mockReturnValue(6 * 3600_000); // a socket open for hours
+    tickets.expireResume(kept);
+    tickets.expireResume(late);
+    now.mockReturnValue(6 * 3600_000 + tickets.RESUME_MS - 1);
+    expect(tickets.consume(kept, 'r1', 'cf')).toBe(true);
+    now.mockReturnValue(6 * 3600_000 + tickets.RESUME_MS);
+    expect(tickets.consume(late, 'r1', 'cf')).toBe(false);
+  });
+
+  test('single use, bound to its session and route; closing the old socket does not revive a used one', () => {
+    const ticket = tickets.issueResume('r2', 'direct');
+    expect(tickets.consume(ticket, 'other', 'direct')).toBe(false);
+    expect(tickets.consume(ticket, 'r2', 'cf')).toBe(false);
+    expect(tickets.consume(ticket, 'r2', 'direct')).toBe(true);
+    tickets.expireResume(ticket);
+    expect(tickets.consume(ticket, 'r2', 'direct')).toBe(false);
+  });
+
+  test('capped per session and minute; another session is not affected', () => {
+    jest.useFakeTimers({ doNotFake: ['Date'] });
+    try {
+      for (let i = 0; i < tickets.RESUME_PER_MIN; i++) expect(tickets.issueResume('r3', 'cf')).toEqual(expect.any(String));
+      expect(tickets.issueResume('r3', 'cf')).toBeNull();
+      expect(tickets.issueResume('r4', 'cf')).toEqual(expect.any(String));
+      jest.advanceTimersByTime(60_000);
+      expect(tickets.issueResume('r3', 'cf')).toEqual(expect.any(String));
+    } finally { jest.useRealTimers(); }
+  });
+});
+
 test('rate limit applies before Siteverify, separately per session', async () => {
   for (let i = 0; i < 60; i++) expect((await post({ route: 'cf' }, 'busy')).status).toBe(403);
   expect((await post({ route: 'cf', response: 'proof' }, 'busy')).status).toBe(429);

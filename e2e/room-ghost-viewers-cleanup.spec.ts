@@ -31,8 +31,10 @@ test('room of two unseated users, both crashed, disappears after the empty-room 
   // Network-drop style disconnect: no room:leave, no auto-reconnect.
   const drop = (p: any) => p.evaluate(() => {
     const c = (window as any).RoomClient;
-    // v2 (#599): the SocketClient owns its reconnect loop (manager reconnection is already false), so mute _retry.
-    if (typeof c._retry === 'function') c._retry = () => {};
+    // v2 (#599): the SocketClient owns its reconnect loop (manager reconnection is already false), so mute both of
+    // its ways back: the quick attempt (#728) and the backoff.
+    c._resume = () => false;
+    c._retry = () => {};
     const s = c.socket;
     s.io.reconnection(false);
     s.io.engine.close();

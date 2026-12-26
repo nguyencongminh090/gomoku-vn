@@ -27,6 +27,7 @@ Notes are generic: `CLAUDE.md` and `.claude/rules/*` win on conflict. Check `app
 | [auth-session-oauth](auth-session-oauth.md) | sessions/cookies, `Cache-Control` on auth, OAuth state/callback, false "logged in elsewhere" kick |
 | [server-client-clock-sync](server-client-clock-sync.md) | room/tournament clocks, `clockOffsetMs`, `serverNow()`, ready deadline (+ `diagnostic-page-sync` rule) |
 | [realtime-reliability-resync](realtime-reliability-resync.md) | reconnect/grace, connect timeout, `game:move2` ack/retry, socket tickets, watchdog resync, ghost viewers |
+| [slow-links-and-overload](slow-links-and-overload.md) | making the site faster on a slow link or under load: known solutions of large sites, what is done here, lab numbers, **what was ruled out** (BBR, HTTP/3, WebSocket compression …) — #728-#732 |
 | [tournament-match-lifecycle](tournament-match-lifecycle.md) | tournament pairings: check-in, no-show, walkover, reschedule, auto-queue, series, match clock slots, Swap2/Renju openings in a match, restart |
 | [multi-tab-sessions](multi-tab-sessions.md) | one user with several tabs: who controls the board, sound/redirect target, tab cap, any `Map` keyed by user, session or socket |
 | [presence-and-abandonment](presence-and-abandonment.md) | player status axes/vocabulary, disconnect grace, abandoned-game result, repeat leavers, fair-play away/disconnect logging |

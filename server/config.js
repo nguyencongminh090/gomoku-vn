@@ -190,6 +190,12 @@ const HTTP_PORT = process.env.PORT || 3000;
 // The kernel caps this at net.core.somaxconn, so a value larger than the host
 // allows is silently clamped rather than failing — safe to leave high.
 const LISTEN_BACKLOG = parseInt(process.env.LISTEN_BACKLOG, 10) || 4096;
+// #729: how long an idle HTTP connection stays open. Must exceed the idle time of every proxy in front (cloudflared 90 s,
+// Caddy 2 min), so that the proxy always closes first. Node's default is 5 s: it closed connections just as a proxy put
+// the next request on them, and a POST lost that way is not retried (502).
+const HTTP_KEEP_ALIVE_MS = 125_000;
+// #730: page reads take turns behind live play (server/middleware/live-first.js). LIVE_FIRST=0 switches it off.
+const LIVE_FIRST = process.env.LIVE_FIRST !== '0';
 // #417: interface for HTTP_PORT. Unset = all interfaces (dev/LAN). Production sets
 // 127.0.0.1 so only the local cloudflared can reach Node even if ufw is misconfigured.
 const LISTEN_HOST = (process.env.LISTEN_HOST || '').trim() || undefined;
@@ -348,6 +354,8 @@ module.exports = {
   HTTP_PORT,
   PLAIN_HTTP_TEST,
   LISTEN_BACKLOG,
+  HTTP_KEEP_ALIVE_MS,
+  LIVE_FIRST,
   LISTEN_HOST,
   METRICS_PORT,
   MAX_EVENTS_PER_SECOND,

@@ -1,3 +1,7 @@
+- ✅ **#731.** The page's first script asks for the socket ticket `[Model: Opus]` — [detail](docs/todo/F731-early-ticket.md)
+- ✅ **#730.** Page reads take turns behind live play, fair per client, refused when the line is hopeless `[Model: Opus]` — [detail](docs/todo/F730-live-first-reads.md)
+- ✅ **#729.** POST lost when Node closes an idle connection the proxy is about to use (502) `[Model: Opus]` — [detail](docs/todo/B729-http-keep-alive.md)
+- ✅ **#728.** Quick reconnect after a short drop, without a ticket request `[Model: Opus]` — [detail](docs/todo/F728-quick-reconnect.md)
 - ✅ **#727.** `delete-user` follow-ups: a locked member can inherit a club; tournament names are kept `[Model: Sonnet]` — [detail](docs/todo/B727-delete-user-follow-ups.md)
 - ✅ **#726.** `admin.js delete-user` fails on foreign keys for any rated account (privacy page promises deletion) `[Model: Sonnet]` — [detail](docs/todo/B726-delete-user-fk.md)
 - ✅ **#725.** Formal Home footer + terms, privacy and fair-play pages `[Model: Sonnet]` — [detail](docs/todo/F725-footer-legal-pages.md)

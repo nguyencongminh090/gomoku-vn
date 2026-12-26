@@ -32,7 +32,7 @@ const direct = require('../socket/direct-route');
 const { verifySocketToken } = require('../middleware/auth');
 const { clientInfoFromSocket } = require('../utils/geo');
 
-const { issueTicket } = require('../socket/socket-ticket');
+const { issueTicket, issueResume, expireResume } = require('../socket/socket-ticket');
 const SID = 'sess-direct-1';
 let alive;
 const liveRow = () => ({
@@ -242,6 +242,16 @@ describe('two listeners, one server (integration)', () => {
     const headers = { cookie: `gvn_dt=${direct.issueDirectTicket(SID, 'VN', 60000)}` };
     expect(await connect(directPort, { ticket, headers })).toMatchObject({ ok: true });
     expect(await connect(directPort, { ticket, headers })).toMatchObject({ ok: false });
+  });
+
+  test('#728 a resume ticket works on its own route only, and not after a logout', async () => {
+    const headers = { cookie: `gvn_dt=${direct.issueDirectTicket(SID, 'VN', 60000)}; gvn_session=${SID}` };
+    const resume = (route) => { const t = issueResume(SID, route); expireResume(t); return t; };
+    expect(await connect(directPort, { ticket: resume('cf'), headers })).toMatchObject({ ok: false, code: 'AUTH_TICKET' });
+    expect(await connect(mainPort, { ticket: resume('direct'), headers })).toMatchObject({ ok: false, code: 'AUTH_TICKET' });
+    expect(await connect(directPort, { ticket: resume('direct'), headers })).toMatchObject({ ok: true });
+    alive = false;
+    expect(await connect(directPort, { ticket: resume('direct'), headers })).toMatchObject({ ok: false, code: 'AUTH_TICKET' });
   });
 
   test('direct listener serves no pages', async () => {

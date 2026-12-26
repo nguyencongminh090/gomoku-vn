@@ -2339,6 +2339,7 @@ const TRANSLATIONS = {
     'err.body_invalid': 'Dữ liệu gửi lên không hợp lệ.',
     'err.cross_site_blocked': 'Yêu cầu từ trang khác bị từ chối.',
     'err.server_restarting': 'Server đang khởi động lại. Vui lòng chờ.',
+    'err.server_busy': 'Máy chủ đang bận. Vui lòng thử lại sau vài giây.',
 
     // ── Tournament errors (TournamentHandler.js / TournamentManager.js) ──
     'err.invalid_format': 'Thể thức giải đấu không hợp lệ.',
@@ -4767,6 +4768,7 @@ const TRANSLATIONS = {
     'err.body_invalid': 'The data sent is invalid.',
     'err.cross_site_blocked': 'Request from another site was blocked.',
     'err.server_restarting': 'Server is restarting. Please wait.',
+    'err.server_busy': 'The server is busy. Please try again in a few seconds.',
 
     // ── Tournament errors (TournamentHandler.js / TournamentManager.js) ──
     'err.invalid_format': 'Invalid tournament format.',

@@ -5,7 +5,7 @@ domain: gomoku-vn
 tags: observability,sre,slo,healthcheck,metrics,alerting,pm2,ntfy
 apply_when: "Adding a health/metrics endpoint, changing what is counted, setting or reading the move SLO, or debugging why an outage was (not) alerted."
 sources: "docs/todo/F526-observability-health-slo.md; Google SRE book ch.4/6 (RED + one SLO, alert on symptoms); measurement 2026-12-03"
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-26
 confidence: medium
 ---
 # Observability baseline (#526)
@@ -25,10 +25,12 @@ confidence: medium
 
 ## Metrics (no PII: counters only)
 `uptimeS, sockets, movesPerMin (last full minute), movesAccepted, movesRejected, socketHandlerErrors,
-http5xx, uncaught, moveMs{n,p50,p99,max}, eventLoopMs{p50,p99,max}, slo{targetMs,moveDelayP99Ms,ok}`.
+http5xx, readsRefused, uncaught, moveMs{n,p50,p99,max}, eventLoopMs{p50,p99,max}, slo{targetMs,moveDelayP99Ms,ok}`.
 Counters reset on restart (`uptimeS` small = restarted).
 - `moveMs` = onMove HANDLER time (entry → `game:moved2` broadcast + ack queued), last 2048 accepted moves.
   It CANNOT see a blocked loop: a packet waiting behind sync SQLite/GC waits in the socket buffer before onMove runs.
+- `readsRefused` = page reads answered 503 because the line was too long (#730, `server/middleware/live-first.js`). Not part of `http5xx`
+  and not in the alert script: `/healthz` stays ok while pages are refused, so look here when visitors report "server is busy".
 - `eventLoopMs` = that wait: `perf_hooks.monitorEventLoopDelay` (10 ms resolution, excess only), reset on each read
   (window = since the previous probe, ~2 min).
 

@@ -27,6 +27,7 @@ const { createTransportStats } = require('./transport-stats');
 const { metrics } = require('../utils/metrics'); // #526
 const { createEventLimiter } = require('./event-rate-limit'); // #528
 const attachments = require('./attachments'); // F572
+const tickets = require('./socket-ticket'); // #728
 const gameControl = require('./game-control'); // F573
 const { syncRoomPresence } = require('./room-presence'); // B575
 
@@ -740,7 +741,9 @@ function init(io) {
     // before the other 'disconnect' listeners so they see the updated index.
     trackSocket(socket);
     let disconnectOnlineSnap = null;
+    let resumeTicket = null; // #728, issued below
     socket.on('disconnect', () => {
+      tickets.expireResume(resumeTicket);
       const wasActive = hasActiveSocket(user.userId) && !awayUsers.has(user.userId);
       const wasOnline = hasActiveSocket(user.userId);
       untrackSocket(socket);
@@ -850,6 +853,10 @@ function init(io) {
       displayName: user.displayName,
       isGuest: !!user.isGuest,
     });
+
+    // #728: the ticket for this tab's next connection. Not inside session:me, which the client caches in localStorage.
+    if (sid) resumeTicket = tickets.issueResume(sid, socket.data && socket.data.route === 'direct' ? 'direct' : 'cf');
+    if (resumeTicket) socket.emit('session:ticket', { ticket: resumeTicket, ttl: tickets.RESUME_MS });
 
     if (!user.isGuest) {
       const prof = database.getProfileById(user.userId);

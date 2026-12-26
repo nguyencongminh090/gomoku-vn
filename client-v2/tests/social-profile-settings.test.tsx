@@ -520,6 +520,12 @@ test('Settings: guests never call the profile API; a member without a username g
   expect($('.pintro [role="status"]').textContent).toBe((viDict as Record<string, string>)['settings.members_only']);
 });
 
+test('Settings: a busy server (503) is an error to retry, not a missing account (#730)', async () => {
+  mockFetch(ownApi((url) => (url === '/api/rankings/me' ? json({ error: 'x', code: 'SERVER_BUSY' }, false, 503) : undefined)));
+  await openSettings(MEMBER);
+  expect($('.pintro [role="status"]').textContent).toBe((viDict as Record<string, string>)['profile.error']);
+});
+
 test('Settings: the avatar goes through the crop editor, the nav chip follows, cancel uploads nothing', async () => {
   const { myChip } = await import('../src/nav');
   const blob = new Blob(['x'], { type: 'image/webp' });
