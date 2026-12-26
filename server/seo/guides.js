@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { escapeHtml, buildHead } = require('./page-meta');
 const { SITE_ORIGIN } = require('../middleware/seo');
 const { langUrl, alternates } = require('./lang');
-const { DIAGRAMS, UI, GUIDE_BY_PATH, GUIDES } = require('./guides-content');
+const { DIAGRAMS, UI, GUIDE_BY_PATH, GUIDES, LEGAL_PATHS } = require('./guides-content');
 
 // #638 4b: `assets/`, `css/guides.css` come from public/, `shared/css/*` from v2's shared copies (both served by server/index.js).
 const PUBLIC_DIR = path.join(__dirname, '..', '..', 'public');
@@ -101,8 +101,8 @@ function breadcrumbsFor(guide, lang) {
   const copy = guide[lang];
   const items = [
     { name: ui.home, path: '/' },
-    ...(guide.path === '/rules'
-      ? [{ name: copy.crumb, path: '/rules' }]
+    ...(guide.path === '/rules' || guide.kind === 'legal'
+      ? [{ name: copy.crumb, path: guide.path }]
       : [{ name: ui.rules, path: '/rules' }, { name: copy.crumb, path: guide.path }]),
   ];
   return items;
@@ -173,6 +173,7 @@ function renderGuideHtml(routePath, lang = 'vi', req = null) {
     jsonLd: breadcrumbJsonLd(crumbs, l),
   });
 
+  const legal = guide.kind === 'legal';
   const rankingsHref = `${pre}${'/rankings'}`;
   const clubsHref = `${pre}${'/clubs'}`;
   const tournamentsHref = `${pre}${'/tournament'}`;
@@ -185,7 +186,7 @@ function renderGuideHtml(routePath, lang = 'vi', req = null) {
     [ui.rankings, rankingsHref, false],
     [ui.clubs, clubsHref, false],
     [ui.puzzles, `${pre}/puzzles`, false],
-    [ui.rules, `${pre}/rules`, true],
+    [ui.rules, `${pre}/rules`, !legal],
   ].map(([label, href, active]) => `<a href="${escapeHtml(href)}"${active ? ' class="is-active" aria-current="page"' : ''}>${escapeHtml(label)}</a>`).join('');
 
   const tabLinks = [
@@ -243,19 +244,19 @@ ${stylesheets}
 
     <article>
       <header class="gd-hero">
-        <p class="gd-eyebrow">${escapeHtml(ui.eyebrow)}</p>
+        ${legal ? '' : `<p class="gd-eyebrow">${escapeHtml(ui.eyebrow)}</p>`}
         <h1>${escapeHtml(copy.h1)}</h1>
         <p class="gd-lead">${escapeHtml(copy.lead)}</p>
-        <div class="gd-hero-acts">
+        ${legal ? '' : `<div class="gd-hero-acts">
           <a class="gd-btn gd-btn--primary" href="${escapeHtml(pre)}/#rooms">${escapeHtml(ui.playCta)}</a>
           <a class="gd-btn" href="${escapeHtml(pre)}/puzzles">${escapeHtml(ui.puzzleCta)}</a>
-        </div>
+        </div>`}
       </header>
 
       ${copy.sections.map(sectionHtml).join('\n      ')}
     </article>
 
-    <section class="gd-section" aria-labelledby="gd-related-h">
+    ${legal ? '' : `<section class="gd-section" aria-labelledby="gd-related-h">
       <h2 id="gd-related-h">${escapeHtml(ui.relatedHeading)}</h2>
       <ul class="gd-cards">
         ${relatedCards}
@@ -271,7 +272,7 @@ ${stylesheets}
         <a class="gd-btn gd-btn--primary" href="${escapeHtml(pre)}/#rooms">${escapeHtml(ui.playCta)}</a>
         <a class="gd-btn" href="${escapeHtml(pre)}/puzzles">${escapeHtml(ui.puzzleCta)}</a>
       </div>
-    </section>
+    </section>`}
 
     <footer class="gd-foot">
       <nav class="gd-foot__nav" aria-label="${escapeHtml(ui.rules)}">
@@ -302,6 +303,7 @@ function guidesRouter(setHeaders) {
     return res.status(200).type('html').send(html);
   };
   router.get('/rules', (req, res) => send(req, res, '/rules'));
+  for (const p of LEGAL_PATHS) router.get(p, (req, res) => send(req, res, p));
   router.get('/guides', (req, res) => res.redirect(301, `${req.lang === 'en' ? '/en' : ''}/rules`));
   router.get('/guides/:slug', (req, res) => send(req, res, `/guides/${req.params.slug}`));
   return router;

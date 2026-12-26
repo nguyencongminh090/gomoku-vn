@@ -47,6 +47,7 @@ Picked by the owner 2026-12-26. Code: `client-v2/src/pages/home-still.{tsx,css}`
 - Picture: own render of nine stones on a plane that has the ground colour, so it has no frame; the fifth stone of the row has the colour of Vào chơi. A new ground colour needs a new render.
 - Online figure: from 3 people the count leads (owner, 2026-12-26); below it the finished games do. Nothing is drawn until known, and no zero is printed.
 - Resume lines above the banner only when they apply. Sign-in is a text link: "Vào chơi" is the only filled button.
+- About band = the footer (#725): About + finished games, then Platform, Rules, Support and legal (3 pages, mail, Facebook); bottom row "© year Play3CR, operated by" and the language link. Formal wording. `HomeAbout` only, not in `shell.js`.
 - Motion: the picture fades in once (600ms), arrows move 4px on hover; reduced motion → none.
 - Forbidden: a second filled action; casual wording; sample players or counts; showing the sample position as a puzzle from the database.
 

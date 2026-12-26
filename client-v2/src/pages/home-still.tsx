@@ -30,7 +30,7 @@ const CROWD = 3;
 const MATCHES = 2;
 
 interface Club extends ClubRef { members: number }
-interface Feed { games?: number; ranked?: number; players?: RankingPlayer[]; mine?: RankingPlayer | null; clubs?: Club[] }
+interface Feed { games?: number; players?: RankingPlayer[]; mine?: RankingPlayer | null; clubs?: Club[] }
 /** What /api/home does not carry. Kept between visits, so coming back shows the last answer at once. 0 = none or failed. */
 const feed = signal<Feed>({});
 
@@ -51,8 +51,8 @@ function useFeed(viewer: string | null) {
     const live = () => on;
     void load('/api/games?limit=1', (d) => ({ games: d?.pagination?.total ?? 0 }), { games: 0 }, live);
     void load(`/api/rankings?limit=4${viewer ? '&context=1' : ''}`, (d: Partial<RankingsResponse>) => ({
-      ranked: d?.pagination?.total ?? 0, players: d?.players ?? [], mine: d?.nearby?.find((p) => p.userId === viewer) ?? null,
-    }), { ranked: 0, players: [], mine: null }, live);
+      players: d?.players ?? [], mine: d?.nearby?.find((p) => p.userId === viewer) ?? null,
+    }), { players: [], mine: null }, live);
     void load('/api/clubs?limit=3', (d) => ({ clubs: d?.clubs ?? [] }), { clubs: [] }, live);
     return () => { on = false; };
   }, [viewer]);
@@ -198,32 +198,55 @@ export function HomeStill({ data, elsewhere, enter, busy, error }: Props) {
 }
 
 /** Under the content for everyone. Signed out it is also the indexed landing text, over the server's #public-landing. */
-export function HomeAbout() {
+export function HomeAbout({ enter, busy }: Pick<Props, 'enter' | 'busy'>) {
   const gp = lang.value === 'en' ? '/en' : '';
-  const { games, ranked } = feed.value;
+  const { games } = feed.value;
   const landing = me.value ? {} : { id: 'public-landing', 'data-testid': 'public-landing' };
+  const plain = (e: MouseEvent) => !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  /** `guest`: the page needs a session, so a signed-out visitor becomes a guest first (as in HomeStill). */
+  const page = (to: string, label: string, guest = false) => (
+    <li><a href={href(to)} onClick={(e) => { if (!plain(e)) return; e.preventDefault(); if (!guest) navigate(to); else if (!busy) enter(to); }}>{t(label)}</a></li>
+  );
+  const doc = (to: string, label: string) => <li><a href={`${gp}${to}`}>{t(label)}</a></li>;
   return (
     <section {...landing} class="hs-about" aria-labelledby="hs-about-h">
       <div class="hs-cols">
         <div class="hs-what">
           <h2 id="hs-about-h">{t('home2.about')}</h2>
           <p>{t('hs.pitch')}</p>
-          {!!(games || ranked) && <dl class="hs-facts">
-            {!!games && <div><dt>{t('hs.games')}</dt><dd>{num(games)}</dd></div>}
-            {!!ranked && <div><dt>{t('hs.ranked', { rule: t('rankings.cat_freestyle') })}</dt><dd>{num(ranked)}</dd></div>}
-          </dl>}
+          {!!games && <p class="hs-fact"><b>{num(games)}</b> {t('hs.games')}</p>}
         </div>
-        <nav class="hs-guides" aria-labelledby="hs-rules">
+        <nav class="hs-col" aria-labelledby="hs-platform">
+          <h3 id="hs-platform">{t('hs.platform')}</h3>
+          <ul>
+            {page('/#rooms', 'hs.nav_rooms', true)}
+            {page('/puzzles', 'hs.nav_puzzles')}
+            {page('/rankings', 'hs.nav_rankings')}
+            {page('/tournaments', 'tabs.tournaments', true)}
+            {page('/clubs', 'lobby.clubs')}
+          </ul>
+        </nav>
+        <nav class="hs-col hs-guides" aria-labelledby="hs-rules">
           <h3 id="hs-rules">{t('hs.rules')}</h3>
           <ul>
-            <li><a href={`${gp}/rules`}>{t('hs.rules_all')}</a></li>
-            <li><a href={`${gp}/guides/caro-rules`}>{t('hs.rules_caro')}</a></li>
-            <li><a href={`${gp}/guides/renju`}>{t('hs.rules_renju')}</a></li>
-            <li><a href={`${gp}/guides/wall-portal`}>{t('hs.rules_wp')}</a></li>
+            {doc('/rules', 'hs.rules_all')}
+            {doc('/guides/caro-rules', 'hs.rules_caro')}
+            {doc('/guides/renju', 'hs.rules_renju')}
+            {doc('/guides/wall-portal', 'hs.rules_wp')}
+          </ul>
+        </nav>
+        <nav class="hs-col" aria-labelledby="hs-support">
+          <h3 id="hs-support">{t('hs.support')}</h3>
+          <ul>
+            {doc('/terms', 'hs.terms')}
+            {doc('/privacy', 'hs.privacy')}
+            {doc('/fair-play', 'hs.fair_play')}
+            <li><a href="mailto:nguyenminhfptu@gmail.com">Email</a></li>
+            <li><a href="https://www.facebook.com/nigimh" target="_blank" rel="noopener noreferrer">Facebook</a></li>
           </ul>
         </nav>
       </div>
-      <div class="hs-foot"><span>Play3CR</span><LangLink to="/" /></div>
+      <div class="hs-foot"><span>© {new Date().getFullYear()} Play3CR. {t('hs.operator')}</span><LangLink to="/" /></div>
     </section>
   );
 }

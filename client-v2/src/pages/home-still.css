@@ -128,18 +128,15 @@
 
   /* ── About: the accent becomes the ground once, at the end ── */
   html body .hs-about { --c-focus: #f0eee9; display: block; box-sizing: border-box; max-width: none; margin: 0; padding: 96px var(--hs-pad) 40px; border: 0; background: var(--hs-band); color: var(--hs-band-ink); }
-  .hs-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+  .hs-cols { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 24px clamp(28px, 4.2vw, 88px); }
   .hs-about h2 { margin-bottom: 20px; font-size: clamp(34px, 2.9vw, 48px); }
-  .hs-what { grid-column: span 7; max-width: 40em; }
+  .hs-what { max-width: 34em; }
   .hs-what p { font-size: 19px; color: var(--hs-band-2); }
-  .hs-guides { grid-column: 9 / -1; }
-  .hs-guides h3 { margin: 12px 0 14px; font-size: 24px; }
-  .hs-about :is(.hs-guides a, .lang-alt a) { display: inline-block; padding: 7px 0; text-decoration: underline; text-decoration-color: var(--hs-band-line); text-underline-offset: 6px; }
-  .hs-about :is(.hs-guides a, .lang-alt a):hover { text-decoration-color: currentColor; }
-  .hs-about .hs-facts { display: flex; gap: 64px; margin-top: 44px; }
-  .hs-facts div { display: flex; flex-direction: column; }
-  .hs-facts dt { order: 2; color: var(--hs-band-2); }
-  .hs-facts dd { font: 420 44px/1.1 var(--hs-serif); letter-spacing: -.02em; }
+  .hs-what .hs-fact { display: flex; align-items: baseline; gap: 12px; margin-top: 32px; font-size: 17px; }
+  .hs-fact b { font: 420 44px/1.1 var(--hs-serif); letter-spacing: -.02em; color: var(--hs-band-ink); }
+  .hs-col h3 { margin: 12px 0 14px; font-size: 22px; }
+  .hs-about :is(.hs-col a, .lang-alt a) { display: inline-block; padding: 7px 0; text-underline-offset: 6px; }
+  .hs-about :is(.hs-col a, .lang-alt a):hover { text-decoration: underline; }
   .hs-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--hs-band-line); color: var(--hs-band-2); }
   .hs-foot .lang-alt { font-size: inherit; color: var(--hs-band-ink); }
 
@@ -156,13 +153,13 @@
     .hs-wide .hs-txt { display: contents; }
     .hs-wide .hs-go { margin: 0; padding: 0; }
     .hs-rows small { font-size: 15px; }
-    .hs-guides { grid-column: span 5; }
+    .hs-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hs-what { grid-column: 1 / -1; margin-bottom: 24px; }
     .hs-words { max-width: 54%; }
     .hs .hs-lead { max-width: 24em; } /* clear of the nearest stone */
     .hs-enter { gap: 24px; }
     .hs-pulse { flex-direction: column; align-items: flex-start; gap: 2px; } /* beside it the words would run into the stones */
     .hs-pic { width: 108%; }
-    .hs-about .hs-facts { gap: 40px; }
   }
   @media (max-width: 980px) {
     body.zen-lobby:has(.hs) .pnav { gap: 14px; padding: 0 16px; }
