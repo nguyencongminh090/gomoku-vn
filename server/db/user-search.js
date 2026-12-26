@@ -4,7 +4,7 @@
  * db/user-search.js — in-memory name index over `users` for the NLP search (utils/text-search.js).
  *
  * Query results are LRU-cached per index version (rankings asks for the page and the count).
- * Rebuilt when the users table's (row count, max rowid) changes, i.e. on sign-up / delete.
+ * Rebuilt when the users table's (row count, max rowid) changes, i.e. on sign-up / delete, or its tombstone count does.
  * Names are never edited in place today; if a rename path is added, call invalidate() from it.
  */
 
@@ -15,14 +15,16 @@ const RESULT_CACHE_MAX = 200;
 let cache = null; // { stamp, index, results: Map<q, id[]> }
 
 function stamp() {
-  const r = stmt('SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m FROM users').get();
-  return `${r.n}:${r.m}`;
+  // d: deleting an account keeps its row (#726), from another process; the range counts `deleted_*` names by index.
+  const r = stmt(`SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m,
+    (SELECT COUNT(*) FROM users WHERE username >= 'deleted_' AND username < 'deleted\`') AS d FROM users`).get();
+  return `${r.n}:${r.m}:${r.d}`;
 }
 
 function load() {
   const s = stamp();
   if (!cache || cache.stamp !== s) {
-    const rows = stmt('SELECT id, username, display_name FROM users').all();
+    const rows = stmt("SELECT id, username, display_name FROM users WHERE password_hash <> 'deleted'").all();
     // fields[0] = display name (what people type / see), fields[1] = login handle.
     const docs = rows.map((r) => ({ id: r.id, fields: [textSearch.prepare(r.display_name), textSearch.prepare(r.username)] }));
     cache = { stamp: s, index: textSearch.createIndex(docs), results: new Map() };

@@ -13,3 +13,5 @@ The handler only clears `games` and `player_games`. Reproduced 2026-12-26 on a t
 
 ## Done when
 - The test passes and a rated user can be deleted on a temp DB.
+
+**Status:** ✅ FIXED 2026-12-26 on `fix/726-delete-user-fk` (tombstone, not row delete: see fix-log).

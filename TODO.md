@@ -18,4 +18,3 @@ in the detail file / fix-log).
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
 - **#723.** GSC recheck: `/en/rankings` soft 404 and sitemap never read, waiting on Google `[Model: Sonnet]` — [detail](docs/todo/B723-gsc-recheck.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
-- **#726.** `admin.js delete-user` fails on foreign keys for any rated account (privacy page promises deletion) `[Model: Sonnet]` — [detail](docs/todo/B726-delete-user-fk.md)

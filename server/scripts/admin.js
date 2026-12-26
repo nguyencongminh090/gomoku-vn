@@ -14,6 +14,7 @@ const bcrypt   = require('bcrypt');
 const { select, autocomplete, confirm, input, password: passwordPrompt } = require('enquirer');
 const { db }   = require('../db/database');
 const { snapshotCopy } = require('../db/backup');
+const { deleteUser, previewDeletion, isDeleted } = require('../db/delete-user');
 
 const BCRYPT_ROUNDS = 12; // matches config.js BCRYPT_ROUNDS used by createUser
 const DB_PATH      = path.join(__dirname, '..', 'db', 'gomoku.db');
@@ -140,23 +141,24 @@ async function handleDeleteUser(flags) {
     throw new Error('delete-user requires --id=<userId> or --username=<username>');
   }
   const user = findUser(flags);
-  if (!user) {
-    console.log('No matching user found.');
+  if (!user || isDeleted(user)) {
+    console.log(user ? 'That account is already deleted.' : 'No matching user found.');
     return;
   }
 
-  const gamesAffected = db.prepare(
-    'SELECT COUNT(*) as count FROM games WHERE black_player_id = ? OR white_player_id = ?'
-  ).get(user.id, user.id).count;
-  const playerGamesCount = db.prepare(
-    'SELECT COUNT(*) as count FROM player_games WHERE player_id = ?'
-  ).get(user.id).count;
-
+  const plan = previewDeletion(user.id);
   const preview = [
     `About to delete user: ${user.username} (id=${user.id}, display_name=${user.display_name})`,
-    `  - games to be updated (player_id nulled, record kept): ${gamesAffected}`,
-    `  - player_games rows to remove: ${playerGamesCount}`,
-  ];
+    '  - account anonymised (row kept, sign-in and profile data wiped)',
+    `  - games to be updated (player_id nulled, record kept): ${plan.games}`,
+    `  - personal rows to remove: ${plan.rows}`,
+    ...plan.clubs.map((c) => (c.heir
+      ? `  - club "${c.name}": ownership goes to ${c.heir.username}`
+      : `  - club "${c.name}": DELETED (no other member)`)),
+    plan.unfinishedTournaments
+      ? `  - WARNING: in ${plan.unfinishedTournaments} draft/active tournament(s); those entries stay, withdraw them there`
+      : null,
+  ].filter(Boolean);
 
   if (!(await confirmAction(flags, preview))) {
     console.log('Aborted.');
@@ -164,19 +166,13 @@ async function handleDeleteUser(flags) {
   }
 
   const backupPath = backupDatabase();
+  deleteUser(user.id);
 
-  const run = db.transaction(() => {
-    db.prepare('UPDATE games SET black_player_id = NULL WHERE black_player_id = ?').run(user.id);
-    db.prepare('UPDATE games SET white_player_id = NULL WHERE white_player_id = ?').run(user.id);
-    db.prepare('DELETE FROM player_games WHERE player_id = ?').run(user.id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
-  });
-  run();
-
-  const rowsAffected = 1 + gamesAffected + playerGamesCount;
-  logAction({ command: 'delete-user', flags, rowsAffected, backupPath });
-  console.log(`Deleted user ${user.username}. Games updated: ${gamesAffected}. player_games removed: ${playerGamesCount}.`);
+  // The id only: the audit log must not keep the username of a deleted account.
+  logAction({ command: 'delete-user', flags: { id: user.id }, rowsAffected: 1 + plan.games + plan.rows, backupPath });
+  console.log(`Deleted user ${user.username}. Games updated: ${plan.games}. Personal rows removed: ${plan.rows}.`);
   console.log(`Backup: ${backupPath}`);
+  console.log('A connection already open keeps acting as this user: restart the server if they were online.');
 }
 
 async function handleDeleteGame(flags) {
