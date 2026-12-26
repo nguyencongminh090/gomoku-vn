@@ -40,6 +40,13 @@ const KEPT = [
 // Handled by their own statements below.
 const DETACHED = ['games.black_player_id', 'games.white_player_id', 'clubs.owner_id'];
 
+// Name copies beside a KEPT id: [table, id column, name column].
+const TOURNAMENT_NAMES = [
+  ['tournaments', 'organizer_id', 'organizer_name'],
+  ['tournament_teams', 'captain_id', 'captain_name'],
+  ['tournament_players', 'player_id', 'display_name'],
+];
+
 const HANDLED_COLUMNS = new Set([
   ...PERSONAL.flatMap(([table, ...cols]) => cols.map((col) => `${table}.${col}`)), ...KEPT, ...DETACHED,
 ]);
@@ -47,11 +54,11 @@ const HANDLED_COLUMNS = new Set([
 const isDeleted = (user) => user.password_hash === DELETED_HASH;
 const count = (sql, ...args) => db.prepare(sql).get(...args).n;
 
-/** Each owned club goes to the oldest officer, else the oldest member; `heir` undefined = nobody left. */
+/** Each owned club goes to the oldest officer, else the oldest member, locked accounts last; `heir` undefined = nobody left. */
 function ownedClubs(userId) {
-  const heir = db.prepare(`SELECT m.user_id, u.username FROM club_members m JOIN users u ON u.id = m.user_id
+  const heir = db.prepare(`SELECT m.user_id, u.username, u.locked_at IS NOT NULL AS locked FROM club_members m JOIN users u ON u.id = m.user_id
     WHERE m.club_id = ? AND m.user_id <> ? AND m.role <> 'pending'
-    ORDER BY (m.role = 'officer') DESC, m.joined_at, m.user_id LIMIT 1`);
+    ORDER BY locked, (m.role = 'officer') DESC, m.joined_at, m.user_id LIMIT 1`);
   return db.prepare('SELECT id, name FROM clubs WHERE owner_id = ?').all(userId)
     .map((club) => ({ ...club, heir: heir.get(club.id, userId) }));
 }
@@ -64,6 +71,9 @@ function previewDeletion(userId) {
       `SELECT COUNT(*) AS n FROM ${table} WHERE ${cols.map((c) => `${c} = ?`).join(' OR ')}`, ...cols.map(() => userId),
     ), 0),
     clubs: ownedClubs(userId),
+    tournamentNames: TOURNAMENT_NAMES.reduce((total, [table, id]) => total + count(
+      `SELECT COUNT(*) AS n FROM ${table} WHERE ${id} = ?`, userId,
+    ), 0),
     unfinishedTournaments: count(`SELECT COUNT(*) AS n FROM tournaments t WHERE t.status IN ('draft', 'active')
       AND (t.organizer_id = ? OR EXISTS (SELECT 1 FROM tournament_players p WHERE p.tournament_id = t.id AND p.player_id = ?))`,
     userId, userId),
@@ -87,6 +97,10 @@ function deleteUser(userId) {
     for (const [seat, colour] of [['black_player_id', 'BLACK'], ['white_player_id', 'WHITE']]) {
       db.prepare(`UPDATE games SET winner = ? WHERE ${seat} = ? AND winner = ?`).run(colour, userId, userId);
       db.prepare(`UPDATE games SET ${seat} = NULL WHERE ${seat} = ?`).run(userId);
+    }
+
+    for (const [table, id, name] of TOURNAMENT_NAMES) {
+      db.prepare(`UPDATE ${table} SET ${name} = ? WHERE ${id} = ?`).run(DELETED_NAME, userId);
     }
 
     // Unreviewed puzzles go; approved ones stay, other people have solve history on them.

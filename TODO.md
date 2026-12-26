@@ -16,6 +16,5 @@ in the detail file / fix-log).
 ## Open
 - **#646.** Clean up the Accuracy Check panel: no " · " joins, less text, no Run button in the result view `[Model: Opus]` — [detail](docs/todo/U646-accuracy-panel-ui.md)
 - **#647.** VPS kit follow-ups: cloudflared http2, restore without the old box, rebuild #415 direct route `[Model: Sonnet]` — [detail](docs/todo/F647-vps-rebuild-followups.md)
-- **#727.** `delete-user` follow-ups: a locked member can inherit a club; tournament names are kept `[Model: Sonnet]` — [detail](docs/todo/B727-delete-user-follow-ups.md)
 - **#723.** GSC recheck: `/en/rankings` soft 404 and sitemap never read, waiting on Google `[Model: Sonnet]` — [detail](docs/todo/B723-gsc-recheck.md)
 - **#657.** Show typical peak hours on Home only `[Model: Sonnet]` — [detail](docs/todo/F657-home-peak-hours.md)
