@@ -246,7 +246,7 @@ export function HomeAbout({ enter, busy }: Pick<Props, 'enter' | 'busy'>) {
           </ul>
         </nav>
       </div>
-      <div class="hs-foot"><span>© {new Date().getFullYear()} Play3CR. {t('hs.operator')}</span><LangLink to="/" /></div>
+      <div class="hs-foot"><span>© {new Date().getFullYear()} Play3CR · {t('hs.developer')}</span><LangLink to="/" /></div>
     </section>
   );
 }

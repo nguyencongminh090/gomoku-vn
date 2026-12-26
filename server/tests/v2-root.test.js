@@ -34,7 +34,7 @@ const MANIFEST = {
   routes: { rankings: { js: ['assets/rankings-1.js'], css: [] } },
   i18n: { vi: 'assets/vi-1.js', en: 'assets/en-1.js' },
   text: {
-    vi: { 'shell.lobby': 'Sảnh', 'lobby.rankings': 'Xếp hạng', 'landing.title': 'Chơi cờ caro online với người thật' },
+    vi: { 'shell.lobby': 'Sảnh', 'lobby.rankings': 'Xếp hạng', 'landing.title': 'Cộng đồng cờ Caro trực tuyến' },
     en: { 'shell.lobby': 'Lobby', 'lobby.rankings': 'Rankings', 'landing.title': 'Play gomoku online against real people' },
   },
 };
@@ -161,7 +161,7 @@ describe('SEO head = v1 for the same URL', () => {
 
 describe('#602: the landing is in the HTML of / for visitors without a session', () => {
   const cookie = `${require('../config').SESSION_COOKIE_NAME}=abc`;
-  test.each([['/', 'Chơi cờ caro online với người thật'], ['/en/', 'Play gomoku online against real people']])('%s', async (p, title) => {
+  test.each([['/', 'Cộng đồng cờ Caro trực tuyến'], ['/en/', 'Play gomoku online against real people']])('%s', async (p, title) => {
     const html = await (await get(v2, p)).text();
     expect(html).toContain('<h1 id="hs-h1">'); // #724: the desktop banner holds the one h1
     expect(html).toContain(`<h2 class="lp-title" id="pland-title">${title}</h2>`);
