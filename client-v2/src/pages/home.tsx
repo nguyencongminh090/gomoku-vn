@@ -400,7 +400,7 @@ export function Home() {
         <UserCardModal key={selectedUser.userId} userId={selectedUser.userId} fallbackName={selectedUser.displayName} onClose={closeUserCard} />
       )}
     </div>
-    {still && <HomeAbout />}
+    {still && <HomeAbout enter={(path) => asGuest({ path })} busy={guestBusy} />}
     {!user && !still && <LandingIntro busy={guestBusy} error={guestErr} guest={() => void guestLogin()} />}
     </>
   );

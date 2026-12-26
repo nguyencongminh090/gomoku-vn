@@ -49,6 +49,7 @@ describe('robots.txt / sitemap.xml content', () => {
     expect(sitemapPaths()).toEqual([
       '/', '/rankings', '/puzzles', '/clubs',
       '/rules', '/guides/caro-rules', '/guides/renju', '/guides/wall-portal',
+      '/terms', '/privacy', '/fair-play',
     ]); // #614: no login page; #616: bilingual guide pages
     expect(locs).toEqual(sitemapPaths().flatMap((p) => [SITE_ORIGIN + p, SITE_ORIGIN + '/en' + p])); // #548: vi + en
     expect(locs.every((l) => l.startsWith('https://play3cr.win/'))).toBe(true);

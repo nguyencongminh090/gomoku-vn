@@ -563,7 +563,11 @@ const GUIDES = [
   },
 ];
 
-const GUIDE_BY_PATH = new Map(GUIDES.map((g) => [g.path, g]));
+// #725: the legal pages share the renderer but are not guides (no diagrams, CTAs or related cards).
+const { LEGAL } = require('./legal-content');
+const GUIDE_BY_PATH = new Map([...GUIDES, ...LEGAL].map((g) => [g.path, g]));
 const GUIDE_PATHS = Object.freeze(GUIDES.map((g) => g.path));
 
-module.exports = { DIAGRAMS, UI, GUIDES, GUIDE_BY_PATH, GUIDE_PATHS };
+const LEGAL_PATHS = Object.freeze(LEGAL.map((g) => g.path));
+
+module.exports = { DIAGRAMS, UI, LEGAL_PATHS, GUIDES, GUIDE_BY_PATH, GUIDE_PATHS };

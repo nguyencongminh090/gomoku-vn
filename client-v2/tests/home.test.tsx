@@ -431,6 +431,18 @@ describe('#724 desktop Home', () => {
     expect(route.value.name).toBe('tournament');
   });
 
+  test('the footer links the platform, legal pages and contacts (#725); Phòng chơi signs in a guest first', async () => {
+    const fetcher = await open();
+    expect([...document.querySelectorAll('.hs-col a')].map(a => a.getAttribute('href'))).toEqual([
+      '/#rooms', '/puzzles', '/rankings', '/tournaments', '/clubs',
+      '/rules', '/guides/caro-rules', '/guides/renju', '/guides/wall-portal',
+      '/terms', '/privacy', '/fair-play', 'mailto:nguyenminhfptu@gmail.com', 'https://www.facebook.com/nigimh',
+    ]);
+    await click('.hs-col a[href="/#rooms"]');
+    expect(fetcher.mock.calls.map(a => a[0])).toContain('/api/auth/guest');
+    expect([route.value.name, route.value.hash]).toEqual(['home', '#rooms']);
+  });
+
   test.each([
     [0, 5392, '5.392 ván đã hoàn thành'],
     [1, 5392, '5.392 ván đã hoàn thành1 người đang trực tuyến'],
@@ -520,7 +532,7 @@ describe('#724 desktop Home', () => {
   test('nothing to show: every panel keeps its words and link, no zero is printed', async () => {
     await open({ games: 0 });
     expect(document.querySelectorAll('.hs-panel h3 a')).toHaveLength(4);
-    expect(document.querySelectorAll('.hs-rows, .hs-facts')).toHaveLength(0);
+    expect(document.querySelectorAll('.hs-rows, .hs-fact')).toHaveLength(0);
   });
 });
 
